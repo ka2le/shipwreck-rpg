@@ -211,7 +211,7 @@ function frame(now) {
 function report(){
   const sorted=[...frames].sort((a,b)=>a-b);
   return {ready,active,quality:quality.value,position:{...pose},size:[canvas.width,canvas.height],
-    loadMs:firstFrame-started,contact:world.contact?.(),frames:sorted.length,
+    loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions.trailCount,trailContact:world.interactions.trailContact(),frames:sorted.length,
     p50:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
     gpu:gpu(),errors};

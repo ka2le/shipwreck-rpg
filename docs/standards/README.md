@@ -12,7 +12,9 @@ Start each assignment in fresh context. Pass only the question, player action, r
 
 ## Asset review
 
-For a creature, check the silhouette from several angles, weight shifting over planted feet, visible function of unusual anatomy, readable intent, animation seams and close-up materials. Use the same light and camera to compare alternatives. Once an exemplar is accepted, distribute species individually to fresh workers with the exemplar and a short checklist. Check the resulting animals as a group for variety and ecological fit.
+For a new creature, begin with a still that shows how it lives. Use the image model to explore uncertain anatomy. Review how weight passes through the body, which surfaces touch the ground or food, and how the coat, skin and limbs meet. Pick the most convincing design with the owner before spending more time on a detailed sculpt.
+
+For a 3D creature, check the silhouette from several angles, weight shifting over planted feet, visible function of unusual anatomy, readable intent, animation seams and close-up materials. Use the same light and camera to compare alternatives. Once an exemplar is accepted, distribute species individually to fresh workers with the exemplar and a short checklist. Check the resulting animals as a group for variety and ecological fit.
 
 For the forest, check bark and contact at arm's length, overlapping forms along the route, readable distances to landmarks, lighting through the canopy, wind and recovery after brushing past leaves. Preserve important silhouettes as detail decreases.
 

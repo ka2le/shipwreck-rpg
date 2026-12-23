@@ -2,7 +2,7 @@
 // roots that arch and dive, and limbs that wander before they carry leaves.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth, wrapPi, Rand, Geo, sweep, place, chunked } from './util.js';
-import { HEROES, SLENDERS, BOULDERS, LOG, SPAWN, GAP, SUN, POOLS, sunPool, coversGap } from './layout.js';
+import { LOW_LIMBS, HEROES, SLENDERS, BOULDERS, LOG, SPAWN, GAP, SUN, POOLS, sunPool, coversGap } from './layout.js';
 import { cellUV } from './textures.js';
 
 const V3 = THREE.Vector3;
@@ -150,6 +150,55 @@ function shelfGeometry() { // bracket fungus: grows toward +z
   return g.build();
 }
 
+// Fork the lower limbs into leafy fans. Long flexible shoots and shorter moss
+// strands share the actual fork positions, so none hang loose in empty space.
+function lowerLimbs(env, T, geo, strands, boughs) {
+  const {Q,seed,trails}=env;
+  const R=Rand(seed*47+T.seed);
+  const canopy=(p,size)=>{
+    if(coversGap(p.x,p.y,p.z,size*.5)) size*=.4;
+    const normal=new V3(R.gauss()*.5,1,R.gauss()*.5).normalize();
+    boughs.push({m:place(p.x,p.y,p.z,R()*TAU,size,normal,1,size*.8),x:p.x,z:p.z});
+  };
+  for (const [id,points,drop] of LOW_LIMBS) {
+    if(T.id!==id) continue;
+    const curve=new THREE.CatmullRomCurve3(points.map(([x,y,z])=>new V3(x,y,z)));
+    limbTube(geo,curve.getPoints(24),T.R*.18,.018,Q.limbSeg,R,.83);
+    trails.push({p:curve.getPoint(1),len:drop});
+    for(let i=0;i<10;i++) {
+      const t=.22+i*.082, base=curve.getPoint(t), forward=curve.getTangent(t);
+      const side=new V3(forward.z,0,-forward.x).normalize().multiplyScalar(i%2?-1:1);
+      const length=(1.62-t)*R.range(.92,1.45);
+      const pts=[];
+      for(let j=0;j<=7;j++) {
+        const u=j/7;
+        const p=base.clone().addScaledVector(side,length*u*.8).addScaledVector(forward,length*u*.56);
+        p.y+=length*(Math.sin(u*3.3)*.23-u*u*R.range(.12,.22));
+        pts.push(p);
+      }
+      limbTube(geo,pts,(1.18-t)*.066,.007,6,R,.56);
+      if(i%3!==2) canopy(pts[3],R.range(.6,.95));
+      canopy(pts[6],R.range(.58,.88));
+      for(const j of [3,5,7]) {
+        const p=pts[j],len=R.range(.5,2.06)*(1.16-.24*t);
+        if(coversGap(p.x,p.y-len,p.z,.12)) {
+          if(j===7) strands.push({p,l:.45,v:true,y:R()*TAU});
+          continue;
+        }
+        if(j===7 || R()<Q.trailChance) trails.push({p,len});
+        else strands.push({p,l:len,v:R()<.65,y:R()*TAU});
+      }
+    }
+  }
+  for(const limb of T.authored) {
+    const curve=new THREE.CatmullRomCurve3(limb.pts.map(point=>new V3(...point)));
+    for(let j=0;j<20;j++) {
+      const p=curve.getPoint(R.range(.12,.96)), len=R.range(1.05,3.3);
+      if(!coversGap(p.x,p.y-len,p.z,.18)) strands.push({p,l:len,v:R()<.64,y:R()*TAU});
+    }
+  }
+}
+
 export function* buildTrees(env) {
   const { root, terrain, noise, mats, Q, seed } = env, R = Rand(seed * 977 + 3);
   const mk = () => new Geo({ aBark: 4 }), near = mk(), far = mk(), boughs = [], strands = [], shelves = [];
@@ -182,7 +231,9 @@ export function* buildTrees(env) {
   const heroes = {};
   for (const T0 of HEROES) {
     const T = { ...T0, y0: terrain.height(T0.x, T0.z) - 0.12 }, rnd = Rand(seed * 13 + T.seed), geo = T.z > -2 ? near : far;
-    const S = trunk(geo, T, rnd, Q.trunkSeg, Q.trunkRings, noise); heroes[T.id] = { T, S };
+    const close = ['elder','gatekeeper','right-frame','left-mid'].includes(T.id);
+    const S = trunk(geo, T, rnd, close ? Q.trunkSeg : Math.round(Q.trunkSeg*.63), close ? Q.trunkRings : Math.round(Q.trunkRings*.72), noise);
+    lowerLimbs(env,T,geo,strands,boughs); heroes[T.id] = { T, S };
     for (const b of T.butt) { // each fin runs out into the soil as a living root
       const q = T.R + b.L * 0.62, a = b.a + b.c * 0.5;
       root1(geo, T.x + Math.cos(a) * q, T.z - Math.sin(a) * q, a + b.c * 0.8, 0.13 + b.L * 0.022, rnd.range(1.8, 3.4), rnd);

@@ -20,6 +20,17 @@ The shadow map is baked at startup. Flexing branches have no dynamic shadows. Sh
 
 Claude Code built the landscape using Opus 5.6 at extra high. Codex handled integration, motion, audio, browser verification and the hardware tests.
 
-## Review
+## Second walk
 
-First pass awaiting play feedback. Does the forest feel massive? Does brushing through the lower canopy feel like contact? Which view or detail breaks the illusion first? Keep the previous accepted build before substantial changes.
+[Compare the first walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/) with the [denser grove](https://ka2le.github.io/shipwreck-rpg/). The first composition worked. The revision adds detail around the buttresses, rocks, ferns and leaf veins, plus a denser understory. Low limbs carry tapered shoots with paired leaves. The first two hang across opposite shoulders at about 3.4 and 6.1 metres, above the old springy saplings.
+
+Each shoot swings about its own attachment and responds to the player's position and height. The leaves also flutter separately. The woody forks remain fixed. This is a pivot approximation and each stem can still graze the camera at its edges. Moving shoots do not cast real-time shadows.
+
+| Same Intel UHD 630 walk | First frame | Mean fps | Median / 95th percentile | Shoots | Final triangles / draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Balanced · 1280 × 720 | 1.94 s | 50.6 | 19.4 / 29.6 ms | 107 | 523,218 / 151 |
+| High · 1920 × 1080 | 2.68 s | 17.5 | 66.4 / 86.6 ms | 123 | 1,219,645 / 156 |
+
+Both measurements use the same eight-metre route as the first pass. The final frames reported 35 geometries and 13 textures, with approximate JS heaps of 73 MB and 89 MB respectively. High needs a stronger GPU. A physical phone and gaming PC remain untested.
+
+**Review.** Walk forward through the two hanging shoots. Do they feel substantial enough? Turn around and check that they fall back into place. How much more of the peaks should show through the leaves at the start?

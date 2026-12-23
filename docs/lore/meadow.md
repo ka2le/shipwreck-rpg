@@ -1,6 +1,18 @@
 # Who else comes to the whale?
 
-Two peaceful residents reveal why a whale might lie between mountains. The defining anatomy and diet are chosen. The names, light behavior, triggers and specific scenes below are proposals for the first playtest.
+[Open the illustrated field notes](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/). The sea feeds four different residents. The names, exact triggers and scenes below are proposals.
+
+## Wreck mole
+
+The gatherer lives underground. Long arms reach out of fresh mounds to retrieve coins, gemstones and fittings from the fallen ships. Its head only occasionally breaks the surface. Its tunnels should contain things worth discovering long after the wreck above has rotted away.
+
+**First sight.** A coin scrapes sideways through the grass. One long forearm emerges from a hole. The mole sweeps its claws over the ground until it feels the coin, folds its elbow and pulls the coin below. A moment later its nose pops up at a different mound. It braces one hand against the soil and hooks the other through a brass ring still attached to a plank. The plank moves. The mole disappears in alarm.
+
+**An opening to follow.** The animal can reach farther than it can see. When it drops a find, the clatter travels through the earth from one mound to another. At a stream bank, a washed-out tunnel exposes a pocket of old treasure lodged among the roots. A green glint there could foreshadow what fits in the sword. Try the discovery without assigning the first emerald yet.
+
+## Octo-rat
+
+It eats the flesh of the biggest arrivals. Four flexible legs tuck beneath it to run, then spread wide for a grip on a rain-slick whale. Look for its round wet prints where the mole leaves long furrows. See the [anatomy alternatives](../../prototypes/octo-rat-01/concepts/README.md) and [the burst at the whale](../vision/opening.md#something-inside).
 
 ## Reef snail
 
@@ -27,7 +39,7 @@ Viewed from above it is a pineapple-like rosette of broad, stiff petals overlapp
 
 ### One small ecosystem
 
-Fish scales, brine and scraps collect in grooves on closed petals. Rain drains the residue over neighboring rocks where algae grow. Reef snails follow the runoff. Octo-rats dig into the large carcasses that the blooms cannot swallow. Later a ring of glowing shells in an otherwise dry forest can reveal the site of an older fall.
+Fish scales, brine and scraps collect in grooves on closed petals. Rain drains the residue over neighboring rocks where algae grow. Reef snails follow the runoff. Octo-rats dig into the large carcasses that the blooms cannot swallow. Wreck moles work through the fallen timbers after the others move on. Later a ring of glowing shells in an otherwise dry forest can reveal the site of an older fall.
 
 ## Other candidates
 

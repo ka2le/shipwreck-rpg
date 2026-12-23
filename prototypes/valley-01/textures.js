@@ -203,7 +203,7 @@ function drawSpray(x, w, h, R, o) {
   leaves.forEach((l, i) => {
     const k = i / leaves.length, c = mix3(o.dark, o.light, clamp(k * 0.75 + R.range(-0.2, 0.32), 0, 1));
     if (R() < o.turn) { c[0] *= 1.38; c[1] *= 1.06; c[2] *= 0.7; }
-    x.save(); x.translate(l[0], l[1]); x.rotate(l[2]); drawLeaf(x, l[3], l[3] * o.wide * R.range(0.72, 1.08), c, R, l[3] > 40 ? 6 : 0); x.restore();
+    x.save(); x.translate(l[0], l[1]); x.rotate(l[2]); drawLeaf(x, l[3], l[3] * o.wide * R.range(0.72, 1.08), c, R, l[3] > 23 ? 8 : 0); x.restore();
   });
 }
 
@@ -261,11 +261,33 @@ function plantAtlas(R, size, aniso) {
       drawLeaf(x, L, L * 0.86, mix3([40, 68, 30], [104, 130, 50], R()), R, 3); x.restore();
     }
   });
+  const leafR = Rand(9173);
   const single = (name, col, wide) => cell(name, (w, h) => {
     x.strokeStyle = css(col, 0.8); x.lineWidth = 7 * k; x.beginPath(); x.moveTo(0, -h * 0.004); x.lineTo(0, -h * 0.12); x.stroke();
-    x.translate(0, -h * 0.075); drawLeaf(x, h * 0.9, w * wide, col, R, 9);
+    x.translate(0, -h * 0.075);
+    const L=h*.9, W=w*wide;
+    drawLeaf(x,L,W,col,R,11);
+    // Fine branching veins, weathering and flecks only on the two close-up leaves.
+    x.save(); leafShape(x,L,W*.95); x.clip();
+    for(let i=0;i<11;i++) for(const side of [-1,1]) {
+      const t=(i+.7)/12;
+      for(let j=0;j<12;j++) {
+        const f=j/12, a=side*W*.44*Math.sin(Math.PI*Math.pow(t*.94+.03,.72));
+        const y=-L*(t+f*(.06+.04*f)), b=a*f;
+        x.lineWidth=k*leafR.range(.38,1.15);
+        x.strokeStyle=css(col,leafR.range(1.06,1.58),.5);
+        x.beginPath(); x.moveTo(b,y);
+        x.quadraticCurveTo(b+a*.08,y-L*.03,b+a*leafR.range(.04,.21),y-L*.078); x.stroke();
+      }
+    }
+    for(let n=0;n<1250;n++) {
+      x.fillStyle=css(leafR()<.09?[187,133,46]:col,leafR.range(.35,1.85),leafR.range(.07,.38));
+      x.beginPath(); x.ellipse(leafR.gauss()*W*.55,-leafR()*L,k*leafR.range(.45,3.1),k*leafR.range(.7,4.3),leafR()*TAU,0,TAU); x.fill();
+    }
+    x.restore();
+    leafShape(x,L,W); x.lineWidth=1.5*k; x.strokeStyle=css([182,170,75],1,.51); x.stroke();
   });
-  single('leafA', [94, 130, 46], 0.82); single('leafB', [72, 108, 42], 0.76);
+  single('leafA', [112, 137, 54], 0.82); single('leafB', [57, 98, 53], 0.76);
   [[146, 104, 50], [118, 62, 34], [158, 134, 66], [92, 82, 44]].forEach((col, i) => cell('fall' + i, (w, h) => {
     x.translate(R.range(-6, 6) * k, -h * 0.05); x.rotate(R.range(-0.1, 0.1)); drawLeaf(x, h * 0.88, w * R.range(0.5, 0.78), col, R, 6);
     for (let q = 0; q < 26; q++) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = css(col, 0.4, 0.4); x.beginPath(); x.arc(R.range(-0.4, 0.4) * w, -R() * h, R.range(1, 9) * k, 0, TAU); x.fill(); }
@@ -287,8 +309,8 @@ function plantAtlas(R, size, aniso) {
   });
   const wood = [74, 58, 40];
   cell('shrubA', (w, h) => drawSpray(x, w, h, R, { gap: 34 * k, stem: 7 * k, leaf: 74 * k, wide: 0.4, fill: 0.8, turn: 0.02, dark: [36, 62, 30], light: [100, 132, 56], wood }));
-  cell('shrubB', (w, h) => drawSpray(x, w, h, R, { gap: 40 * k, stem: 7 * k, leaf: 80 * k, wide: 0.66, fill: 0.7, turn: 0.05, dark: [42, 66, 28], light: [112, 134, 52], wood }));
-  cell('shrubC', (w, h) => drawSpray(x, w, h, R, { gap: 42 * k, stem: 9 * k, leaf: 86 * k, wide: 0.52, fill: 0.75, turn: 0.03, dark: [34, 58, 30], light: [92, 124, 54], wood }));
+  cell('shrubB', (w, h) => drawSpray(x, w, h, R, { gap: 36 * k, stem: 7 * k, leaf: 65 * k, wide: 0.6, fill: 0.74, turn: 0.13, dark: [43, 61, 32], light: [125, 129, 55], wood }));
+  cell('shrubC', (w, h) => drawSpray(x, w, h, R, { gap: 42 * k, stem: 9 * k, leaf: 86 * k, wide: 0.52, fill: 0.75, turn: 0.03, dark: [34, 58, 30], light: [78, 118, 72], wood }));
   const t = dataTex(cutout(c, x, css([66, 92, 42])), size, size, { srgb: true, repeat: false, aniso });
   return t;
 }

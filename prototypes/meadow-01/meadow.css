@@ -1,0 +1,56 @@
+@import '@fontsource/cormorant-garamond/latin-600.css';
+
+:root {
+  color-scheme: dark;
+  color: #fff6df;
+  background: #0d1e1e;
+  font: 100%/1.55 system-ui, sans-serif;
+  --gold: #f8d898;
+  --gap: clamp(1rem, 2vw, 2.4rem);
+}
+* { box-sizing: border-box }
+body { margin: 0 auto; max-width: 104rem; padding: 0 max(5vw, env(safe-area-inset-left), env(safe-area-inset-right)) 6vh }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+a,button { display: inline-flex; align-items:center; min-height:44px; color:inherit; font:inherit; text-decoration:none }
+a:hover, a:focus-visible, .earlier { color:var(--gold); text-decoration:underline; text-underline-offset:.32rem }
+:focus-visible { outline:2px solid var(--gold); outline-offset:3px }
+header,nav { display:flex; align-items:center; flex-wrap:wrap; gap:0 var(--gap); justify-content:space-between }
+header { padding:max(1rem,env(safe-area-inset-top)) 0 1rem; font-size:.94rem }
+header>a { color:var(--gold) }
+section { padding:clamp(2rem,4vw,4rem) 0; border-top:1px solid #eae8cf38 }
+h2 { margin:0; font:600 clamp(3.2rem,5.4vw,6.6rem)/1 'Cormorant Garamond', Georgia, serif; letter-spacing:-.032em; text-wrap:balance }
+p { max-width:58ch; font: 1.16rem/1.5 Georgia,serif; color:#d5ddcf; margin:1.15rem 0 0; text-wrap:pretty }
+.single,.pair { display:grid; gap:var(--gap); align-items:center }
+.single { grid-template-columns: minmax(0,1fr) minmax(0,2fr); gap:5vw }
+.pair { grid-template-columns: 1fr 1fr; margin-top:1.75rem }
+figure { margin:0 }
+figcaption { margin-top:.5rem; color:var(--gold); font:italic 1.2rem/1.5 Georgia,serif }
+button { background:none; border:0; cursor:pointer; padding:0 }
+figure button { display:block; width:100%; cursor:zoom-in }
+img { display:block; width:100%; height:auto; background:#142c2b }
+.earlier { margin-top:1rem }
+dialog { background:transparent; color:inherit; border:0; padding:0; max-width:100%; max-height:100%; cursor:zoom-out }
+dialog::backdrop { background:#04100ff7 }
+dialog img { width:auto; max-width:100vw; max-height:calc(100dvh - 3.5rem - env(safe-area-inset-top)); object-fit:contain }
+dialog button { margin:0 6px 6px auto; display:flex; padding:0 .7rem }
+body:has(dialog[open]) { overflow:hidden }
+@media(max-width:55rem) {
+  header { padding-block:.45rem; font-size:.88rem }
+  nav { gap:0 .85rem }
+  .single { grid-template-columns:1fr; gap:1.4rem }
+  .single p { display:inline }
+  .single h2 { margin-bottom:.8rem }
+  p { font-size:1.05rem }
+}
+@media(max-width:40rem) {
+  .pair { grid-template-columns:1fr; margin-top:1.25rem }
+  nav { width:100%; gap:0 .4rem; font-size:clamp(.78rem,3.54vw,.93rem) }
+  section { padding-block:1.6rem }
+  h2 { font-size:clamp(2.6rem,12vw,4rem) }
+  figcaption { font-size:1.05rem }
+}
+@media(max-height:30rem) and (min-width:44rem) {
+  .single { grid-template-columns: 2fr 3fr }
+  section { padding-block:1.2rem }
+  h2 { font-size:2.7rem }
+}

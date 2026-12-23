@@ -151,6 +151,9 @@ export function createMaterials(tex, shared, Q, msaa) {
     fHead: `${def}varying vec4 vB; varying vec2 vUv0; uniform sampler2D uBark, uMoss;`,
     fColor: `
       vec4 bk = mix(texture2D(uBark, vUv0), texture2D(uBark, vec2(vUv0.x*2., vUv0.y)), vB.x);
+      vec4 fiber = texture2D(uBark, vUv0*vec2(4.,2.) + vec2(.09,.43));
+      bk.r = clamp(bk.r*.82 + fiber.r*.24 - .045,0.,1.);
+      bk.gb += (fiber.gb-.5)*.24;
       vec2 mu = vWP.xz*1.13 + vWP.y*vec2(.93,.71);
       vec4 bm = texture2D(uMoss, mu);
       vec3 bz = texture2D(uNoise, vWP.xz*.11 + vWP.y*vec2(.052,.083)).rgb;
@@ -289,6 +292,7 @@ export function createMaterials(tex, shared, Q, msaa) {
   M.carpet = leafy('carpet', { map: tex.plants, field: 0.5, fade: Q.fadeSmall, wind: [0.008, 1.5, 0.006, 0.002], tintA: [0.72, 0.92, 0.88], tintB: [1.2, 1.12, 0.86], trans: [...warm, 1.6], gloss: 0.02 });
   M.fallen = leafy('fallen', { map: tex.plants, fade: Q.fadeSmall, wind: [0, 1, 0, 0], tintA: [0.55, 0.5, 0.5], tintB: [1.15, 1.05, 0.95], trans: [1.2, 0.9, 0.5, 0.9], gloss: 0.05 });
   M.hanging = leafy('hanging', { map: tex.plants, wind: [0.17, 0.72, 0.01, 0.006], tintA: [0.82, 0.9, 0.86], tintB: [1.12, 1.08, 0.9], trans: [1.35, 1.25, 0.8, 2.2], amb: 1.25, gloss: 0.004 });
+  M.trail = leafy('trail', { map: tex.plants, wind: [.009, 1.35, .005, .005], tintA: [.74,.95,.84], tintB: [1.65,1.31,.69], trans: [...warm, 2.75], amb: 1.31, gloss: .021, alphaTest: .39 });
   M.grass = leafy('grass', { solid: true, field: 1.05, fade: Q.fadeGrass, wind: [0.07, 2.1, 0.01, 0.008], tintA: [0.75, 0.9, 0.85], tintB: [1.25, 1.12, 0.8], trans: [...warm, 2.0], gloss: 0.03 });
   M.solid = leafy('solid', { solid: true, field: 0.7, wind: [0.03, 1.3, 0.02, 0], tintA: [0.88, 0.94, 0.98], tintB: [1.1, 1.05, 0.98], trans: [1.1, 1.1, 1, 1.6], gloss: 0.02 });
   M.makeBough = (uniforms) => leafy('bough', { map: tex.plants, boughs: uniforms, wind: [0.018, 1.35, 0.016, 0.005], tintA: [0.88, 0.94, 0.84], tintB: [1.16, 1.08, 0.86], trans: [...warm, 2.8], amb: 1.15, gloss: 0.03 });

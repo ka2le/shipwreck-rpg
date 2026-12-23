@@ -43,7 +43,7 @@ function wortGeometry(R) {
 
 function shrubGeometry(R, cards) {
   const g = new Geo({ aFx: 4 });
-  for (let i = 0; i < cards; i++) { const L = R.range(0.8, 1.25); blade(g, R.pick(['shrubA', 'shrubB', 'shrubC']), { yaw: i * 2.4 + R.range(-0.4, 0.4), L, W: L * R.range(0.9, 1.05), p0: R.range(0.5, 1.4), curl: R.range(0.4, 1.0), rows: 2, fold: -0.05, rnd: R(), lift: R.range(-0.05, 0.38), off: R.range(-0.1, 0.12), twist: R.range(-0.9, 0.9) }); }
+  for (let i = 0; i < cards; i++) { const L = R.range(0.8, 1.25); blade(g, R.pick(['shrubA', 'shrubB', 'shrubC']), { yaw: i * 2.4 + R.range(-0.4, 0.4), L, W: L * R.range(0.85, 1.03), p0: R.range(0.5, 1.4), curl: R.range(0.4, 1.0), rows: 2, fold: -0.05, rnd: R(), lift: R.range(-0.05, 0.38), off: R.range(-0.1, 0.12), twist: R.range(-0.9, 0.9) }); }
   return g.build();
 }
 
@@ -149,7 +149,7 @@ export function* buildPlants(env) {
     add(heroFern, x, z, Math.max(0.5, s), 0.4, 0.02, Math.max(0.5, s), 1);
   });
   colony(Q.fern, 9, 1.5, wide, (x, z) => { const i = inside(x, z); if (i && terrain.pathDist(x, z) < 5) return 0; return i ? fernAt(x, z) : 0.55 + 0.5 * n2(x * 0.15, z * 0.15); }, (x, z) => add(fern, x, z, R.range(0.75, 1.4), 0.45, 0.03, undefined, inside(x, z) ? 0.9 : 0));
-  chunked(root, fernGeometry(Rand(seed + 1), Q.name === 'high' ? 12 : 10, Q.name === 'high' ? 7 : 5), mats.fern, heroFern.filter((_, i) => i % 2 === 0), 13, { cast: true, order: 1, name: 'fern' });
+  chunked(root, fernGeometry(Rand(seed + 1), Q.name === 'high' ? 15 : 11, Q.name === 'high' ? 9 : 6), mats.fern, heroFern.filter((_, i) => i % 2 === 0), 13, { cast: true, order: 1, name: 'fern' });
   chunked(root, fernGeometry(Rand(seed + 2), Q.name === 'high' ? 10 : 8, Q.name === 'high' ? 7 : 5), mats.fern, heroFern.filter((_, i) => i % 2 === 1), 13, { cast: true, order: 1, name: 'fern' });
   chunked(root, fernGeometry(Rand(seed + 3), 7, 3), mats.fern, fern, 18, { cast: Q.name === 'high', order: 1, name: 'fern-far' });
   yield 'ferns';
@@ -157,11 +157,24 @@ export function* buildPlants(env) {
   // ---- shrubs: the storey that hides where the forest ends ----
   const shrubs = [];
   colony(Q.shrubs, 4, 1.7, wide, (x, z) => {
-    if (inside(x, z) && (terrain.pathDist(x, z) < 4.6 || terrain.blocked(x, z, 0.4))) return 0;
+    if (inside(x, z) && (terrain.pathDist(x, z) < 2.45 || terrain.blocked(x, z, 0.4))) return 0;
     if (z < -18 && Math.abs(x - terrain.valleyX(z) - 2) < 6.5 + (-18 - z) * 0.2) return 0; // keep the lip open
     return smooth(4, 13, Math.abs(x)) * 0.75 + 0.2 + 0.3 * n2(x * 0.2 - 8, z * 0.2);
   }, (x, z) => { const s = R.range(0.95, 1.9) * (inside(x, z) ? 0.85 : 1.15); add(shrubs, x, z, s, 0.2, 0.06, s * R.range(0.85, 1.25), inside(x, z) ? 1 : 0); });
-  chunked(root, shrubGeometry(Rand(seed + 4), Q.name === 'high' ? 13 : 9), mats.shrub, shrubs, 18, { cast: true, order: 1, name: 'shrub' });
+  // A second, waist-high layer between the ferns and the tree crowns. Leave the
+  // centre of the trail open. The gaps switch sides around the pools of light.
+  const banks=Rand(seed+185);
+  for (const [side,center] of [[-1,12.7],[1,11.8],[-1,8.5],[1,6],[-1,1.8],[1,-.8],[-1,-5.7],[1,-7],[-1,-12],[1,-14]]) {
+    const count=Q.name==='phone'?5:Q.name==='high'?13:9;
+    for(let i=0;i<count;i++) {
+      const z=center+banks.gauss()*1.75, d=banks.range(1.48,4.7);
+      const x=terrain.pathX(z)+side*d;
+      if(terrain.blocked(x,z,.1)) continue;
+      const s=banks.range(.68,1.06)*lerp(.64,1.45,smooth(1.5,4,d));
+      add(shrubs,x,z,s,.25,.045,s*banks.range(.9,1.2),.85);
+    }
+  }
+  chunked(root, shrubGeometry(Rand(seed + 4), Q.name === 'high' ? 10 : 8), mats.shrub, shrubs, 18, { cast: true, order: 1, name: 'shrub' });
 
   // ---- grass ----
   const grass = [];
@@ -208,7 +221,7 @@ export function buildBoughs(env) {
     for (let r = 0; r <= 3; r++) for (const s of [-1, 0, 1]) {
       const u = r / 3, uv = cellUV(cell, (s + 1) / 2, u);
       q.copy(p).addScaledVector(dir, u * L).addScaledVector(S, s * W * 0.5).addScaledVector(N, (s ? 0.07 * W : 0)); q.y -= u * u * L * 0.3;
-      g.v(q.x, q.y, q.z, N.x + S.x * s * 0.35 + dir.x * u * 0.3, N.y + 0.3, N.z + S.z * s * 0.35 + dir.z * u * 0.3, uv[0], uv[1], [0.4 + 0.6 * t, rnd, 1, 0], [idx, t, 0.25 + 0.75 * u, rnd]);
+      g.v(q.x, q.y, q.z, N.x + S.x * s * 0.35 + dir.x * u * 0.3, N.y + 0.3, N.z + S.z * s * 0.35 + dir.z * u * 0.3, uv[0], uv[1], [u * (.4 + .6 * t), rnd, .63 + .37 * u, 0], [idx, t, u, rnd]);
     }
     for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) { const a = b + r * 3 + c; g.tri(a, a + 1, a + 3); g.tri(a + 1, a + 4, a + 3); }
   };
@@ -220,8 +233,8 @@ export function buildBoughs(env) {
     const trunkPts = []; for (let i = 0; i <= 12; i++) { const h = (i / 12) * 2.9 - 0.1; trunkPts.push(new V3(B.x - dx * 0.1 * Math.sin(h * 1.1) + (h > B.h ? dx * 0.12 * (h - B.h) : 0), gy + h, B.z + 0.07 * Math.sin(h * 1.7))); }
     const nearest = trunkPts.reduce((a, b) => (Math.abs(b.y - pivot.y) < Math.abs(a.y - pivot.y) ? b : a));
     twig(trunkPts, 0.034, 0.007, 0, 0);
-    for (let i = 7; i <= 12; i++) for (const s of [-1, 0.6, 2.2]) { const a = i * 2.4 + s * 1.3, d = new V3(Math.cos(a), R.range(-0.1, 0.5), Math.sin(a)).normalize(), L = R.range(0.2, 0.42), tip = trunkPts[i].clone().addScaledVector(d, L); twig([trunkPts[i], trunkPts[i].clone().lerp(tip, 0.5), tip], 0.006, 0.002, 0, 0);
-      for (let k = 0; k < 4; k++) { const e = a + (k & 1 ? 0.8 : -0.8) * (k < 3 ? 1 : 0); leaf(trunkPts[i].clone().lerp(tip, 0.4 + k * 0.2), new V3(Math.cos(e), R.range(-0.25, 0.15), Math.sin(e)).normalize(), R.range(0.09, 0.14), idx, 0, R(), R); } }
+    for (let i = 7; i <= 12; i++) for (const s of [-1, 0.6, 2.2]) { const a = i * 2.4 + s * 1.3, d = new V3(Math.cos(a), R.range(-0.1, 0.5), Math.sin(a)).normalize(), L = R.range(0.32, 0.58), tip = trunkPts[i].clone().addScaledVector(d, L); twig([trunkPts[i], trunkPts[i].clone().lerp(tip, 0.5), tip], 0.006, 0.002, 0, 0);
+      for (let k = 0; k < 8; k++) { const e = a + (k & 1 ? 0.8 : -0.8) * (k < 7 ? 1 : 0); leaf(trunkPts[i].clone().lerp(tip, 0.23 + k * 0.11), new V3(Math.cos(e), R.range(-0.25, 0.15), Math.sin(e)).normalize(), R.range(0.13, 0.23), idx, 0, R(), R); } }
     // the bough itself
     const main = boughs.rest(idx, 14); main[0].copy(nearest);
     twig(main, 0.017, 0.0035, 0, 1);
@@ -232,9 +245,9 @@ export function buildBoughs(env) {
         const L = R.range(0.3, 0.56) * (1.15 - t * 0.7), d = new V3(dx * 0.72 + crossX * s, R.range(-0.14, 0.2), dz * 0.72 + crossZ * s).normalize(), n = 5, tp = []; let q = p.clone();
         for (let k = 0; k <= n; k++) { tp.push(q.clone()); d.y -= 0.05; d.normalize(); q.addScaledVector(d, L / n); }
         const te = Math.min(1, t + 0.06); twig(tp, 0.0065, 0.002, t, te);
-        for (let k = 1; k <= n; k++) for (const e of k === n ? [0, 0.9, -0.9] : [k & 1 ? 0.95 : -0.95]) { const c = Math.cos(e), v = Math.sin(e); leaf(tp[k], new V3(d.x * c - d.z * v, d.y + R.range(-0.25, 0.12), d.x * v + d.z * c).normalize(), R.range(0.085, 0.135), idx, te, R(), R); }
+        for (let k = 1; k <= n; k++) for (const e of k === n ? [0, 0.9, -0.9] : [k & 1 ? 0.95 : -0.95]) { const c = Math.cos(e), v = Math.sin(e); leaf(tp[k], new V3(d.x * c - d.z * v, d.y + R.range(-0.25, 0.12), d.x * v + d.z * c).normalize(), R.range(0.12, 0.19), idx, lerp(t,te,k/n), R(), R); }
       }
-      const e = -s * R.range(0.7, 1.1), c = Math.cos(e), v = Math.sin(e); leaf(p, new V3(dx * c - dz * v, R.range(-0.3, 0.1), dx * v + dz * c).normalize(), R.range(0.09, 0.13), idx, t, R(), R);
+      const e = -s * R.range(0.7, 1.1), c = Math.cos(e), v = Math.sin(e); leaf(p, new V3(dx * c - dz * v, R.range(-0.3, 0.1), dx * v + dz * c).normalize(), R.range(0.11, 0.18), idx, t, R(), R);
     }
     leaf(main[14], new V3(dx, -0.3, dz).normalize(), 0.13, idx, 1, R(), R);
   });

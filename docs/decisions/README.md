@@ -7,6 +7,10 @@
 | Heightened realism, predominantly original art | Chosen | Give the valley a distinctive ecology. Reuse good examples selectively. |
 | Weight and contact before complicated moves | Chosen | Make the visible path of the blade and enemy response matter. |
 | Whale, cloud spiral, sea scavengers, fistfight, forest sword | Chosen | Tell the player where the ship went through the place and its inhabitants. |
+| Treasure gatherer | Chosen | A long-armed mole reaches from mounds, peeks out occasionally and pulls treasure into its tunnels. [Concept](../../prototypes/meadow-01/mole.png) |
+| Octo-rat first model | Declined | The limbs looked attached to another animal. Review [the two stills](../../prototypes/octo-rat-01/concepts/README.md) for a continuous body before another sculpt. |
+| Grove first walk | Revise | Keep the view and forest character. Add detail to close models, a denser understory and hanging branches. [First walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/) |
+| First sparring study | Declined | The fight felt stiff and easy. Keep the existing Sword Island movement and combat as the baseline. Sidestepping is the dodge. |
 | Sleeve grab and first spell | Proposed | Test readable anatomy and physical reactions before deciding. |
 | Octo-rat | Chosen | Rat face and fur with four suckered tentacle legs for clinging to washed-up sea creatures. |
 | Peaceful meadow residents | Chosen | Glowing, translucent marine snails graze algae off rocks. A pelican-jawed rosette catches falling fish and armors itself against shipwrecks. |

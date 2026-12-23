@@ -30,6 +30,7 @@ async function grove(page,quality){
   const start=await report(page);
   assert.equal(start.quality,quality);
   assert.ok(start.render.triangles>0);
+  assert.ok(start.trails>=60);
   assert.ok(await page.evaluate(()=>!performance.getEntriesByType('resource').some(r=>r.name.endsWith('.glb'))));
   return start;
 }
@@ -73,7 +74,21 @@ try{
   await page.waitForSelector('#animal[data-model=team]',{timeout:100000});
   await page.click('#reset');
   await page.click('a[href$="#studies"]');
-  await page.click('#studies a[href*="octo-rat-01"]');
+  await page.click('#studies a[href*="meadow-01"]');
+  await page.locator('#mole img').evaluate(img=>img.decode());
+  await shot(page,'mole');
+  for(const name of ['octo-rat','snail','bloom']){
+    await page.click('nav a[href="#'+name+'"]');
+    for(const image of await page.locator('#'+name+' figure img').all()){
+      await image.evaluate(img=>img.decode());
+      await image.click();
+      assert.equal(await page.locator('dialog[open] img').getAttribute('src'),await image.evaluate(img=>img.src));
+      await page.keyboard.press('Escape');
+      assert.equal(await page.isVisible('dialog'),false);
+    }
+    await shot(page,name+'-art');
+  }
+  await page.click('.earlier');
   await page.waitForSelector('#animal[data-model=rat]',{timeout:100000});
   await page.click('#play');
   await shot(page,'octo-rat');
@@ -106,6 +121,16 @@ try{
   await phone.tap('#open-studies');
   await phone.tap('#close');
   assert.equal(await phone.isVisible('dialog'),false);
+  await phone.tap('#open-studies');
+  await phone.tap('#studies a[href*="meadow-01"]');
+  await phone.tap('#mole button');
+  await phone.locator('dialog img').evaluate(img=>img.decode());
+  await phone.setViewportSize({width:390,height:844});
+  await phone.tap('dialog button');
+  await phone.tap('nav a[href="#octo-rat"]');
+  await phone.locator('#octo-rat img').last().evaluate(img=>img.decode());
+  assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth),390);
+  await shot(phone,'phone-art');
   await phone.close();
   assert.deepEqual(errors,[]);
   console.log('Phone walking, turning, rotation, pause and archive passed at '+base);

@@ -12,6 +12,7 @@ export default defineConfig({
         grove: resolve('index.html'),
         sparring: resolve('prototypes/combat-01/index.html'),
         ventback: resolve('prototypes/creatures-01/index.html'),
+        meadow: resolve('prototypes/meadow-01/index.html'),
         octoRat: resolve('prototypes/octo-rat-01/index.html')
       }
     }
