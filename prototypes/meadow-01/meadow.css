@@ -33,6 +33,8 @@ button { background:none; border:0; cursor:pointer; padding:0 }
 figure button { display:block; width:100%; cursor:zoom-in }
 img { display:block; width:100%; height:auto; background:#142c2b }
 .earlier { margin-top:1rem }
+.model { display:flex; width:fit-content; color:var(--gold); margin-top:.5rem; font-weight:600 }
+.model + .earlier { margin-top:0 }
 dialog { background:transparent; color:inherit; border:0; padding:0; max-width:100%; max-height:100%; cursor:zoom-out }
 dialog::backdrop { background:#04100ff7 }
 dialog img { width:auto; max-width:100vw; max-height:calc(100dvh - 3.5rem - env(safe-area-inset-top)); object-fit:contain }

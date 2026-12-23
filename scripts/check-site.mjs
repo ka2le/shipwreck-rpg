@@ -101,6 +101,37 @@ try{
   assert.equal(await page.inputValue('#time'),'0.01');
   await page.close();
   console.log('Sword, both Ventbacks and Octo-rat passed');
+  for (const section of ['octo-rat','snail']) {
+    const study = await open();
+    await study.emulateMedia({reducedMotion:'reduce'});
+    await study.goto(base+'prototypes/meadow-01/#'+section,{waitUntil:'domcontentloaded'});
+    await study.click('#'+section+' .model');
+    const animal = study.locator('#animal[data-model]');
+    await animal.waitFor({timeout:100000});
+    const file = await study.getAttribute('#download','href');
+    assert.match(file,/\.glb$/);
+    await animal.press('ArrowDown');
+    await animal.press('+');
+    await animal.press('Home');
+    await shot(study,section+'-model');
+    await study.click('[popovertarget="reference"]:not([popovertargetaction])');
+    await study.locator('#reference img').evaluate(img=>img.decode());
+    await study.keyboard.press('Escape');
+    if (await study.isVisible('#motion')) {
+      await study.locator('#time').press('ArrowRight');
+      assert.equal(await study.inputValue('#time'),'0.01');
+    }
+    if (section==='snail'||section==='octo-rat') {
+      const variant = study.locator('#models button').last();
+      const id = await variant.getAttribute('data-model');
+      await variant.click();
+      await study.waitForSelector('#animal[data-model="'+id+'"]',{timeout:100000});
+      assert.notEqual(await study.getAttribute('#download','href'),file);
+      await shot(study,section+'-'+id);
+    }
+    await study.close();
+  }
+  console.log('New 3D studies, variants and references passed');
   const phone=await open(true);
   const initial=await grove(phone,'phone');
   await shot(phone,'phone');
@@ -133,6 +164,17 @@ try{
   await phone.locator('#octo-rat img').last().evaluate(img=>img.decode());
   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth),390);
   await shot(phone,'phone-art');
+  await phone.tap('#octo-rat .model');
+  await phone.waitForSelector('#animal[data-model=grip]',{timeout:100000});
+  await shot(phone,'phone-grip');
+  await touch('touchStart',finger(1,180,405));
+  await touch('touchMove',finger(1,265,350));
+  await touch('touchEnd');
+  await phone.setViewportSize({width:844,height:390});
+  await phone.tap('#reset');
+  await phone.tap('#help');
+  assert.ok(await phone.isVisible('#instructions'));
+  await shot(phone,'turned-grip');
   await phone.close();
   assert.deepEqual(errors,[]);
   console.log('Phone walking, turning, rotation, pause and archive passed at '+base);

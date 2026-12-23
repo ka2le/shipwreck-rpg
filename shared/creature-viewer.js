@@ -2,20 +2,24 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
-export function viewCreature({title, models, target, direction, frameWidth, frameHeight, minimum, habitat, effects, exposure=1.13}) {
+export function viewCreature({title, models, target, direction, frameWidth, frameHeight, minimum,
+  habitat, effects, exposure=1.13, fov=33, roll=0, inspect=false, onChoose}) {
   const get = id => document.getElementById(id)
   const canvas = get('animal')
   const play = get('play')
   const slider = get('time')
+  const motion = get('motion')
 
   const scene = new T.Scene()
-  const camera = new T.PerspectiveCamera(33, 1, .06, 170)
+  const camera = new T.PerspectiveCamera(fov, 1, Math.min(.06, minimum/10), 170)
+  camera.up.applyAxisAngle(new T.Vector3(...direction).normalize(), roll)
   const loader = new GLTFLoader()
   let renderer, controls, animateHabitat, specimen, request, loading, modelId = Object.keys(models)[0]
   let distance, dirty = true, elapsed = 0, lastFrame
-  let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let paused = !motion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   function resetView() {
+    controls.target.set(...target)
     camera.position.set(...direction).setLength(distance).add(controls.target)
     controls.update()
   }
@@ -69,7 +73,8 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
   }
 
   function fail(message, error, fatal = false) {
-    get('status').hidden = get('motion').hidden = true
+    get('status').hidden = true
+    if (motion) motion.hidden = true
     const failure = get('failure')
     failure.querySelector('p').textContent = message
     failure.querySelector('code').textContent = String(error)
@@ -91,11 +96,13 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
   async function showModel(id, signal, previous) {
     modelId = id
     const entry = models[id]
+    onChoose?.(entry)
     const label = entry.name
     canvas.setAttribute('aria-label', label)
     delete canvas.dataset.model
     release()
-    get('failure').hidden = get('motion').hidden = true
+    get('failure').hidden = true
+    if (motion) motion.hidden = true
     get('status').hidden = false
     get('status').textContent = 'Loading ' + label + '…'
     for (const b of get('models')?.children || []) b.setAttribute('aria-pressed', b.dataset.model === id)
@@ -112,17 +119,17 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
       const result = await loader.parseAsync(bytes, '')
       model = result.scene
       signal.throwIfAborted()
-      model.scale.setScalar(entry.scale)
+      model.scale.setScalar(entry.scale ?? 1)
       model.traverse(o => {
         if (o.isMesh) o.castShadow = o.receiveShadow = true
       })
-      const animations = result.animations
+      const animations = motion ? result.animations : []
       const mist = effects?.(model, id)
       specimen = { model, mist, mixer: new T.AnimationMixer(model), animations }
       scene.add(model)
       if (mist) scene.add(mist.group)
       const clips = get('clips')
-      clips.replaceChildren()
+      clips?.replaceChildren()
       for (const clip of animations) {
         const row = document.createElement(animations.length > 1 ? 'button' : 'span')
         row.textContent = clip.name
@@ -131,7 +138,8 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
       }
       if (animations.length) selectClip(animations[entry.clip || 0])
       get('status').hidden = true
-      get('motion').hidden = !animations.length
+      if (motion) motion.hidden = !animations.length
+      renderer.shadowMap.needsUpdate = true
       dirty = true
       canvas.dataset.model = id
     } catch (error) {
@@ -175,10 +183,10 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
 
   function setPaused(value) {
     paused = value
-    play.textContent = value ? 'Play' : 'Pause'
+    if (play) play.textContent = value ? 'Play' : 'Pause'
     lastFrame = undefined
   }
-  slider.oninput = () => {
+  if (slider) slider.oninput = () => {
     setPaused(true)
     const { action, mixer } = specimen
     action.time = Math.min(slider.valueAsNumber, action.getClip().duration - .0001)
@@ -186,10 +194,11 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
     syncTime()
     dirty = true
   }
-  play.onclick = () => setPaused(!paused)
+  if (play) play.onclick = () => setPaused(!paused)
   get('reset').onclick = resetView
   get('retry').onclick = () => {
-    get('models')?.querySelector('[aria-pressed="true"]')?.focus()
+    const active = get('models')?.querySelector('[aria-pressed="true"]') || canvas
+    active.focus()
     choose(modelId)
   }
   for (const b of get('models')?.children || []) {
@@ -207,7 +216,7 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
         syncTime()
       }
     }
-    animateHabitat?.(elapsed, camera)
+    animateHabitat?.(elapsed, camera, specimen?.model)
     if (specimen?.mist && specimen.action) specimen.mist.update(specimen.action.getClip(), specimen.action.time)
     renderer.render(scene, camera)
     dirty = false
@@ -223,7 +232,7 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
       case '+': case '=': controls.dollyIn(.86); break
       case '-': controls.dollyOut(.86); break
       case 'Home': resetView(); break
-      case ' ': if (specimen && !event.repeat) setPaused(!paused); break
+      case ' ': if (specimen?.action && !event.repeat) setPaused(!paused); break
       default: return
     }
     event.preventDefault()
@@ -238,8 +247,11 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
     renderer.shadowMap.type = T.PCFShadowMap
     controls = new OrbitControls(camera, canvas)
     controls.target.set(...target)
-    controls.enablePan = false
-    controls.maxPolarAngle = Math.PI * .505
+    controls.enablePan = inspect
+    controls.zoomToCursor = inspect
+    controls.cursor.copy(controls.target)
+    controls.maxTargetRadius = frameWidth / 2
+    controls.maxPolarAngle = Math.PI * (inspect ? 1 : .505)
     controls.addEventListener('change', () => { dirty = true })
     canvas.addEventListener('keydown', navigate)
     canvas.addEventListener('webglcontextlost', () => {

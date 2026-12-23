@@ -13,7 +13,9 @@ export default defineConfig({
         sparring: resolve('prototypes/combat-01/index.html'),
         ventback: resolve('prototypes/creatures-01/index.html'),
         meadow: resolve('prototypes/meadow-01/index.html'),
-        octoRat: resolve('prototypes/octo-rat-01/index.html')
+        octoRat: resolve('prototypes/octo-rat-01/index.html'),
+        whaleGrip: resolve('prototypes/octo-rat-02/index.html'),
+        reefSnail: resolve('prototypes/reef-snail-01/index.html'),
       }
     }
   }

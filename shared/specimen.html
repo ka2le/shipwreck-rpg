@@ -1,0 +1,42 @@
+<main>
+    <canvas id="animal" tabindex="0" aria-label="Creature study" aria-describedby="instructions"></canvas>
+    <header>
+      <a href="../meadow-01/"><span aria-hidden="true">←</span> Concepts</a>
+      <div id="models" role="group" aria-label="Variants"></div>
+      <a id="download" download>Download GLB ↓</a>
+    </header>
+    <section class="notice" aria-live="polite">
+      <p id="status" role="status">Loading…</p>
+      <div id="failure" hidden>
+        <p role="alert"></p>
+        <button id="retry">Retry</button>
+        <details><summary>Details</summary><code></code></details>
+      </div>
+    </section>
+    <footer>
+      <div id="motion" hidden>
+        <div id="clips" role="group" aria-label="Animation"></div>
+        <div class="transport">
+          <button id="play">Pause</button>
+          <input type="range" min="0" max="6" step=".01" id="time" value="0" aria-label="Animation time">
+          <span id="seconds" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="view">
+        <button type="button" popovertarget="reference">Reference</button>
+        <button id="reset">Reset view</button>
+        <button id="help" type="button" popovertarget="instructions">Controls</button>
+        <div popover id="instructions">
+          <p>Drag or use the arrow keys to turn. You can look underneath, too.</p>
+          <p>Pinch, scroll or press + / − to zoom. Drag with two fingers or the right mouse button to pan.</p>
+          <p>Home restores the opening view. <span id="space">Space pauses or plays the animation.</span></p>
+        </div>
+      </div>
+    </footer>
+    <div popover id="reference">
+      <button popovertarget="reference" popovertargetaction="hide" aria-label="Close reference">
+        <img loading="lazy" alt="">
+        <span>Close ×</span>
+      </button>
+    </div>
+  </main>

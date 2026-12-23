@@ -1,0 +1,31 @@
+:root { --gold: #ffdfa0; background: #17231f }
+main::after {
+  background:
+    linear-gradient(#071410bd,transparent 15%,transparent 84%,#061117cf),
+    radial-gradient(ellipse at center, transparent 56%, #07121442);
+}
+#download { color: var(--gold) }
+#download:hover { color: white }
+footer .view { flex: 1; justify-content: flex-end; gap: clamp(.85rem, 3vw, 2rem) }
+#models button { padding-inline: 1em }
+@media (max-width: 48rem) {
+  footer .view { justify-content: space-between }
+  footer { flex-wrap: wrap }
+  #motion { width: 100% }
+  #models { order: 2; margin-inline: auto }
+}
+@media (max-height: 31rem) and (min-width: 43rem) {
+  footer { flex-wrap: nowrap }
+  #motion { width: min(46vw, 23rem) }
+  #models { order: 0 }
+  #clips, .transport input, .transport button { min-height: 36px; height: 36px }
+}
+#reference { padding: 0; border: 0; background: transparent; color: white; max-width: 100% }
+#reference::backdrop { background: #04100ff7 }
+#reference button { display: block; cursor: zoom-out; text-align: right }
+#reference img { display: block; max-width: 100vw; max-height: calc(100dvh - 4rem); object-fit: contain }
+#reference span { display: block; padding: .8rem 1rem }
+@media (max-width: 24rem) {
+  :root { --gutter: .8rem }
+  button, a { font-size: .88rem }
+}
