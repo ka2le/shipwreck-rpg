@@ -129,9 +129,10 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
         if (animations.length > 1) row.onclick = () => selectClip(clip)
         clips.append(row)
       }
-      selectClip(animations[entry.clip || 0])
+      if (animations.length) selectClip(animations[entry.clip || 0])
       get('status').hidden = true
-      get('motion').hidden = false
+      get('motion').hidden = !animations.length
+      dirty = true
       canvas.dataset.model = id
     } catch (error) {
       if (model) {
@@ -201,13 +202,13 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
     if (paused && !dirty) return
     if (!paused) {
       elapsed += dt
-      if (specimen) {
+      if (specimen?.action) {
         specimen.mixer.update(dt)
         syncTime()
       }
     }
     animateHabitat?.(elapsed, camera)
-    if (specimen?.mist) specimen.mist.update(specimen.action.getClip(), specimen.action.time)
+    if (specimen?.mist && specimen.action) specimen.mist.update(specimen.action.getClip(), specimen.action.time)
     renderer.render(scene, camera)
     dirty = false
   }

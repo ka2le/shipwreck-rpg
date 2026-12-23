@@ -1,0 +1,45 @@
+# Shipwreck RPG
+
+[Walk through Awakening Grove](https://ka2le.github.io/shipwreck-rpg/) · [Sword contact](https://ka2le.github.io/shipwreck-rpg/prototypes/combat-01/) · [Ventback](https://ka2le.github.io/shipwreck-rpg/prototypes/creatures-01/) · [Octo-rat](https://ka2le.github.io/shipwreck-rpg/prototypes/octo-rat-01/)
+
+An ordinary fisherman disappears into a whirlpool. When he wakes, a whale lies in the grass beneath a spiral in the clouds. Something inside it is still moving.
+
+These are the first playable studies for a PC-first melee RPG in The Hollow. Each can change independently. The [opening chapter](docs/vision/opening.md) is in development. The four experiments are separate from that story.
+
+## Try it
+
+**Awakening Grove.** Walk straight through the low leaves, turn to see them recover, then look for the mountains. Use WASD to walk. Look with the mouse, drag or press the arrow keys. Esc pauses, R returns to the start, and M toggles sound. On a phone drag on the left to walk and on the right to look. Use Display and controls for detail, look speed and frame rate.
+
+**Sword contact.** Try a cut with J, then step back and try again. Compare Blade contact with Arc. Use K to guard, Space to dodge and R to repeat. [Study notes](prototypes/combat-01/README.md)
+
+**Ventback.** Switch between the two animals. Rotate, zoom and scrub through a warning. Watch the feet and the vents as it guards the clutch. [Study notes and asset credits](prototypes/creatures-01/README.md)
+
+**Octo-rat.** Inspect the scavenger from the whale encounter. Switch clips to study the tentacle action and use Download GLB to take the animated model with you.
+
+## Local development
+
+Use Node 24, a WebGL 2 browser and the repository's own lockfile. No other FallRPG checkout is required.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5181/. The root is the grove. Use Studies to switch scenes. Force a preset with `?quality=low`, `?quality=high` or `?quality=phone`. With `?debug` the grove exposes `window.groveReport()` for local measurements.
+
+```sh
+npx playwright install chromium --only-shell
+npm test
+npm run build
+npm run test:browser
+```
+
+On Windows, run `npx playwright install chromium` and `npm run measure -- low` to record the first eight metres on the local GPU. Replace `low` with `high` for a 1080p run. The browser check exercises the built site under the GitHub project path, including a simulated phone rotation. It writes captures and measurements to ignored `artifacts/`. For a live check use `npm run test:browser -- https://ka2le.github.io/shipwreck-rpg/`.
+
+## Reviews and publishing
+
+Main publishes a tested build to GitHub Pages. Before a significant revision, check out the last reviewed commit and run `npm run preserve -- grove-v1 "First grove walk"` with a unique name. This builds a self-contained snapshot under `public/reviews/`, records the commit and adds a Studies link. Commit the snapshot alongside the next revision. Keep meaningful comparisons within the Pages size budget. Older versions can also be rebuilt from their Git commits.
+
+[Working agreement](AGENTS.md) · [Roadmap](docs/vision/README.md) · [Ecology](docs/lore/README.md) · [Decisions](docs/decisions/README.md) · [Review process](docs/standards/README.md)
+
+The project draws on the author's Sword Island, 3D Fighting and OneShot experiments. Rendering uses Three.js and the project wordmark uses Cormorant Garamond. See [third-party notices](assets/NOTICE.md).

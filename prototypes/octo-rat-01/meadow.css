@@ -1,0 +1,10 @@
+:root { --gold:#ffe2a0; background:#0e201f }
+main::after {
+  background:
+    linear-gradient(#071c1dd9,transparent 23%,transparent 66%,#051416ec),
+    radial-gradient(ellipse at 2% 12%,#1123259c,transparent 39%),
+    radial-gradient(ellipse at 55% 48%,transparent 45%,#01131654);
+}
+#download { font-size:.9rem; color:#ffe7b0 }
+#download:hover {color:white}
+@media (max-width:380px) { #download, nav a {font-size:13px} }

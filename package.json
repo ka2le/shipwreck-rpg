@@ -1,0 +1,23 @@
+{
+  "name": "shipwreck-rpg",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5181 --strictPort",
+    "test": "node --test tests/*.test.js prototypes/*/*.test.js",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5182 --strictPort",
+    "test:browser": "node scripts/check-site.mjs",
+    "preserve": "npm run build && node scripts/preserve.mjs",
+    "measure": "node scripts/measure.mjs"
+  },
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "5.2.8",
+    "three": "0.185.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "vite": "7.3.7"
+  }
+}

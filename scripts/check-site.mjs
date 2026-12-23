@@ -1,0 +1,115 @@
+import {preview} from 'vite';
+import {chromium} from '@playwright/test';
+import {mkdir, writeFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+
+const remote=process.argv[2];
+const server=remote?null:await preview({base:'/shipwreck-rpg/',preview:{host:'127.0.0.1',port:0,strictPort:false,open:false}});
+const base=remote||'http://127.0.0.1:'+server.httpServer.address().port+'/shipwreck-rpg/';
+const browser=await chromium.launch(process.env.GPU_CHECK
+  ? {channel:'chromium',args:['--enable-gpu','--use-angle=d3d11']}
+  : {args:['--enable-unsafe-swiftshader']});
+const errors=[];
+const output='artifacts/'+(process.env.CAPTURE_SET||(remote?'public':'build'));
+await mkdir(output,{recursive:true});
+const shot=(page,name)=>page.screenshot({path:output+'/'+name+'.jpg',quality:90,timeout:60000});
+async function open(touch=false){
+  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1280,height:720},hasTouch:touch,isMobile:touch,deviceScaleFactor:process.env.CI && !touch ? .65 : 1});
+  page.setDefaultTimeout(process.env.CI?90000:45000);
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
+  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text());}});
+  page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
+  return page;
+}
+const report=page=>page.evaluate(()=>window.groveReport());
+async function grove(page,quality){
+  await page.goto(base+'?debug&quality='+quality,{waitUntil:'domcontentloaded'});
+  await page.locator('#play:visible,#error:visible').waitFor({timeout:110000});
+  assert.equal(await page.isVisible('#error'),false,await page.locator('#error').textContent());
+  await page.evaluate(()=>document.fonts.ready);
+  const start=await report(page);
+  assert.equal(start.quality,quality);
+  assert.ok(start.render.triangles>0);
+  assert.ok(await page.evaluate(()=>!performance.getEntriesByType('resource').some(r=>r.name.endsWith('.glb'))));
+  return start;
+}
+try{
+  const page=await open();
+  const start=await grove(page,process.env.GROVE_QUALITY||'low');
+  console.log('Grove',start);
+  await shot(page,'grove');
+  await page.click('#options');
+  await page.check('#fps');
+  await page.keyboard.press('Escape');
+  await page.click('#play');
+  await page.keyboard.down('w');
+  await page.waitForFunction(()=>window.groveReport().position.walked>1.3);
+  await page.keyboard.up('w');
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(yaw=>window.groveReport().position.yaw>yaw+.08,start.position.yaw);
+  await page.keyboard.up('ArrowLeft');
+  const metrics=await report(page);
+  await writeFile(output+'/metrics.json',JSON.stringify(metrics,null,2));
+  console.log('Walk',metrics.p50,metrics.p95,'ms at',metrics.size);
+  await page.keyboard.press('r');
+  await page.waitForFunction(()=>window.groveReport().position.walked===0);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#reset:visible');
+  await page.click('#open-studies');
+  await page.click('#studies a[href*="combat-01"]');
+  await page.waitForSelector('#yard');
+  await page.keyboard.press('j');
+  await page.waitForFunction(()=>document.querySelector('#enemy').value<100);
+  await shot(page,'sword');
+  await page.click('#arc');
+  assert.equal(await page.getAttribute('#arc','aria-pressed'),'true');
+  await page.click('#repeat');
+  await page.click('a[href$="#studies"]');
+  await page.click('#studies a[href*="creatures-01"]');
+  await page.waitForSelector('#animal[data-model=solo]',{timeout:100000});
+  await page.click('#play');
+  await shot(page,'ventback');
+  await page.click('button[data-model=team]');
+  await page.waitForSelector('#animal[data-model=team]',{timeout:100000});
+  await page.click('#reset');
+  await page.click('a[href$="#studies"]');
+  await page.click('#studies a[href*="octo-rat-01"]');
+  await page.waitForSelector('#animal[data-model=rat]',{timeout:100000});
+  await page.click('#play');
+  await shot(page,'octo-rat');
+  assert.match(await page.getAttribute('#download','href'),/\.glb$/);
+  await page.locator('#clips button').last().click();
+  await page.locator('#time').press('Home');
+  await page.locator('#time').press('ArrowRight');
+  assert.equal(await page.inputValue('#time'),'0.01');
+  await page.close();
+  console.log('Sword, both Ventbacks and Octo-rat passed');
+  const phone=await open(true);
+  const initial=await grove(phone,'phone');
+  await shot(phone,'phone');
+  await phone.tap('#play');
+  const cdp=await phone.context().newCDPSession(phone);
+  const finger=(id,x,y)=>({id,x,y});
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  await touch('touchStart',finger(1,73,650));
+  await touch('touchMove',finger(1,73,590));
+  await phone.waitForFunction(()=>window.groveReport().position.walked>.18);
+  await touch('touchEnd');
+  await touch('touchStart',finger(2,260,390));
+  await touch('touchMove',finger(2,300,390));
+  await touch('touchEnd');
+  await phone.waitForFunction(yaw=>Math.abs(window.groveReport().position.yaw-yaw)>.1,initial.position.yaw);
+  await phone.setViewportSize({width:844,height:390});
+  await phone.tap('#pause');
+  await phone.waitForSelector('#play:visible');
+  await shot(phone,'turned');
+  await phone.tap('#open-studies');
+  await phone.tap('#close');
+  assert.equal(await phone.isVisible('dialog'),false);
+  await phone.close();
+  assert.deepEqual(errors,[]);
+  console.log('Phone walking, turning, rotation, pause and archive passed at '+base);
+} finally {
+  await browser.close();
+  if(server) await server.close();
+}
