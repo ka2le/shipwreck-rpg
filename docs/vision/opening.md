@@ -10,6 +10,8 @@ A whale. Close enough to count the scars and barnacles. A muffled wet breath. Fo
 
 Give the player control here. As he stands, he can see the whale has crushed a swathe of **grass**. An octopus hangs dry in the fork of a tree. Behind the whale, a wall of snowbound mountains. High above that patch of meadow, the clouds still curl in the same direction as the water did. Let the cut from rotating water to rotating sky do the explaining.
 
+Off to one side a marine snail with a glowing translucent shell grazes a wet stone. Keep the whale first in the composition. After the fisherman escapes, let the [pelican blooms](../lore/meadow.md) show what else falls out of the spiral, beginning with a single fish and ending with wreckage.
+
 ## Something inside
 
 A second breath lifts one small patch of the belly. A ripple travels the wrong way. On approach, an incision opens **from the inside**. Small creatures spill out of the stomach, wet and furious. One attacks the intruder. The others drag meat into the grass or scramble back into the opening. The player's hands rise instinctively.

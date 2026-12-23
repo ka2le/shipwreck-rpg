@@ -8,7 +8,7 @@ The shared canon lives in [FallRPG's lore collection](https://github.com/ka2le/F
 
 **Living trees.** Old trunks may be vast enough to enter. A Hollow Elder can close around animals that mistake it for dead shelter. In taller forests, rivers of communal insects physically reinforce weak joints and roots. Preserve the difference between an ordinary beautiful tree and these special relationships.
 
-**A feast in the grass.** [Non-aggressive visitors](meadow.md) could reveal the first danger. A falling whale can briefly change the whole meadow. Follow the food from the first tear in the hide to old bones supporting strange plants. The creatures that wait for falling sea life are a new Shipwreck idea. The established Boundary Scavenger requires food from both sides of a seasonal boundary. Keep that digestive rule if we later use that species.
+**A feast in the grass.** [Reef snails and pelican blooms](meadow.md) make the arrival of seawater and wreckage visible. A falling whale can briefly change the whole meadow. Follow the food from the first tear in the hide to old bones supporting strange plants. The creatures that wait for falling sea life are a new Shipwreck idea. The established Boundary Scavenger requires food from both sides of a seasonal boundary. Keep that digestive rule if we later use that species.
 
 **Time and fruit.** Time pockets are local habitats. Eggs at different points can hatch far apart for an observer outside. A Tetherfruit is nutritious only while its tree recognizes the connection through a living thread. Introduce these one at a time through something a player can witness.
 
