@@ -1,0 +1,110 @@
+@import '@fontsource/cormorant-garamond/latin-600.css';
+
+:root {
+  color-scheme: dark;
+  --ink: #fff8df;
+  --gold: #f5d490;
+  --serif: 'Cormorant Garamond', Georgia, serif;
+  --margin: clamp(14px, 2.4vw, 36px);
+  --left: max(var(--margin), env(safe-area-inset-left));
+  --right: max(var(--margin), env(safe-area-inset-right));
+  --top: max(20px, env(safe-area-inset-top));
+  --bottom: max(24px, env(safe-area-inset-bottom));
+}
+[hidden] {display:none!important}
+* {box-sizing:border-box; touch-action:none; -webkit-tap-highlight-color:transparent}
+body {margin:0; background:#172725; color:var(--ink); font:500 14px/1.35 system-ui,sans-serif; overflow:hidden; user-select:none; -webkit-user-select:none}
+#yard, #shade {position:fixed; inset:0; width:100%; height:100%}
+#yard {cursor:crosshair; outline:none}
+#shade {pointer-events:none; background:linear-gradient(to bottom,#0d1d25a8,transparent 21%,transparent 65%,#0d151aae); box-shadow:inset 0 0 14vmin #20181146}
+button,a {min-height:44px; margin:0; border:0; padding:0 14px; display:inline-flex; align-items:center; justify-content:center; gap:7px; color:inherit; font:inherit; font-weight:550; text-decoration:none; background:none; cursor:pointer; touch-action:manipulation; border-radius:24px}
+button:focus-visible,a:focus-visible {outline:3px solid #fff9db; outline-offset:3px}
+@media (hover:hover) {button:hover,a:hover {background:#fff1cf24}}
+button:active {color:var(--gold)}
+.glass {display:flex; align-items:center; border-radius:28px; background:#0f2022d9; box-shadow:0 1px 5px #140b0b20,inset 0 0 0 1px #fff3ca42}
+nav,#actions {position:fixed; top:var(--top); z-index:3}
+nav {left:var(--left)}
+#actions {right:var(--right)}
+#sound {width:44px; padding:0}
+svg {width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round}
+[aria-pressed=true] .off,[aria-pressed=false] .on {display:none}
+#controls {position:fixed; right:var(--right); bottom:var(--bottom); display:flex; gap:10px; z-index:3}
+#controls [aria-pressed=true] {background:var(--gold); color:#172728}
+#controls>#track[aria-pressed=true] {background:#123434e8; color:#ffe2a6; box-shadow:inset 0 0 0 1px #f4d293}
+.health,#tips,#status,#tell {text-align:center; text-shadow:0 2px 6px #160d0a,0 1px 12px #160d0a; pointer-events:none; position:fixed}
+.health {display:grid; gap:7px; font:600 24px/1 var(--serif)}
+#foe {top:var(--top); left:50%; translate:-50%; width:clamp(195px,22vw,340px); --color:#ff8964}
+#self {bottom:calc(var(--bottom) + 4px); left:var(--left); text-align:left; width:clamp(135px,15vw,210px); --color:#9edfd1}
+meter {height:7px; appearance:none; border:0; background:#16252add; border-radius:2px; box-shadow:0 0 0 1px #130e08a1,0 1px 6px #120d0faa; width:100%}
+meter::-webkit-meter-bar {background:transparent; border:0; border-radius:2px; height:7px}
+meter::-webkit-meter-optimum-value {background:var(--color)}
+meter::-moz-meter-bar {background:var(--color)}
+#aim {position:fixed; top:50%; left:50%; translate:-50% -50%; width:5px; height:5px; border-radius:100%; background:#fffad9; box-shadow:0 0 3px 1px #22190d9e; pointer-events:none}
+#tell {top:calc(var(--top) + 59px); left:50%; translate:-50%; width:156px; padding:6px 12px; font-weight:760; color:#fff6e3; background:#752511ea; border-radius:5px}
+#tell i,#recovery i {display:block; background:var(--gold); width:100%; height:100%; transform-origin:left}
+#tell i {height:3px; margin-top:5px}
+#tips {bottom:calc(var(--bottom) + 10px); left:50%; translate:-50%; display:flex; gap:18px; font-size:13px; white-space:nowrap; font-weight:600}
+kbd {font:600 .94em system-ui,sans-serif; color:var(--gold)}
+#status {bottom:calc(var(--bottom) + 60px); left:50%; translate:-50%; display:grid; justify-items:center; gap:7px; min-width:260px}
+#feedback {font:600 clamp(24px,2.1vw,36px)/1.1 var(--serif)}
+#recovery {height:3px; width:126px; background:#100b0970}
+#distance {font-size:13px; font-weight:600; font-variant-numeric:tabular-nums}
+#touch {display:none}
+#overlay {position:fixed; inset:0; background:#0e1b21b5; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:52px 18px; z-index:2; text-shadow:0 2px 6px #160d0a}
+h1 {font:600 clamp(32px,5vw,68px)/1.1 var(--serif); margin:0 0 12px}
+p {margin:0; max-width:540px; line-height:1.6}
+#guide {color:#edd9b4; margin-top:9px}
+#resume {background:var(--gold); color:#172725; margin-top:22px; padding:0 24px}
+#details {max-width:90%; margin-top:12px}
+pre {white-space:pre-wrap; overflow-wrap:anywhere}
+body.stopped :is(.health,#tips,#status,#aim,#tell,#touch) {display:none}
+@media (max-width:1100px) and (pointer:fine) {
+  #tips {bottom:8px; gap:14px}
+  #status {bottom:50px}
+  #controls,#self {bottom:42px}
+}
+@media (max-width:760px),(pointer:coarse) {
+  :root {--margin:12px; --top:max(12px,env(safe-area-inset-top)); --bottom:max(15px,env(safe-area-inset-bottom))}
+  body {font-size:13px}
+  button,a {padding:0 11px}
+  #tips,kbd {display:none}
+  #touch {display:block}
+  #touch>* {position:fixed; display:grid; place-items:center; border-radius:50%; background:#122225ad; border:1px solid #fff2ca88; width:66px; height:66px; touch-action:none; text-shadow:0 1px 3px #101818}
+  #guard {right:calc(var(--right) + 88px); bottom:calc(var(--bottom) + 69px)}
+  #strike {right:var(--right); bottom:calc(var(--bottom) + 66px); width:80px; height:80px; background:#d89f51d1; font-size:17px}
+  #dodge {right:calc(var(--right) + 40px); bottom:calc(var(--bottom) + 149px)}
+  #touch button:active,#touch button.down {background:#ffe5a0; text-shadow:none; color:#211a12}
+  #stick {left:calc(var(--left) + 8px); bottom:calc(var(--bottom) + 75px); width:110px; height:110px; background:#12222572}
+  #stick i {width:43px; height:43px; border-radius:100%; background:#fff5da9f; pointer-events:none}
+  #controls {bottom:var(--bottom); right:50%; translate:50%}
+  #controls button {white-space:nowrap}
+  .health {font-size:20px; gap:6px}
+  #foe,#self {top:calc(var(--top) + 58px); width:min(37vw,215px); bottom:auto}
+  #self {left:var(--left)}
+  #foe {right:var(--right); left:auto; translate:none; text-align:right}
+  #tell {top:calc(var(--top) + 104px)}
+  #status {bottom:calc(var(--bottom) + 214px); gap:5px}
+}
+@media (max-height:590px) and (orientation:landscape) {
+  .health {font-size:18px}
+  #foe,#self {top:calc(var(--top) + 50px); width:145px; bottom:auto}
+  #foe {left:auto; translate:none; text-align:right; right:var(--right)}
+  #tell {top:var(--top)}
+  #status {bottom:calc(var(--bottom) + 53px)}
+  #stick,#guard,#strike {bottom:var(--bottom)}
+  #dodge {bottom:calc(var(--bottom) + 83px)}
+  #overlay {padding:50px 35px}
+  #resume {margin-top:11px}
+  p {line-height:1.4}
+}
+@media (max-width:366px) {
+  button,a {padding:0 8px}
+  #sound {width:36px}
+  #stick {width:97px; height:97px; left:var(--left)}
+}
+@media (max-height:350px) {
+  #overlay {padding:48px 24px}
+  #guide {margin-top:4px}
+  h1 {margin-bottom:5px}
+  p {max-width:660px}
+}

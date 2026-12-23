@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#172725">
+  <title>Sword contact · Shipwreck RPG</title>
+  <link rel="icon" href="../../assets/mark.svg">
+  <link rel="stylesheet" href="./duel.css">
+</head>
+<body>
+  <canvas id="yard" tabindex="-1" aria-label="First-person sparring yard"></canvas>
+  <div id="shade"></div>
+  <nav class="glass">
+    <a href="../../">← Grove</a><a href="../../#studies">Studies</a>
+  </nav>
+  <div id="actions" class="glass">
+    <button id="repeat" aria-keyshortcuts="R">Repeat <kbd>R</kbd></button>
+    <button id="pause" aria-keyshortcuts="Escape">Pause</button>
+    <button id="sound" aria-keyshortcuts="M" aria-label="Sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5z"/><path class="on" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m15 9 6 6m0-6-6 6"/></svg>
+    </button>
+  </div>
+  <section id="foe" class="health">
+    <label for="enemy">Harbour guard</label>
+    <meter min="0" max="100" value="100" id="enemy"></meter>
+  </section>
+  <section id="self" class="health">
+    <label for="player">You</label>
+    <meter min="0" max="100" value="100" id="player"></meter>
+  </section>
+  <div id="aim"></div>
+  <div id="tell" hidden><span>Thrust</span><i></i></div>
+  <div id="status">
+    <output id="feedback"></output>
+    <div id="recovery"><i></i></div>
+    <div id="distance"></div>
+  </div>
+  <aside id="controls">
+    <div class="glass" role="group" aria-label="Hit detection">
+      <button id="blade" aria-pressed="true" aria-keyshortcuts="Digit1">Blade contact</button>
+      <button id="arc" aria-pressed="false" aria-keyshortcuts="Digit2">Arc</button>
+    </div>
+    <button id="track" class="glass" aria-keyshortcuts="T" aria-pressed="true">Track</button>
+  </aside>
+  <div id="tips"><span><kbd>WASD</kbd> Move</span><span><kbd>Click / J</kbd> Cut</span><span><kbd>Right / K</kbd> Block</span><span><kbd>Space</kbd> Dodge</span></div>
+  <div id="touch">
+    <div id="stick" aria-label="Drag to move"><i></i></div>
+    <button id="guard">Block</button><button id="strike">Cut</button><button id="dodge">Dodge</button>
+  </div>
+  <section id="overlay" hidden>
+    <h1 id="heading"></h1>
+    <p id="summary"></p>
+    <p id="guide"></p>
+    <button id="resume"></button>
+    <details id="details" hidden><summary>Details</summary><pre></pre></details>
+  </section>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

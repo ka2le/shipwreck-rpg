@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12212a">
+  <title>Ventback · Shipwreck RPG</title>
+  <link rel="icon" href="../../assets/mark.svg">
+  <link rel="stylesheet" href="../../shared/creature-viewer.css">
+  <script type="module" src="./study.js"></script>
+</head>
+<body>
+  <main>
+    <canvas id="animal" tabindex="0" aria-label="Animated Ventback" aria-describedby="instructions"></canvas>
+    <header>
+      <nav aria-label="Shipwreck RPG">
+        <a href="../../"><span aria-hidden="true">←</span> Grove</a>
+        <a href="../../#studies">Studies</a>
+      </nav>
+      <div id="models" role="group" aria-label="Ventback models">
+        <button data-model="solo" aria-pressed="true">Solo</button>
+        <button data-model="team" aria-pressed="false">Team</button>
+      </div>
+      <div class="title">
+        <h1>Ventback</h1>
+        <p>Its eggs need warm stone below and wet snow above.</p>
+      </div>
+    </header>
+    <section class="notice" aria-live="polite">
+      <p id="status" role="status">Loading Ventback…</p>
+      <div id="failure" hidden>
+        <p role="alert"></p>
+        <button id="retry">Retry</button>
+        <details><summary>Details</summary><code></code></details>
+      </div>
+    </section>
+    <footer>
+      <div class="view">
+        <button id="reset">Reset view</button>
+        <button id="help" type="button" popovertarget="instructions">Controls</button>
+        <div popover id="instructions">
+          <p>Drag or use the arrow keys to turn.</p>
+          <p>Pinch, scroll or press + / − to zoom.</p>
+          <p>Press Space on the scene to pause or play. Home resets the view.</p>
+        </div>
+      </div>
+      <div id="motion" hidden>
+        <div id="clips" role="group" aria-label="Animation"></div>
+        <div class="transport">
+          <button id="play">Pause</button>
+          <input type="range" min="0" max="6" step=".01" id="time" value="0" aria-label="Animation time">
+          <span id="seconds" aria-hidden="true"></span>
+        </div>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>
