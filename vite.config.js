@@ -10,6 +10,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         grove: resolve('index.html'),
+        livingGrove: resolve('prototypes/living-grove-01/index.html'),
         sparring: resolve('prototypes/combat-01/index.html'),
         ventback: resolve('prototypes/creatures-01/index.html'),
         meadow: resolve('prototypes/meadow-01/index.html'),

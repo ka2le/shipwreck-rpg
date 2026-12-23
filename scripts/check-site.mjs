@@ -22,8 +22,8 @@ async function open(touch=false){
   return page;
 }
 const report=page=>page.evaluate(()=>window.groveReport());
-async function grove(page,quality){
-  await page.goto(base+'?debug&quality='+quality,{waitUntil:'domcontentloaded'});
+async function grove(page,quality,url=base){
+  await page.goto(url+'?debug&quality='+quality,{waitUntil:'domcontentloaded'});
   await page.locator('#play:visible,#error:visible').waitFor({timeout:110000});
   assert.equal(await page.isVisible('#error'),false,await page.locator('#error').textContent());
   await page.evaluate(()=>document.fonts.ready);
@@ -57,6 +57,7 @@ try{
   await page.keyboard.press('Escape');
   await page.waitForSelector('#reset:visible');
   await page.click('#open-studies');
+  const livingUrl=await page.locator('#studies a[href*="living-grove-01"]').evaluate(a=>a.href);
   await page.click('#studies a[href*="combat-01"]');
   // The static canvas arrives before the script and key handlers on a cold network.
   await page.waitForSelector('#distance:not(:empty)');
@@ -184,6 +185,22 @@ try{
   assert.ok(await phone.isVisible('#instructions'));
   await shot(phone,'turned-grip');
   await phone.close();
+  const living=await open();
+  const entry=await grove(living,start.quality,livingUrl);
+  assert.deepEqual(entry.position,start.position);
+  assert.deepEqual(Object.keys(entry.wildlife).sort(),['amber','bloom','mole','rat','turquoise','vent']);
+  assert.ok(Object.values(entry.wildlife).every(a=>a.status==='waiting'&&!a.visible));
+  await shot(living,'living-grove');
+  await living.locator('#play').press('Enter');
+  await living.keyboard.down('w');
+  await living.waitForFunction(()=>window.groveReport().trailContact>.1);
+  await living.keyboard.up('w');
+  await living.keyboard.press('Escape');
+  await living.click('#open-studies');
+  await living.click('#grove-link');
+  assert.equal(await living.isVisible('dialog'),false);
+  await living.close();
+  console.log('Living Grove opening, deferred wildlife and branch contact passed');
   assert.deepEqual(errors,[]);
   console.log('Phone walking, turning, rotation, pause and archive passed at '+base);
 } finally {

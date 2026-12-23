@@ -1,0 +1,252 @@
+// Independent start based on site/main.js. Keep this walk's saved position and settings local.
+import * as THREE from 'three';
+import reviews from '../../../site/reviews.json';
+import { advance, startPose, resolution, defaultQuality, qualities } from '../../../shared/walk.js';
+import { Forest } from '../../../site/sound.js';
+import { walkingControls } from '../../../site/input.js';
+
+const byId=id=>document.getElementById(id);
+const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
+const settings=byId('settings'), options=byId('options'), meter=byId('meter'), speed=byId('speed');
+const args=new URLSearchParams(location.search);
+const namespace='shipwreck.living-grove.';
+function read(key) { try{return localStorage.getItem(namespace+key);}catch{return null;} }
+function save(key,value) { try{localStorage.setItem(namespace+key,value);}catch{/* preference is session-only */} }
+const forest=new Forest(read('mute')==='yes');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touch=matchMedia('(pointer:coarse)').matches;
+let renderer,world,scene,camera,pose,input,active=false,ready=false,starting=false;
+const frames=[];
+let started,firstFrame,elapsed=0,displayFrames=0,displayTime=0;
+const errors=[];
+speed.value=read('speed')||'1';
+speed.oninput=()=>save('speed',speed.value);
+const requested=args.get('quality')||read('quality');
+quality.value=qualities.includes(requested)?requested:touch?'phone':'low';
+byId('fps').checked=read('meter')==='yes';
+meter.hidden=!byId('fps').checked;
+byId('fps').onchange=()=>{
+  meter.hidden=!byId('fps').checked;
+  save('meter',meter.hidden?'no':'yes');
+};
+
+function setOptions(open){
+  settings.hidden=!open;options.setAttribute('aria-expanded',String(open));
+}
+options.onclick=()=>setOptions(settings.hidden);
+settings.addEventListener('focusout',e=>{ if(e.relatedTarget && !settings.contains(e.relatedTarget) && e.relatedTarget!==options) setOptions(false); });
+document.addEventListener('pointerdown',e=>{
+  if(!settings.contains(e.target)&&!options.contains(e.target))setOptions(false);
+},true);
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'&&!settings.hidden){ setOptions(false); options.focus(); }
+});
+function updateSound(){
+  byId('sound').classList.toggle('active',forest.muted);
+  byId('sound').setAttribute('aria-label',forest.muted?'Enable forest sounds':'Mute forest sounds');
+}
+function mute(){
+  forest.mute(!forest.muted); save('mute',forest.muted?'yes':'no');
+  if(!forest.muted) forest.start();
+  updateSound();
+}
+byId('sound').onclick=mute;updateSound();
+const full=byId('fullscreen');
+full.hidden=!document.fullscreenEnabled;
+full.onclick=async()=>{
+  try{
+    if(document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch { full.setAttribute('aria-label','Fullscreen unavailable in this browser'); }
+};
+document.addEventListener('fullscreenchange',()=>{
+  const on=!!document.fullscreenElement;
+  full.classList.toggle('active',on);
+  full.setAttribute('aria-label',on?'Exit fullscreen':'Enter fullscreen');
+  resize();
+});
+for(const button of document.querySelectorAll('#tools button,#pause')){
+  let timer;
+  button.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch'){
+      button.classList.remove('help');
+      timer=setTimeout(()=>button.classList.add('help'),480);
+    }
+  });
+  const stop=()=>{clearTimeout(timer);setTimeout(()=>button.classList.remove('help'),1400);};
+  button.addEventListener('pointerup',stop); button.addEventListener('pointercancel',stop);
+  button.addEventListener('contextmenu',e=>e.preventDefault());
+  button.addEventListener('click',e=>{
+    if(button.classList.contains('help')){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+}
+
+function showStudies(){
+  if(location.hash==='#studies'){
+    pause();setOptions(false);
+    if(!studies.open) studies.showModal();
+  }else{
+    if(studies.open)studies.close();
+    if(!starting) boot();
+  }
+}
+function closeStudies(){
+  history.replaceState(null,'',location.pathname+location.search);
+  showStudies(); byId('open-studies').focus();
+}
+byId('close').onclick=closeStudies;
+byId('grove-link').onclick=e=>{e.preventDefault();closeStudies();};
+studies.addEventListener('cancel',e=>{e.preventDefault();closeStudies();});
+studies.addEventListener('click',e=>{if(e.target===studies)closeStudies();});
+addEventListener('hashchange',showStudies);
+for (const {slug,title} of reviews) {
+  const link=document.createElement('a'); link.href='../../reviews/'+slug+'/';
+  link.textContent=title; byId('reviews').append(link);
+}
+
+function detailChanged(next){
+  if(pose && ready) {
+    const {x,z,yaw,pitch}=pose;
+    try{sessionStorage.setItem(namespace+'return',JSON.stringify({x,z,yaw,pitch}));}catch{}
+  }
+  save('quality',next);
+  const url=new URL(location.href);
+  url.searchParams.set('quality',next);
+  location.replace(url.href);
+}
+quality.onchange=()=>detailChanged(quality.value);
+byId('retry').onclick=()=>location.reload();
+byId('simplify').onclick=()=>detailChanged('phone');
+
+function resize(){
+  if(!renderer)return;
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(resolution(innerWidth,innerHeight,devicePixelRatio,quality.value));
+  renderer.setSize(innerWidth,innerHeight,false);
+}
+addEventListener('resize',resize);
+
+function reset(){
+  pose=startPose(world); input?.clear(); forest.nextStep=.5; elapsed=0;
+}
+function begin(capture){
+  if(!ready||active||studies.open)return;
+  setOptions(false);
+  active=true; document.body.classList.add('walking');canvas.focus({preventScroll:true});
+  if(capture && canvas.requestPointerLock) {
+    try {canvas.requestPointerLock()?.catch(()=>{});} catch { /* dragging still works */ }
+  }
+  byId('pause').hidden=false;
+  forest.start();
+}
+function pause(){
+  if(!active)return;
+  active=false; input.clear();
+  if(document.pointerLockElement===canvas) document.exitPointerLock();
+  document.body.classList.remove('walking');
+  byId('pause').hidden=true; byId('reset').hidden=false;
+  play.querySelector('span').textContent='Continue';
+  byId('controls').hidden=true;
+  forest.pause();
+}
+play.onclick=e=>begin(!touch && e.detail>0);
+const pauseButton=byId('pause');
+pauseButton.onclick=pause;
+// Chromium can suppress the click after orientation changes, even for a tap
+// whose pointer events both reached Pause. Keep holds and drags non-activating.
+let tap;
+pauseButton.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch') tap={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+pauseButton.addEventListener('pointercancel',()=>{tap=null;});
+pauseButton.addEventListener('pointerup',e=>{
+  if(tap?.id!==e.pointerId) return;
+  const moved=Math.hypot(e.clientX-tap.x,e.clientY-tap.y);
+  tap=null;
+  if(moved>10 || pauseButton.classList.contains('help')) return;
+  if(pauseButton.contains(document.elementFromPoint(e.clientX,e.clientY))) pause();
+});
+byId('reset').onclick=e=>{reset();begin(!touch&&e.detail>0);};
+function fail(error){
+  pause();ready=false;
+  errors.push(String(error));
+  byId('error').hidden=false;
+  byId('error').querySelector('p').textContent='The grove could not draw in this browser. Check WebGL 2 support or retry with lighter detail.';
+  byId('error').querySelector('pre').textContent=String(error);
+  for(const id of ['play','reset','controls','loading'])byId(id).hidden=true;
+  byId('simplify').hidden=quality.value==='phone';
+}
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost');});
+
+let last=0;
+function draw(now){
+  if(document.hidden||studies.open) {last=0;return;}
+  if(last&&!active&&now-last<1000/(reduced?8:24)) return;
+  const seconds=last?(now-last)/1000:0;
+  const dt=Math.min(.09,Math.max(0,seconds));last=now;
+  elapsed+=dt;
+  if(active) {
+    const [side,forward]=input.move(dt);
+    const step=advance(pose,world,side,forward,dt,!reduced);
+    forest.update(pose.walked,world.contact?.()||0,step>.001);
+  }
+  camera.position.set(pose.x,pose.y+pose.bob,pose.z);
+  camera.rotation.set(pose.pitch,pose.yaw,0,'YXZ');
+  camera.updateMatrixWorld();
+  world.update(elapsed,dt,camera);
+  renderer.render(scene,camera);
+  if(seconds>0){
+    if(active && args.has('debug')) {
+      frames.push(1000*seconds);
+      if(frames.length>300)frames.shift();
+    }
+    displayTime+=seconds; displayFrames++;
+    if(displayTime>.7){
+      if(!meter.hidden)meter.textContent=Math.round(displayFrames/displayTime)+' fps';
+      displayTime=0;displayFrames=0;
+    }
+  }
+}
+function frame(now) {
+  if(!ready)return;
+  try { draw(now); requestAnimationFrame(frame); } catch(error) {fail(error);}
+}
+function report(){
+  const sorted=[...frames].sort((a,b)=>a-b);
+  return {ready,active,quality:quality.value,position:{...pose},size:[canvas.width,canvas.height],
+    loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions.trailCount,trailContact:world.interactions.trailContact(),frames:sorted.length,
+    p50:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],
+    memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
+    wildlife:world.interactions.wildlife(),gpu:gpu(),errors};
+}
+function gpu(){
+  const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
+  return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'Unknown';
+}
+async function boot(){
+  starting=true;started=performance.now();
+  try{
+    const {createGrove}=await import('./grove.js');
+    scene=new THREE.Scene();
+    camera=new THREE.PerspectiveCamera(68,1,.045,1800);
+    renderer=new THREE.WebGLRenderer({canvas,antialias:!touch && requested!=='phone',powerPreference:'high-performance'});
+    if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
+    resize();
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653});
+    reset();
+    try{
+      const data=sessionStorage.getItem(namespace+'return');
+      if(data) {sessionStorage.removeItem(namespace+'return'); pose=startPose(world,JSON.parse(data));}
+    }catch{reset();}
+    input=walkingControls({canvas,stick:byId('stick'),pose:()=>pose,active:()=>active,begin,pause,reset,mute,speed:()=>Number(speed.value)});
+    draw(performance.now());
+    if(renderer.info.programs?.some(p=>p.diagnostics?.runnable===false))throw new Error('Forest shader compilation failed.');
+    firstFrame=performance.now();
+    ready=true;play.hidden=false;byId('controls').hidden=false;byId('loading').hidden=true;
+    if(args.has('debug'))window.groveReport=report;
+    document.body.dataset.ready='true';
+    last=0; requestAnimationFrame(frame);
+  }catch(error){fail(error);}
+}
+showStudies();
