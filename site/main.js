@@ -147,7 +147,22 @@ function pause(){
   forest.pause();
 }
 play.onclick=e=>begin(!touch && e.detail>0);
-byId('pause').onclick=pause;
+const pauseButton=byId('pause');
+pauseButton.onclick=pause;
+// Chromium can suppress the click after orientation changes, even for a tap
+// whose pointer events both reached Pause. Keep holds and drags non-activating.
+let tap;
+pauseButton.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch') tap={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+pauseButton.addEventListener('pointercancel',()=>{tap=null;});
+pauseButton.addEventListener('pointerup',e=>{
+  if(tap?.id!==e.pointerId) return;
+  const moved=Math.hypot(e.clientX-tap.x,e.clientY-tap.y);
+  tap=null;
+  if(moved>10 || pauseButton.classList.contains('help')) return;
+  if(pauseButton.contains(document.elementFromPoint(e.clientX,e.clientY))) pause();
+});
 byId('reset').onclick=e=>{reset();begin(!touch&&e.detail>0);};
 function fail(error){
   pause();ready=false;
