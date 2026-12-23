@@ -7,8 +7,10 @@
 | Heightened realism, predominantly original art | Chosen | Give the valley a distinctive ecology. Reuse good examples selectively. |
 | Weight and contact before complicated moves | Chosen | Make the visible path of the blade and enemy response matter. |
 | Whale, cloud spiral, sea scavengers, fistfight, forest sword | Chosen | Tell the player where the ship went through the place and its inhabitants. |
-| Treasure gatherer | Chosen | A long-armed mole reaches from mounds, peeks out occasionally and pulls treasure into its tunnels. [Concept](../../prototypes/meadow-01/mole.png) |
-| Octo-rat first model | Declined | The limbs looked attached to another animal. Review [the two stills](../../prototypes/octo-rat-01/concepts/README.md) for a continuous body before another sculpt. |
+| Treasure gatherer | Chosen | A long-armed mole peeks out of mounds, grasps treasure and ducks underground as soon as it notices the player. Explore a stranger face and more dexterous hands. [Current study](../../prototypes/meadow-01/directions/mole.md) |
+| Creature workflow | Chosen | Give each [creature](../../prototypes/meadow-01/README.md) a separate worker. Review still images together before committing to a new model or animation. |
+| Octo-rat second model | Approved to sculpt | Build [the one on the whale](../../prototypes/meadow-01/directions/octo-rat.png). Match its body, stance, face, spotted coat and grips. Use the [overhead image](../../prototypes/meadow-01/directions/octo-overhead.png) only to disambiguate the far hind limb. Review the sculpt separately. |
+| Octo-rat first model | Declined | The limbs looked attached to another animal. Replace the joins with a continuous body following [the new references](../../prototypes/meadow-01/directions/octo-rat.md). |
 | Grove first walk | Revise | Keep the view and forest character. Add detail to close models, a denser understory and hanging branches. [First walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/) |
 | First sparring study | Declined | The fight felt stiff and easy. Keep the existing Sword Island movement and combat as the baseline. Sidestepping is the dodge. |
 | Sleeve grab and first spell | Proposed | Test readable anatomy and physical reactions before deciding. |

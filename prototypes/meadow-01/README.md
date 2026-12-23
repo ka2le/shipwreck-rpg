@@ -1,8 +1,22 @@
-# Meadow life
+# Valley creatures
 
-[Inspect the six concepts](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/). Tap or click an image to enlarge it. Tap again or press Escape to return. The [meadow notes](../../docs/lore/meadow.md) separate the chosen behavior from ideas for showing it.
+[Inspect all five creatures](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/). Tap or click an image to enlarge it. Tap again or press Escape to return. The [meadow notes](../../docs/lore/meadow.md) separate chosen behavior from scene ideas.
 
-These are original art studies made with the built-in image generator. The Octo-rat has [two additional briefs](../octo-rat-01/concepts/README.md). Each image was generated independently except the protected bloom, which uses [the open plant](pelican-open.png) as its edit reference. The PNGs are full-resolution originals.
+## Direction review
+
+Each creature has a dedicated artist working from the existing reference. The Octo-rat has been selected for a new 3D model. Keep the other four studies at the image stage until their directions are reviewed. The following links include the images, design questions and full built-in image generation prompts.
+
+| Creature | What to look for |
+| --- | --- |
+| [Wreck mole](directions/mole.md) | The four eyes above a pleated snout and the thumb pad pressing against the rim of the coin. It ducks into the tunnel immediately when spotted. |
+| [Octo-rat](directions/octo-rat.md) | Four gripping limbs, one continuous coat and haunches that can drive a leap. Compare the [first two options](../octo-rat-01/concepts/README.md). |
+| [Reef snail](directions/snail.md) | A lower opalescent shell and an icy glow alongside the original honey spiral. |
+| [Pelican bloom](directions/bloom.md) | The pouch pleats as the outer armor closes. The bill tip still needs to draw inward before the petals meet. |
+| [Ventback](directions/ventback.md) | A resting animal between a traveler and its clutch. See the [original animated models](../creatures-01/README.md). |
+
+## First images
+
+The original stills below use the built-in image generator. Each was generated independently except the protected bloom, which uses [the open plant](pelican-open.png) as its edit reference. The PNGs are full-resolution originals. The original mole illustrates reach. Its face and claws have since been revised.
 
 ## [Wreck mole](mole.png)
 

@@ -17,7 +17,7 @@ Make a first-person melee game in which an ordinary fisherman learns what has be
 | 01 · Awakening Grove | Does the forest feel vast and physically present within a few steps? | A short walk with no encounter |
 | 02 · Sword contact | First study declined. Keep the existing Sword Island as the baseline. | Preserve side movement as the dodge |
 | 03 · Ventback | Which anatomy and movement should set the creature standard? | One ledge with both existing animals available individually |
-| 03b · Meadow life | Do the [six images](../../prototypes/meadow-01/README.md) make each adaptation clear? | One action per image |
+| 03b · Valley creatures | Do the [concept images](../../prototypes/meadow-01/README.md) make each adaptation clear? | One action per image |
 | 04 · Engine comparison | Can a native build improve quality or iteration cost? | Reproduce only one accepted grove view and walk |
 | 05 · Vegetation | What should bend, spring back or slow a character? | A narrow corridor and a repeatable route |
 | 06 · Fists | Can a dodge, shove and punch feel desperate and fair? | A graybox meadow with a proxy attacker |

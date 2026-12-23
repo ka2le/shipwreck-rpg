@@ -1,6 +1,6 @@
 # Shipwreck RPG
 
-[Walk through Awakening Grove](https://ka2le.github.io/shipwreck-rpg/) · [Meadow life](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/) · [Ventback](https://ka2le.github.io/shipwreck-rpg/prototypes/creatures-01/) · [Octo-rat concepts](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/#octo-rat)
+[Walk through Awakening Grove](https://ka2le.github.io/shipwreck-rpg/) · [Valley creatures](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/) · [Ventback](https://ka2le.github.io/shipwreck-rpg/prototypes/creatures-01/) · [Octo-rat concepts](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/#octo-rat)
 
 An ordinary fisherman disappears into a whirlpool. When he wakes, a whale lies in the grass beneath a spiral in the clouds. Something inside it is still moving.
 
@@ -12,11 +12,11 @@ These are the first playable studies for a PC-first melee RPG in The Hollow. Eac
 
 Compare the opening to the [first walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/). The new walk adds a middle layer of foliage and hanging shoots that brush both shoulders.
 
-**Meadow life.** Meet the long-armed wreck mole, see which trail a grazing reef snail leaves and compare the pelican bloom feeding and braced. [Concepts and prompts](prototypes/meadow-01/README.md)
+**Valley creatures.** Inspect the grasping hands of the wreck mole, compare two glowing reef snails and follow a pelican bloom from feeding to bracing. Look for the Ventback’s eggs on the snow shelf. [Concepts and prompts](prototypes/meadow-01/README.md)
 
 **Ventback.** Switch between the two animals. Rotate, zoom and scrub through a warning. Watch the feet and the vents as it guards the clutch. [Study notes and asset credits](prototypes/creatures-01/README.md)
 
-**Octo-rat.** Compare [two body plans](prototypes/octo-rat-01/concepts/README.md). The [earlier model](https://ka2le.github.io/shipwreck-rpg/prototypes/octo-rat-01/) remains available for motion review and download.
+**Octo-rat.** Compare [three body plans](prototypes/octo-rat-01/concepts/README.md). The [earlier model](https://ka2le.github.io/shipwreck-rpg/prototypes/octo-rat-01/) remains available for motion review and download.
 
 **Sword contact.** The [first sparring test](prototypes/combat-01/README.md) is archived for comparison. The existing Sword Island is the combat baseline.
 

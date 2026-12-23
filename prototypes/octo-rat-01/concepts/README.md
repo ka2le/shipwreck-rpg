@@ -1,6 +1,6 @@
 # Octo-rat anatomy
 
-[Compare the concepts](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/#octo-rat). Both were made with the built-in image generator. The first 3D study reads as parts from separate species. Find one plausible animal before building another. The brief requires exactly four limbs. Occluded limbs and attachment points still need an overhead check in the sculpt.
+[Compare the concepts](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/#octo-rat). The [combined study on the whale](../../meadow-01/directions/octo-rat.md) follows the two originals. All were made with the built-in image generator. The first 3D study reads as parts from separate species. Find one plausible animal before building another. The brief requires exactly four limbs. Occluded limbs and attachment points still need an overhead check in the sculpt.
 
 **1 · Mantle** carries the markings and wet coat down a fold of skin to the arms. This helps sell the animal's grip. Can it gather the hind limbs under its body fast enough to run?
 

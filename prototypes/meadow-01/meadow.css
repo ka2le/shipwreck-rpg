@@ -20,9 +20,13 @@ header>a { color:var(--gold) }
 section { padding:clamp(2rem,4vw,4rem) 0; border-top:1px solid #eae8cf38 }
 h2 { margin:0; font:600 clamp(3.2rem,5.4vw,6.6rem)/1 'Cormorant Garamond', Georgia, serif; letter-spacing:-.032em; text-wrap:balance }
 p { max-width:58ch; font: 1.16rem/1.5 Georgia,serif; color:#d5ddcf; margin:1.15rem 0 0; text-wrap:pretty }
-.single,.pair { display:grid; gap:var(--gap); align-items:center }
+.single,.pair,.sequence { display:grid; gap:var(--gap); align-items:center }
 .single { grid-template-columns: minmax(0,1fr) minmax(0,2fr); gap:5vw }
 .pair { grid-template-columns: 1fr 1fr; margin-top:1.75rem }
+.sequence { grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:1.75rem }
+summary { color:var(--gold); cursor:pointer; padding:.75rem 0; margin-top:.4rem }
+details .pair { margin-top:.5rem }
+.earlier { display:flex; width:fit-content }
 figure { margin:0 }
 figcaption { margin-top:.5rem; color:var(--gold); font:italic 1.2rem/1.5 Georgia,serif }
 button { background:none; border:0; cursor:pointer; padding:0 }
@@ -42,9 +46,13 @@ body:has(dialog[open]) { overflow:hidden }
   .single h2 { margin-bottom:.8rem }
   p { font-size:1.05rem }
 }
+@media(max-width:47rem) {
+  nav { max-width:100%; overflow-x:auto; flex-wrap:nowrap; white-space:nowrap; gap:1rem }
+  .sequence { grid-template-columns:1fr; margin-top:1.25rem }
+}
 @media(max-width:40rem) {
   .pair { grid-template-columns:1fr; margin-top:1.25rem }
-  nav { width:100%; gap:0 .4rem; font-size:clamp(.78rem,3.54vw,.93rem) }
+  nav { width:100%; font-size:.91rem; gap:0 1.15rem; flex-wrap:wrap; justify-content:start }
   section { padding-block:1.6rem }
   h2 { font-size:clamp(2.6rem,12vw,4rem) }
   figcaption { font-size:1.05rem }

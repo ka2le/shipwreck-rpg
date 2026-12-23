@@ -58,7 +58,8 @@ try{
   await page.waitForSelector('#reset:visible');
   await page.click('#open-studies');
   await page.click('#studies a[href*="combat-01"]');
-  await page.waitForSelector('#yard');
+  // The static canvas arrives before the script and key handlers on a cold network.
+  await page.waitForSelector('#distance:not(:empty)');
   await page.keyboard.press('j');
   await page.waitForFunction(()=>document.querySelector('#enemy').value<100);
   await shot(page,'sword');
@@ -75,9 +76,10 @@ try{
   await page.click('#reset');
   await page.click('a[href$="#studies"]');
   await page.click('#studies a[href*="meadow-01"]');
-  await page.locator('#mole img').evaluate(img=>img.decode());
+  await page.locator('#mole .single img').evaluate(img=>img.decode());
   await shot(page,'mole');
-  for(const name of ['octo-rat','snail','bloom']){
+  await page.click('#mole summary');
+  for(const name of ['mole','octo-rat','snail','bloom','ventback']){
     await page.click('nav a[href="#'+name+'"]');
     for(const image of await page.locator('#'+name+' figure img').all()){
       await image.evaluate(img=>img.decode());
@@ -88,7 +90,7 @@ try{
     }
     await shot(page,name+'-art');
   }
-  await page.click('.earlier');
+  await page.click('#octo-rat .earlier');
   await page.waitForSelector('#animal[data-model=rat]',{timeout:100000});
   await page.click('#play');
   await shot(page,'octo-rat');
@@ -123,7 +125,7 @@ try{
   assert.equal(await phone.isVisible('dialog'),false);
   await phone.tap('#open-studies');
   await phone.tap('#studies a[href*="meadow-01"]');
-  await phone.tap('#mole button');
+  await phone.tap('#mole .single button');
   await phone.locator('dialog img').evaluate(img=>img.decode());
   await phone.setViewportSize({width:390,height:844});
   await phone.tap('dialog button');
