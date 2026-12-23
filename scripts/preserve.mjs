@@ -1,5 +1,6 @@
 // Capture the last reviewed build before making changes, without copying its older snapshots.
-import { cp, mkdir, writeFile, readFile, access } from 'node:fs/promises';
+import { cp, mkdir, writeFile, readFile } from 'node:fs/promises';
+import {build} from 'vite';
 import { join, basename } from 'node:path';
 import { execFileSync } from 'node:child_process';
 const [slug,...words] = process.argv.slice(2);
@@ -12,7 +13,7 @@ if(versions.some(v=>v.slug===slug))throw Error('Choose a new revision name.');
 if(execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim())throw Error('Preserve the reviewed commit from a clean checkout before starting edits.');
 const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const target=join('public','reviews',slug);
-await access('dist/index.html');
+await build();
 await mkdir('public/reviews',{recursive:true});
 await mkdir(target);
 await cp('dist',target,{recursive:true,filter:f=>basename(f)!=='reviews'});

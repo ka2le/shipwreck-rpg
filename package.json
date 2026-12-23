@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5182 --strictPort",
     "test:browser": "node scripts/check-site.mjs",
-    "preserve": "npm run build && node scripts/preserve.mjs",
+    "preserve": "node scripts/preserve.mjs",
     "measure": "node scripts/measure.mjs"
   },
   "dependencies": {
