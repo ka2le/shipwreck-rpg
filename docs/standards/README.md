@@ -4,11 +4,13 @@ Start each assignment in fresh context. Pass only the question, player action, r
 
 ## Review
 
-The manager thread is for results, short clickable questionnaires and assignments. Artists create and revise their own work. An assigned release subagent integrates it, runs all project checks, fixes failures, publishes the tested revision and opens the public pages to verify the result and downloads. Send the manager the working public URLs and rendered previews as soon as they are available. The manager shares these directly in chat and routes feedback to the relevant artist. The reviewer never needs a local build.
+Artists create, inspect and revise their own work. The release worker integrates it, checks the rendered build, runs all project tests, fixes failures, commits and publishes the tested revision, then verifies the public pages and downloads. Keep detailed evidence with the workers. Send the manager one concise completion report with the verified play link, selected screenshots and any limitations that affect the review.
+
+The manager assigns work and coordinates handoffs from completion reports without repeating inspections or checks. Use interruptible waits. Skip routine updates and partial previews. Before the final review, only answer explicit status requests or raise a material blocker that needs the user's input.
 
 1. Give the experiment a stable link, a reproducible start and a way to repeat it. State the single thing to try.
-2. Check the actual rendered result, timings, controls and smallest supported layout. Include one screenshot or clip showing the question at hand. Distinguish device tests from emulation.
-3. Send a short questionnaire in chat. Ask for one judgment and offer a handful of concrete changes based on what is visible. Accept numbers, clicks and comments. Keep private conversation out of the public tree.
+2. Workers check the actual rendered result, timings, controls and smallest supported layout. Capture screenshots that illustrate the question. Distinguish device tests from emulation.
+3. The manager sends one final review in chat. Lead with the verified public play link, show a few actual screenshots inline and ask one short question about the next step. Offer concrete, numbered clickable choices and room for comments. Route feedback to the relevant artist. Keep private conversation out of the public tree.
 4. Save the decision, version and remaining uncertainty in the local brief. Preserve the prior build when proposing a significant change. Present the same viewpoint or fight again.
 5. Promote a pattern only after explicit creative acceptance. A polished study may still be discarded. Mark declined alternatives so they do not return accidentally.
 
