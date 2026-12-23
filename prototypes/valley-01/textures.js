@@ -33,20 +33,22 @@ function pack(w, h, H, L, k) {
   return d;
 }
 
-// Interlacing vertical plates split by deep fissures, with fibres and cross-cracks.
+// Long braided ridges, cracked across into plates, with thin scales lifting off their faces.
 function barkTile(N, w, h, aniso) {
   const H = new Float32Array(w * h), L = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
     const v = y / h;
     for (let x = 0; x < w; x++) {
       const u = x / w;
-      const wx = N.tile(u * 3, v * 4, 3, 4) * 0.5 + N.tile(u * 6 + 2.3, v * 9, 6, 9) * 0.2;
-      const a = Math.abs(N.tile(u * 8 + wx * 1.1, v * 3 + 0.4, 8, 3)), b = Math.abs(N.tile(u * 17 + wx * 1.6, v * 7 + 1.7, 17, 7));
-      const fib = N.tile(u * 70 + wx * 5, v * 11, 70, 11), crack = N.tile(u * 14 + 5.1, v * 34, 14, 34);
-      const plate = smooth(0.015, 0.24, a), sub = smooth(0, 0.2, b);
-      const e = 0.07 + plate * (0.42 + 0.27 * sub + 0.13 * fib + 0.11 * crack) + 0.05 * fib;
+      const knot = N.tile(u * 7 + 2.3, v * 10, 7, 10), wx = N.tile(u * 3, v * 4, 3, 4) * 0.34 + knot * 0.13;
+      const f1 = Math.abs(N.tile(u * 9 + wx, v * 3 + 0.4, 9, 3)), f2 = Math.abs(N.tile(u * 15 + wx * 1.5 + 0.7, v * 5 + 1.7, 15, 5));
+      const across = smooth(0, 0.08, Math.abs(N.tile(u * 8 + wx + 3.1, v * 31, 8, 31))), check = lerp(1, across, smooth(-0.2, 0.25, knot));
+      const s1 = smooth(-0.04, 0.04, N.tile(u * 21 + wx * 2, v * 17 + 0.9, 21, 17)), s2 = smooth(-0.04, 0.04, N.tile(u * 34 + wx * 3 + 0.4, v * 29, 34, 29));
+      const fib = N.tile(u * 72 + wx * 6, v * 11, 72, 11), pit = N.tile(u * 118, v * 190, 118, 190);
+      const ridge = smooth(0.01, 0.2, f1) * (0.6 + 0.4 * smooth(0, 0.15, f2));
+      const e = 0.06 + ridge * (0.42 + 0.17 * s1 + 0.1 * s2 + 0.1 * fib + 0.05 * pit) * lerp(0.5, 1, check) + 0.045 * fib;
       H[y * w + x] = clamp(e, 0, 1);
-      L[y * w + x] = clamp(0.1 + e * 0.86 + fib * 0.13 + crack * 0.08, 0, 1);
+      L[y * w + x] = clamp(0.1 + e * 0.92 + fib * 0.11 + pit * 0.05 + knot * 0.05, 0, 1);
     }
   }
   return dataTex(pack(w, h, H, L, 5.5 * (w / 512)), w, h, { aniso });
@@ -124,7 +126,7 @@ function drawLeaf(x, L, W, c, R, veins = 0) {
   const sk = R.range(-0.14, 0.14) * W;
   leafShape(x, L, W, sk);
   const g = x.createLinearGradient(-W * 0.5, 0, W * 0.5, 0);
-  g.addColorStop(0, css(c, 0.78)); g.addColorStop(0.47, css(c, 0.96)); g.addColorStop(0.53, css(c, 1.13)); g.addColorStop(1, css(c, 0.92));
+  g.addColorStop(0, css(c, 0.74)); g.addColorStop(0.47, css(c, 0.92)); g.addColorStop(0.53, css(c, 1.2)); g.addColorStop(1, css(c, 0.98));
   x.fillStyle = g; x.fill();
   x.strokeStyle = css(c, 1.4, 0.75); x.lineWidth = Math.max(0.7, L * 0.014);
   x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(sk * 0.3, -L * 0.5, sk * 0.5, -L * 0.96); x.stroke();
@@ -203,15 +205,20 @@ function drawSpray(x, w, h, R, o) {
   leaves.forEach((l, i) => {
     const k = i / leaves.length, c = mix3(o.dark, o.light, clamp(k * 0.75 + R.range(-0.2, 0.32), 0, 1));
     if (R() < o.turn) { c[0] *= 1.38; c[1] *= 1.06; c[2] *= 0.7; }
-    x.save(); x.translate(l[0], l[1]); x.rotate(l[2]); drawLeaf(x, l[3], l[3] * o.wide * R.range(0.72, 1.08), c, R, l[3] > 23 ? 8 : 0); x.restore();
+    const W = l[3] * o.wide * R.range(0.72, 1.08), depth = lerp(0.76, 1.16, k);
+    x.save(); x.translate(l[0], l[1]); x.rotate(l[2]);
+    // Every leaf darkens the ones beneath it, so a spray stays legible as leaves. Painting atop
+    // existing pixels leaves the cutout untouched: no dark halo once mipmaps raise coverage.
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(9,17,7,0.42)'; leafShape(x, l[3] * 1.07, W * 1.24); x.fill(); x.globalCompositeOperation = 'source-over';
+    drawLeaf(x, l[3], W, [c[0] * depth, c[1] * depth, c[2] * depth], R, l[3] > 23 ? 8 : 0); x.restore();
   });
 }
 
 // Atlas cells in eighths: [x, y, w, h]
 const CELLS = {
   frondA: [0, 0, 2, 5], frondB: [2, 0, 2, 5], wort: [4, 0, 2, 3], strand: [6, 0, 1, 3], vine: [7, 0, 1, 3],
-  leafA: [4, 3, 1, 2], leafB: [5, 3, 1, 2], fall0: [6, 3, 1, 1], fall1: [7, 3, 1, 1], fall2: [6, 4, 1, 1], fall3: [7, 4, 1, 1],
-  trefoil: [0, 5, 1, 1], twig: [1, 5, 1, 1], shrubA: [0, 6, 2, 2], shrubB: [2, 6, 2, 2], shrubC: [4, 5, 3, 3],
+  fall0: [6, 3, 1, 1], fall1: [7, 3, 1, 1], fall2: [6, 4, 1, 1], fall3: [7, 4, 1, 1],
+  trefoil: [0, 5, 1, 1], shrubA: [0, 6, 2, 2], shrubB: [2, 6, 2, 2], shrubC: [4, 5, 3, 3],
 };
 // s: left to right, t: base to tip.
 export function cellUV(name, s, t) {
@@ -219,12 +226,14 @@ export function cellUV(name, s, t) {
   return [(c[0] + (0.012 + 0.976 * s) * c[2]) / 8, (c[1] + (1 - (0.006 + 0.988 * t)) * c[3]) / 8];
 }
 
+// Paint into one clipped cell with the origin at its bottom centre.
+const painter = (x, cells, U) => (name, fn) => {
+  const [cx, cy, cw, ch] = cells[name];
+  x.save(); x.beginPath(); x.rect(cx * U, cy * U, cw * U, ch * U); x.clip(); x.translate((cx + cw / 2) * U, (cy + ch) * U); fn(cw * U, ch * U); x.restore();
+};
+
 function plantAtlas(R, size, aniso) {
-  const [c, x] = canvas(size, size), U = size / 8, k = U / 256;
-  const cell = (name, fn) => {
-    const [cx, cy, cw, ch] = CELLS[name];
-    x.save(); x.beginPath(); x.rect(cx * U, cy * U, cw * U, ch * U); x.clip(); x.translate((cx + cw / 2) * U, (cy + ch) * U); fn(cw * U, ch * U); x.restore();
-  };
+  const [c, x] = canvas(size, size), U = size / 8, k = U / 256, cell = painter(x, CELLS, U);
   cell('frondA', (w, h) => drawFrond(x, w, h, R, [44, 74, 28], [116, 146, 58], 31));
   cell('frondB', (w, h) => drawFrond(x, w, h, R, [38, 68, 34], [98, 136, 62], 25));
   cell('wort', (w, h) => {
@@ -261,33 +270,10 @@ function plantAtlas(R, size, aniso) {
       drawLeaf(x, L, L * 0.86, mix3([40, 68, 30], [104, 130, 50], R()), R, 3); x.restore();
     }
   });
-  const leafR = Rand(9173);
-  const single = (name, col, wide) => cell(name, (w, h) => {
-    x.strokeStyle = css(col, 0.8); x.lineWidth = 7 * k; x.beginPath(); x.moveTo(0, -h * 0.004); x.lineTo(0, -h * 0.12); x.stroke();
-    x.translate(0, -h * 0.075);
-    const L=h*.9, W=w*wide;
-    drawLeaf(x,L,W,col,R,11);
-    // Fine branching veins, weathering and flecks only on the two close-up leaves.
-    x.save(); leafShape(x,L,W*.95); x.clip();
-    for(let i=0;i<11;i++) for(const side of [-1,1]) {
-      const t=(i+.7)/12;
-      for(let j=0;j<12;j++) {
-        const f=j/12, a=side*W*.44*Math.sin(Math.PI*Math.pow(t*.94+.03,.72));
-        const y=-L*(t+f*(.06+.04*f)), b=a*f;
-        x.lineWidth=k*leafR.range(.38,1.15);
-        x.strokeStyle=css(col,leafR.range(1.06,1.58),.5);
-        x.beginPath(); x.moveTo(b,y);
-        x.quadraticCurveTo(b+a*.08,y-L*.03,b+a*leafR.range(.04,.21),y-L*.078); x.stroke();
-      }
-    }
-    for(let n=0;n<1250;n++) {
-      x.fillStyle=css(leafR()<.09?[187,133,46]:col,leafR.range(.35,1.85),leafR.range(.07,.38));
-      x.beginPath(); x.ellipse(leafR.gauss()*W*.55,-leafR()*L,k*leafR.range(.45,3.1),k*leafR.range(.7,4.3),leafR()*TAU,0,TAU); x.fill();
-    }
-    x.restore();
-    leafShape(x,L,W); x.lineWidth=1.5*k; x.strokeStyle=css([182,170,75],1,.51); x.stroke();
-  });
-  single('leafA', [112, 137, 54], 0.82); single('leafB', [57, 98, 53], 0.76);
+  // The close leaves and twig bark moved to their own atlas. This stream goes on to paint the far
+  // trees, so step over the numbers those cells used: the colossus must keep its crown.
+  const skip = (n) => { while (n-- > 0) R(); };
+  skip(2);
   [[146, 104, 50], [118, 62, 34], [158, 134, 66], [92, 82, 44]].forEach((col, i) => cell('fall' + i, (w, h) => {
     x.translate(R.range(-6, 6) * k, -h * 0.05); x.rotate(R.range(-0.1, 0.1)); drawLeaf(x, h * 0.88, w * R.range(0.5, 0.78), col, R, 6);
     for (let q = 0; q < 26; q++) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = css(col, 0.4, 0.4); x.beginPath(); x.arc(R.range(-0.4, 0.4) * w, -R() * h, R.range(1, 9) * k, 0, TAU); x.fill(); }
@@ -303,10 +289,7 @@ function plantAtlas(R, size, aniso) {
       x.strokeStyle = css(col, 1.4, 0.7); x.lineWidth = 2.5 * k; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -r * 0.8); x.stroke(); x.restore();
     }
   });
-  cell('twig', (w, h) => {
-    x.fillStyle = css([84, 68, 48]); x.fillRect(-w, -h, w * 2, h);
-    for (let i = 0; i < 90; i++) { x.fillStyle = css([84, 68, 48], R.range(0.6, 1.45), 0.5); x.fillRect(R.range(-0.5, 0.5) * w, -R() * h, R.range(1, 4) * k, R.range(10, 60) * k); }
-  });
+  skip(450);
   const wood = [74, 58, 40];
   cell('shrubA', (w, h) => drawSpray(x, w, h, R, { gap: 34 * k, stem: 7 * k, leaf: 74 * k, wide: 0.4, fill: 0.8, turn: 0.02, dark: [36, 62, 30], light: [100, 132, 56], wood }));
   cell('shrubB', (w, h) => drawSpray(x, w, h, R, { gap: 36 * k, stem: 7 * k, leaf: 65 * k, wide: 0.6, fill: 0.74, turn: 0.13, dark: [43, 61, 32], light: [125, 129, 55], wood }));
@@ -323,6 +306,152 @@ function sprayAtlas(R, s, aniso) {
   ];
   opts.forEach((o, i) => { x.save(); x.beginPath(); x.rect(i * s, 0, s, s); x.clip(); x.translate((i + 0.5) * s, s); drawSpray(x, s, s, R, o); x.restore(); });
   return dataTex(cutout(c, x, css([70, 94, 38])), s * 2, s, { srgb: true, repeat: false, aniso });
+}
+
+// ---- close leaves: a small atlas for everything the camera can touch ------------------------
+
+// Cells in quarters: [x, y, w, h]
+const CLOSE = {
+  leaf0: [0, 0, 1, 2], leaf1: [1, 0, 1, 2], leaf2: [2, 0, 1, 2], leaf3: [3, 0, 1, 2], // fresh, mature, young, tired
+  pinnaA: [0, 2, 1, 2], pinnaB: [1, 2, 1, 2], ivyA: [2, 2, 1, 1], ivyB: [3, 2, 1, 1], wood: [2, 3, 1, 1], lichen: [3, 3, 1, 1],
+};
+export function closeUV(name, s, t) {
+  const c = CLOSE[name];
+  return [(c[0] + (0.01 + 0.98 * s) * c[2]) / 4, (c[1] + (1 - (0.005 + 0.99 * t)) * c[3]) / 4];
+}
+
+// Half-width from stalk (0) to drip tip (1).
+const leafHalf = (t, W, belly) => W * 0.5 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, belly))), 0.9) * lerp(1, 0.62, smooth(0.72, 1, t));
+
+function toothed(x, L, W, o) {
+  const edge = [];
+  for (let i = 0; i < o.teeth; i++) {
+    const a = i / o.teeth, b = (i + 0.78) / o.teeth;
+    edge.push([a, leafHalf(a, W, o.belly) * (1 - o.bite)], [b, leafHalf(b, W, o.belly) * (1 + o.bite * 0.25)]);
+  }
+  x.beginPath(); x.moveTo(0, 0);
+  for (const [t, w] of edge) x.lineTo(o.sk * t * t - w, -L * t);
+  x.lineTo(o.sk, -L);
+  for (const [t, w] of edge.reverse()) x.lineTo(o.sk * t * t + w, -L * t);
+  x.closePath();
+}
+
+// Toothed margin, blade quilted between the ribs, a ladder of veinlets, and a season of small damage.
+// The shader reads relief from these tones, so ribs are light and the valleys beside them dark.
+function paintLeaf(x, w, h, R, spec) {
+  const o = { ...spec, sk: spec.lean * w }, k = w / 256, L = h * 0.9, W = w * 0.9, col = o.col, mid = (t) => o.sk * t * t;
+  x.lineCap = 'round'; x.strokeStyle = css(o.rib, 0.86); x.lineWidth = 8 * k;
+  x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -h * 0.1); x.stroke();
+  x.translate(0, -h * 0.072);
+  const g = x.createLinearGradient(-W * 0.5, 0, W * 0.5, 0);
+  g.addColorStop(0, css(col, 0.82)); g.addColorStop(0.48, css(col, 0.95)); g.addColorStop(0.52, css(col, 1.09)); g.addColorStop(1, css(col, 0.95));
+  toothed(x, L, W, o); x.fillStyle = g; x.fill();
+  x.save(); toothed(x, L, W, o); x.clip();
+  const age = x.createLinearGradient(0, 0, 0, -L);
+  age.addColorStop(0, css(col, 0.7, 0.5)); age.addColorStop(0.45, css(col, 1, 0)); age.addColorStop(1, css(o.tip, 1, 0.6));
+  x.fillStyle = age; x.fillRect(-w, -L, w * 2, L);
+  for (let i = 0; i < 240; i++) {
+    x.fillStyle = css(col, R.range(0.62, 1.38), R.range(0.05, 0.15)); x.beginPath();
+    x.ellipse(R.range(-0.5, 0.5) * W, -R() * L, k * R.range(1, 4), k * R.range(1, 4), 0, 0, TAU); x.fill();
+  }
+  const step = 0.86 / o.veins;
+  for (let i = 0; i < o.veins; i++) for (const s of [-1, 1]) {
+    const t = 0.045 + step * (i + (s > 0 ? 0.32 : 0)), e = Math.min(0.97, t + 0.17 * (1 - t * 0.45)), half = leafHalf(e, W, o.belly);
+    const ax = mid(t), ay = -L * t, cx = mid(t) + s * half * 0.5, cy = -L * (t + 0.035), ex = mid(e) + s * half * 0.97, ey = -L * e;
+    const run = (dy) => { x.beginPath(); x.moveTo(ax, ay + dy); x.quadraticCurveTo(cx, cy + dy, ex, ey + dy); x.stroke(); };
+    x.strokeStyle = css(col, 0.5, 0.26); x.lineWidth = L * 0.024; run(L * 0.014);
+    x.strokeStyle = css(col, 1.55, 0.17); x.lineWidth = L * 0.022; run(-L * 0.02);
+    x.strokeStyle = css(o.rib, 0.95, 0.3);
+    for (let j = 1; j < 9; j++) {
+      const f = j / 9, u = 1 - f, px = u * u * ax + 2 * u * f * cx + f * f * ex, py = u * u * ay + 2 * u * f * cy + f * f * ey;
+      x.lineWidth = k * R.range(0.6, 1.2); x.beginPath(); x.moveTo(px, py);
+      x.quadraticCurveTo(px + s * k * R.range(2, 9), py - L * step * 0.5, px + s * k * R.range(-2, 8), py - L * step * R.range(0.8, 1)); x.stroke();
+    }
+    x.strokeStyle = css(o.rib, 1, 0.8); x.lineWidth = Math.max(0.8, 3.1 * k * (1 - t * 0.55)); run(0);
+  }
+  for (const [dx, tone, width] of [[3.2 * k, css(col, 0.45, 0.42), 8], [0, css(o.rib), 6.5]]) for (let i = 0; i < 10; i++) {
+    const a = i / 10, b = Math.min(0.97, a + 0.1);
+    x.strokeStyle = tone; x.lineWidth = Math.max(1, width * k * (1 - a * 0.85)); x.beginPath(); x.moveTo(mid(a) + dx, -L * a); x.lineTo(mid(b) + dx, -L * b); x.stroke();
+  }
+  for (let i = 0; i < o.spots; i++) {
+    const a = R.range(0.12, 0.9), px = mid(a) + R.range(-0.85, 0.85) * leafHalf(a, W, o.belly), py = -L * a, r = k * R.range(3, 9);
+    const dot = (q) => { x.beginPath(); x.ellipse(px, py, r * q, r * q * 0.8, a * 9, 0, TAU); x.fill(); };
+    x.fillStyle = css([128, 98, 42], 1, 0.35); dot(1.6); x.fillStyle = css([88, 58, 30], 1, 0.75); dot(0.95);
+    if (R() < o.holes) { x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; dot(0.75); x.globalCompositeOperation = 'source-over'; }
+  }
+  x.restore();
+  toothed(x, L, W, o); x.strokeStyle = css(o.edge || o.rib, 1, o.edge ? 0.6 : 0.42); x.lineWidth = (o.edge ? 6 : 2) * k; x.stroke();
+}
+
+// One leaflet of a fern frond, itself divided into rounded lobes.
+function paintPinna(x, w, h, R, dark, light, pairs) {
+  const L = h * 0.965, gap = L / pairs, k = w / 256;
+  for (let i = pairs - 1; i >= 0; i--) {
+    const t = (i + 0.5) / pairs, len = w * 0.47 * Math.pow(1 - t, 0.55) * (i ? 1 : 0.82), pw = gap * 0.6;
+    for (const side of [-1, 1]) {
+      const c = mix3(dark, light, clamp(0.25 + 0.55 * t + R.range(-0.14, 0.2), 0, 1));
+      const lobe = (f) => { x.beginPath(); x.moveTo(-pw * 0.7 * f, 0); x.bezierCurveTo(-pw * 1.15 * f, -len * 0.4, -pw * 0.95 * f, -len * 0.88, -pw * 0.1, -len * f); x.bezierCurveTo(pw * 0.8 * f, -len * 0.92, pw * 1.05 * f, -len * 0.4, pw * 0.7 * f, 0); x.closePath(); };
+      x.save(); x.translate(0, -h * 0.01 - L * t * 0.985); x.rotate(side * (1.24 - 0.5 * t + R.range(-0.04, 0.04)));
+      x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(8,16,6,0.45)'; lobe(1.18); x.fill(); x.globalCompositeOperation = 'source-over';
+      const g = x.createLinearGradient(-pw, 0, pw, 0); g.addColorStop(0, css(c, side < 0 ? 0.78 : 1.12)); g.addColorStop(0.5, css(c, 1.02)); g.addColorStop(1, css(c, side < 0 ? 1.12 : 0.78));
+      lobe(1); x.fillStyle = g; x.fill();
+      x.strokeStyle = css(c, 0.55, 0.4); x.lineWidth = 1.6 * k;
+      for (let j = 1; j < 5; j++) for (const q of [-1, 1]) { const y = -len * j * 0.18; x.beginPath(); x.moveTo(0, y); x.lineTo(q * pw * 0.8, y - len * 0.1); x.stroke(); }
+      x.strokeStyle = css(c, 1.42, 0.8); x.lineWidth = 2.2 * k; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -len * 0.9); x.stroke();
+      x.restore();
+    }
+  }
+  x.strokeStyle = css([138, 134, 68]); x.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { x.lineWidth = Math.max(1, 9 * k * (1 - i / 9)); x.beginPath(); x.moveTo(0, -L * i / 8); x.lineTo(0, -L * (i + 0.95) / 8); x.stroke(); }
+}
+
+function paintIvy(x, w, h, col, vein) {
+  const k = w / 256, r = h * 0.66, lobes = [[-2.15, 0.42], [-1.08, 0.7], [0, 0.98], [1.08, 0.7], [2.15, 0.42]], at = (a, q) => [Math.sin(a) * q * r, -Math.cos(a) * q * r];
+  x.lineCap = 'round'; x.strokeStyle = css(vein, 0.75); x.lineWidth = 7 * k; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -h * 0.32); x.stroke();
+  x.translate(0, -h * 0.3);
+  x.beginPath(); x.moveTo(0, r * 0.04);
+  lobes.forEach(([a, q], i) => {
+    const notch = i < 4 ? at((a + lobes[i + 1][0]) / 2, 0.42) : [0, r * 0.04];
+    x.quadraticCurveTo(...at(a - 0.42, q * 0.68), ...at(a, q)); x.quadraticCurveTo(...at(a + 0.42, q * 0.68), ...notch);
+  });
+  x.closePath();
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, css(col, 1.18)); g.addColorStop(0.45, css(col, 0.86)); g.addColorStop(1, css(col, 1.08));
+  x.fillStyle = g; x.fill();
+  for (const [a, q] of lobes) {
+    const tip = at(a, q * 0.92);
+    x.strokeStyle = css(col, 0.55, 0.45); x.lineWidth = 9 * k; x.beginPath(); x.moveTo(2 * k, 2 * k); x.lineTo(tip[0] + 2 * k, tip[1] + 2 * k); x.stroke();
+    x.strokeStyle = css(vein, 1, 0.85); x.lineWidth = 3.4 * k; x.beginPath(); x.moveTo(0, 0); x.lineTo(...tip); x.stroke();
+    x.lineWidth = 1.5 * k;
+    for (const f of [0.35, 0.55, 0.74]) for (const s of [-1, 1]) { const b = at(a, q * f), e = at(a + s * 0.3 * (1.1 - f), q * (f + 0.16)); x.beginPath(); x.moveTo(...b); x.lineTo(...e); x.stroke(); }
+  }
+}
+
+function closeAtlas(R, size, aniso) {
+  const [c, x] = canvas(size, size), cell = painter(x, CLOSE, size / 4);
+  const leaf = (name, spec) => cell(name, (w, h) => paintLeaf(x, w, h, R, spec));
+  leaf('leaf0', { col: [120, 143, 62], tip: [146, 160, 76], rib: [176, 184, 104], belly: 0.68, teeth: 26, bite: 0.075, veins: 10, lean: 0.03, spots: 5, holes: 0.25 });
+  leaf('leaf1', { col: [84, 115, 52], tip: [96, 126, 56], rib: [142, 160, 92], belly: 0.66, teeth: 22, bite: 0.05, veins: 9, lean: -0.04, spots: 9, holes: 0.35 });
+  leaf('leaf2', { col: [112, 142, 70], tip: [154, 160, 84], rib: [170, 182, 112], belly: 0.74, teeth: 34, bite: 0.045, veins: 12, lean: 0.05, spots: 1, holes: 0 });
+  leaf('leaf3', { col: [102, 114, 48], tip: [150, 124, 52], rib: [174, 158, 88], edge: [136, 92, 42], belly: 0.68, teeth: 24, bite: 0.06, veins: 10, lean: -0.02, spots: 16, holes: 0.4 });
+  cell('pinnaA', (w, h) => paintPinna(x, w, h, R, [48, 80, 30], [118, 148, 60], 15));
+  cell('pinnaB', (w, h) => paintPinna(x, w, h, R, [42, 74, 36], [100, 138, 64], 13));
+  cell('ivyA', (w, h) => paintIvy(x, w, h, [58, 90, 44], [152, 170, 112])); cell('ivyB', (w, h) => paintIvy(x, w, h, [86, 114, 52], [170, 180, 112]));
+  cell('wood', (w, h) => { // young bark: fibres, and pale breathing pores across the grain
+    const k = w / 256, col = [94, 74, 52]; x.fillStyle = css(col); x.fillRect(-w, -h, w * 2, h);
+    for (let i = 0; i < 120; i++) { x.fillStyle = css(col, R.range(0.5, 1.5), 0.36); x.fillRect(R.range(-0.52, 0.5) * w, -R() * h, R.range(1, 5) * k, R.range(20, 120) * k); }
+    for (let i = 0; i < 30; i++) { x.fillStyle = css([174, 154, 116], 1, 0.5); x.beginPath(); x.ellipse(R.range(-0.5, 0.5) * w, -R() * h, R.range(5, 13) * k, R.range(1.4, 2.8) * k, 0, 0, TAU); x.fill(); }
+  });
+  cell('lichen', (w, h) => { // a ruffled rosette, grown from the rim inward
+    x.translate(0, -h * 0.5);
+    for (let i = 0; i < 150; i++) {
+      const q = lerp(1, 0.08, i / 150), a = R() * TAU, r = w * 0.38 * q * R.range(0.85, 1.1), s = w * R.range(0.035, 0.07);
+      x.save(); x.translate(Math.cos(a) * r, Math.sin(a) * r); x.rotate(a);
+      x.fillStyle = css([38, 42, 28], 1, 0.5); x.beginPath(); x.ellipse(0, 0, s * 1.15, s * 0.85, 0, 0, TAU); x.fill();
+      x.fillStyle = css(mix3([142, 152, 116], [188, 192, 152], R()), lerp(0.72, 1.04, q)); x.beginPath(); x.ellipse(0, 0, s, s * 0.66, 0, 0, TAU); x.fill(); x.restore();
+    }
+    for (let i = 0; i < 12; i++) { const a = R() * TAU, r = w * 0.2 * R(); x.fillStyle = css([120, 76, 42]); x.beginPath(); x.arc(Math.cos(a) * r, Math.sin(a) * r, w * R.range(0.008, 0.018), 0, TAU); x.fill(); }
+  });
+  return dataTex(cutout(c, x, css([78, 102, 46])), size, size, { srgb: true, repeat: false, aniso });
 }
 
 // ---- forest floor --------------------------------------------------------------------------
@@ -421,6 +550,7 @@ export function* makeTextures(Q, seed, noise, maxAniso) {
   t.moss = mossTile(noise, R, Q.tile, a); t.earth = earthTile(noise, R, Q.tile, a); t.rock = rockTile(noise, Q.tile, a); yield 'ground';
   [t.litter, t.litterN] = litterTiles(R, Q.litter, a); yield 'litter';
   t.plants = plantAtlas(R, Q.plants, Math.min(a, 4)); yield 'plants';
+  t.leaves = closeAtlas(Rand(seed * 59 + 5), Q.leafTex, Math.min(a, 4)); yield 'close leaves';
   t.sprays = sprayAtlas(R, Q.spray, Math.min(a, 2)); t.far = farAtlas(R, Q.farCell); yield 'leaves';
   return t;
 }

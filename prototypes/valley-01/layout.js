@@ -123,6 +123,23 @@ export const LOW_LIMBS = [
   ['behind-left', [[-4.1,4.1,21.4],[-3.9,4.55,19.5],[-3.2,4.27,17.1],[-2.15,3.36,16.9]], 1.92],
 ];
 
+// Woody climbers slung beneath the limbs: [from, to, sag, radius]. A height of 0 means rooted in the
+// soil. They hang clear of the framed peaks and of the visitor's head.
+export const LIANAS = [
+  [[-3.95, 4.4, 9.33], [-1.0, 3.75, 11.78], 0.72, 0.026],
+  [[6.3, 4.3, 8.1], [2.25, 4.33, 9.35], 1.2, 0.03],
+  [[-1.4, 7.3, 5.6], [3.2, 8.1, 2.7], 1.3, 0.036],
+  [[-3.1, 4.05, 10.6], [-3.5, 0, 11.5], 0, 0.028],
+  [[4.4, 4.3, 3.0], [3.55, 0, 4.5], 0, 0.034],
+  [[7.1, 5.0, 9.0], [5.5, 0, 10.0], 0.35, 0.03],
+];
+
+// Where ivy starts up a trunk. Angles as for the buttresses, on the flanks a visitor walks past.
+export const IVY = [['elder', [-0.3, -1.5, -1.8, 0.18]], ['right-frame', [-2.05, -2.62, -1.62]], ['gatekeeper', [-2.15, -1.62, -2.95]], ['left-mid', [-0.75, -0.2]]];
+
+// Damp corners where small brown caps come up: [x, z]
+export const MUSHROOMS = [[2.7, 9.55], [3.6, 10.9], [-1.65, 9.2], [-2.6, 11.2], [1.75, 6.6], [-1.5, 5.2], [4.2, 12.6], [-1.7, 13.6]];
+
 // Younger trees inside the grove: [x, z, radius, height, leanX, leanZ]
 export const SLENDERS = [
   [-3.9, 1.0, 0.24, 12.5, 0.7, -0.3], [-8.7, 3.6, 0.34, 14, 0.3, 0.6], [-9.6, -2.4, 0.3, 13.5, 0.8, 0.2],

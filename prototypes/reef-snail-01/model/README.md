@@ -6,7 +6,7 @@ Watch the leading edge of the foot grip the rock as the animal feeds. Switch she
 | --- | --- |
 | [![Rendered amber snail](amber.jpg)](reef-snail.glb) | [![Rendered turquoise snail](turquoise.jpg)](reef-snail-turquoise.glb) |
 | [Amber reference](../../meadow-01/reef-snail.png) | [Fan reference](../../meadow-01/directions/snail.png) |
-| 70,280 triangles, 7,679,300 bytes | 70,760 triangles, 7,545,132 bytes |
+| 70,446 triangles, 7,680,296 bytes | 70,926 triangles, 7,546,128 bytes |
 | 187 × 82 × 136 mm | 187 × 74 × 138 mm |
 
 ## In the game

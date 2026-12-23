@@ -4,7 +4,17 @@
 
 ## Direction review
 
-Each creature has a dedicated artist working from the existing reference. The Octo-rat has been selected for a new 3D model. Keep the other four studies at the image stage until their directions are reviewed. The following links include the images, design questions and full built-in image generation prompts.
+The five designs were selected for independent 3D studies. Each viewer offers a reference image and a self-contained glTF 2.0 download. Rotate underneath to inspect contacts. A model download excludes the viewer lighting and terrain. Import at the authored scale in metres with Y up.
+
+| Study | Asset notes | Motion |
+| --- | --- | --- |
+| [Wreck mole](https://ka2le.github.io/shipwreck-rpg/prototypes/wreck-mole-01/) | [Mole, coin and root](../wreck-mole-01/model/README.md) | Reach and one-shot Retreat |
+| [Octo-rat](https://ka2le.github.io/shipwreck-rpg/prototypes/octo-rat-02/) | [Detailed sculpt and game mesh](../octo-rat-02/model/README.md) | Static grip |
+| [Reef snail](https://ka2le.github.io/shipwreck-rpg/prototypes/reef-snail-01/) | [Amber spiral and turquoise fan](../reef-snail-01/model/README.md) | Graze |
+| [Pelican bloom](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-bloom-01/) | [Flower](../pelican-bloom-01/model/README.md) | Brace |
+| [Ventback](https://ka2le.github.io/shipwreck-rpg/prototypes/ventback-02/) | [Parent](../ventback-02/model/README.md) and [separate clutch](../ventback-02/model/clutch.glb) | Ledge watch and Guard |
+
+## References and prompts
 
 | Creature | What to look for |
 | --- | --- |

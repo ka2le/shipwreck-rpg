@@ -150,8 +150,11 @@ export function createMaterials(tex, shared, Q, msaa) {
     vMove: 'vB = aBark; vUv0 = uv;',
     fHead: `${def}varying vec4 vB; varying vec2 vUv0; uniform sampler2D uBark, uMoss;`,
     fColor: `
-      vec4 bk = mix(texture2D(uBark, vUv0), texture2D(uBark, vec2(vUv0.x*2., vUv0.y)), vB.x);
-      vec4 fiber = texture2D(uBark, vUv0*vec2(4.,2.) + vec2(.09,.43));
+      // Where fins flare the grain is split into finer copies. The higher ridge wins each crossing,
+      // so scales interlock and never fade through one another.
+      vec4 b1 = texture2D(uBark, vUv0), b2 = texture2D(uBark, vUv0*vec2(2.,1.4) + vec2(0.,.31)), fiber = texture2D(uBark, vUv0*vec2(4.,2.) + vec2(.09,.43));
+      float g1 = smoothstep(.3, .7, clamp(vB.x*2., 0., 1.) + (b2.a - b1.a)*.3), g2 = smoothstep(.3, .7, clamp(vB.x*2. - 1., 0., 1.) + (fiber.a - b2.a)*.3);
+      vec4 bk = mix(mix(b1, b2, g1), fiber, g2);
       bk.r = clamp(bk.r*.82 + fiber.r*.24 - .045,0.,1.);
       bk.gb += (fiber.gb-.5)*.24;
       vec2 mu = vWP.xz*1.13 + vWP.y*vec2(.93,.71);
@@ -159,8 +162,8 @@ export function createMaterials(tex, shared, Q, msaa) {
       vec3 bz = texture2D(uNoise, vWP.xz*.11 + vWP.y*vec2(.052,.083)).rgb;
       vec3 bWN = normalize(vWN);
       float mw = smoothstep(.44, .76, bWN.y*.40 + vB.z + (bz.g - .5)*.95 + (bm.a - .45)*.35 - bk.a*.24 + .08);
-      vec3 cB = mix(vec3(.013,.010,.0085), vec3(.098,.076,.056), smoothstep(.06, .58, bk.r));
-      cB = mix(cB, vec3(.232,.202,.162), smoothstep(.52, 1., bk.r))*mix(.7, 1.22, bz.r)*(.82 + .36*vB.w);
+      vec3 cB = mix(vec3(.019,.0135,.010), vec3(.094,.072,.052), smoothstep(.08, .52, bk.r));
+      cB = mix(cB, vec3(.212,.187,.152), smoothstep(.5, .92, bk.r))*mix(.7, 1.22, bz.r)*(.82 + .36*vB.w);
       float li = smoothstep(.60, .72, bz.b + (bk.a - .5)*.28);
       cB = mix(cB, mix(vec3(.15,.185,.135), vec3(.27,.285,.225), bm.r), li*.5);
       vec3 cM = mix(vec3(.011,.022,.006), mix(vec3(.082,.125,.024), vec3(.15,.142,.032), bz.b), bm.r);
@@ -168,7 +171,7 @@ export function createMaterials(tex, shared, Q, msaa) {
     fNormal: `
       { vec3 N0 = normalize(vNormal);
         mat3 fr = groveFrame(N0, -vViewPosition, vUv0);
-        vec2 n1 = (bk.gb*2. - 1.)*(1. - mw*.8);
+        vec2 n1 = (bk.gb*2. - 1.)*(1. - mw*.8)*vec2(1. + vB.x, 1.);
         vec3 nn = N0 + (fr[0]*n1.x + fr[1]*n1.y)*1.15;
         #ifndef GROVE_LOW
           mat3 fm = groveFrame(N0, -vViewPosition, mu);
@@ -191,17 +194,21 @@ export function createMaterials(tex, shared, Q, msaa) {
     uniforms: { uRock: T(tex.rock), uMoss: T(tex.moss) },
     fHead: `${def}uniform sampler2D uRock, uMoss;`,
     fColor: `
-      vec2 ru = vWP.xz*.62 + vWP.y*vec2(.47,.36), mu = vWP.xz*1.1 + vWP.y*vec2(.9,.7);
-      vec4 rk = texture2D(uRock, ru), bm = texture2D(uMoss, mu);
-      vec3 bz = texture2D(uNoise, vWP.xz*.17 + vWP.y*vec2(.09,.12)).rgb; vec3 rWN = normalize(vWN);
+      // Stone is seen from every side at walking distance: three projections, so no face smears.
+      vec3 rWN = normalize(vWN), rp = vWP*1.04, rw = rWN*rWN; rw *= rw; rw /= rw.x + rw.y + rw.z;
+      vec4 rX = texture2D(uRock, rp.zy), rY = texture2D(uRock, rp.xz + .31), rZ = texture2D(uRock, rp.xy + .67);
+      vec4 rk = rX*rw.x + rY*rw.y + rZ*rw.z;
+      vec4 bm = texture2D(uMoss, vWP.xz*1.1 + vWP.y*vec2(.9,.7));
+      vec3 bz = texture2D(uNoise, vWP.xz*.17 + vWP.y*vec2(.09,.12)).rgb;
       float mw = smoothstep(.50, .74, rWN.y*.62 + (bz.g - .5)*1.1 + (bm.a - .45)*.4 - (rk.a - .5)*.3 + .08);
       vec3 cR = mix(vec3(.022,.023,.024), vec3(.205,.20,.19), rk.r)*mix(.65, 1.15, bz.r);
       cR = mix(cR, vec3(.25,.26,.20), smoothstep(.62,.7,bz.b + (rk.a-.5)*.2)*.5);
       vec3 cM = mix(vec3(.011,.022,.006), mix(vec3(.085,.128,.025), vec3(.145,.14,.032), bz.b), bm.r);
       diffuseColor.rgb = mix(cR, cM, mw);`,
     fNormal: `
-      { vec3 N0 = normalize(vNormal); mat3 fr = groveFrame(N0, -vViewPosition, ru);
-        vec2 n1 = mix(rk.gb, bm.gb, mw)*2. - 1.; normal = normalize(N0 + (fr[0]*n1.x + fr[1]*n1.y)*1.05); }`,
+      { vec3 bump = vec3(0., rX.b - .5, rX.g - .5)*rw.x + vec3(rY.g - .5, 0., rY.b - .5)*rw.y + vec3(rZ.g - .5, rZ.b - .5, 0.)*rw.z;
+        bump = mix(bump, vec3(bm.g - .5, 0., bm.b - .5), mw);
+        normal = normalize((viewMatrix*vec4(rWN + bump*2.1, 0.)).xyz); }`,
     fLight: `
       vec3 V = normalize(vViewPosition), H = normalize(directLight.direction + V);
       reflectedLight.directDiffuse += directLight.color*pow(max(dot(normal, H), 0.), 40.)*.07*(1. - mw);
@@ -221,17 +228,19 @@ export function createMaterials(tex, shared, Q, msaa) {
       uWind: T(new THREE.Vector4(...o.wind)), // lateral, frequency, vertical, flutter
       uFade: T(new THREE.Vector3(...(o.fade || [0, 1, 0]))),
       uFieldK: T(o.field || 0),
+      uLoose: T(o.joined ? 0 : 1), // joined plants share one wind phase, or leaves would drift off their stems
       uTintA: T(new THREE.Color().setRGB(...o.tintA)), uTintB: T(new THREE.Color().setRGB(...o.tintB)),
       uTrans: T(new THREE.Vector4(...o.trans)), uAmb: T(o.amb || 1), uGloss: T(o.gloss || 0),
     };
     if (!solid) uniforms.uMapSize = T(new THREE.Vector2(o.map.image.width, o.map.image.height));
     if (o.boughs) Object.assign(uniforms, o.boughs);
-    return patch(mat, `leaf-${solid}-${!!o.field}-${!!o.fade}-${!!o.boughs}`, shared, {
+    const close = !!o.close && Q.close; // read relief and undersides from the close atlas
+    return patch(mat, `leaf-${solid}-${!!o.field}-${!!o.fade}-${!!o.boughs}-${close}`, shared, {
       uniforms,
       vHead: `${defs}
         attribute vec4 aFx; varying vec3 vFx; varying float vEm;
         ${solid ? 'attribute vec3 aCol; varying vec3 vCol;' : ''}
-        uniform vec4 uWind; uniform vec3 uFade; uniform float uFieldK;
+        uniform vec4 uWind; uniform vec3 uFade; uniform float uFieldK, uLoose;
         #ifdef GROVE_FIELD
           uniform sampler2D uField; uniform vec4 uFieldR;
         #endif
@@ -252,7 +261,7 @@ export function createMaterials(tex, shared, Q, msaa) {
           rel += vec3(sin(uTime*11. + aBr.w*40.), cos(uTime*13. + aBr.w*31.), sin(uTime*9. + aBr.w*23.))*aBr.z*st.w*.022;
           gw.xyz = uBoughP[bi] + rel; }
         #endif
-        { float ph = (aFx.y + rnd)*6.2832, g = groveGust(gw.xz);
+        { float ph = (aFx.y*uLoose + rnd)*6.2832, g = groveGust(gw.xz);
           float s1 = sin(uTime*uWind.y + ph + dot(gw.xz, vec2(.35,.27)));
           float s2 = sin(uTime*uWind.y*2.7 + ph*1.9 + gw.y*2.);
           vec3 mv = vec3(vec2(.83,.55)*(s1*.65 + s2*.3 + .35)*uWind.x, sin(uTime*uWind.y*.8 + ph*1.3)*uWind.z).xzy;
@@ -263,14 +272,26 @@ export function createMaterials(tex, shared, Q, msaa) {
           vec4 fd = texture2D(uField, fuv); float b = min(aFx.x*uFieldK, 1.2);
           gw.xz += fd.xy*b; gw.y -= (length(fd.xy)*.55 + fd.z*.25)*b; }
         #endif`,
-      fHead: `${def}varying vec3 vFx; varying float vEm; ${solid ? 'varying vec3 vCol;' : 'uniform vec2 uMapSize;'}
+      fHead: `${def}${close ? '#define GROVE_CLOSE\n' : ''}varying vec3 vFx; varying float vEm; ${solid ? 'varying vec3 vCol;' : 'uniform vec2 uMapSize;'}
         uniform vec3 uTintA, uTintB; uniform vec4 uTrans; uniform float uAmb, uGloss;`,
       fColor: `${solid ? 'diffuseColor.rgb = vCol;' : '#include <map_fragment>'}
+        #ifdef GROVE_CLOSE
+          float gH = dot(diffuseColor.rgb, vec3(.35,.5,.15)); vec2 gDh = vec2(dFdx(gH), dFdy(gH));
+          if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, gH*vec3(.96,1.12,.78), .42); // leaves are paler beneath
+        #endif
         diffuseColor.rgb *= mix(uTintA, uTintB, vFx.x)*mix(.62, 1., vFx.z);`,
       // Keep foliage from evaporating in the distance: raise coverage with mip level.
       fAlpha: solid ? null : `{ vec2 q = vMapUv*uMapSize, a = dFdx(q), b = dFdy(q);
         diffuseColor.a *= 1. + max(0., .5*log2(max(dot(a,a), dot(b,b)) + 1e-6))*.24; }`,
-      fNormal: 'normal = normalize(vNormal);',
+      // Ribs are painted light and the blade between them quilted, so tone doubles as height. It costs
+      // no extra fetch, and lets go by five metres where the relief would only shimmer.
+      fNormal: `normal = normalize(vNormal);
+        #ifdef GROVE_CLOSE
+        { float k = .003*(1. - smoothstep(1.5, 5., vViewPosition.z));
+          vec3 p = -vViewPosition, sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1);
+          normal = normalize(max(abs(det), 1e-12)*normal - sign(det)*k*(gDh.x*r1 + gDh.y*r2)); }
+        #endif`,
       fLight: `
         vec3 L = directLight.direction, V = normalize(vViewPosition);
         float NL = dot(normal, L), VL = max(dot(-V, L), 0.);
@@ -286,15 +307,23 @@ export function createMaterials(tex, shared, Q, msaa) {
   };
 
   const warm = [1.5, 1.32, 0.5];
-  M.canopy = leafy('canopy', { map: tex.sprays, wind: [0.09, 0.8, 0.05, 0.012], tintA: [0.78, 0.86, 0.8], tintB: [1.2, 1.1, 0.88], trans: [...warm, 2.7], amb: 1.4, gloss: 0.012, alphaTest: 0.42 });
+  M.canopy = leafy('canopy', { map: tex.sprays, wind: [0.09, 0.8, 0.05, 0.012], tintA: [0.78, 0.86, 0.8], tintB: [1.2, 1.1, 0.88], trans: [...warm, 2.7], amb: 1.48, gloss: 0.012, alphaTest: 0.42 });
   M.shrub = leafy('shrub', { map: tex.plants, field: 0.45, wind: [0.05, 1.15, 0.03, 0.01], tintA: [0.74, 0.86, 0.84], tintB: [1.18, 1.08, 0.82], trans: [...warm, 2.2], amb: 1.15, gloss: 0.02 });
   M.fern = leafy('fern', { map: tex.plants, field: 0.95, wind: [0.045, 0.95, 0.05, 0.004], tintA: [0.76, 0.9, 0.86], tintB: [1.24, 1.1, 0.78], trans: [...warm, 2.5], amb: 1.1, gloss: 0.022, alphaTest: 0.4 });
   M.carpet = leafy('carpet', { map: tex.plants, field: 0.5, fade: Q.fadeSmall, wind: [0.008, 1.5, 0.006, 0.002], tintA: [0.72, 0.92, 0.88], tintB: [1.2, 1.12, 0.86], trans: [...warm, 1.6], gloss: 0.02 });
   M.fallen = leafy('fallen', { map: tex.plants, fade: Q.fadeSmall, wind: [0, 1, 0, 0], tintA: [0.55, 0.5, 0.5], tintB: [1.15, 1.05, 0.95], trans: [1.2, 0.9, 0.5, 0.9], gloss: 0.05 });
   M.hanging = leafy('hanging', { map: tex.plants, wind: [0.17, 0.72, 0.01, 0.006], tintA: [0.82, 0.9, 0.86], tintB: [1.12, 1.08, 0.9], trans: [1.35, 1.25, 0.8, 2.2], amb: 1.25, gloss: 0.004 });
-  M.trail = leafy('trail', { map: tex.plants, wind: [.009, 1.35, .005, .005], tintA: [.74,.95,.84], tintB: [1.65,1.31,.69], trans: [...warm, 2.75], amb: 1.31, gloss: .021, alphaTest: .39 });
+  // Within reach: modelled leaves on the close atlas.
+  const near = { map: tex.leaves, close: true, alphaTest: 0.4 };
+  M.trail = leafy('trail', { ...near, wind: [.009, 1.35, .005, .005], tintA: [.82,.93,.84], tintB: [1.42,1.23,.76], trans: [...warm, 2.65], amb: 1.31, gloss: .024 });
+  M.spray = leafy('spray', { ...near, joined: true, wind: [0.05, 0.95, 0.04, 0.007], tintA: [0.78, 0.9, 0.82], tintB: [1.26, 1.14, 0.8], trans: [...warm, 2.65], amb: 1.36, gloss: 0.02 });
+  M.leaf = leafy('leaf', { ...near, joined: true, field: 0.5, wind: [0.045, 1.15, 0.028, 0.008], tintA: [0.74, 0.88, 0.82], tintB: [1.2, 1.1, 0.8], trans: [...warm, 2.2], amb: 1.18, gloss: 0.022 });
+  M.pinna = leafy('pinna', { ...near, joined: true, field: 0.95, wind: [0.045, 0.95, 0.05, 0.004], tintA: [0.8, 0.94, 0.86], tintB: [1.26, 1.12, 0.78], trans: [...warm, 2.5], amb: 1.12, gloss: 0.02 });
+  M.ivy = leafy('ivy', { ...near, wind: [0.012, 1.2, 0.004, 0.003], tintA: [0.84, 0.94, 0.86], tintB: [1.5, 1.3, 0.8], trans: [...warm, 1.8], amb: 1.2, gloss: 0.026 });
+  M.epiphyte = leafy('epiphyte', { map: tex.plants, wind: [0.022, 1, 0.022, 0.003], tintA: [0.8, 0.94, 0.82], tintB: [1.22, 1.12, 0.78], trans: [...warm, 2.5], amb: 1.2, gloss: 0.02, alphaTest: 0.4 });
+  M.moss = leafy('moss', { solid: true, field: 0.1, fade: Q.fadeMoss, wind: [0.002, 1.6, 0, 0], tintA: [0.78, 0.92, 0.8], tintB: [1.3, 1.12, 0.74], trans: [...warm, 1.4], amb: 1.15, gloss: 0.004 });
   M.grass = leafy('grass', { solid: true, field: 1.05, fade: Q.fadeGrass, wind: [0.07, 2.1, 0.01, 0.008], tintA: [0.75, 0.9, 0.85], tintB: [1.25, 1.12, 0.8], trans: [...warm, 2.0], gloss: 0.03 });
   M.solid = leafy('solid', { solid: true, field: 0.7, wind: [0.03, 1.3, 0.02, 0], tintA: [0.88, 0.94, 0.98], tintB: [1.1, 1.05, 0.98], trans: [1.1, 1.1, 1, 1.6], gloss: 0.02 });
-  M.makeBough = (uniforms) => leafy('bough', { map: tex.plants, boughs: uniforms, wind: [0.018, 1.35, 0.016, 0.005], tintA: [0.88, 0.94, 0.84], tintB: [1.16, 1.08, 0.86], trans: [...warm, 2.8], amb: 1.15, gloss: 0.03 });
+  M.makeBough = (uniforms) => leafy('bough', { ...near, boughs: uniforms, wind: [0.018, 1.35, 0.016, 0.005], tintA: [0.88, 0.94, 0.84], tintB: [1.3, 1.16, 0.82], trans: [...warm, 2.7], amb: 1.15, gloss: 0.03 });
   return M;
 }

@@ -13,5 +13,6 @@ study({
   },
   target: [.004,.037,0], direction: [.74,.27,.67], fov: 22,
   frameWidth: .245, frameHeight: .17, minimum: .15,
-  habitat: stage({span:.24, background:0x293d50, floor:0x263336, light:1.55})
+  habitat: stage({span:.24, background:0x293d50, floor:0x263336, light:1.55,
+    shadows: [[0,0,.235,.167],[.077,0,.065,.062]]})
 });

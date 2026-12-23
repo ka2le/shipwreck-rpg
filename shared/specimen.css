@@ -14,10 +14,10 @@ footer .view { flex: 1; justify-content: flex-end; gap: clamp(.85rem, 3vw, 2rem)
   #motion { width: 100% }
   #models { order: 2; margin-inline: auto }
 }
-@media (max-height: 31rem) and (min-width: 43rem) {
-  footer { flex-wrap: nowrap }
-  #motion { width: min(46vw, 23rem) }
-  #models { order: 0 }
+@media (max-height: 31rem) and (min-width: 35rem) {
+  footer { flex-wrap: nowrap; gap: 1.25rem }
+  #motion { width: min(42vw, 23rem) }
+  #models { order: 0; margin-inline: 0 }
   #clips, .transport input, .transport button { min-height: 36px; height: 36px }
 }
 #reference { padding: 0; border: 0; background: transparent; color: white; max-width: 100% }

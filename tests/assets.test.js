@@ -8,6 +8,10 @@ for(const [file, clips] of [
   ['octo-rat-01/model/octo-rat.glb', ['Idle', 'Lunge']],
   ['octo-rat-02/model/octo-rat.glb', []],
   ['octo-rat-02/model/octo-rat-game.glb', []],
+  ['wreck-mole-01/model/wreck-mole.glb', ['Reach', 'Retreat']],
+  ['ventback-02/model/ventback.glb', ['Ledge watch', 'Guard']],
+  ['ventback-02/model/clutch.glb', []],
+  ['pelican-bloom-01/model/pelican-bloom.glb', ['Brace']],
   ['reef-snail-01/model/reef-snail.glb', ['Graze']],
   ['reef-snail-01/model/reef-snail-turquoise.glb', ['Graze']]
 ]){

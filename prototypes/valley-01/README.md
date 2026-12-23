@@ -22,7 +22,7 @@ Claude Code built the landscape using Opus 5.6 at extra high. Codex handled inte
 
 ## Second walk
 
-[Compare the first walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/) with the [denser grove](https://ka2le.github.io/shipwreck-rpg/). The first composition worked. The revision adds detail around the buttresses, rocks, ferns and leaf veins, plus a denser understory. Low limbs carry tapered shoots with paired leaves. The first two hang across opposite shoulders at about 3.4 and 6.1 metres, above the old springy saplings.
+[Compare the first walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/) with the [second walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v2/). The first composition worked. The revision adds detail around the buttresses, rocks, ferns and leaf veins, plus a denser understory. Low limbs carry tapered shoots with paired leaves. The first two hang across opposite shoulders at about 3.4 and 6.1 metres, above the old springy saplings.
 
 Each shoot swings about its own attachment and responds to the player's position and height. The leaves also flutter separately. The woody forks remain fixed. This is a pivot approximation and each stem can still graze the camera at its edges. Moving shoots do not cast real-time shadows.
 
@@ -34,3 +34,16 @@ Each shoot swings about its own attachment and responds to the player's position
 Both measurements use the same eight-metre route as the first pass. The final frames reported 35 geometries and 13 textures, with approximate JS heaps of 73 MB and 89 MB respectively. High needs a stronger GPU. A physical phone and gaming PC remain untested.
 
 **Review.** Walk forward through the two hanging shoots. Do they feel substantial enough? Turn around and check that they fall back into place. How much more of the peaks should show through the leaves at the start?
+
+## Third walk
+
+Compare the [second walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v2/) with [the current grove](https://ka2le.github.io/shipwreck-rpg/). Stop under the first low branch. Can you pick out the toothed edges of the leaves, the hanging fruit and the individual fern leaflets? Turn towards the nearest trunk to see how ivy, lianas and moss sit against the bark and rock.
+
+The new plants are visual details. They add no collisions. The shadow map stays fixed while the shoots move.
+
+| Same Intel UHD 630 walk | First frame | Mean fps | Median / 95th percentile | Shoots | Final triangles / draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Balanced · 1280 × 720 | 2.60 s | 48.0 | 20.3 / 32.6 ms | 107 | 656,238 / 176 |
+| High · 1920 × 1080 | 3.52 s | 16.3 | 62.5 / 97.0 ms | 123 | 1,657,743 / 192 |
+
+These are eight-metre Chromium D3D11 walks after the moss refinement. The final frames reported 47 and 50 geometries, 14 textures each and approximate JS heaps of 80 MB and 87 MB respectively. Balanced clears the 30 fps target on this route. High still needs a stronger GPU.

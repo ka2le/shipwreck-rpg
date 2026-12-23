@@ -102,7 +102,7 @@ def foot(asset):
     edge = smooth(.21,.72,t)*smooth(.95,.83,t)*anchor
     d1 = np.stack((.93*cos(phase),.95*sin(phase),.87*sin(a)*cos(phase)), -1)
     d2 = np.stack((-.93*sin(phase),.95*cos(phase),-.87*sin(a)*sin(phase)), -1)
-    asset.grid('Slate mantle',p,base,tex(a,t,8,.79),motion=(d1*edge[...,None],d2*edge[...,None]))
+    asset.grid('Slate mantle',p,base,tex(a,t,8,.79),motion=(d1*edge[...,None],d2*edge[...,None]),cap=True)
 
 
 def head(asset):

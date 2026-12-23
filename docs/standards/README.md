@@ -4,6 +4,8 @@ Start each assignment in fresh context. Pass only the question, player action, r
 
 ## Review
 
+The manager thread is for results, short clickable questionnaires and assignments. Artists create and revise their own work. An assigned release subagent integrates it, runs all project checks, fixes failures, publishes the tested revision and opens the public pages to verify the result and downloads. Send the manager the working public URLs and rendered previews as soon as they are available. The manager shares these directly in chat and routes feedback to the relevant artist. The reviewer never needs a local build.
+
 1. Give the experiment a stable link, a reproducible start and a way to repeat it. State the single thing to try.
 2. Check the actual rendered result, timings, controls and smallest supported layout. Include one screenshot or clip showing the question at hand. Distinguish device tests from emulation.
 3. Send a short questionnaire in chat. Ask for one judgment and offer a handful of concrete changes based on what is visible. Accept numbers, clicks and comments. Keep private conversation out of the public tree.

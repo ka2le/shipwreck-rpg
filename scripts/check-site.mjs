@@ -101,7 +101,7 @@ try{
   assert.equal(await page.inputValue('#time'),'0.01');
   await page.close();
   console.log('Sword, both Ventbacks and Octo-rat passed');
-  for (const section of ['octo-rat','snail']) {
+  for (const section of ['octo-rat','mole','snail','bloom','ventback']) {
     const study = await open();
     await study.emulateMedia({reducedMotion:'reduce'});
     await study.goto(base+'prototypes/meadow-01/#'+section,{waitUntil:'domcontentloaded'});
@@ -121,6 +121,14 @@ try{
       await study.locator('#time').press('ArrowRight');
       assert.equal(await study.inputValue('#time'),'0.01');
     }
+    if (section==='mole') {
+      await study.getByRole('button',{name:'Retreat'}).click();
+      await study.click('#play');
+      await study.getByRole('button',{name:'Play',exact:true}).waitFor();
+      assert.equal(await study.inputValue('#time'),'0.78');
+      await study.getByRole('button',{name:'Reach'}).click();
+      assert.equal(await study.inputValue('#time'),'0.01');
+    }
     if (section==='snail'||section==='octo-rat') {
       const variant = study.locator('#models button').last();
       const id = await variant.getAttribute('data-model');
@@ -131,7 +139,7 @@ try{
     }
     await study.close();
   }
-  console.log('New 3D studies, variants and references passed');
+  console.log('Five new 3D studies, variants and references passed');
   const phone=await open(true);
   const initial=await grove(phone,'phone');
   await shot(phone,'phone');

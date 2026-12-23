@@ -11,7 +11,7 @@ const anchors=LOW_LIMBS.map(([,points,len])=>({p:new THREE.Vector3(...points.at(
 
 for(const rate of [15,30,60]) test('trailing leaves brush both shoulders and settle at '+rate+' fps',()=>{
   const root=new THREE.Group(), material=new THREE.MeshBasicMaterial();
-  const trails=buildTrails({root,seed:17653,Q:{name:'low',leafPairs:11},mats:{trail:material}},anchors);
+  const trails=buildTrails({root,seed:17653,Q:{name:'low',leafGap:.095,leafRows:2},mats:{trail:material}},anchors);
   const peak=anchors.map(()=>0);
   const eye=new THREE.Vector3();
   for(let i=0;i<7*rate;i++) {
@@ -29,6 +29,9 @@ for(const rate of [15,30,60]) test('trailing leaves brush both shoulders and set
   assert.ok(trails.states.every(s=>Math.hypot(s.x,s.z)<.002));
   assert.ok(trails.contact<.01);
   for (const mesh of root.children) {
+    for (const attribute of Object.values(mesh.geometry.attributes)) {
+      assert.ok(attribute.array.every(Number.isFinite));
+    }
     const mat=new THREE.Matrix4();
     for(let i=0;i<mesh.count;i++) {
       mesh.getMatrixAt(i,mat);

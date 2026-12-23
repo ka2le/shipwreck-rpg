@@ -15,7 +15,10 @@ export default defineConfig({
         meadow: resolve('prototypes/meadow-01/index.html'),
         octoRat: resolve('prototypes/octo-rat-01/index.html'),
         whaleGrip: resolve('prototypes/octo-rat-02/index.html'),
+        wreckMole: resolve('prototypes/wreck-mole-01/index.html'),
         reefSnail: resolve('prototypes/reef-snail-01/index.html'),
+        pelicanBloom: resolve('prototypes/pelican-bloom-01/index.html'),
+        snowShelf: resolve('prototypes/ventback-02/index.html')
       }
     }
   }

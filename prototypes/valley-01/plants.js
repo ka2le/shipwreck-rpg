@@ -3,34 +3,44 @@
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth, Rand, Geo, sweep, place, chunked } from './util.js';
 import { PATH_FERNS, MOONBELLS, SPAWN, BOUGHS, sunPool } from './layout.js';
-import { cellUV } from './textures.js';
+import { cellUV, closeUV } from './textures.js';
+import { PINNA, along, blade, leafBlade, leafyTwig, twig } from './foliage.js';
 
 const V3 = THREE.Vector3;
-
-// Arching strip from the origin. Fills one leaf/frond with a shallow V section.
-function blade(g, cell, { yaw, L, W, p0, curl, pow = 1.25, rows, fold, rnd, lift = 0, off = 0, flexPow = 1.4, twist = 0 }) {
-  const dx = Math.cos(yaw), dz = Math.sin(yaw), base = g.count, st = L / rows;
-  let o = off, y = lift;
-  for (let r = 0; r <= rows; r++) {
-    const t = r / rows, p = p0 - curl * Math.pow(t, pow), cp = Math.cos(p), sp = Math.sin(p), tw = twist * t;
-    const sx = -dz * Math.cos(tw), sz = dx * Math.cos(tw), sy = Math.sin(tw);
-    const nx = -sp * dx, ny = cp, nz = -sp * dz; // upper face
-    for (const s of [-1, 0, 1]) {
-      const w = s * W * 0.5, f = s === 0 ? 0 : fold * W;
-      const uv = cellUV(cell, (s + 1) / 2, t);
-      let ax = nx + sx * s * 0.42, ay = ny * 0.9 + 0.35, az = nz + sz * s * 0.42; const l = Math.hypot(ax, ay, az); ax /= l; ay /= l; az /= l;
-      g.v(dx * o + sx * w + nx * f, y + sy * w + ny * f, dz * o + sz * w + nz * f, ax, ay, az, uv[0], uv[1], [Math.pow(t, flexPow), rnd, 0.28 + 0.72 * smooth(0, 0.55, t), 0]);
-    }
-    o += cp * st; y += sp * st;
-  }
-  for (let r = 0; r < rows; r++) for (let c = 0; c < 2; c++) { const a = base + r * 3 + c; g.tri(a, a + 1, a + 3); g.tri(a + 1, a + 4, a + 3); }
-}
 
 function fernGeometry(R, fronds, rows) {
   const g = new Geo({ aFx: 4 });
   for (let i = 0; i < fronds; i++) {
     const inner = i % 4 === 3, L = R.range(0.82, 1.12) * (inner ? 0.68 : 1);
     blade(g, R() < 0.6 ? 'frondA' : 'frondB', { yaw: (i / fronds) * TAU * 1.0 + R.range(-0.28, 0.28), L, W: L * 0.4, p0: inner ? 1.42 : R.range(1.0, 1.28), curl: inner ? R.range(0.9, 1.5) : R.range(1.45, 2.15), rows, fold: -0.09, rnd: R(), off: 0.03, twist: R.range(-0.35, 0.35) });
+  }
+  return g.build();
+}
+
+// The ferns beside the walk: a real rachis with every leaflet hung from it at its own angle, so a
+// frond has depth, gaps and an edge when it is right under the eye.
+function leafletFernGeometry(R, { fronds, nodes, rows }) {
+  const g = new Geo({ aFx: 4 }), side = new V3(), face = new V3(), dir = new V3();
+  for (let i = 0; i < fronds; i++) {
+    const inner = i % 4 === 3, L = R.range(0.84, 1.12) * (inner ? 0.68 : 1), yaw = (i / fronds) * TAU + R.range(-0.28, 0.28), dx = Math.cos(yaw), dz = Math.sin(yaw);
+    const p0 = inner ? 1.42 : R.range(1.0, 1.28), curl = inner ? R.range(0.9, 1.5) : R.range(1.45, 2.15), twist = R.range(-0.35, 0.35), tone = R(), pts = [], pitch = [];
+    let o = 0.03, y = 0;
+    for (let k = 0; k <= nodes; k++) {
+      const p = p0 - curl * Math.pow(k / nodes, 1.25); pts.push(new V3(dx * o, y, dz * o)); pitch.push(p);
+      o += (Math.cos(p) * L) / nodes; y += (Math.sin(p) * L) / nodes;
+    }
+    const occ = (t) => 0.28 + 0.72 * smooth(0, 0.55, t);
+    twig(g, pts.filter((_, k) => k % 2 === 0), 0.0075, 0.0016, 3, (t) => [[Math.pow(t, 1.4), tone, occ(t), 0]]);
+    for (let k = 2; k <= nodes; k++) {
+      const t = k / nodes, p = pitch[k], cp = Math.cos(p), sp = Math.sin(p), tw = twist * t, flex = Math.pow(t, 1.4);
+      face.set(-sp * dx, cp, -sp * dz); side.set(-dz, 0, dx).multiplyScalar(Math.cos(tw)).addScaledVector(face, Math.sin(tw));
+      const len = L * 0.215 * Math.pow(Math.sin(Math.PI * (0.16 + t * 0.815)), 0.82), open = 1.25 - 0.62 * t * t;
+      for (const s of k === nodes ? [0] : [-1, 1]) {
+        const l = s ? len * R.range(0.9, 1.07) : L * 0.075, shade = clamp(tone * 0.75 + R() * 0.3, 0, 1);
+        dir.set(cp * dx, sp, cp * dz); if (s) dir.multiplyScalar(Math.cos(open)).addScaledVector(side, s * Math.sin(open)).addScaledVector(face, R.range(0, 0.2));
+        leafBlade(g, R() < 0.6 ? 'pinnaA' : 'pinnaB', pts[k], dir, l, (L / nodes) * 1.5, rows, { face, flat: true, droop: R.range(0.06, 0.3), roll: R.range(-0.24, 0.24), fold: 0, up: 0.35, trim: PINNA[rows] }, (u) => [[Math.min(1, flex + 0.05 * u), shade, occ(t), 0]]);
+      }
+    }
   }
   return g.build();
 }
@@ -44,6 +54,32 @@ function wortGeometry(R) {
 function shrubGeometry(R, cards) {
   const g = new Geo({ aFx: 4 });
   for (let i = 0; i < cards; i++) { const L = R.range(0.8, 1.25); blade(g, R.pick(['shrubA', 'shrubB', 'shrubC']), { yaw: i * 2.4 + R.range(-0.4, 0.4), L, W: L * R.range(0.85, 1.03), p0: R.range(0.5, 1.4), curl: R.range(0.4, 1.0), rows: 2, fold: -0.05, rnd: R(), lift: R.range(-0.05, 0.38), off: R.range(-0.1, 0.12), twist: R.range(-0.9, 0.9) }); }
+  return g.build();
+}
+
+// The same shrubs, branch by branch, for the banks the visitor brushes past. Two habits: a hazel
+// with flat leafy side twigs, and an evergreen that holds long leaves in whorls.
+function branchingShrubGeometry(R, { stems, nodes, leaves, rows, size }, whorled) {
+  const g = new Geo({ aFx: 4 }), at = new V3(), dir = new V3();
+  const fx = (h) => (v, u, tone) => [[clamp(h * h * 0.8 + 0.12 * v + 0.15 * u, 0, 1), tone, clamp(0.3 + 0.48 * h + 0.18 * v + 0.12 * u, 0, 1), 0]];
+  const single = (cell, L, W, h, droop) => { const tone = R(), f = fx(h); leafBlade(g, cell, at, dir, L, W, rows, { droop, roll: R.range(-0.3, 0.3), fold: R.range(0.05, 0.14), wave: 0.03 }, (u) => f(0, u, tone)); };
+  for (let i = 0; i < stems; i++) {
+    const mid = i < stems * 0.34, yaw = i * 2.4 + R.range(-0.35, 0.35), cx = Math.cos(yaw), cz = Math.sin(yaw), H = R.range(0.85, 1.15) * (mid ? 1.08 : 0.88), lean = mid ? R.range(0.08, 0.3) : R.range(0.45, 0.85), pts = [];
+    for (let k = 0; k <= 5; k++) { const t = k / 5, o = 0.03 + H * lean * (0.5 * t + 0.55 * t * t), w = 0.025 * Math.sin(k * 2.1 + i); pts.push(new V3(cx * o - cz * w, H * (t - lean * 0.3 * t * t) - 0.04, cz * o + cx * w)); }
+    twig(g, pts, 0.012, 0.0032, 3, (t) => [[t * t * 0.8, 0.3, 0.3 + 0.45 * t, 0]]);
+    for (let j = 1; j <= nodes; j++) {
+      const h = lerp(0.24, 1, j / nodes), last = j === nodes; along(pts, h, at);
+      if (whorled) {
+        const n = leaves + 2, a0 = R() * TAU;
+        for (let q = 0; q < n; q++) { const a = a0 + (q / n) * TAU + R.range(-0.2, 0.2), pitch = R.range(0.05, last ? 0.85 : 0.5), L = size * R.range(1.25, 1.75) * (last ? 1 : 0.85); dir.set(Math.cos(a) * Math.cos(pitch), Math.sin(pitch), Math.sin(a) * Math.cos(pitch)); single(R() < 0.75 ? 'leaf1' : 'leaf0', L, L * 0.31, h, R.range(0.35, 0.7)); }
+        continue;
+      }
+      const e = last ? yaw + R.range(-0.3, 0.3) : yaw + (j & 1 ? 1 : -1) * R.range(0.6, 1.35);
+      dir.set(Math.cos(e), last ? R.range(0.5, 1) : R.range(0.05, 0.5), Math.sin(e));
+      leafyTwig(g, R, at, dir, lerp(0.36, 0.2, h) * R.range(0.85, 1.2), { leaves, size, rows, r: 0.0042, droop: 0.4, cells: ['leaf0', 'leaf0', 'leaf1', 'leaf1', 'leaf3'], fx: fx(h) });
+      dir.set(Math.cos(e + 2.7), R.range(0, 0.4), Math.sin(e + 2.7)); const L = size * R.range(0.9, 1.2); single('leaf1', L, L * 0.52, h, R.range(0.2, 0.45));
+    }
+  }
   return g.build();
 }
 
@@ -149,8 +185,17 @@ export function* buildPlants(env) {
     add(heroFern, x, z, Math.max(0.5, s), 0.4, 0.02, Math.max(0.5, s), 1);
   });
   colony(Q.fern, 9, 1.5, wide, (x, z) => { const i = inside(x, z); if (i && terrain.pathDist(x, z) < 5) return 0; return i ? fernAt(x, z) : 0.55 + 0.5 * n2(x * 0.15, z * 0.15); }, (x, z) => add(fern, x, z, R.range(0.75, 1.4), 0.45, 0.03, undefined, inside(x, z) ? 0.9 : 0));
-  chunked(root, fernGeometry(Rand(seed + 1), Q.name === 'high' ? 15 : 11, Q.name === 'high' ? 9 : 6), mats.fern, heroFern.filter((_, i) => i % 2 === 0), 13, { cast: true, order: 1, name: 'fern' });
-  chunked(root, fernGeometry(Rand(seed + 2), Q.name === 'high' ? 10 : 8, Q.name === 'high' ? 7 : 5), mats.fern, heroFern.filter((_, i) => i % 2 === 1), 13, { cast: true, order: 1, name: 'fern' });
+  // The hand-set ferns and those closest to the walk grow real leaflets; the rest stay painted.
+  const leafy = new Set();
+  if (Q.closeFerns) {
+    const nearest = heroFern.slice(PATH_FERNS.length).filter((f) => f.z > Q.closeFernZ && f.z < 17).sort((a, b) => terrain.pathDist(a.x, a.z) - terrain.pathDist(b.x, b.z));
+    for (const f of [...heroFern.slice(0, PATH_FERNS.length), ...nearest].slice(0, Q.closeFerns)) leafy.add(f);
+    const list = [...leafy];
+    for (const k of [0, 1]) chunked(root, leafletFernGeometry(Rand(seed + 12 + k), Q.fernModel), mats.pinna, list.filter((_, i) => i % 2 === k), 26, { cast: true, order: 1, name: 'fern-close' });
+  }
+  const painted = heroFern.filter((f) => !leafy.has(f));
+  chunked(root, fernGeometry(Rand(seed + 1), Q.name === 'high' ? 15 : 11, Q.name === 'high' ? 9 : 6), mats.fern, painted.filter((_, i) => i % 2 === 0), 13, { cast: true, order: 1, name: 'fern' });
+  chunked(root, fernGeometry(Rand(seed + 2), Q.name === 'high' ? 10 : 8, Q.name === 'high' ? 7 : 5), mats.fern, painted.filter((_, i) => i % 2 === 1), 13, { cast: true, order: 1, name: 'fern' });
   chunked(root, fernGeometry(Rand(seed + 3), 7, 3), mats.fern, fern, 18, { cast: Q.name === 'high', order: 1, name: 'fern-far' });
   yield 'ferns';
 
@@ -174,7 +219,11 @@ export function* buildPlants(env) {
       add(shrubs,x,z,s,.25,.045,s*banks.range(.9,1.2),.85);
     }
   }
-  chunked(root, shrubGeometry(Rand(seed + 4), Q.name === 'high' ? 10 : 8), mats.shrub, shrubs, 18, { cast: true, order: 1, name: 'shrub' });
+  // Same plants in the same places: modelled within reach of the walk, painted cards behind.
+  const [closeZ, reach] = Q.closeShrubs, within = (s) => s.z > closeZ && s.z < 17.4 && terrain.pathDist(s.x, s.z) < reach, modelled = shrubs.filter(within);
+  for (const k of [0, 1, 2]) chunked(root, branchingShrubGeometry(Rand(seed + 20 + k), Q.shrubModel, k === 2), mats.leaf, modelled.filter((_, i) => i % 3 === k), 30, { cast: true, order: 1, name: 'shrub-close' });
+  chunked(root, shrubGeometry(Rand(seed + 4), Q.name === 'high' ? 10 : 8), mats.shrub, shrubs.filter((s) => !within(s)), 18, { cast: true, order: 1, name: 'shrub' });
+  yield 'shrubs';
 
   // ---- grass ----
   const grass = [];
@@ -214,38 +263,34 @@ export function* buildPlants(env) {
 
 // The saplings whose boughs lean over the path. One mesh; bending is driven by interaction.js.
 export function buildBoughs(env) {
-  const { root, terrain, mats, seed, boughs } = env, g = new Geo({ aFx: 4, aBr: 4 }), wood = cellUV('twig', 0.5, 0.5);
+  const { root, terrain, mats, seed, boughs, Q } = env, g = new Geo({ aFx: 4, aBr: 4 }), full = Q.name !== 'phone', rows = full ? 3 : 2;
+  const cells = ['leaf0', 'leaf0', 'leaf1', 'leaf1', 'leaf2', 'leaf3'];
   const leaf = (p, dir, L, idx, t, rnd, R) => { // one real, folded, drooping leaf
-    const S = new V3().crossVectors(dir, new V3(0, 1, 0)).normalize(), N = new V3().crossVectors(S, dir).normalize(), W = L * 0.52, cell = R() < 0.6 ? 'leafA' : 'leafB', b = g.count, roll = R.range(-0.5, 0.5), q = new V3();
-    S.multiplyScalar(Math.cos(roll)).addScaledVector(N, Math.sin(roll)); N.crossVectors(S, dir).normalize(); if (N.y < 0) N.negate();
-    for (let r = 0; r <= 3; r++) for (const s of [-1, 0, 1]) {
-      const u = r / 3, uv = cellUV(cell, (s + 1) / 2, u);
-      q.copy(p).addScaledVector(dir, u * L).addScaledVector(S, s * W * 0.5).addScaledVector(N, (s ? 0.07 * W : 0)); q.y -= u * u * L * 0.3;
-      g.v(q.x, q.y, q.z, N.x + S.x * s * 0.35 + dir.x * u * 0.3, N.y + 0.3, N.z + S.z * s * 0.35 + dir.z * u * 0.3, uv[0], uv[1], [u * (.4 + .6 * t), rnd, .63 + .37 * u, 0], [idx, t, u, rnd]);
-    }
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) { const a = b + r * 3 + c; g.tri(a, a + 1, a + 3); g.tri(a + 1, a + 4, a + 3); }
+    const cell = R.pick(cells), roll = R.range(-0.5, 0.5);
+    leafBlade(g, cell, p, dir, L, L * 0.52, rows, { droop: 0.3, roll, fold: 0.08, wave: 0.035, up: 0.3 }, (u) => [[u * (.4 + .6 * t), rnd, .63 + .37 * u, 0], [idx, t, u, rnd]]);
   };
   BOUGHS.forEach((B, idx) => {
     const R = Rand(seed + 500 + idx), gy = terrain.height(B.x, B.z), dl = Math.hypot(...B.dir), dx = B.dir[0] / dl, dz = B.dir[1] / dl;
-    const twig = (pts, r0, r1, t0, t1) => sweep(g, pts, (t) => lerp(r0, r1, t), 5, () => wood, (t, a) => [[lerp(t0, t1, t) * 0.7, 0.4, 0.6 + 0.35 * Math.cos(a), 0], [idx, lerp(t0, t1, t), 0, 0.5]]);
+    // wraps folds the bark cell back and forth along a long stem, so its grain never smears
+    const limb = (pts, r0, r1, t0, t1, wraps = 1) => sweep(g, pts, (t) => lerp(r0, r1, t), 5, (t, u) => { const q = (t * wraps) % 2; return closeUV('wood', u, q > 1 ? 2 - q : q); }, (t, a) =>[[lerp(t0, t1, t) * 0.7, 0.4, 0.6 + 0.35 * Math.cos(a), 0], [idx, lerp(t0, t1, t), 0, 0.5]]);
     const pivot = boughs.pivots[idx];
     // sapling stem, continuing above the bough with a small crown of its own
     const trunkPts = []; for (let i = 0; i <= 12; i++) { const h = (i / 12) * 2.9 - 0.1; trunkPts.push(new V3(B.x - dx * 0.1 * Math.sin(h * 1.1) + (h > B.h ? dx * 0.12 * (h - B.h) : 0), gy + h, B.z + 0.07 * Math.sin(h * 1.7))); }
     const nearest = trunkPts.reduce((a, b) => (Math.abs(b.y - pivot.y) < Math.abs(a.y - pivot.y) ? b : a));
-    twig(trunkPts, 0.034, 0.007, 0, 0);
-    for (let i = 7; i <= 12; i++) for (const s of [-1, 0.6, 2.2]) { const a = i * 2.4 + s * 1.3, d = new V3(Math.cos(a), R.range(-0.1, 0.5), Math.sin(a)).normalize(), L = R.range(0.32, 0.58), tip = trunkPts[i].clone().addScaledVector(d, L); twig([trunkPts[i], trunkPts[i].clone().lerp(tip, 0.5), tip], 0.006, 0.002, 0, 0);
+    limb(trunkPts, 0.034, 0.007, 0, 0, 4);
+    for (let i = 7; i <= 12; i++) for (const s of [-1, 0.6, 2.2]) { const a = i * 2.4 + s * 1.3, d = new V3(Math.cos(a), R.range(-0.1, 0.5), Math.sin(a)).normalize(), L = R.range(0.32, 0.58), tip = trunkPts[i].clone().addScaledVector(d, L); limb([trunkPts[i],trunkPts[i].clone().lerp(tip, 0.5), tip], 0.006, 0.002, 0, 0);
       for (let k = 0; k < 8; k++) { const e = a + (k & 1 ? 0.8 : -0.8) * (k < 7 ? 1 : 0); leaf(trunkPts[i].clone().lerp(tip, 0.23 + k * 0.11), new V3(Math.cos(e), R.range(-0.25, 0.15), Math.sin(e)).normalize(), R.range(0.13, 0.23), idx, 0, R(), R); } }
     // the bough itself
     const main = boughs.rest(idx, 14); main[0].copy(nearest);
-    twig(main, 0.017, 0.0035, 0, 1);
+    limb(main, 0.017, 0.0035, 0, 1, 2);
     const crossX = -dz, crossZ = dx;
     for (let i = 4; i <= 14; i++) {
       const t = i / 14, p = main[i], s = i & 1 ? 1 : -1;
       if (i < 13) {
         const L = R.range(0.3, 0.56) * (1.15 - t * 0.7), d = new V3(dx * 0.72 + crossX * s, R.range(-0.14, 0.2), dz * 0.72 + crossZ * s).normalize(), n = 5, tp = []; let q = p.clone();
         for (let k = 0; k <= n; k++) { tp.push(q.clone()); d.y -= 0.05; d.normalize(); q.addScaledVector(d, L / n); }
-        const te = Math.min(1, t + 0.06); twig(tp, 0.0065, 0.002, t, te);
-        for (let k = 1; k <= n; k++) for (const e of k === n ? [0, 0.9, -0.9] : [k & 1 ? 0.95 : -0.95]) { const c = Math.cos(e), v = Math.sin(e); leaf(tp[k], new V3(d.x * c - d.z * v, d.y + R.range(-0.25, 0.12), d.x * v + d.z * c).normalize(), R.range(0.12, 0.19), idx, lerp(t,te,k/n), R(), R); }
+        const te = Math.min(1, t + 0.06); limb(tp, 0.0065, 0.002, t, te);
+        for (let k = 1; k <= n; k++) for (const e of k === n ? [0, 0.9, -0.9] : full ? [0.95, -0.95] : [k & 1 ? 0.95 : -0.95]) { const c = Math.cos(e), v = Math.sin(e); leaf(tp[k], new V3(d.x * c - d.z * v, d.y + R.range(-0.25, 0.12), d.x * v + d.z * c).normalize(), R.range(0.095, 0.165), idx, lerp(t,te,k/n), R(), R); }
       }
       const e = -s * R.range(0.7, 1.1), c = Math.cos(e), v = Math.sin(e); leaf(p, new V3(dx * c - dz * v, R.range(-0.3, 0.1), dx * v + dz * c).normalize(), R.range(0.11, 0.18), idx, t, R(), R);
     }

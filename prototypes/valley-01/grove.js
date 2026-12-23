@@ -11,24 +11,45 @@ import { buildTrees } from './trees.js';
 import { buildPlants, buildBoughs } from './plants.js';
 import { FlexField, Boughs } from './interaction.js';
 import { buildTrails } from './trailing.js';
+import { buildDetail } from './detail.js';
 import { buildVista } from './vista.js';
 import { buildAtmosphere } from './atmosphere.js';
 
 const HIGH = {
   name: 'high', a2c: true, aniso: 8, bark: 512, tile: 512, litter: 1024, plants: 2048, spray: 1024, farCell: 512, shadow: 4096,
-  gx: 176, gz: 216, trunkSeg: 118, trunkRings: 70, limbSeg: 12, rootSeg: 10, leafPairs: 15, trailChance: .72, branchLevels: 2, leafKeep: 0.7, leafScale: 1.03, boughCards: 7, boughSub: 2,
+  gx: 176, gz: 216, trunkSeg: 118, trunkRings: 70, limbSeg: 12, rootSeg: 10, trailChance: .72, branchLevels: 2, leafKeep: 0.7, leafScale: 1.03, boughCards: 7, boughSub: 2,
   bgTrees: 46, bgSeg: 14, bgLeafKeep: 0.6, rocks: 165, rockRows: 20,
   heroFern: 245, fern: 580, shrubs: 230, grass: 2400, grassBlades: 17, carpet: 1550, wort: 210, fallen: 570, rare: 1, coils: 34,
   beams: 2, mist: 0, motes: 280, mtCols: 320, mtRows: 48, farTrees: 900, fadeSmall: [11, 19, 6], fadeGrass: [15, 26, 6],
+  // Close layer. close* give [nearest z, distance from the path] or a count; the rest stays painted.
+  close: true, leafTex: 1536, leafGap: .08, leafRows: 3,
+  closeShrubs: [-6, 5.4], shrubModel: { stems: 7, nodes: 4, leaves: 4, rows: 2, size: 0.145 },
+  closeFerns: 46, closeFernZ: -2, fernModel: { fronds: 13, nodes: 18, rows: 2 },
+  sprays: [3, 5, 7], sprayZ: 0.5, sprayModel: { nodes: 7, leaves: 5, rows: 2, size: 0.11 },
+  ivy: 4, lichen: 16, epiphytes: 64, mushrooms: 3, sticks: 90,
+  crestMoss: 26, perchMoss: 620, rockMoss: 22, mossShoots: 34, mossZ: -4, fadeMoss: [8, 13, 4],
 };
 const LOW = {
   ...HIGH, name: 'low', a2c: false, aniso: 2, bark: 512, tile: 256, litter: 512, plants: 1024, spray: 512, farCell: 256, shadow: 2048,
-  gx: 128, gz: 156, trunkSeg: 78, trunkRings: 48, limbSeg: 8, rootSeg: 7, leafPairs: 11, trailChance: .43, branchLevels: 1, leafKeep: 0.83, leafScale: 1.21, boughCards: 5, boughSub: 1,
+  gx: 128, gz: 156, trunkSeg: 78, trunkRings: 48, limbSeg: 8, rootSeg: 7, trailChance: .43, branchLevels: 1, leafKeep: 0.83, leafScale: 1.21, boughCards: 5, boughSub: 1,
   bgTrees: 36, bgSeg: 9, bgLeafKeep: 0.42, rocks: 105, rockRows: 13,
   heroFern: 155, fern: 330, shrubs: 135, grass: 1260, grassBlades: 12, carpet: 850, wort: 120, fallen: 320, rare: 0.8, coils: 18,
   beams: 1, mist: 4, motes: 130, mtCols: 200, mtRows: 32, farTrees: 560, fadeSmall: [8, 14, 4], fadeGrass: [11, 18, 5],
+  leafTex: 1024, leafGap: .095, leafRows: 2,
+  closeShrubs: [1.5, 4.2], shrubModel: { stems: 5, nodes: 3, leaves: 4, rows: 2, size: 0.165 },
+  closeFerns: 30, closeFernZ: 4, fernModel: { fronds: 9, nodes: 14, rows: 1 },
+  sprays: [5, 7], sprayModel: { nodes: 5, leaves: 4, rows: 2, size: 0.125 },
+  ivy: 2, lichen: 9, epiphytes: 34, mushrooms: 2, sticks: 46,
+  crestMoss: 10, perchMoss: 220, rockMoss: 9, mossShoots: 18, mossZ: -1, fadeMoss: [6, 10, 3],
 };
-const PHONE = { ...LOW, name: 'phone', aniso: 1, shadow: 1536, gx: 108, gz: 132, trunkSeg: 52, trunkRings: 34, bark: 256, limbSeg: 6, rootSeg: 5, leafPairs: 7, trailChance: .14, rockRows: 10, rocks: 60, bgTrees: 28, bgLeafKeep: 0.36, heroFern: 92, fern: 210, shrubs: 88, grass: 680, carpet: 490, wort: 68, fallen: 180, motes: 80, farTrees: 420, mist: 5 };
+const PHONE = {
+  ...LOW, name: 'phone', aniso: 1, shadow: 1536, gx: 108, gz: 132, trunkSeg: 52, trunkRings: 34, bark: 256, limbSeg: 6, rootSeg: 5, trailChance: .14, rockRows: 10, rocks: 60, bgTrees: 28, bgLeafKeep: 0.36, heroFern: 92, fern: 210, shrubs: 88, grass: 680, carpet: 490, wort: 68, fallen: 180, motes: 80, farTrees: 420, mist: 5,
+  close: false, leafTex: 512, leafGap: .17,
+  closeShrubs: [8, 2.8], shrubModel: { stems: 4, nodes: 2, leaves: 3, rows: 2, size: 0.21 }, closeFerns: 0,
+  sprays: [7], sprayZ: 6, sprayModel: { nodes: 3, leaves: 3, rows: 2, size: 0.17 },
+  ivy: 1, lichen: 0, epiphytes: 10, mushrooms: 1, sticks: 14,
+  crestMoss: 3, perchMoss: 30, rockMoss: 3, mossShoots: 10, fadeMoss: [4.5, 7, 2],
+};
 const QUALITY = { high: HIGH, low: LOW, phone: PHONE };
 
 const breathe = () => new Promise((r) => setTimeout(r, 0));
@@ -78,12 +99,14 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1 
   sky.position.set(0.25, 1, 0.6);
   root.add(sun, sun.target, sky);
 
-  const env = { root, terrain, noise, tex, shared, mats, Q, seed, flex, boughs, trails: [] };
+  // The trees fill in heroes, forks, perches, mossy and lianas: surfaces for the close layer to grow on.
+  const env = { root, terrain, noise, tex, shared, mats, Q, seed, flex, boughs, trails: [], heroes: {}, forks: [], perches: [], mossy: [], lianas: [] };
   root.add(buildGround(terrain, mats.ground, Q)); await breathe();
   await run(buildTrees(env));
   const trails = buildTrails(env, env.trails);
   await run(buildPlants(env));
   buildBoughs(env); await breathe();
+  await run(buildDetail(env));
   const vista = buildVista(env); await breathe();
   const air = buildAtmosphere(env);
 

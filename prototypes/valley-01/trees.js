@@ -2,13 +2,14 @@
 // roots that arch and dive, and limbs that wander before they carry leaves.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth, wrapPi, Rand, Geo, sweep, place, chunked } from './util.js';
-import { LOW_LIMBS, HEROES, SLENDERS, BOULDERS, LOG, SPAWN, GAP, SUN, POOLS, sunPool, coversGap } from './layout.js';
+import { LOW_LIMBS, LIANAS, HEROES, SLENDERS, BOULDERS, LOG, SPAWN, GAP, SUN, POOLS, sunPool, coversGap } from './layout.js';
 import { cellUV } from './textures.js';
 
 const V3 = THREE.Vector3;
 const BARK_W = 1.15, BARK_H = 2.3; // metres per bark tile
 
-// Returns { center(h), mean(h), radius(a, h) } so roots, limbs and fungi can find the surface.
+// Returns { center(h), mean(h), radius(a, h), point(a, h), normal(a, h) } so roots, limbs, ivy, moss
+// and fungi can find the surface.
 function trunk(geo, T, R, seg, rings, noise) {
   const { x, z, y0, H, lean, nf, butt } = T, R0 = T.R, fp = R() * TAU, sp = R() * TAU, seed = R() * 50;
   const burls = Array.from({ length: Math.round(R0 * 6) }, () => ({ a: R() * TAU, h: R.range(0.8, H * 0.6), s: R.range(0.16, 0.4) * R0, p: R.range(0.05, 0.15) * R0 }));
@@ -32,6 +33,9 @@ function trunk(geo, T, R, seg, rings, noise) {
     if (out) out.curl = curl;
     return r;
   };
+  const at = { curl: 0 };
+  const point = (a, h, lift = 0) => { const r = radius(a, h, at) + lift, c = center(h), e = a + at.curl; c.x += Math.cos(e) * r; c.z -= Math.sin(e) * r; return c; };
+  const normal = (a, h) => point(a + 0.02, h).sub(point(a - 0.02, h)).cross(point(a, h + 0.04).sub(point(a, h - 0.04))).normalize();
 
   // spend vertices where the fins are
   const cum = [0], M = 360;
@@ -52,9 +56,17 @@ function trunk(geo, T, R, seg, rings, noise) {
     const s = [0]; for (let j = 0; j < seg; j++) { const a = (i * seg + j) * 3, b = (i * seg + ((j + 1) % seg)) * 3; s.push(s[j] + Math.hypot(P[b] - P[a], P[b + 2] - P[a + 2])); }
     circ.push(s[seg]); arc.push(s);
   }
-  const mid = circ[Math.floor(rings * 0.55)], rep = Math.max(1, Math.round(mid / BARK_W)), tint = R();
+  // Grain keeps to its column all the way down, so it runs along each fin and out toward the root.
+  // Measuring it afresh on every ring sheared the bark into swirls where fins widen. The stretch
+  // that remains goes to the shader, which answers with finer copies of the tile.
+  const waist = Math.floor(rings * 0.55), foot = Math.min(waist, Math.max(0, hs.findIndex((h) => h > 0.35))), mid = circ[waist], rep = Math.max(1, Math.round(mid / BARK_W)), tint = R();
+  const grain = []; for (let j = 0; j <= seg; j++) grain.push(((0.36 * arc[foot][j]) / circ[foot] + (0.64 * arc[waist][j]) / circ[waist]) * rep);
+  const stretch = (i, j) => {
+    const l = (j + seg - 1) % seg, a = (i * seg + l) * 3, b = (i * seg + ((j + 1) % seg)) * 3, du = grain[j + 1] - grain[j] + grain[l + 1] - grain[l];
+    return clamp(Math.log2(Math.max(1, Math.hypot(P[b] - P[a], P[b + 2] - P[a + 2]) / Math.max(1e-5, du * BARK_W))) * 0.5, 0, 1);
+  };
   geo.surface(rings, seg, P, true,
-    (i, j) => [(arc[i][j] / circ[i]) * rep, hs[i] / BARK_H],
+    (i, j) => [grain[j], hs[i] / BARK_H],
     (i, jj) => {
       const j = jj % seg, h = hs[i], r = rr[i * seg + j];
       const nb = (rr[i * seg + ((j + 2) % seg)] + rr[i * seg + ((j + seg - 2) % seg)]) * 0.5;
@@ -62,9 +74,9 @@ function trunk(geo, T, R, seg, rings, noise) {
       const ao = (1 - hollow) * lerp(0.42, 1, smooth(-0.1, 1.5, h)) * lerp(1, 0.8, smooth(6, 14, h));
       const shade = -(Math.cos(ang[j]) * SUN.x - Math.sin(ang[j]) * SUN.z); // moss prefers the damp, sunless side
       const moss = clamp(0.56 * Math.exp(-Math.max(0, h) / 3.4) + 0.2 * shade + 0.12 + 0.2 * noise.n3(ang[j], h * 0.5, seed), 0, 0.85);
-      return [[clamp(circ[i] / mid - 1, 0, 1), ao, moss, tint]];
+      return [[(stretch(i, (j + seg - 1) % seg) + 2 * stretch(i, j) + stretch(i, (j + 1) % seg)) * 0.25, ao, moss, tint]];
     });
-  return { center, mean, radius };
+  return { center, mean, radius, point, normal };
 }
 
 function limbTube(geo, pts, r0, r1, seg, R, moss) {
@@ -142,18 +154,26 @@ function rockGeometry(R, noise, rows, cols) {
   return g.build();
 }
 
-function shelfGeometry() { // bracket fungus: grows toward +z
-  const prof = [[0, 0.16], [0.5, 0.15], [0.88, 0.08], [1, 0.01], [0.9, -0.035], [0.45, -0.1], [0, -0.22]], g = new Geo({ aFx: 4, aCol: 3 }), cols = 9, P = new Float32Array(prof.length * cols * 3);
-  const col = [[0.1, 0.055, 0.025], [0.19, 0.1, 0.04], [0.36, 0.22, 0.1], [0.62, 0.52, 0.36], [0.5, 0.42, 0.3], [0.4, 0.33, 0.24], [0.22, 0.18, 0.13]];
-  prof.forEach(([q, y], i) => { for (let j = 0; j < cols; j++) { const a = lerp(1.62, -1.62, j / (cols - 1)), w = 1 + 0.06 * Math.sin(j * 2.3), o = (i * cols + j) * 3; P[o] = Math.sin(a) * q * w; P[o + 1] = y; P[o + 2] = Math.cos(a) * q * 0.82 * w - 0.1; } });
-  g.surface(prof.length, cols, P, false, () => [0, 0], (i) => [[0, 0.5, i > 3 ? 0.6 : 1, 0], col[i]]);
+// Bracket fungus, growing toward +z: a thick banded hoof, one ridge for every season survived.
+// Seen from below eye level it needs a body. A thin shelf reads as a floating pale line.
+function shelfGeometry() {
+  const prof = [[0, 0.4], [0.42, 0.37], [0.6, 0.27], [0.66, 0.28], [0.82, 0.15], [0.88, 0.155], [1, 0.0], [0.97, -0.09], [0.6, -0.17], [0, -0.42]], g = new Geo({ aFx: 4, aCol: 3 }), cols = 11, P = new Float32Array(prof.length * cols * 3);
+  const col = [[0.05, 0.032, 0.02], [0.09, 0.055, 0.032], [0.05, 0.03, 0.018], [0.15, 0.085, 0.04], [0.09, 0.045, 0.02], [0.24, 0.13, 0.052], [0.44, 0.33, 0.2], [0.34, 0.27, 0.18], [0.25, 0.195, 0.135], [0.12, 0.095, 0.07]];
+  prof.forEach(([q, y], i) => { for (let j = 0; j < cols; j++) { const a = lerp(1.62, -1.62, j / (cols - 1)), w = 1 + 0.06 * Math.sin(j * 2.3), o = (i * cols + j) * 3; P[o] = Math.sin(a) * q * w; P[o + 1] = y + 0.02 * Math.sin(j * 1.7 + i); P[o + 2] = Math.cos(a) * q * 0.82 * w - 0.1; } });
+  g.surface(prof.length, cols, P, false, () => [0, 0], (i) => [[0, 0.5, i > 6 ? 0.6 : 1, 0], col[i]]);
   return g.build();
+}
+
+// Places on a limb where moss and small ferns can sit: centre, direction, radius and spacing.
+function seats(perches, curve, r0, r1, from, to) {
+  const step=curve.getLength()*.06;
+  for(let t=from;t<to;t+=.06) perches.push({p:curve.getPoint(t),d:curve.getTangent(t),r:lerp(r0,r1,Math.pow(t,.8)),step,fern:true});
 }
 
 // Fork the lower limbs into leafy fans. Long flexible shoots and shorter moss
 // strands share the actual fork positions, so none hang loose in empty space.
 function lowerLimbs(env, T, geo, strands, boughs) {
-  const {Q,seed,trails}=env;
+  const {Q,seed,trails,forks,perches}=env;
   const R=Rand(seed*47+T.seed);
   const canopy=(p,size)=>{
     if(coversGap(p.x,p.y,p.z,size*.5)) size*=.4;
@@ -164,6 +184,7 @@ function lowerLimbs(env, T, geo, strands, boughs) {
     if(T.id!==id) continue;
     const curve=new THREE.CatmullRomCurve3(points.map(([x,y,z])=>new V3(x,y,z)));
     limbTube(geo,curve.getPoints(24),T.R*.18,.018,Q.limbSeg,R,.83);
+    seats(perches,curve,T.R*.18,.018,.1,.86);
     trails.push({p:curve.getPoint(1),len:drop});
     for(let i=0;i<10;i++) {
       const t=.22+i*.082, base=curve.getPoint(t), forward=curve.getTangent(t);
@@ -177,6 +198,7 @@ function lowerLimbs(env, T, geo, strands, boughs) {
         pts.push(p);
       }
       limbTube(geo,pts,(1.18-t)*.066,.007,6,R,.56);
+      forks.push(pts);
       if(i%3!==2) canopy(pts[3],R.range(.6,.95));
       canopy(pts[6],R.range(.58,.88));
       for(const j of [3,5,7]) {
@@ -192,6 +214,7 @@ function lowerLimbs(env, T, geo, strands, boughs) {
   }
   for(const limb of T.authored) {
     const curve=new THREE.CatmullRomCurve3(limb.pts.map(point=>new V3(...point)));
+    seats(perches,curve,limb.r0,limb.r1,.1,.8);
     for(let j=0;j<20;j++) {
       const p=curve.getPoint(R.range(.12,.96)), len=R.range(1.05,3.3);
       if(!coversGap(p.x,p.y-len,p.z,.18)) strands.push({p,l:len,v:R()<.64,y:R()*TAU});
@@ -225,10 +248,11 @@ export function* buildTrees(env) {
     const tint = rnd(), rep = Math.max(1, Math.round((TAU * r0) / 0.8));
     sweep(geo, pts, (t, q) => r0 * (1 - 0.9 * t) * (1 + 0.13 * Math.sin(q * 2 + t * 11 + ph) + 0.09 * Math.sin(t * 31 + ph)), Q.rootSeg,
       (t, u, l) => [u * rep, l / 1.5 + ph], (t, q) => [[0, 0.62 + 0.36 * Math.cos(q), 0.42 + 0.12 * Math.cos(q), tint]]);
+    if (geo === near && depth < 1 && r0 > 0.12) for (let i = 1; i < n - 2; i += 2) if (terrain.pathDist(pts[i].x, pts[i].z) < 6) env.perches.push({ p: pts[i], d: pts[i + 1].clone().sub(pts[i - 1]).normalize(), r: r0 * (1 - (0.9 * i) / n), step: 0.6 });
     for (const k of kids) root1(geo, k[0], k[1], k[2], k[3], k[4], rnd, depth + 1);
   };
 
-  const heroes = {};
+  const heroes = env.heroes;
   for (const T0 of HEROES) {
     const T = { ...T0, y0: terrain.height(T0.x, T0.z) - 0.12 }, rnd = Rand(seed * 13 + T.seed), geo = T.z > -2 ? near : far;
     const close = ['elder','gatekeeper','right-frame','left-mid'].includes(T.id);
@@ -246,6 +270,7 @@ export function* buildTrees(env) {
         const top = T.y0 + a.h, g = terrain.height(x, z); pts.push(new V3(x, lerp(top, g - 0.2, Math.pow(t, 1.7)) + a.lift * Math.sin(Math.PI * Math.pow(t, 0.9)), z));
       }
       limbTube(geo, pts, a.r * 1.5, a.r * 0.72, Q.limbSeg, rnd, 0.62);
+      for (let i = 3; i < n - 1; i++) { const d = pts[i + 1].clone().sub(pts[i - 1]), step = d.length() * 0.5; env.perches.push({ p: pts[i], d: d.normalize(), r: lerp(a.r * 1.5, a.r * 0.72, Math.pow(i / n, 0.8)), step, fern: true }); }
     }
     for (const L of T.authored) {
       const c = new THREE.CatmullRomCurve3(L.pts.map((p) => new V3(p[0], p[1], p[2]))), pts = c.getPoints(18);
@@ -269,6 +294,16 @@ export function* buildTrees(env) {
     }
     grow(geo, S.center(T.H * 0.985), new V3(rnd.range(-0.3, 0.3), 1, rnd.range(-0.3, 0.3)), 3.4, S.mean(T.H) * 0.9, 0, rnd, { ...opt, max: 1 });
   }
+  { const rnd = Rand(seed + 881), n = 20;
+    for (const [from, to, sag, r] of LIANAS) {
+      const a = new V3(...from), b = new V3(...to), pts = [], ph = rnd() * TAU; if (!to[1]) b.y = terrain.height(b.x, b.z) - 0.1;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, p = a.clone().lerp(b, t), w = Math.sin(Math.PI * t) * 0.07;
+        p.x += Math.sin(t * 9 + ph) * w; p.z += Math.cos(t * 7.3 + ph) * w; p.y -= sag * 4 * t * (1 - t); pts.push(p);
+      }
+      limbTube(near, pts, r, r * 0.6, 5, rnd, 0.6); env.lianas.push(pts);
+    }
+  }
   yield 'ancients';
 
   for (const [x, z, r, H, lx, lz] of SLENDERS) {
@@ -287,6 +322,7 @@ export function* buildTrees(env) {
     for (let i = 0; i <= n; i++) { const t = i / n, x = lerp(LOG.from[0], LOG.to[0], t), z = lerp(LOG.from[1], LOG.to[1], t) + Math.sin(t * 5) * 0.12; pts.push(new V3(x, lerp(terrain.height(...LOG.from), terrain.height(...LOG.to), t) + LOG.r * 0.6, z)); }
     sweep(near, pts, (t, a) => LOG.r * (t < 0.01 || t > 0.99 ? 0.25 : 1) * lerp(1, 0.84, t) * (1 + 0.06 * Math.sin(a * 5 + 1) + 0.05 * Math.sin(t * 17 + a * 2)), Math.max(10, Q.trunkSeg >> 2),
       (t, u, l) => [u * 2, l / BARK_H], (t, a) => [[0, 0.55 + 0.42 * Math.cos(a), 0.4 + 0.26 * Math.cos(a), 0.4]]);
+    for (let i = 1; i < n; i++) env.perches.push({ p: pts[i], d: pts[i + 1].clone().sub(pts[i - 1]).normalize(), r: LOG.r * lerp(1, 0.84, i / n), step: 0.21, fern: true });
     for (let i = 0; i < 15; i++) { const t = rnd.range(0.05, 0.75), p = pts[Math.round(t * n)], s = rnd.range(0.05, 0.13), side = Math.atan2(LOG.to[0] - LOG.from[0], LOG.to[1] - LOG.from[1]) + Math.PI / 2, e = rnd.range(-0.1, 0.75);
       const ya = rnd() < 0.75 ? side + Math.PI : side, rr = LOG.r * 0.92; // mostly on the flank facing the path
       shelves.push({ m: place(p.x + Math.sin(ya) * rr * Math.cos(e), p.y + rr * Math.sin(e), p.z + Math.cos(ya) * rr * Math.cos(e), ya + rnd.range(-0.3, 0.3), s), x: p.x, z: p.z }); }
@@ -353,6 +389,20 @@ export function* buildTrees(env) {
     if (rnd() > Math.exp(-Math.pow((d - 1.15) / 0.9, 2)) + 0.08 || (d < 0.7 && s > 0.075)) continue;
     rocks[i % 3].push({ m: place(x, terrain.height(x, z) + s * 0.12, z, rnd() * TAU, s, terrain.normal(x, z), 0.8, s * rnd.range(0.5, 0.85)), x, z }); n++;
   }
-  rocks.forEach((list, i) => chunked(root, rockGeometry(Rand(seed + 60 + i), noise, Q.rockRows, Q.rockRows + 6), mats.rock, list, 60, { cast: true, order: 1, name: 'stone' }));
+  const stones = rocks.map((_, i) => rockGeometry(Rand(seed + 60 + i), noise, Q.rockRows, Q.rockRows + 6));
+  rocks.forEach((list, i) => chunked(root, stones[i], mats.rock, list, 60, { cast: true, order: 1, name: 'stone' }));
+  // Cushions settle on the real vertices of each near boulder, so none float above a hollow.
+  { const pick = Rand(seed + 91), p = new V3(), n = new V3(), cols = Q.rockRows + 7;
+    BOULDERS.forEach(([, z, size], i) => {
+      if (z < -3) return;
+      const { position: P, normal: N } = stones[i % 3].attributes, { m } = rocks[i % 3][Math.floor(i / 3)];
+      for (let k = 0, g = 0; k < Q.rockMoss && g < Q.rockMoss * 14; g++) {
+        const v = Math.floor(pick() * P.count);
+        if (pick() > Math.sin((Math.PI * Math.floor(v / cols)) / (Q.rockRows - 1))) continue; // rows crowd together at the pole
+        n.fromBufferAttribute(N, v).transformDirection(m); if (n.y < 0.5) continue;
+        p.fromBufferAttribute(P, v).applyMatrix4(m); env.mossy.push({ p: p.clone(), n: n.clone(), s: 0.6 + 0.8 * size }); k++;
+      }
+    });
+  }
   yield 'stone';
 }

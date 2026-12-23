@@ -10,13 +10,15 @@ These are the first playable studies for a PC-first melee RPG in The Hollow. Eac
 
 **Awakening Grove.** Walk straight through the low leaves, turn to see them recover, then look for the mountains. Use WASD to walk. Look with the mouse, drag or press the arrow keys. Esc pauses, R returns to the start, and M toggles sound. On a phone drag on the left to walk and on the right to look. Use Display and controls for detail, look speed and frame rate.
 
-Compare the opening to the [first walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/). The new walk adds a middle layer of foliage and hanging shoots that brush both shoulders.
+Compare the [first walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/) and [second walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v2/) with the current grove. Look closely at the hanging shoots, the fern leaflets and the ivy growing over the roots.
 
-**Valley creatures.** Inspect the grasping hands of the wreck mole, compare two glowing reef snails and follow a pelican bloom from feeding to bracing. Look for the Ventback’s eggs on the snow shelf. [Concepts and prompts](prototypes/meadow-01/README.md)
+**Valley creatures.** Watch the [wreck mole](https://ka2le.github.io/shipwreck-rpg/prototypes/wreck-mole-01/) retreat, follow the [pelican bloom](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-bloom-01/) from feeding to bracing and find the [Ventback’s eggs](https://ka2le.github.io/shipwreck-rpg/prototypes/ventback-02/) on the snow shelf. [Concepts and prompts](prototypes/meadow-01/README.md)
 
 **Ventback.** Switch between the two animals. Rotate, zoom and scrub through a warning. Watch the feet and the vents as it guards the clutch. [Study notes and asset credits](prototypes/creatures-01/README.md)
 
-**Octo-rat.** Compare [three body plans](prototypes/octo-rat-01/concepts/README.md). The [earlier model](https://ka2le.github.io/shipwreck-rpg/prototypes/octo-rat-01/) remains available for motion review and download.
+**Octo-rat.** Rotate the [whale-side sculpt](https://ka2le.github.io/shipwreck-rpg/prototypes/octo-rat-02/) underneath to see the four grips. Compare its lighter game mesh from the same angle. The [earlier model](https://ka2le.github.io/shipwreck-rpg/prototypes/octo-rat-01/) remains available for motion review and download.
+
+**Reef snail.** Compare the [amber spiral and turquoise fan](https://ka2le.github.io/shipwreck-rpg/prototypes/reef-snail-01/) as they graze. Each has a separate download.
 
 **Sword contact.** The [first sparring test](prototypes/combat-01/README.md) is archived for comparison. The existing Sword Island is the combat baseline.
 

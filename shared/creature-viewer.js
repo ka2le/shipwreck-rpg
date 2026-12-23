@@ -93,6 +93,14 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
     loading = showModel(id, request.signal, loading)
   }
 
+  async function load(url, signal) {
+    const response = await fetch(url, { signal })
+    if (!response.ok) throw new Error('HTTP ' + response.status + ' ' + response.statusText)
+    const bytes = await response.arrayBuffer()
+    signal.throwIfAborted()
+    return loader.parseAsync(bytes, '')
+  }
+
   async function showModel(id, signal, previous) {
     modelId = id
     const entry = models[id]
@@ -112,12 +120,13 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
       // release its geometry and embedded images before starting another.
       await previous
       signal.throwIfAborted()
-      const response = await fetch(entry.url, { signal })
-      if (!response.ok) throw new Error('HTTP ' + response.status + ' ' + response.statusText)
-      const bytes = await response.arrayBuffer()
-      signal.throwIfAborted()
-      const result = await loader.parseAsync(bytes, '')
+      const result = await load(entry.url, signal)
       model = result.scene
+      if (entry.prop) {
+        signal.throwIfAborted()
+        const prop = await load(entry.prop, signal)
+        model.add(prop.scene)
+      }
       signal.throwIfAborted()
       model.scale.setScalar(entry.scale ?? 1)
       model.traverse(o => {
@@ -157,12 +166,17 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
     entry.clip = animations.indexOf(clip)
     mixer.stopAllAction()
     const action = specimen.action = mixer.clipAction(clip).reset().play()
-    action.time = entry.times?.[clip.name] || 0
+    if (entry.once?.includes(clip.name)) {
+      action.setLoop(T.LoopOnce, 1)
+      action.clampWhenFinished = true
+    } else {
+      action.time = entry.times?.[clip.name] || 0
+    }
     mixer.update(0)
     for (const [i, button] of get('clips').querySelectorAll('button').entries()) {
       button.setAttribute('aria-pressed', i === entry.clip)
     }
-    slider.max = clip.duration
+    slider.max = Math.round(clip.duration * 100) / 100
     syncTime()
     dirty = true
   }
@@ -174,14 +188,18 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
     entry.times ??= {}
     entry.times[name] = action.time
     slider.value = action.time
-    const label = action.time.toFixed(1) + ' / ' + Number(duration.toFixed(2)) + ' s'
+    const now = action.time.toFixed(duration < 1 ? 2 : 1)
+    const label = now + ' / ' + Number(duration.toFixed(2)) + ' s'
     if (get('seconds').textContent !== label) {
       get('seconds').textContent = label
-      slider.setAttribute('aria-valuetext', action.time.toFixed(1) + ' of ' + Number(duration.toFixed(2)) + ' seconds')
+      slider.setAttribute('aria-valuetext', now + ' of ' + Number(duration.toFixed(2)) + ' seconds')
     }
   }
 
   function setPaused(value) {
+    if (!value && specimen?.action?.paused) {
+      specimen.action.reset().play()
+    }
     paused = value
     if (play) play.textContent = value ? 'Play' : 'Pause'
     lastFrame = undefined
@@ -189,6 +207,7 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
   if (slider) slider.oninput = () => {
     setPaused(true)
     const { action, mixer } = specimen
+    action.paused = false
     action.time = Math.min(slider.valueAsNumber, action.getClip().duration - .0001)
     mixer.update(0)
     syncTime()
@@ -213,6 +232,7 @@ export function viewCreature({title, models, target, direction, frameWidth, fram
       elapsed += dt
       if (specimen?.action) {
         specimen.mixer.update(dt)
+        if (specimen.action.paused) setPaused(true)
         syncTime()
       }
     }

@@ -41,7 +41,10 @@ function pressure(solo, t) {
 // A single draw of soft camera-facing wisps. Each wisp samples the earlier
 // pressure at its birth so the end of a burst rolls up from the throat.
 export function steam(model, solo) {
-  const jets = flues(model, solo)
+  return ventPlumes(model, flues(model, solo), solo, t => pressure(solo, t))
+}
+
+export function ventPlumes(model, jets, solo, heatAt) {
   const count = 14
   const puff = new T.PlaneGeometry()
   const color = new T.InstancedBufferAttribute(new Float32Array(jets.length * count * 2), 2)
@@ -82,14 +85,14 @@ export function steam(model, solo) {
       if (i === 0) {
         light.position.copy(origin)
         light.position.y += .2
-        light.intensity = .16 + 4 * pressure(solo, fullTime)
+        light.intensity = .16 + 4 * heatAt(fullTime, clip)
       }
       const delay = solo ? Math.floor(i / 2) * .056 : [0, 3.1, 5.7, 1.8, 4.2, 2.4, 5][i] / 24
       const t = fullTime - delay
       for (let j = 0; j < count; j++) {
         const k = i * count + j
         const age = j ? (2 * time + j / (count - 1) + i * .29) % 1 : 0
-        const heat = pressure(solo, t - age * .5)
+        const heat = heatAt(t - age * .5, clip)
         const height = age * (1.55 + 3.4 * heat) * width
         const seed = i * 7.3 + j * 2.4
         const drift = height * (.15 + .16 * Math.sin(seed + 5 * age))

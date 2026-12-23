@@ -84,11 +84,16 @@ class Asset:
         self.g['materials'].append(mat)
         self.names.append(name)
 
-    def grid(self, name, p, color=None, uv=None, flip=False, motion=None):
+    def grid(self, name, p, color=None, uv=None, flip=False, motion=None, cap=False):
         """p in mm, outer row direction V, angular column direction U."""
         h, w, _ = p.shape
         a = np.arange(h*w).reshape(h, w)[:-1, :-1]
         f = np.stack((a, a+1, a+w, a+1, a+w+1, a+w), -1).reshape(-1, 3)
+        if cap:
+            # Close the flat center of the sole, omitting the duplicate seam.
+            i = np.arange(1,w-2)
+            end = (h-1)*w+np.stack((np.zeros_like(i),i,i+1),-1)
+            f = np.concatenate((f,end))
         if flip:
             f = f[:, ::-1]
         n, t = normals(p, flip)
