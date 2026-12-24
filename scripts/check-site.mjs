@@ -241,7 +241,9 @@ try{
   assert.equal(valleyStart.combat.carrion.length,2);
   assert.equal(valleyStart.combat.rivals.members.length,3);
   assert.equal(valleyStart.position.hp,100);
-  await valley.locator('#play').press('Enter');
+  // Keyboard activation must also work without focusing the button first.
+  await valley.keyboard.press('Enter');
+  await valley.waitForSelector('body.walking #pause');
   await valley.keyboard.down('w');
   // The walk takes about 27 simulated frames. Software WebGL on a busy
   // runner can take several seconds per frame even at the CI resolution.
@@ -257,6 +259,21 @@ try{
   await valley.waitForFunction(()=>window.groveReport().position.walked===0);
   await valley.close();
   console.log('Sword in the Valley, first pack and restart passed');
+  const clearing=await open();
+  await clearing.goto(base+'prototypes/all-creatures-01/?start=cuphorn&quality=phone',
+    {waitUntil:'domcontentloaded'});
+  assert.ok(await clearing.isVisible('#loading'));
+  await clearing.keyboard.press('Enter');
+  await clearing.waitForSelector('body.walking #pause',{timeout:110000});
+  await clearing.keyboard.press('Escape');
+  await clearing.waitForSelector('#play:visible');
+  await clearing.locator('#hostility').press('Enter');
+  assert.equal(await clearing.getAttribute('#hostility','aria-checked'),'true');
+  await clearing.click('#options');
+  await clearing.locator('#speed').press('Enter');
+  assert.ok(await clearing.isVisible('#play'));
+  await clearing.close();
+  console.log('Early Enter in the clearing and focused controls passed');
   assert.deepEqual(errors,[]);
   console.log('Phone walking, turning, rotation, pause and archive passed at '+base);
 } finally {

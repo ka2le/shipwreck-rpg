@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {setupStudies} from '../../site/studies.js';
 import { startPose, resolution, defaultQuality, qualities } from '../../shared/walk.js';
 import { Forest } from '../../site/sound.js';
-import { walkingControls } from '../../site/input.js';
+import { enterShortcut, walkingControls } from '../../site/input.js';
 import { retreat } from './trail.js';
 import { createBites } from './wildlife/bites.js';
 import { approach, valleyTrail } from '../../game/wildlife/sites.js';
@@ -162,6 +162,7 @@ function pause(){
   else forest.pause();
 }
 play.onclick=e=>begin(!touch && e.detail>0);
+const enterIfRequested=enterShortcut(canvas,play);
 const pauseButton=byId('pause');
 pauseButton.onclick=pause;
 // Chromium can suppress the click after orientation changes, even for a tap
@@ -293,6 +294,7 @@ async function boot(){
       };
     }
     document.body.dataset.ready='true';
+    enterIfRequested();
     last=0; requestAnimationFrame(frame);
   }catch(error){fail(error);}
 }

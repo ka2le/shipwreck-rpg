@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { Forest } from '../../site/sound.js';
-import { walkingControls } from '../../site/input.js';
+import { enterShortcut, walkingControls } from '../../site/input.js';
 import { resolution, qualities } from '../../shared/walk.js';
 import { clearing } from './clearing.js';
 
@@ -115,6 +115,7 @@ function pause(){
   forest.pause();
 }
 play.onclick=begin;
+const enterIfRequested=enterShortcut(canvas,play);
 byId('pause').onclick=pause;
 byId('reset').onclick=()=>{reset();begin();};
 
@@ -127,7 +128,7 @@ function resize(){
   renderer.setSize(innerWidth,innerHeight,false);
 }
 addEventListener('resize',resize);
-function fail(error,model) {
+function fail(error,model=error?.model) {
   pause();
   ready=false;
   byId('error').hidden=false;
@@ -177,6 +178,7 @@ async function boot(){
     byId('loading').hidden=true;
     if(args.has('debug'))window.creatureReport=()=>({active,hostile,player:{...player},...game.state()});
     document.body.dataset.ready='true';
+    enterIfRequested();
     requestAnimationFrame(frame);
   }catch(error){fail(error);}
 }

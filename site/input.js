@@ -1,5 +1,32 @@
 import {turn} from '../shared/walk.js';
 
+// Install before the models load. Remember one press until the first frame,
+// unless the player changes focus, cancels or starts using other controls.
+export function enterShortcut(canvas,play) {
+  let pending=false;
+  function cancel(){pending=false;}
+  function onStage(target) {
+    return (target===document.body || target===canvas) && !document.hidden &&
+      !document.body.classList.contains('walking') && !document.querySelector('dialog[open]');
+  }
+  addEventListener('keydown',e=>{
+    if(e.key==='Escape') cancel();
+    if(e.key!=='Enter' || e.repeat || e.isComposing || e.defaultPrevented ||
+       e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !onStage(e.target)) return;
+    e.preventDefault();
+    if(play.hidden) pending=true;
+    else play.click();
+  });
+  addEventListener('blur',cancel);
+  addEventListener('pointerdown',cancel);
+  document.addEventListener('focusin',cancel);
+  document.addEventListener('visibilitychange',cancel);
+  return function loaded(){
+    if(pending && onStage(document.activeElement)) play.click();
+    cancel();
+  };
+}
+
 export function walkingControls({canvas,stick,pose,active,begin,pause,reset,mute,speed}) {
   const keys=new Set();
   const pointers=new Map();
