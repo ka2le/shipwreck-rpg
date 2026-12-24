@@ -10,4 +10,16 @@ Can you recognize each creature's first warning after watching it peacefully?
 
 The setting uses the valley's current playable creatures and models. Earlier sculpt comparisons remain in their separate studies. The burrow repeats and the packs notice you at shorter distances so you can approach them independently. Snails and fish stay harmless in either mode.
 
+## From willows to snow
+
+Can you spot when a feeding animal switches to defence? [Start beside the Barkjaws](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=barkjaw). Watch the first feeding turn, then press **H** and walk between the saplings. Back away as the lookout spreads its jaws. **R** returns you to the start you chose.
+
+The other three stops lie beyond the wide yew on the left. Keep the red Cinder trio to your right and follow the snow towards the whale bones.
+
+- [Claspwood](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=claspwood) usually lets you pass. With hostility on, walk straight for about half a second and stop on the middle root. If leaves fly up, step back or cut a rising tip. The tree rests for eleven seconds and waits for you to step off before it can react again.
+- [Boundary Scavenger](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=scavenger) carries fish from the grass and mushrooms from the snow. Step close to the food under the broken log. When the ears flatten, move sideways to dodge the rush.
+- [Snowkeel](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=snowkeel) swims between patches of ochre fungus. Follow the moving ridge into the snow. Sidestep the breach or leave the drift. Wait for the swimmer to surface before striking.
+
+All four also live along [the winter trail in Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=barkjaw).
+
 Move with WASD. Drag or use the arrow keys to look. With hostility on, click or hold Space to swing. On touchscreens, drag on the left to walk and on the right to look. Hold Swing to attack. Esc or Pause opens the controls. Press R or use Start over to return to the same clearing. A new page starts peaceful. Display, look speed and sound preferences are separate from the main game.

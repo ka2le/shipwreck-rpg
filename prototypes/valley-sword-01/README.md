@@ -26,6 +26,15 @@ The valley has about 5.9 km of connected trails. Cinder trios hunt along the des
 
 Walk off the paths to explore the woods, shallows and hillsides. Deep water, steep cliffs and the outer mountains limit travel.
 
+## The winter trail
+
+Take the far right trail at the crossroads and cross the stream. At the reef snails, look either side of the path for willows by the lake and a broad yew on the uphill bank. Follow the snow line towards the Ventback. Each link below starts a walk at that encounter. Press **R** to return to the same approach.
+
+- [Barkjaw](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=barkjaw) pairs take turns stripping willow bark. Stand between the saplings and watch the lookout. Back away before its jaws sweep across the gap.
+- [Claspwood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=claspwood) only responds to sustained pressure on a narrow root. Step off or cut a rising root when the leaves jump. The tree rests for eleven seconds after a strike.
+- [Boundary Scavenger](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=scavenger) stores fish and mushrooms at the snow line. Move sideways when it crouches to defend the cache.
+- [Snowkeel](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snowkeel) dives under the fungus bed across the trail from the Ventback's clutch. Watch for a ridge pushing through the snow. Step clear of its line or leave the bed.
+
 ## Controls and repeat route
 
 Move with WASD. Look with the mouse or arrow keys. Click or press Space to cut. Hold to chain two crossing cuts and a heavy third. Sidestep with A or D. Esc pauses. R starts a fresh walk. M toggles sound. On touch screens drag on the left to move and the right to look. Hold Swing and drag to aim.

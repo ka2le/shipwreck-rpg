@@ -7,11 +7,13 @@ import { Forest } from '../../site/sound.js';
 import { walkingControls } from '../../site/input.js';
 import { retreat } from './trail.js';
 import { createBites } from './wildlife/bites.js';
+import { approach, winterTrail } from '../../game/wildlife/sites.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
 const settings=byId('settings'), options=byId('options'), meter=byId('meter'), speed=byId('speed');
 const args=new URLSearchParams(location.search);
+const entry=approach(winterTrail,args.get('start'));
 const namespace='shipwreck.valley-sword.';
 function read(key) { try{return localStorage.getItem(namespace+key);}catch{return null;} }
 function save(key,value) { try{localStorage.setItem(namespace+key,value);}catch{/* preference is session-only */} }
@@ -126,7 +128,7 @@ function resize(){
 }
 addEventListener('resize',resize);
 
-function reset(start,retry=false){
+function reset(start=entry,retry=false){
   bites.reset();
   route.reset(pose,start);
   input?.clear(); combat?.reset(retry); forest.nextStep=.5; elapsed=0;
@@ -264,7 +266,7 @@ async function boot(){
     if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
     resize();
     let terrain,shared,tex;
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings:winterTrail,
       populate(options) {
         ({terrain,shared,tex}=options);
         return createWildlife({...options,bites,reduced,onModelError:fail});

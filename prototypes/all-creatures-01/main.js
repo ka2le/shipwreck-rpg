@@ -167,7 +167,7 @@ async function boot(){
     camera=new PerspectiveCamera(68,1,.045,4200);
     renderer=new WebGLRenderer({canvas,antialias:!touch&&quality.value!=='phone',powerPreference:'high-performance'});
     resize();
-    game=await clearing({scene,renderer,camera,canvas,player,quality:quality.value,forest,reduced,touch,
+    game=await clearing({scene,renderer,camera,canvas,player,quality:quality.value,forest,reduced,touch,start:args.get('start'),
       active:()=>active,hostile:()=>hostile,clearInput:()=>input?.clear(),fail});
     input=walkingControls({canvas,stick:byId('stick'),pose:()=>player,active:()=>active,begin,pause,reset,mute,speed:()=>Number(speed.value)});
     draw(performance.now());

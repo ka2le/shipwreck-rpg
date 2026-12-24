@@ -89,7 +89,7 @@ function fitSun(light) {
   cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 4; cam.far = 125; cam.updateProjectionMatrix();
 }
 
-export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate }) {
+export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings }) {
   const Q = QUALITY[quality] || HIGH;
   seed = (Math.abs(Math.floor(seed)) || 1) % 100000;
 
@@ -171,7 +171,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const frustum=new THREE.Frustum(), vp=new THREE.Matrix4();
   const wildlife=await populate({scene,renderer,quality,seed,shared,tex,mats,noise,terrain:wide,habitats});
   const updateSun=shadowTravel(sun,renderer);
-  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx}));
+  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings}));
   woods.visible=false;
   root.add(woods,herbs);
   // From the far side of the valley the whole first walk is put away at once.

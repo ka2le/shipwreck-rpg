@@ -14,7 +14,7 @@ import { createAir } from './air.js';
 // Moist grove air inside, clear mountain air outside: density, falloff with height, base, near dimming.
 const CLEAR=[.0011,.0075,-70,.4], COOL=[.47,.58,.66];
 
-export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px }) {
+export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[] }) {
   const { land, solids }=ways, group=new THREE.Group(); group.name='wide-valley'; group.visible=false;
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
   const woodland=createWoodland(land), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[] };
@@ -23,6 +23,8 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   // Landmarks settle first. Trees and plants then keep clear of them.
   const marks=yield* createLandmarks(env); yield;
   const plan=yield* plantForest(env), forest=createForest({ ...env, plan }); yield;
+  // Keep the grazing grounds and snow beds clear of knee-high plants.
+  env.bare.push(...clearings);
   const cover=yield* createCover(env), waters=yield* createWaters(env), weather=createAir(env); yield;
   yield* tiles.prepare(SPAWN.x,SPAWN.z);
   forest.update(0,-40);

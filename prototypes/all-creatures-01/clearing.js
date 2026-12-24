@@ -15,6 +15,8 @@ import { makeHabitats } from '../living-grove-01/wildlife/habitats.js';
 import { createMotion as graze } from '../living-grove-01/motion-snail/index.js';
 import { startPose } from '../../shared/walk.js';
 import { residentMole } from './burrow.js';
+import { hollowWildlife } from '../../game/wildlife/index.js';
+import { approach, meadowTrail } from '../../game/wildlife/sites.js';
 import ratUrl from '../octo-rat-02/model/octo-rat-game.glb?url';
 import moleUrl from '../wreck-mole-01/model/wreck-mole.glb?url';
 import guardUrl from '../ventback-02/model/ventback.glb?url';
@@ -24,6 +26,7 @@ import fanUrl from '../reef-snail-01/model/reef-snail-turquoise.glb?url';
 
 // A level meadow beside the whale bones, with room between each approach.
 const center={x:-169,z:-446};
+const trail=meadowTrail(center);
 const spot=(x,z)=>({x:center.x+x,z:center.z+z});
 const spawn={...spot(0,10.8),yaw:0,pitch:-.135};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -88,7 +91,7 @@ export async function clearing(options) {
   }
   const sources=Promise.all([ratUrl,moleUrl,guardUrl,clutchUrl,amberUrl,fanUrl].map(load));
   let land;
-  const environment=createGrove({...options,seed:17653,populate(info){
+  const environment=createGrove({...options,seed:17653,clearings:trail,populate(info){
     land=info;
     return {state:()=>({}),update(){},dispose(){},constrain:(x,z)=>({x,z})};
   }});
@@ -107,9 +110,11 @@ export async function clearing(options) {
       if(!canFight() || !clearPath(world,player.x,player.z,hit.x,hit.z)) return 'miss';
       return sword.hurt(hit);
     }};
-  const locate=()=>Object.assign(player,startPose(world,spawn),{hp:100,maxHp:100});
+  const entry=approach(trail,options.start)??spawn;
+  const locate=()=>Object.assign(player,startPose(world,entry),{hp:100,maxHp:100});
   locate();
   const sword=createSword(ctx);
+  const hollow=hollowWildlife(ctx,trail,load);
   function finish(data) {
     data.scene.traverse(o=>{
       if(!o.isMesh) return;
@@ -159,21 +164,22 @@ export async function clearing(options) {
   const snails=grazingPair(ctx,ledge,[finish(amber),finish(fan)]);
   const fish=silverfish(ctx,ground(-3.4,1.52));
   const food=createCarrion(ctx,[meal]);
-  const plant=await residents(ctx,'bloom',load);
+  const [plant]=await Promise.all([residents(ctx,'bloom',load),rivalsCtx.cinderModel,hollow.prepare()]);
   plant.place({...bush,id:'pelican',seed:2.75});
   obstacles.push(plant.obstacle);
   scene.add(plant.root);
-  await rivalsCtx.cinderModel;
   const fighters=[...rats,rivals,vent];
   const residentsAt=[
     [ledge,'Reef snails'],[den,'Wreck-mole'],[bush,'Pelican plant'],[nest,'Ventback'],
-    ...targets.map(t=>[t,t.kind==='rival'?'Cinder Rootknife':t.kind==='rat'?'Octo-rat':'Ventback'])
+    ...targets.map(t=>[t,trail.find(site=>site.kind===t.kind)?.name ??
+      {rival:'Cinder Rootknife',rat:'Octo-rat',vent:'Ventback'}[t.kind]])
   ];
   function clear(){sword.clear();options.clearInput();}
   function restore() {
     clear();
     bites.reset();
     sword.reset();
+    hollow.reset();
     for(const actor of fighters) actor.reset();
     mole.reset();
   }
@@ -185,6 +191,7 @@ export async function clearing(options) {
   }
   function animals(dt) {
     for(const actor of fighters) actor.update(dt);
+    hollow.update(dt);
     fish.update(dt);
     food.update(dt);
     mole.update(dt);
@@ -204,7 +211,7 @@ export async function clearing(options) {
       if(bites.captured) player.vx=player.vz=0;
       else {
         const [side,forward]=input.move(real);
-        move(player,side,forward,dt,hostile() && sword.attacking,!ctx.reduced);
+        move(player,side*hollow.pace,forward*hollow.pace,dt,hostile() && sword.attacking,!ctx.reduced);
       }
       if(hostile()) sword.update(dt);
       animals(dt);
@@ -232,7 +239,7 @@ export async function clearing(options) {
       }
       return name;
     },
-    state:()=>({mole:mole.state(),snails:snails.state(),bloom:bites.state(),vent:vent.state(),
+    state:()=>({hollow:hollow.state(),mole:mole.state(),snails:snails.state(),bloom:bites.state(),vent:vent.state(),
       rats:rats.map(a=>a.state()),rivals:rivals.state(),fish:fish.state(),sword:sword.state()})
   };
 }

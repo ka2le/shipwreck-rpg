@@ -16,6 +16,8 @@ import { createLoot } from './loot/index.js';
 import { createVent } from './vent/index.js';
 import { createSkyEvent } from './sky-event.js';
 import { population } from './wildlife/population.js';
+import { hollowWildlife } from '../../game/wildlife/index.js';
+import { winterTrail } from '../../game/wildlife/sites.js';
 
 export async function encounters(options) {
   const {world, player, scene, camera, quality, shared, renderer, fail}=options;
@@ -104,6 +106,8 @@ export async function encounters(options) {
   }
   approachNest();
   const valley=population(ctx,{load,ratAt,nestAt});
+  const hollow=hollowWildlife(ctx,winterTrail,load);
+  await hollow.prepare();
 
   return {
     step(realDt,input,bob) {
@@ -111,12 +115,13 @@ export async function encounters(options) {
       if(ctx.bites?.captured) player.vx=player.vz=0;
       else {
         const [side,forward]=input.move(realDt);
-        move(player,side,forward,dt,sword.attacking,bob);
+        move(player,side*hollow.pace,forward*hollow.pace,dt,sword.attacking,bob);
       }
       sword.update(dt);
       for (const actor of actors) actor.update(dt);
       approachNest();
       valley.update(dt);
+      hollow.update(dt);
       ctx.bites?.step(dt,ctx,sword);
       return dt;
     },
@@ -125,6 +130,7 @@ export async function encounters(options) {
     reset(retry) {
       sword.reset();
       valley.reset(retry);
+      hollow.reset(retry);
       for(const actor of actors) {
         // Retry keeps cleared fights and collected trinkets. The remaining
         // hunters return to their dens before the player moves.
@@ -138,13 +144,14 @@ export async function encounters(options) {
       return {
         sword:sword.state(), rats:rats.map(a=>a.state()), vent:vent?.state(),
         rivals:rivals.state(),loot:loot?.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
-        snails:valley.snails(),
+        snails:valley.snails(),hollow:hollow.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };
     },
     dispose() {
       sword.dispose?.();
       valley.dispose();
+      hollow.dispose();
       for(const actor of actors) actor.dispose?.();
       for(const root of placed) release(root);
     }
