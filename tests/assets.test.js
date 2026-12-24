@@ -9,6 +9,7 @@ for(const [file, clips] of [
   ['octo-rat-02/model/octo-rat.glb', []],
   ['octo-rat-02/model/octo-rat-game.glb', []],
   ['grove-sword-01/rivals/rootknife.glb', []],
+  ['valley-sword-01/rivals/rootknife.glb', []],
   ['wreck-mole-01/model/wreck-mole.glb', ['Reach', 'Retreat']],
   ['ventback-02/model/ventback.glb', ['Ledge watch', 'Guard']],
   ['ventback-02/model/clutch.glb', []],

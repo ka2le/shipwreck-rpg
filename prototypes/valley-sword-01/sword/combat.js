@@ -1,0 +1,159 @@
+// The same three cuts, buffer, step, grace and healing as Sword Island.
+// The Grove has left-positive yaw and live targets at several different heights.
+import { clamp } from '../../../shared/walk.js';
+
+export const SWINGS = [
+  {time: .52, hit: [.13, .235], chain: .35, damage: 20, arc: 1.2, reach: 2.75, from: 1, to: -1, push: 2.4},
+  {time: .52, hit: [.12, .225], chain: .35, damage: 20, arc: 1.2, reach: 2.75, from: -1, to: 1, push: 2.4},
+  {time: .82, hit: [.215, .315], chain: .6, damage: 34, arc: .8, reach: 3, from: .35, to: -.35, push: 5.5, heavy: true},
+];
+
+export function bearing(p, target) {
+  const a = p.yaw + Math.atan2(target.x - p.x, p.z - target.z);
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+const alive = target => target.hp > 0;
+const hunting = target => alive(target) && target.engaged;
+const range = (p, target) => Math.hypot(target.x - p.x, target.z - p.z);
+
+// Give the wrist room to drop for a rat at the player's feet, including on
+// slopes, but a swing into the sky or down into the dirt should still whiff.
+function inPlane(p, target, distance) {
+  const height = target.y - (p.y - .48);
+  const tilt = Math.atan2(height, Math.max(1.25, distance));
+  return Math.abs(height) < 1.65 + target.radius &&
+    Math.abs(tilt - p.pitch) < .78 + Math.atan2(target.radius, Math.max(1, distance));
+}
+
+export function combat({ player: p, targets, clearPath = () => true }, effects = {}) {
+  let swing, combo, comboTime, buffer, grace, calm, stop, stats;
+
+  function reset() {
+    swing = null;
+    combo = comboTime = buffer = grace = calm = stop = 0;
+    stats = {swings: 0, hits: 0, kills: 0, taken: 0, lastHit: null, lastHurt: null};
+    p.hp = p.maxHp;
+  }
+  reset();
+
+  function hurt({source, x, z, kind, damage, knockback = 4.5}) {
+    if (p.hp <= 0 || grace > 0 || !(damage > 0)) return 'miss';
+    const a = bearing(p, {x, z});
+    p.hp = Math.max(0, p.hp - damage);
+    grace = .3;
+    calm = 0;
+    p.vx -= Math.sin(a - p.yaw) * knockback;
+    p.vz += Math.cos(a - p.yaw) * knockback;
+    if (!p.hp) swing = null;
+    stop = Math.max(stop, .04);
+    stats.taken++;
+    stats.lastHurt = {source: source?.id ?? source, kind, damage};
+    effects.hurt?.(a, damage, !p.hp);
+    return 'hit';
+  }
+
+  function start() {
+    const n = comboTime > 0 ? combo % SWINGS.length : 0;
+    const spec = SWINGS[n];
+    swing = {n, spec, t: 0, struck: new Set(), tilt: 0};
+    combo = n + 1;
+    comboTime = spec.time + .35;
+    buffer = 0;
+    stats.swings++;
+
+    let distance = 4.3;
+    for (const target of targets) {
+      if (!alive(target)) continue;
+      const d = range(p, target);
+      if (d >= distance || Math.abs(bearing(p, target)) >= .6 || !inPlane(p, target, d)) continue;
+      if (clearPath(p.x, p.z, target.x, target.z)) distance = d;
+    }
+    if (distance > 1.7 && distance < 4.3) {
+      const step = Math.min(4.6, (distance - 1.5) * 3.4);
+      p.vx -= Math.sin(p.yaw) * step;
+      p.vz -= Math.cos(p.yaw) * step;
+    }
+    effects.swing?.(n);
+  }
+
+  function cut(before) {
+    const {spec, struck, t} = swing;
+    const [opening, end] = spec.hit;
+    if (before >= end) return;
+    const k = clamp((t - opening) / (end - opening), 0, 1);
+    const blade = (spec.from + (spec.to - spec.from) * k) * spec.arc;
+    const contacts = [];
+    let best = Infinity;
+    for (const target of targets) {
+      if (!alive(target) || struck.has(target.id)) continue;
+      const d = range(p, target);
+      if (d - target.radius > spec.reach || !inPlane(p, target, d)) continue;
+      const a = bearing(p, target);
+      const slack = Math.asin(Math.min(1, target.radius / Math.max(d, .001)));
+      if (Math.abs(a) > spec.arc + slack * .5) continue;
+      if (!clearPath(p.x, p.z, target.x, target.z)) continue;
+      // Lean the animated arm into the cut. Never steer the player's view.
+      const score = Math.abs(a) * 2 + d;
+      if (!struck.size && score < best) {
+        best = score;
+        swing.tilt = clamp(Math.atan2(target.y - p.y, Math.max(1.2, d)) - p.pitch + .07, -.44, .38);
+      }
+      const passed = spec.from > 0 ? blade <= a + slack : blade >= a - slack;
+      if (t >= opening && (passed || k >= 1)) contacts.push({target, a, d});
+    }
+    // A long frame can span several bodies. Resolve them in blade order.
+    contacts.sort((a, b) => spec.from * (b.a - a.a) || a.d - b.d);
+    for (const {target, a} of contacts) {
+      const heavy = !!spec.heavy;
+      const damage = Math.round(spec.damage * (struck.size ? .5 : 1));
+      const hit = {kind: 'sword', damage, heavy, side: spec.to, knockback: spec.push,
+        dx: Math.sin(a - p.yaw), dz: -Math.cos(a - p.yaw)};
+      const outcome = target.hit(hit);
+      if (outcome === 'miss') continue;
+      struck.add(target.id);
+      if (outcome !== 'hit') continue;
+
+      const killed = !alive(target);
+      stop = Math.max(stop, killed ? .1 : heavy ? .085 : .052);
+      stats.hits++;
+      if (killed) stats.kills++;
+      stats.lastHit = {id: target.id, kind: target.kind, damage, heavy, killed};
+      effects.hit?.(target, hit, killed, a);
+    }
+  }
+
+  function update(dt, attack) {
+    if (p.hp <= 0) return;
+    grace = Math.max(0, grace - dt);
+    calm = targets.some(hunting) ? 0 : calm + dt;
+    if (calm > 2.2 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 26 * dt);
+    buffer = attack ? .22 : Math.max(0, buffer - dt);
+    comboTime -= dt;
+    if (swing) {
+      const before = swing.t;
+      swing.t += dt;
+      cut(before);
+      const {t, spec} = swing;
+      if (t >= spec.time || (t >= spec.chain && buffer > 0)) swing = null;
+    }
+    if (!swing && buffer > 0) start();
+  }
+
+  // Account for fractions of a frame on slower devices, so a heavy blow
+  // still stops the action when the next frame arrives 90 ms later.
+  function timeStep(dt) {
+    const held = Math.min(stop, dt);
+    stop -= held;
+    return dt - held * .94;
+  }
+
+  return {
+    reset, update, timeStep, hurt,
+    clear: () => { buffer = 0; },
+    get swing() { return swing; },
+    get calm() { return calm; },
+    state: () => ({...stats, hp: p.hp, maxHp: p.maxHp, attacking: !!swing, time: swing?.t ?? 0,
+      combo: comboTime > 0 ? combo : 0, grace, calm})
+  };
+}

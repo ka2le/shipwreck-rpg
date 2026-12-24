@@ -60,6 +60,7 @@ try{
   await page.click('#open-studies');
   const livingUrl=await page.locator('#studies a[href*="living-grove-01"]').evaluate(a=>a.href);
   const swordUrl=await page.locator('#studies a[href*="grove-sword-01"]').evaluate(a=>a.href);
+  const valleyUrl=await page.locator('#studies a[href*="valley-sword-01"]').evaluate(a=>a.href);
   await page.click('#studies a[href*="combat-01"]');
   // The static canvas arrives before the script and key handlers on a cold network.
   await page.waitForSelector('#distance:not(:empty)');
@@ -235,6 +236,24 @@ try{
   await handheld.waitForFunction(()=>window.groveReport().combat.sword.swings===0);
   await handheld.close();
   console.log('Sword in the Grove, opening, sidestep, sword, reset and touch controls passed');
+  const valley=await open();
+  const valleyStart=await grove(valley,'low',valleyUrl,true);
+  assert.equal(valleyStart.combat.carrion.length,2);
+  assert.equal(valleyStart.combat.rivals.members.length,3);
+  assert.equal(valleyStart.position.hp,100);
+  await valley.locator('#play').press('Enter');
+  await valley.keyboard.down('w');
+  await valley.waitForFunction(()=>window.groveReport().combat.rats.some(t=>t.engaged));
+  await valley.keyboard.up('w');
+  await valley.waitForFunction(()=>window.groveReport().combat.rats.some(t=>t.state==='windup'));
+  const firstPack=await report(valley);
+  assert.equal(firstPack.combat.rats.filter(t=>t.engaged).length,3);
+  assert.equal(firstPack.combat.rats.filter(t=>['windup','leap'].includes(t.state)).length,1);
+  await shot(valley,'valley-sword');
+  await valley.keyboard.press('r');
+  await valley.waitForFunction(()=>window.groveReport().position.walked===0);
+  await valley.close();
+  console.log('Sword in the Valley, first pack and restart passed');
   assert.deepEqual(errors,[]);
   console.log('Phone walking, turning, rotation, pause and archive passed at '+base);
 } finally {

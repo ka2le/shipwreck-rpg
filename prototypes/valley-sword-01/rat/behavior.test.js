@@ -1,0 +1,195 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { Noise } from '../../valley-01/util.js';
+import { makeTerrain } from '../../valley-01/terrain.js';
+import { lowerTerrain } from '../../living-grove-01/landscape/terrain.js';
+import { createHunt } from './behavior.js';
+import { createRat } from './index.js';
+import { groundPoint, nests, remains, walker } from '../trail.js';
+import { combat } from '../sword/combat.js';
+
+function setup(hz=60) {
+  const terrain=lowerTerrain(makeTerrain(Noise(17653)));
+  const home={id:'rat',x:2.5,z:-29}, meal={x:2.5,z:-25};
+  const player={x:2.5,z:-12,vx:0,vz:0,hp:100};
+  const hits=[];
+  const ctx={...terrain,player,targets:[],carrion:[meal],hurt(hit){hits.push(hit);return 'hit';}};
+  const rat=createHunt(ctx,home);
+  ctx.targets.push(rat.target);
+  const step = ()=>{
+    player.x+=player.vx/hz;
+    player.z+=player.vz/hz;
+    player.y=terrain.height(player.x,player.z)+1.62;
+    rat.update(1/hz);
+  };
+  const until=state=>{
+    for (let i=0;i<3*hz && rat.target.state!==state;i++) step();
+    assert.equal(rat.target.state,state);
+  };
+  return {player,home,meal,rat,t:rat.target,hits,step,until};
+}
+
+test('a fight on the west ridge prevents new chases but leaves existing ones intact',()=>{
+  const player={x:-5,y:1.62,z:-32,vx:0,vz:0,hp:100};
+  const rival={kind:'rival',engaged:true};
+  const ctx={player,targets:[rival],carrion:[],height:()=>0,constrain:(x,z)=>({x,z})};
+  const rat=createHunt(ctx,{x:2,z:-33,id:'east'});
+  rat.update(.02);
+  assert.equal(rat.target.engaged,false);
+  rival.engaged=false;
+  rat.update(.02);
+  assert.equal(rat.target.engaged,true);
+  rival.engaged=true;
+  rat.update(.02);
+  assert.equal(rat.target.engaged,true);
+});
+
+test('packs share two distant meals, take turns springing and let a retreating player heal',()=>{
+  const terrain=lowerTerrain(makeTerrain(Noise(17653)));
+  const carrion=remains.map(site=>groundPoint(terrain,site));
+  assert.equal(carrion.length,2);
+  assert.ok(carrion[0].z-carrion[1].z>45);
+  const player={x:0,z:15.6,hp:100,maxHp:100,vx:0,vz:0,yaw:0,pitch:0,walked:0,bob:0};
+  const targets=[], ctx={...terrain,carrion,targets,player};
+  const sword=combat(ctx), move=walker(terrain,targets);
+  ctx.hurt=sword.hurt;
+  const hunts=nests.map((site,index)=>{
+    const rat=createHunt(ctx,{...groundPoint(terrain,site),id:'rat-'+index});
+    targets.push(rat.target);
+    return rat;
+  });
+  const tick=()=>{
+    const dt=sword.timeStep(1/60);
+    player.y=terrain.height(player.x,player.z)+1.62;
+    move(player,0,0,dt,false,false);
+    sword.update(dt,false);
+    for (const rat of hunts) rat.update(dt);
+    assert.ok(targets.filter(t=>t.state==='windup'||t.state==='leap').length<=1);
+  };
+  for(let i=0;i<60;i++) tick();
+  assert.ok(targets.every(t=>t.state==='feed' && !t.engaged));
+  for(const meal of carrion) {
+    const pack=targets.filter(t=>t.meal===meal);
+    assert.ok(pack.length>=3 && pack.length<=6);
+    Object.assign(player,{x:meal.x,z:meal.z+4.5});
+    const warnings=[];
+    for(let i=0;i<360;i++) {
+      tick();
+      assert.deepEqual(targets.filter(t=>t.engaged),pack);
+      if(hunts.some(h=>h.target.state==='windup' && h.age===0)) warnings.push(i);
+    }
+    assert.ok(warnings.length>=3);
+    for(let i=1;i<warnings.length;i++) assert.ok(warnings[i]-warnings[i-1]>=80);
+    assert.ok(player.hp<100 && player.hp>=25);
+    Object.assign(player,{x:meal.x,z:meal.z+12});
+    for(let i=0;i<360;i++) tick();
+    assert.ok(targets.every(t=>!t.engaged));
+    assert.ok(pack.every(t=>Math.hypot(t.x-meal.x,t.z-meal.z)<2));
+    assert.equal(player.hp,100);
+  }
+});
+
+test('the rat leaves its den, grips the slope at the carrion and springs when approached',()=>{
+  const {rat,t,home,meal,step,until,hits,player}=setup();
+  let fastest=0, y=t.y;
+  for (let i=0;i<60;i++) {
+    step();
+    fastest=Math.max(fastest,rat.speed);
+  }
+  assert.ok(fastest>5.9 && t.y>y+.9);
+  assert.equal(t.state,'feed');
+  assert.ok(Math.hypot(t.x-meal.x,t.z-meal.z)<.8);
+  assert.equal(t.engaged,false);
+  player.z=-17.5;
+  until('charge');
+  for (let i=0;i<20;i++) step();
+  assert.ok(rat.speed>6.9);
+  until('windup');
+  for(let i=0;i<24;i++) step();
+  assert.equal(t.state,'windup');
+  until('leap');
+  assert.ok(Math.hypot(t.x-home.x,t.z-home.z)>7);
+  assert.equal(hits.length,0);
+  until('recover');
+  assert.equal(hits.length,1);
+  assert.equal(hits[0].kind,'bite');
+  assert.equal(hits[0].damage,15);
+  until('flank');
+  until('leap');
+  assert.equal(hits.length,1);
+});
+
+for (const hz of [30,60,120]) test('sidestepping the committed spring avoids all damage at '+hz+' Hz',()=>{
+  const {player,rat,until,step,hits}=setup(hz);
+  player.z=-20.8;
+  until('leap');
+  const direction=rat.yaw;
+  let peak=0;
+  for (let i=0;i<hz && rat.target.state==='leap';i++) {
+    if (rat.age>=.045) player.vx+=(5.1-player.vx)*(1-Math.exp(-13/hz));
+    step();
+    peak=Math.max(peak,rat.lift);
+    assert.ok(Math.abs(rat.yaw-direction)<.001);
+  }
+  assert.ok(peak>1 && rat.lift===0);
+  assert.equal(hits.length,0);
+  assert.equal(rat.target.state,'recover');
+});
+
+test('a cut into the leap breaks contact, a finishing blow drops the rat and retry restores it',()=>{
+  const {player,rat,until,t,step,hits,home}=setup();
+  player.z=-21;
+  until('leap');
+  for(let i=0;i<10;i++) step();
+  const cut={kind:'sword',damage:20,dx:0,dz:-1,knockback:2.4,side:1};
+  assert.equal(t.hit(cut),'hit');
+  assert.equal(t.state,'reel');
+  const z=t.z;
+  for(let i=0;i<16;i++) step();
+  assert.ok(t.z<z && rat.lift===0);
+  assert.equal(t.hit({...cut,heavy:true,damage:34}),'hit');
+  assert.equal(t.hp,0);
+  assert.equal(t.engaged,false);
+  assert.equal(t.bodyRadius,0);
+  assert.equal(t.hit(cut),'miss');
+  for(let i=0;i<120;i++) step();
+  assert.equal(hits.length,0);
+  rat.reset();
+  assert.ok(t===rat.target && t.hp===t.maxHp && t.bodyRadius>0);
+  assert.equal(t.z,home.z);
+});
+
+test('all four grips and their tips hold world positions across a sloping sprint',()=>{
+  const ctx={height:(x,z)=>.16*z-.06*x,constrain:(x,z)=>({x,z}),targets:[],carrion:[],
+    player:{x:0,z:8.95,y:3,hp:100,vx:0,vz:0}};
+  // The bind points come from the approved rig. No GLB decoder is needed
+  // to check the world transforms of its eight separate contact joints.
+  const root=new Group(), scene=new Group(), geometry=new BoxGeometry(), material=new MeshStandardMaterial();
+  scene.add(new Mesh(geometry,material));
+  root.add(scene);
+  const rat=createRat(ctx,{id:'sprint',root,gltf:{scene},x:0,z:0});
+  const pads=scene.children.filter(o=>o.isBone).slice(3);
+  assert.equal(pads.length,8);
+  const pins=[], holds=pads.map(()=>0), lifts=pads.map(()=>0);
+  for(let i=0;i<120;i++) {
+    rat.update(1/120);
+    if (rat.target.state!=='charge' || rat.state().speed<6.6) continue;
+    for (const [j,pad] of pads.entries()) {
+      const p=pad.getWorldPosition(new Vector3());
+      const lift=p.y-ctx.height(p.x,p.z);
+      if (lift>.001) {
+        lifts[j]=Math.max(lifts[j],lift);
+        pins[j]=null;
+      } else {
+        if (pins[j]) {
+          assert.ok(pins[j].distanceTo(p)<.004,'grip drifted before release');
+          holds[j]++;
+        }
+        pins[j]??=p;
+      }
+    }
+  }
+  assert.ok(holds.every(n=>n>6) && lifts.every(y=>y>.09));
+  rat.dispose(); geometry.dispose(); material.dispose();
+});

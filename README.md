@@ -8,6 +8,8 @@ These are the first playable studies for a PC-first melee RPG in The Hollow. Eac
 
 ## Try it
 
+**[Sword in the Valley](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/).** Skirt the nest, walk through a hollow tree and follow the lake shore to a broken ship. The trails beyond the grove climb through autumn woods to the snow. [Controls and routes](prototypes/valley-sword-01/README.md)
+
 **[Sword in the Grove](https://ka2le.github.io/shipwreck-rpg/prototypes/grove-sword-01/).** Dodge a leaping octo-rat on the way to the spring. Take the wooded ridge for a fight against four. [Controls and route](prototypes/grove-sword-01/README.md)
 
 **[Living Grove](https://ka2le.github.io/shipwreck-rpg/prototypes/living-grove-01/).** Explore the same trail without combat and watch how each animal moves when approached.
