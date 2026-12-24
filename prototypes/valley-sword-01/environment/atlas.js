@@ -250,3 +250,125 @@ export function paintWild(size, seed, aniso) {
   t.generateMipmaps = true; t.anisotropy = aniso; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
   return t;
 }
+
+// ---- fir sprays ----
+// Needles are met at arm's length and seen across a whole valley, so they have a sheet to themselves. A spray
+// is as broad as it is long, like the bough that wears it, and painted twig by twig. Quarters of the height:
+// x, y, w, h.
+const NEEDLES = { sprayA: [0, 0, 4, 4], sprayB: [4, 0, 4, 4], tip: [8, 0, 1, 3], bark: [8, 3, 1, 1] };
+export function needleUV(name, s, t) {
+  const c = NEEDLES[name];
+  return [(c[0] + (0.012 + 0.976 * s) * c[2]) / 9, (c[1] + (1 - (0.006 + 0.988 * t)) * c[3]) / 4];
+}
+const HEART = [15, 28, 20], BACK = [28, 50, 33], BODY = [50, 80, 44], FACE = [82, 113, 58], BUD = [124, 147, 80];
+
+// One twig from bud scar to bud. It shades what lies under it, then come a dark heart, three tones of needles
+// that lean forward and shorten towards the end, and the few that stand up into the light.
+function needleTwig(x, R, px, py, a, len, n, k, bend, fresh) {
+  const steps = Math.max(4, Math.round(len / (2.7 * k))), at = [];
+  for (let i = 0, qx = px, qy = py, h = a; i <= steps; i++) { at.push([qx, qy, h]); h += bend / steps; qx += Math.sin(h) * len / steps; qy -= Math.cos(h) * len / steps; }
+  const line = (dx, dy, from, to) => { x.beginPath(); for (let i = from; i <= to; i++) x.lineTo(at[i][0] + dx, at[i][1] + dy); x.stroke(); };
+  x.lineCap = x.lineJoin = 'round';
+  x.globalCompositeOperation = 'source-atop'; x.strokeStyle = 'rgba(4,11,8,0.5)'; x.lineWidth = n * 2.2; line(n * 0.2, n * 0.45, 0, steps);
+  x.globalCompositeOperation = 'source-over'; x.strokeStyle = css(HEART); x.lineWidth = n * 0.62; line(0, 0, 0, steps - 1);
+  const comb = (tone, share, width, wide, long) => {
+    x.beginPath();
+    for (let i = 0; i <= steps; i++) for (const s of [-1, 1]) {
+      if (R() > share) continue;
+      const [u, v, h] = at[i], t = i / steps, e = h + s * (lerp(wide, wide * 0.4, t * t) + R.range(-0.17, 0.17)), l = n * long * R.range(0.74, 1.12) * lerp(1, 0.72, t * t);
+      x.moveTo(u, v); x.lineTo(u + Math.sin(e) * l, v - Math.cos(e) * l);
+    }
+    x.strokeStyle = css(tone); x.lineWidth = width * k; x.stroke();
+  };
+  comb(BACK, 0.9, 1.7, 1.12, 1);
+  comb(mix(BODY, FACE, fresh * 0.5), 0.72, 1.4, 0.98, 1.04);
+  comb(mix(FACE, BUD, fresh), 0.42, 1.15, 0.84, 0.96);
+  comb(mix(FACE, BUD, 0.25 + 0.6 * fresh), 0.34, 1.05, 0.3, 0.52);
+}
+
+// A flat fan of twigs. Some are short or lost, and light comes through between them all the way to the stem.
+function firSpray(x, R, w, h, k, { reach, open, pairs, twigs, lost }) {
+  const n = 11 * k, L = h * 0.955, bow = R.range(-0.035, 0.035) * w, stem = (t) => [bow * Math.sin(t * 3), -h * 0.012 - L * t], count = pairs * 2;
+  for (let i = 0; i < count; i++) {
+    const t = 0.055 + 0.9 * Math.pow((i + R.range(-0.3, 0.3) + 0.4) / count, 0.95), s = i & 1 ? 1 : -1, [px, py] = stem(t);
+    const len = reach * (0.13 + 0.87 * Math.pow(1 - t, 0.78) * smooth(-0.16, 0.2, t)) * R.range(0.84, 1.13) * (R() < lost ? 0.5 : 1);
+    const a = s * (open * (1 - 0.3 * t) + R.range(-0.1, 0.1)), bend = -s * R.range(0.05, 0.4), m = Math.max(0, Math.round(twigs * len / reach)), fresh = clamp(t * 0.5 + R.range(-0.2, 0.3), 0, 1);
+    for (let j = 0; j < m; j++) {
+      const q = lerp(0.2, 0.86, (j + R.range(0.1, 0.9)) / m), h2 = a + bend * q * 0.6, side = j & 1 ? 1 : -1;
+      const bx = px + Math.sin(a + bend * q * 0.3) * len * q, by = py - Math.cos(a + bend * q * 0.3) * len * q;
+      needleTwig(x, R, bx, by, h2 + side * R.range(0.62, 0.95), len * lerp(0.46, 0.2, q) * R.range(0.8, 1.2), n * 0.94, k, -side * 0.2, clamp(fresh + R.range(-0.1, 0.35), 0, 1));
+    }
+    needleTwig(x, R, px, py, a, len, n, k, bend, fresh);
+  }
+  const [tx, ty] = stem(0);
+  needleTwig(x, R, tx, ty, Math.atan2(stem(1)[0] - tx, L), L, n, k, 0, 0.35);
+  x.strokeStyle = css([92, 70, 48]); x.lineWidth = 3.4 * k; x.beginPath(); for (let i = 0; i <= 8; i++) x.lineTo(...stem(i / 8 * 0.62)); x.stroke();
+  x.strokeStyle = css([128, 104, 74], 1, 0.7); x.lineWidth = 1.1 * k; x.beginPath(); for (let i = 0; i <= 8; i++) x.lineTo(stem(i / 8 * 0.5)[0] - k, stem(i / 8 * 0.5)[1]); x.stroke();
+}
+
+// Halves a sheet down to one texel. Colour is weighed by coverage, and every cell then gets back the share of
+// solid texels it was painted with, so a spray keeps its mass far away instead of thinning into sparkle. mate is
+// a second sheet of plain values that goes along with the first; bleed fills what is empty in both of them.
+export function solidMips(data, w, h, cells, cut, { mate = null, bleed = false } = {}) {
+  const spans = (W, H) => cells.map(([a, b, c, d]) => [Math.floor(a * W), Math.floor(b * H), Math.max(1, Math.round(c * W)), Math.max(1, Math.round(d * H))]);
+  const levels = [{ data, mate, width: w, height: h }], bins = new Uint32Array(256);
+  const count = (src, W, [x0, y0, cw, ch]) => { bins.fill(0); for (let y = y0; y < y0 + ch; y++) for (let x = x0; x < x0 + cw; x++) bins[src[(y * W + x) * 4 + 3]]++; return cw * ch; };
+  const share = spans(w, h).map((c) => { const all = count(data, w, c); let n = 0; for (let i = cut; i < 256; i++) n += bins[i]; return n / all; });
+  const four = new Uint32Array(4), sums = new Float64Array(4);
+  let src = data, sw = w, sh = h, pair = mate;
+  while (sw > 1 || sh > 1) {
+    const dw = Math.max(1, sw >> 1), dh = Math.max(1, sh >> 1), raw = new Uint8Array(dw * dh * 4), half2 = pair && new Uint8Array(dw * dh * 4);
+    for (let y = 0, o = 0; y < dh; y++) for (let x = 0; x < dw; x++, o += 4) {
+      const x0 = Math.min(x * 2, sw - 1), x1 = Math.min(x0 + 1, sw - 1), y0 = Math.min(y * 2, sh - 1) * sw, y1 = Math.min(y * 2 + 1, sh - 1) * sw;
+      four[0] = (y0 + x0) * 4; four[1] = (y0 + x1) * 4; four[2] = (y1 + x0) * 4; four[3] = (y1 + x1) * 4;
+      let r = 0, g = 0, b = 0, a = 0, sum = 0; sums.fill(0);
+      for (let i = 0; i < 4; i++) {
+        const q = four[i], k = src[q + 3] + 0.01; r += src[q] * src[q] * k; g += src[q + 1] * src[q + 1] * k; b += src[q + 2] * src[q + 2] * k; a += src[q + 3]; sum += k;
+        if (pair) for (let e = 0; e < 4; e++) sums[e] += pair[q + e] * k;
+      }
+      raw[o] = Math.sqrt(r / sum); raw[o + 1] = Math.sqrt(g / sum); raw[o + 2] = Math.sqrt(b / sum); raw[o + 3] = Math.round(a / 4);
+      if (pair) for (let e = 0; e < 4; e++) half2[o + e] = Math.round(sums[e] / sum);
+    }
+    const out = raw.slice();
+    spans(dw, dh).forEach((c, i) => {
+      if (c[0] + c[2] > dw || c[1] + c[3] > dh) return;
+      const want = share[i] * count(raw, dw, c); let n = 0, at = 255;
+      for (; at > 1; at--) { n += bins[at]; if (n >= want) break; }
+      // That share lands just above the cut and the rest below. What was solid stays solid.
+      const over = (254 - cut) / Math.max(1, 255 - at), under = cut / at;
+      for (let y = c[1]; y < c[1] + c[3]; y++) for (let x = c[0]; x < c[0] + c[2]; x++) {
+        const q = (y * dw + x) * 4 + 3, v = raw[q]; out[q] = v === 255 ? 255 : v >= at ? cut + 1 + (v - at) * over : v * under;
+      }
+    });
+    levels.push({ data: out, mate: half2, width: dw, height: dh }); src = raw; pair = half2; sw = dw; sh = dh;
+  }
+  // From coarse to fine, an empty texel takes the colour of the one above it, so no edge gathers a dark fringe.
+  if (bleed) for (let i = levels.length - 2; i >= 0; i--) {
+    const a = levels[i], b = levels[i + 1];
+    for (let y = 0, o = 0; y < a.height; y++) for (let x = 0; x < a.width; x++, o += 4) if (!a.data[o + 3]) {
+      const q = (Math.min(y >> 1, b.height - 1) * b.width + Math.min(x >> 1, b.width - 1)) * 4;
+      for (let e = 0; e < 3; e++) a.data[o + e] = b.data[q + e];
+      if (a.mate) for (let e = 0; e < 4; e++) a.mate[o + e] = b.mate[q + e];
+    }
+  }
+  return levels;
+}
+
+export function* paintNeedles(H, seed, aniso) {
+  const W = H * 9 / 4, U = H / 4, k = H / 512, [c, x] = surface(W, H), R = Rand(seed * 97 + 13);
+  const cell = (name, fn) => { const [cx, cy, cw, ch] = NEEDLES[name]; x.save(); x.beginPath(); x.rect(cx * U, cy * U, cw * U, ch * U); x.clip(); x.translate((cx + cw / 2) * U, (cy + ch) * U); fn(cw * U, ch * U); x.restore(); };
+  cell('sprayA', (w, h) => firSpray(x, R, w, h, k, { reach: w * 0.46, open: 1.02, pairs: 12, twigs: 9, lost: 0.08 })); yield;
+  cell('sprayB', (w, h) => firSpray(x, R, w, h, k, { reach: w * 0.5, open: 0.86, pairs: 10, twigs: 10, lost: 0.16 })); yield;
+  cell('tip', (w, h) => firSpray(x, R, w, h, k, { reach: w * 0.47, open: 0.92, pairs: 9, twigs: 2, lost: 0.1 }));
+  cell('bark', (w, h) => {
+    const wood = [78, 60, 44]; x.fillStyle = css(wood); x.fillRect(-w, -h * 1.1, w * 2, h * 1.2);
+    for (let i = 0; i < 80; i++) { x.fillStyle = css(wood, R.range(0.5, 1.5), 0.42); x.fillRect(R.range(-0.52, 0.5) * w, -R() * h, R.range(1, 5) * k, R.range(6, 26) * k); }
+  }); yield;
+  const base = cutout(c, x, css([44, 68, 40])); yield;
+  const levels = solidMips(base, W, H, Object.values(NEEDLES).map(([a, b, w, h]) => [a / 9, b / 4, w / 9, h / 4]), Math.round(0.4 * 255)); yield;
+  const t = new THREE.DataTexture(base, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.mipmaps = levels; t.generateMipmaps = false; t.userData.covered = true; // its mips already keep their coverage
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = aniso; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+  return t;
+}

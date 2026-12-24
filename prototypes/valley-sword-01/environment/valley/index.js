@@ -19,10 +19,12 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
   const woodland=createWoodland(land), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[] };
   env.seasons=yield* paintLand(land,woodland);
+  // The same small map tells every leaf and stone how much shade to expect beyond the shadow map.
+  if (shared.uWoods) { shared.uWoods.value=env.seasons.uLand.value; shared.uWoodsR.value.copy(env.seasons.uLandR.value); }
   const tiles=createTiles(env); env.patch=tiles.patch; yield;
   // Landmarks settle first. Trees and plants then keep clear of them.
   const marks=yield* createLandmarks(env); yield;
-  const plan=yield* plantForest(env), forest=createForest({ ...env, plan }); yield;
+  const plan=yield* plantForest(env), forest=yield* createForest({ ...env, plan }); yield;
   // Keep the grazing grounds and snow beds clear of knee-high plants.
   env.bare.push(...clearings);
   const cover=yield* createCover(env), waters=yield* createWaters(env), weather=createAir(env); yield;
@@ -46,9 +48,15 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
       waters.update(time,dt,eye);
       marks.update(time,dt,eye);
       weather.update(time,dt,eye);
-      const away=state.away ? Math.hypot(eye.x,eye.z+30)>178 : Math.hypot(eye.x,eye.z+30)>192;
-      if (away!==state.away) { state.away=away; forest.standIn(away); }
+      // Past 186 m the cards that stand in for the old grove are complete. Its models are put away behind the
+      // walker's back if possible, and are back before the first card lets go.
+      const d=Math.hypot(eye.x,eye.z+30), e=camera.matrixWorld.elements, facing=(e[8]*eye.x+e[10]*(eye.z+30))/(d||1)>.2;
+      state.away=state.away ? d>188 : d>240 || d>191 && !facing;
+      forest.standIn(d);
     },
+    // Around the drawing of the shadow map: what throws a shadow without being seen, and off again.
+    stage(map) { if (group.visible) forest.stage(map); },
+    strike() { forest.strike(); },
     overcast(density) { for (const part of [forest,waters,weather]) part.day(1-.42*density); },
     // Compile and upload during loading, not on the step that brings the valley into view. The drawing goes to
     // a few unseen pixels in one plain material. also lists what else appears on that step.

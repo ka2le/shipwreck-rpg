@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { TAU, Rand, Geo, sweep, lerp, smooth, clamp } from '../../valley-01/util.js';
 import { cellUV } from '../../valley-01/textures.js';
 import { along, blade } from '../../valley-01/foliage.js';
-import { kin } from './leaf.js';
+import { kin, melt } from './leaf.js';
 import { wildUV } from './atlas.js';
+import { youngFir } from './fir.js';
 
 const V = THREE.Vector3;
 const STEM = wildUV('tongue', .36, .5); // one green texel serves every thin stalk
@@ -169,17 +170,6 @@ function sapling(R, cell, H, branches, rows) {
   return g.build();
 }
 
-function youngSpruce(R, H, tiers, arms) {
-  const g=new Geo({aFx:4}), pts=[0,.33,.66,1].map(t=>new V(.012*Math.sin(t*7),H*t-.06,.012*Math.cos(t*5)));
-  sweep(g,pts,t=>H*lerp(.0135,.002,t),4,(t,u)=>wildUV('bark',u,t),t=>[[.3*t*t,.4,.35+.4*t,0]]);
-  for (let i=0; i<tiers; i++) {
-    const t=lerp(.09,.93,i/(tiers-1)), m=Math.round(lerp(arms,4,t)), L=H*lerp(.37,.075,Math.pow(t,.85));
-    for (let j=0; j<m; j++) strip(g,'spruce',{y:H*t-.06+R.range(-.02,.02)*H,yaw:j/m*TAU+i*.7+R.range(-.2,.2),L:L*R.range(.82,1.14),W:L*.5,p0:R.range(-.1,.2)+t*.5,curl:R.range(.1,.5)*(1-t)-.12,rows:2,fold:-.1,tone:R(),root:.3*t*t,flex:.3*t*t+.25,shade:lerp(.4,.6,t)});
-  }
-  strip(g,'spruce',{y:H*.9,yaw:0,L:H*.14,W:H*.05,p0:1.5,curl:.1,rows:1,tone:.8,root:.28,flex:.5,shade:.8});
-  return g.build();
-}
-
 function bilberry(R, twigs) {
   const g=new Geo({aFx:4});
   for (let i=0; i<twigs; i++) {
@@ -298,7 +288,7 @@ function tassels() {
 }
 
 // Returns name -> { reach, cell, cast, variants }. Reach is the distance in metres at which the
-// plant has gone; fading species shrink away before it, so nothing pops out of a hedge.
+// plant has gone; every species thins out leaf by leaf before it, so nothing pops out of a hedge.
 export function growFlora({ Q, seed, mats, tex }) {
   const high=Q.name==='high', phone=Q.name==='phone', n=(h,l,p)=>high?h:phone?p:l, far=n(1.35,1,.74);
   const R=k=>Rand(seed*83+k*17), map=tex.wild, wide=phone?1.6:1, out={}, warm=[1.5,1.34,.52];
@@ -325,7 +315,8 @@ export function growFlora({ Q, seed, mats, tex }) {
   const young=kin(mats.leaf,{map,fade:fade(33,43,7),wind:[.105,.72,.035,.01],field:.45,tintA:[.8,.92,.78],tintB:[1.26,1.13,.78],trans:[...warm,2.8],amb:1.32,gloss:.018});
   add('beech',43,22,young,[sapling(R(15),'beech',2.25,n(15,12,8),n(3,2,2))],true);
   if (!phone) add('hazel',43,22,young,[sapling(R(16),'hazel',2.05,n(14,11,7),n(3,2,2))],true);
-  add('spruce',43,22,kin(mats.leaf,{map,fade:fade(33,43,7),wind:[.05,.62,.02,.002],field:.3,tintA:[.74,.88,.9],tintB:[1.1,1.06,.84],trans:[.95,1,.5,1.1],amb:1.18,gloss:.01}),[youngSpruce(R(17),1.7,n(8,7,5),n(7,6,5))],true);
+  add('spruce',43,22,kin(mats.leaf,{map:tex.needles||map,alphaTest:.4,fade:fade(33,43,7),wind:[.07,.62,.02,.003],dodge:[.4,1.3],field:.3,tintA:[.70,.86,.88],tintB:[1.06,1.05,.80],trans:[.95,1,.5,1.2],amb:1.2,gloss:.01}),
+    [youngFir(R(17),1.7,{tiers:n(12,10,7),arms:n(7,6,5),rows:n(3,2,1)})],true);
 
   const herb=kin(mats.leaf,{map,fade:fade(12,18,4),wind:[.022,1.6,.012,.003],field:.45,tintA:[.84,.94,.84],tintB:[1.14,1.08,.86],trans:[1.3,1.25,.7,1.7],amb:1.25,gloss:.016});
   add('bilberry',18,15,herb,(phone?[18]:[18,19]).map(k=>bilberry(R(k),n(17,13,8))));
@@ -333,8 +324,8 @@ export function growFlora({ Q, seed, mats, tex }) {
   add('violet',16,18,herb,[posy(R(21),n(9,7,4),{flower:'violet',leaf:'pad',H:[.05,.1],size:.013,leafy:2})]);
   add('kingcup',19,22,herb,[kingcups(R(22),n(10,8,6),n(6,5,4),n(6,5,4))]);
 
-  add('hummock',34,16,mats.bark,(phone?[23]:[23,24]).map(k=>hummock(R(k),n(18,13,9))));
-  add('windfall',26,22,mats.bark,[windfall(R(25),n(7,5,4))]);
+  add('hummock',34,16,melt(mats.bark,fade(24,34,6)),(phone?[23]:[23,24]).map(k=>hummock(R(k),n(18,13,9))));
+  add('windfall',26,22,melt(mats.bark,fade(17,26,5)),[windfall(R(25),n(7,5,4))]);
   add('raked-leaves',Q.fadeSmall[1]/far,13,mats.fallen,[rakedLeaves(R(26),n(28,20,12))]);
   add('tassels',26,20,kin(mats.hanging,{map,alphaTest:.4,fade:fade(18,26,4),wind:[.05,.9,.004,.003],gloss:.03}),[tassels()]);
   return out;

@@ -101,5 +101,5 @@ export function* layBones({ parent, land, solids, noise, Q, seed, root, mats }) 
 
   still(group,bone.build(),weathered(mats.bark,{ dark:[.120,.102,.075], light:[.665,.605,.490], moss:.85 }),'whale-bones');
   const small=[copies(root,group,'moonbell',bells),copies(root,group,'hanging',strands),copies(root,group,'fungus',shelves),copies(root,group,'limb-ferns',ferns)].filter(Boolean);
-  return { group, x:at.x, z:at.z, reach:1200, near:[[small,70]] };
+  return { group, x:at.x, z:at.z, reach:1200, near:[[small,80]] }; // the tail is 37 m from the middle
 }

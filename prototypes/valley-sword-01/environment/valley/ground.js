@@ -3,7 +3,7 @@
 // and beyond half a kilometre the slopes take on the light and haze of the first vista.
 import * as THREE from 'three';
 import { AIR } from '../../../valley-01/materials.js';
-import { GUST } from '../leaf.js';
+import { GUST, SHADE_HEAD, shade } from '../leaf.js';
 
 // Air for anything seen across the valley. Within a stone's throw it is exactly the grove's.
 export const VALLEY_AIR = /* glsl */`${AIR}
@@ -78,16 +78,15 @@ const COLOUR = far => /* glsl */`
   vec3 cS = mix(vec3(.39,.54,.72), vec3(.75,.83,.94), gMac.b)*(.86 + .24*(gEa.a - .5));
   cS = mix(cS, mix(vec3(.085,.12,.17), vec3(.25,.33,.41), gEa.r), vG.x*(.96 + .08*gMac.g));
   diffuseColor.rgb = mix(cG, cS, cover);
-  // Where the one shadow map ends, woodland keeps its shade.
-  float wooded = vL.w*(1. - cover*.45)*smoothstep(18., 44., gd);
-  diffuseColor.rgb *= 1. - .42*wooded;`;
+  // What the light settles on where the one shadow map lets go of the woodland floor (see shade in leaf.js).
+  float wooded = vL.w*(1. - cover*.45);`;
 
 export function floorMaterial({ tex, shared }, { far, morph, fine }) {
   const m=new THREE.MeshLambertMaterial(), uMorph={ value:new THREE.Vector2(...morph) };
   m.name=far ? 'valley-far' : 'valley-floor';
   m.customProgramCacheKey=()=>m.name+(fine ? '-fine' : '');
   m.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,shared,{ uMorph, uLitter:{value:tex.litter}, uLitterN:{value:tex.litterN}, uMoss:{value:tex.moss}, uEarth:{value:tex.earth}, uRock:{value:tex.rock} });
+    Object.assign(shader.uniforms,shared,{ uMorph, uUnder:{value:.34}, uLitter:{value:tex.litter}, uLitterN:{value:tex.litterN}, uMoss:{value:tex.moss}, uEarth:{value:tex.earth}, uRock:{value:tex.rock} });
     swap(shader,'vertexShader','#include <common>',`#include <common>
       attribute float aMorph; attribute vec4 aGround; attribute vec4 aLand; uniform vec2 uMorph; uniform float uTime;
       varying vec4 vG; varying vec4 vL; varying vec3 vWP; varying vec3 vWN; ${GUST}`);
@@ -103,7 +102,7 @@ export function floorMaterial({ tex, shared }, { far, morph, fine }) {
       #endif`);
     swap(shader,'fragmentShader','#include <common>',`#include <common>
       varying vec4 vG; varying vec4 vL; varying vec3 vWP; varying vec3 vWN;
-      uniform float uTime; uniform sampler2D uNoise, uLitter, uLitterN, uMoss, uEarth, uRock; ${VALLEY_AIR}`);
+      uniform float uTime; uniform sampler2D uNoise, uLitter, uLitterN, uMoss, uEarth, uRock; ${SHADE_HEAD} ${VALLEY_AIR}`);
     swap(shader,'fragmentShader','#include <map_fragment>',COLOUR(far));
     swap(shader,'fragmentShader','#include <normal_fragment_maps>',`
       vec2 gN2 = mix(mix(mix(gEa.gb, gLN.gb, litW), gMs.gb, mosW), gEa.gb, stones)*2. - 1.;
@@ -112,7 +111,7 @@ export function floorMaterial({ tex, shared }, { far, morph, fine }) {
       ${far ? '' : `{ vec2 w = (rS.gb*2. - 1.)*steep*(1. - top)*(1. - cover)*1.2; gNw += gE ? vec3(0., w.y, w.x) : vec3(w.x, w.y, 0.); }`}
       gNw = normalize(gNw);
       normal = normalize((viewMatrix*vec4(gNw, 0.)).xyz);`);
-    swap(shader,'fragmentShader','#include <lights_fragment_begin>',`#include <lights_fragment_begin>
+    swap(shader,'fragmentShader','#include <lights_fragment_begin>',`${shade('wooded')}
       { vec3 V = normalize(vViewPosition), H = normalize(directLight.direction + V);
         float NH = max(dot(normal, H), 0.), NV = max(dot(normal, V), 0.), F = .03 + .97*pow(1. - NV, 5.);
         reflectedLight.directDiffuse += directLight.color*(dampW*.032*pow(NH, 30.) + limeW*(1. - cover)*.05*pow(NH, 60.) + cover*.07*pow(NH, 26.));

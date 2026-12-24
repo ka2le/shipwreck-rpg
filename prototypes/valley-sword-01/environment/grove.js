@@ -1,7 +1,7 @@
 // Sword walk. Build the original valley in seed order and share Living Grove's
 // collision field and trees. Only the plants, stone and water change here.
 import * as THREE from 'three';
-import { Noise } from '../../valley-01/util.js';
+import { Noise, clamp, smooth } from '../../valley-01/util.js';
 import { SPAWN, SUN, BOUGHS, PATH_FERNS } from '../../valley-01/layout.js';
 import { makeTextures } from '../../valley-01/textures.js';
 import { createShared, createMaterials } from '../../valley-01/materials.js';
@@ -18,9 +18,10 @@ import { nursery, openWay, prune, visibleShoots } from './growth.js';
 import { escarpment } from './spring.js';
 import { floorCover, groveFloor } from './understory.js';
 import { growFlora } from './flora.js';
-import { paintWild } from './atlas.js';
+import { paintWild, paintNeedles } from './atlas.js';
 import { waterTile, fallingWater } from './water.js';
-import { breeze } from './leaf.js';
+import { breeze, kin, surroundings } from './leaf.js';
+import { createDodge } from './dodge.js';
 import { buildWood } from '../../living-grove-01/landscape/growth.js';
 import { openValley } from './valley/roam.js';
 import { createValley } from './valley/index.js';
@@ -39,6 +40,7 @@ const HIGH = {
   ivy: 4, lichen: 16, epiphytes: 64, mushrooms: 3, sticks: 90,
   crestMoss: 26, perchMoss: 620, rockMoss: 22, mossShoots: 34, mossZ: -4, fadeMoss: [8, 13, 4],
   wild: 2048, ripples: 256, // the lower wood's own leaves and the tile its water moves with
+  needles: 768, // height of the fir sprays, which are read at arm's length
 };
 const LOW = {
   ...HIGH, name: 'low', a2c: false, aniso: 2, bark: 512, tile: 256, litter: 512, plants: 1024, spray: 512, farCell: 256, shadow: 2048,
@@ -52,7 +54,7 @@ const LOW = {
   sprays: [5, 7], sprayModel: { nodes: 5, leaves: 4, rows: 2, size: 0.125 },
   ivy: 2, lichen: 9, epiphytes: 34, mushrooms: 2, sticks: 46,
   crestMoss: 10, perchMoss: 220, rockMoss: 9, mossShoots: 18, mossZ: -1, fadeMoss: [6, 10, 3],
-  wild: 1024,
+  wild: 1024, needles: 512,
 };
 const PHONE = {
   ...LOW, name: 'phone', aniso: 1, shadow: 1536, gx: 108, gz: 132, trunkSeg: 52, trunkRings: 34, bark: 256, limbSeg: 6, rootSeg: 5, trailChance: .14, rockRows: 10, rocks: 60, bgTrees: 28, bgLeafKeep: 0.36, heroFern: 92, fern: 210, shrubs: 88, grass: 680, carpet: 490, wort: 68, fallen: 180, motes: 80, farTrees: 420, mist: 5,
@@ -61,7 +63,7 @@ const PHONE = {
   sprays: [7], sprayZ: 6, sprayModel: { nodes: 3, leaves: 3, rows: 2, size: 0.17 },
   ivy: 1, lichen: 0, epiphytes: 10, mushrooms: 1, sticks: 14,
   crestMoss: 3, perchMoss: 30, rockMoss: 3, mossShoots: 10, fadeMoss: [4.5, 7, 2],
-  wild: 512, ripples: 128,
+  wild: 512, ripples: 128, needles: 256,
 };
 const QUALITY = { high: HIGH, low: LOW, phone: PHONE };
 
@@ -77,7 +79,7 @@ async function run(gen) {
 }
 
 // Fit the one baked shadow map tightly around the walkable grove, seen from the sun.
-function fitSun(light) {
+export function fitSun(light) {
   const S = new THREE.Vector3(SUN.x, SUN.y, SUN.z).normalize(), C = new THREE.Vector3(0, 0, -1);
   light.position.copy(C).addScaledVector(S, 70); light.target.position.copy(C);
   const X = new THREE.Vector3(0, 1, 0).cross(S).normalize(), Y = S.clone().cross(X), p = new THREE.Vector3(), cam = light.shadow.camera;
@@ -98,17 +100,21 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false; // redraw only when entering another part of the valley
+  renderer.shadowMap.autoUpdate = false; // redrawn a little ahead of the walk, see shadowTravel
   scene.background = new THREE.Color().setRGB(0.5, 0.6, 0.62);
 
   const noise = Noise(seed), root = new THREE.Group();
   root.name = 'awakening-grove';
   const tex = await run(makeTextures(Q, seed, noise, renderer.capabilities.getMaxAnisotropy()));
   tex.wild = paintWild(Q.wild, seed, Math.min(Q.aniso, 4)); await breathe();
+  tex.needles = await run(paintNeedles(Q.needles, seed, Math.min(Q.aniso, 4)));
   tex.water = waterTile(seed, Q.ripples); await breathe();
 
   const terrain = makeTerrain(noise), shared = createShared(tex), flex = new FlexField(), boughs = new Boughs(terrain);
   shared.uStorm = { value:new THREE.Vector3() };
+  shared.uSunC = { value:new THREE.Color() }; // sunlight as it is now, for what is drawn outside three's lights
+  Object.assign(shared, surroundings());
+  const dodge = createDodge(shared);
   shared.uField.value = flex.texture; shared.uFieldR.value.copy(flex.rect);
   const attrs = renderer.getContext().getContextAttributes();
   const mats = breeze(createMaterials(tex, shared, Q, !!(attrs && attrs.antialias)));
@@ -167,25 +173,59 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const upperDetail=root.children.filter(m=>m.isInstancedMesh &&
     !['canopy','forest-trunks','valley-forest','stone'].includes(m.name));
   const sway=root.getObjectByName('springy-boughs');
+  // On the way down the first grove's plants let go leaf by leaf behind the walker. They are put away once
+  // the last of them is gone. Grass, moss and the like have a shorter reach of their own already.
+  const upperFade=new THREE.Vector3(1e5,2e5,7), relatives=new Map();
+  for(const m of upperDetail) {
+    const base=m.material, key=base.customProgramCacheKey();
+    if(!key.includes('grove-leaf-') || /leaf-\w+-\w+-true/.test(key)) continue;
+    if(!relatives.has(base)) relatives.set(base,kin(base,{fade:upperFade}));
+    m.material=relatives.get(base);
+  }
+  sway.material=kin(sway.material,{fade:[33,44,0]}); // one mesh about the origin, so this counts from there
   const upperBounds=new THREE.Box3(new THREE.Vector3(-30,-6,-22),new THREE.Vector3(30,26,30));
   const frustum=new THREE.Frustum(), vp=new THREE.Matrix4();
   const wildlife=await populate({scene,renderer,quality,seed,shared,tex,mats,noise,terrain:wide,habitats});
-  const updateSun=shadowTravel(sun,renderer);
+  const travel=shadowTravel(sun,renderer,shared);
   const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings}));
   woods.visible=false;
   root.add(woods,herbs);
   // From the far side of the valley the whole first walk is put away at once.
   const home=new THREE.Group(); home.name='first-walk';
   for(const o of [...root.children]) if(!o.isLight && o!==sun.target && o.name!=='sky') home.add(o);
-  root.add(home,valley.group);
-  const farRange=root.getObjectByName('far-range'), mist=root.getObjectByName('mist');
+  const farRange=home.getObjectByName('far-range'), mist=home.getObjectByName('mist');
+
+  const eye = new THREE.Vector3(SPAWN.x,1.6,SPAWN.z), size = new THREE.Vector2();
+  // The shadow map is drawn of the wood as it stands, not of the part that the camera happens to face, or
+  // shade would come and go with a turn of the head. The lower wood's shade grows in with its crowns.
+  const upperCasters=upperDetail.filter(m=>m.castShadow), held=[];
+  const hold=(o,k,v)=>{ if(o[k]!==v) { held.push(o,k,o[k]); o[k]=v; } };
+  const strike=()=>{
+    while(held.length) { const v=held.pop(), k=held.pop(); held.pop()[k]=v; }
+    valley.strike();
+  };
+  const stage=()=>{
+    if(held.length) strike();
+    if(eye.z>-47) { for(const m of upperCasters) hold(m,'visible',true); hold(herbs,'visible',true); }
+    const {share}=travel.map;
+    hold(woods,'visible',share>0);
+    if(share>0 && share<1) for(const m of woods.children) if(m.castShadow) {
+      if(m.isInstancedMesh) hold(m,'count',Math.round(m.count*share)); else hold(m,'visible',share>.5);
+    }
+    valley.stage(travel.map);
+  };
+  const cue=prompter('shadow-cue'), coda=prompter('shadow-coda');
+  cue.onBeforeShadow=stage;
+  // three uploads a list of instances once per counted frame, and counts this drawing towards the next one. Plants
+  // that are sorted anew right after it would show for a frame with their old places and their new number.
+  coda.onAfterShadow=()=>{ strike(); renderer.info.render.frame++; };
+  root.add(cue,home,valley.group,coda); // drawn in this order
 
   scene.add(root);
   root.updateMatrixWorld(true);
   renderer.shadowMap.needsUpdate = true;
   valley.warm(renderer,scene,[woods]); await breathe();
 
-  const eye = new THREE.Vector3(), size = new THREE.Vector2();
   let first = true;
 
   function update(time, delta, camera) {
@@ -201,7 +241,12 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     if(eye.z<-66) valley.cover.tread(dt,eye);
     const active=eye.z<-75 ? valley.cover.field : eye.z<-17 ? brush : flex;
     shared.uField.value=active.texture; shared.uFieldR.value.copy(active.rect);
-    if(eye.z>-60) { boughs.update(time, dt, eye.x, eye.z); trails.update(time, dt, eye); }
+    shared.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity);
+    dodge.update(dt);
+    if(eye.z>-60) {
+      dodge.turn(boughs,dt); dodge.shove(trails.states,dt);
+      boughs.update(time, dt, eye.x, eye.z); trails.update(time, dt, eye);
+    }
     vista.update(eye, camera.far);
     // Keep the entire opening composition. Beyond the first bends the lower
     // wood replaces the flat distant trees beneath the mountain skyline.
@@ -212,26 +257,28 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
       // The painted range gives way to the ground it was a picture of.
       valley.group.visible=revealed; farRange.visible=!revealed;
       mist.geometry.setDrawRange(0,revealed ? mist.geometry.index.count-18 : Infinity);
-      if(!revealed) renderer.shadowMap.needsUpdate=true;
     }
     valley.update(time,dt,camera,eye);
     home.visible=!revealed || !valley.state.away;
     mist.visible=eye.z>-92;
     if(revealed && eye.z>-130) {
       approach.update(eye.z);
+      dodge.shove(pendants.states,dt);
       pendants.update(time,dt,eye);
       cull(eye);
     }
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const towardGrove=eye.z>-22 || frustum.intersectsBox(upperBounds);
-    for (const m of upperDetail) m.visible=towardGrove && eye.z>-39;
-    herbs.visible=towardGrove && eye.z>-39;
-    if(herbs.visible) { cullHerbs(eye); upperShoots(frustum); }
+    const end=110-86*smooth(-14,-46,eye.z); upperFade.set(end*.62,end,7);
+    for (const m of upperDetail) m.visible=towardGrove && eye.z>-47;
+    herbs.visible=towardGrove && eye.z>-47;
+    if(eye.z>-47) cullHerbs(eye); // also while the camera looks away, because they throw shadows
+    if(herbs.visible) upperShoots(frustum);
     if(revealed && eye.z>-130) lowerShoots(frustum);
-    sway.visible=towardGrove && eye.z>-30;
+    sway.visible=towardGrove && eye.z>-44;
     ground.visible=towardGrove;
     if(eye.z>-190) wildlife.update(time,dt,camera);
-    updateSun(eye);
+    travel.update(eye,dt);
     renderer.getDrawingBufferSize(size);
     air.moteMat.uniforms.uPx.value = size.y * 0.5 * camera.projectionMatrix.elements[5];
   }
@@ -249,6 +296,9 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
       sun.intensity=clearSun*(1-.49*density);
       valley.overcast(density);
     },
+    // What is about to come down, nearest first: [{x,z,eta,radius}] in metres and seconds, [] for nothing.
+    // Plants and crowns around each landing lean out of the way and swing back afterwards. Only looks at it.
+    avoidDebris(points) { dodge.predict(points); },
     contact: () => eye.z<-75 ? Math.min(1,valley.cover.field.rustle) : Math.min(1, Math.max(eye.z<-17?brush.rustle:flex.rustle, boughs.contact,
       trails.contact,woods.visible?pendants.contact:0)),
     // ---- optional ----
@@ -352,32 +402,69 @@ function forestEdge(root,old,wide) {
   };
 }
 
-// Move a single fixed-size shadow map in whole texels. Overlapping parts stay
-// aligned and slowly walking near a boundary won't repeatedly trigger a bake.
-function shadowTravel(sun,renderer) {
-  const base=sun.position.clone(), target=sun.target.position.clone(), cam=sun.shadow.camera;
-  const dir=base.clone().sub(target).normalize(), right=new THREE.Vector3(0,1,0).cross(dir).normalize();
-  const up=dir.clone().cross(right);
-  const dx=(cam.right-cam.left)/sun.shadow.mapSize.x, dy=(cam.top-cam.bottom)/sun.shadow.mapSize.y;
-  const step=new THREE.Vector3(), center=new THREE.Vector3();
-  const tight=[cam.left,cam.right,cam.bottom,cam.top], normalBias=sun.shadow.normalBias;
-  let wide=1;
-  return eye=>{
-    const initial=eye.z>=0;
-    if(initial && center.z===0) return;
-    // Open country is seen from farther off. The same map covers more of it, and moves less often.
-    const next=eye.z<(wide>1 ? -72 : -78) ? 2.1 : 1;
-    if(!initial && next===wide && Math.hypot(center.x-eye.x,center.z-eye.z)<13*wide) return;
-    if(next!==wide) {
-      wide=next; [cam.left,cam.right,cam.bottom,cam.top]=tight.map(v=>v*wide);
-      sun.shadow.normalBias=normalBias*(wide>1 ? 1.7 : 1); cam.updateProjectionMatrix();
+// Draws nothing. It stands first or last among its siblings and is told when their shadows are drawn.
+function prompter(name) {
+  const none=new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));
+  const m=new THREE.InstancedMesh(none,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}),1);
+  m.name=name; m.count=0; m.castShadow=true; m.frustumCulled=false; m.matrixAutoUpdate=false;
+  return m;
+}
+
+// One shadow map of a fixed size serves the whole walk. What the eye gets to see of it is a window around the
+// walker that lies well inside, so the next map can be drawn a little ahead of the walk while nothing in view
+// changes: its texels stay on one grid, and what the window uncovers later is in place already. Past the
+// window the light settles on the wood's own shade (see leaf.js). The opening keeps its first map as a whole.
+export function shadowTravel(sun,renderer,{uShadeU,uShadeV,uShadeK}) {
+  const base=sun.position.clone(), target=sun.target.position.clone(), cam=sun.shadow.camera, normalBias=sun.shadow.normalBias;
+  const dir=base.clone().sub(target).normalize(), right=new THREE.Vector3(0,1,0).cross(dir).normalize(), up=dir.clone().cross(right);
+  const tight=[cam.left,cam.right,cam.bottom,cam.top], axes=[right,up], from=axes.map(a=>target.dot(a));
+  const mid=[(cam.left+cam.right)/2,(cam.bottom+cam.top)/2], half=[(cam.right-cam.left)/2,(cam.top-cam.bottom)/2];
+  const texel=[2*half[0]/sun.shadow.mapSize.x,2*half[1]/sun.shadow.mapSize.y], opening=[from[0]+mid[0],from[1]+mid[1]];
+  const spare=[4.35,3.25]; // metres between the window and the rim of the map while the walker stands at its middle
+  const map={ axes, at:[...opening], half:[...half], scale:1, first:true, share:-1 };
+  const at=[...opening], need=[0,0], last=[NaN,NaN], pace=[0,0], shift=[0,0], step=new THREE.Vector3();
+  let lastZ=NaN, down=0;
+  // Open country is seen from farther off. The same map covers more of it, and moves less often.
+  const scaleAt=z=>1+1.1*smooth(-62,-112,z);
+  const covers=(c,h)=>Math.abs(at[0]-c[0])+need[0]<=h[0]+.02 && Math.abs(at[1]-c[1])+need[1]<=h[1]+.02;
+
+  function draw(scale,eye) { // without an eye it is the opening's own map again
+    let deep=0;
+    if(eye) deep=(eye.x-target.x)*dir.x+(eye.y-1.6-target.y)*dir.y+(eye.z-target.z)*dir.z;
+    for(let i=0;i<2;i++) {
+      const grid=texel[i]*scale, room=.9*(half[i]*scale-need[i]);
+      shift[i]=eye ? Math.round((at[i]+clamp(pace[i]*3.5,-room,room)-from[i]-mid[i]*scale)/grid)*grid : 0;
+      map.at[i]=from[i]+mid[i]*scale+shift[i]; map.half[i]=half[i]*scale;
     }
-    if(initial) center.set(0,0,0); else center.set(eye.x,eye.y-1.6,eye.z-(wide>1 ? 0 : 2.7));
-    const sx=dx*wide, sy=dy*wide;
-    step.copy(right).multiplyScalar(Math.round(center.dot(right)/sx)*sx)
-      .addScaledVector(up,Math.round(center.dot(up)/sy)*sy)
-      .addScaledVector(dir,center.dot(dir));
+    if(map.scale!==scale) {
+      map.scale=scale; [cam.left,cam.right,cam.bottom,cam.top]=tight.map(v=>v*scale);
+      sun.shadow.normalBias=normalBias*(1+.64*(scale-1)); cam.updateProjectionMatrix();
+    }
+    map.first=!eye;
+    step.copy(right).multiplyScalar(shift[0]).addScaledVector(up,shift[1]).addScaledVector(dir,deep);
     sun.position.copy(base).add(step); sun.target.position.copy(target).add(step);
     renderer.shadowMap.needsUpdate=true;
-  };
+  }
+
+  return { map, update(eye,dt) {
+    // t is 0 in the opening, where nothing but the first map is ever seen, and 1 from the first bend on.
+    const t=smooth(4,-3,eye.z), scale=scaleAt(eye.z), jump=!(Math.hypot(eye.z-lastZ)<1.5), k=1-Math.exp(-dt/1.2);
+    down=jump || !(dt>0) ? 0 : down+((eye.z-lastZ)/dt-down)*k; lastZ=eye.z;
+    for(let i=0;i<2;i++) {
+      const a=axes[i], e=eye.x*a.x+(eye.y+2.4)*a.y+eye.z*a.z; // centred on what stands around the walker
+      if(jump) pace[i]=0; else if(dt>0) pace[i]+=((e-last[i])/dt-pace[i])*k;
+      last[i]=e; at[i]=opening[i]+(e-opening[i])*t; need[i]=half[i]*scale-spare[i]*scale**.8;
+    }
+    const own=scale===1 && covers(opening,half);
+    if(own && t<1) { if(!map.first) draw(1,null); }
+    else if(!covers(map.at,map.half) || map.scale>scale*1.35) {
+      if(own) draw(1,null); else draw(Math.max(scale,scaleAt(eye.z+clamp(down*3,-10,10))),eye);
+    }
+    const share=clamp((7-eye.z)/9,0,1);
+    if(share!==map.share && (share===0 || share===1 || Math.abs(share-map.share)>=1/6)) { map.share=share; renderer.shadowMap.needsUpdate=true; }
+    const ru=half[0]*1.25*(1-t)+need[0]*t, rv=half[1]*1.25*(1-t)+need[1]*t;
+    uShadeU.value.set(right.x/ru,right.y/ru,right.z/ru,-at[0]/ru);
+    uShadeV.value.set(up.x/rv,up.y/rv,up.z/rv,-at[1]/rv);
+    uShadeK.value.set(.97-.55*t,t);
+  } };
 }

@@ -1,6 +1,7 @@
 // What the landmarks share. One weathered surface serves old timber, bone and heartwood; one stone wears the
 // heat or the snow of the ground it stands in. Both are laid over the grove's own bark and rock.
 import * as THREE from 'three';
+import { kin } from '../leaf.js';
 import { swap } from './ground.js';
 import { LAND } from './habitat.js';
 
@@ -53,11 +54,15 @@ export function still(group, geometry, material, name, { cast=true, order=0 }={}
   return m;
 }
 
-// Set out by hand: more of something the first walk already grew. A lighter tier may have none of it.
+// Set out by hand: more of something the first walk already grew. A lighter tier may have none of it. The
+// first walk's own plants let go early on the way down. These come in leaf by leaf from 40 m, well inside the
+// distance at which their landmark puts them away as a whole.
+const distant=new WeakMap();
 export function copies(root, group, name, list, { cast=false, order=1 }={}) {
   const source=root.children.find(m=>m.isInstancedMesh && m.name===name);
   if (!source || !list.length) return null;
-  const m=new THREE.InstancedMesh(source.geometry,source.material,list.length);
+  if (!distant.has(source.material)) distant.set(source.material,kin(source.material,{ fade:[25,40,6] }));
+  const m=new THREE.InstancedMesh(source.geometry,distant.get(source.material),list.length);
   list.forEach((q,i)=>m.setMatrixAt(i,q));
   m.name='relic-'+name; m.castShadow=cast; m.receiveShadow=true; m.renderOrder=order; m.matrixAutoUpdate=false; m.computeBoundingSphere();
   group.add(m);

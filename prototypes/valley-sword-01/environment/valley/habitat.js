@@ -3,10 +3,11 @@
 // bush that crosses a seam wears the colours of the side it stands on.
 import * as THREE from 'three';
 import { clamp, smooth } from '../../../valley-01/util.js';
+import { LEAN } from '../leaf.js';
 import { LAKE, PLACES, VIEWS } from './geography.js';
 import { swap } from './ground.js';
 
-const { atan2, hypot, max } = Math;
+const { abs, atan2, hypot, max } = Math;
 const EYE={ x:-8.35, z:-68.5, y:-8.4 };
 
 export function createWoodland({ noise:{ n2 }, lakeQ, season }) {
@@ -35,14 +36,17 @@ export function createWoodland({ noise:{ n2 }, lakeQ, season }) {
 }
 
 const MAP={ x:-640, z:-1480, step:5, nx:256, nz:320 };
-// Red snow, green autumn, blue woodland, alpha bare stone.
+// The first walk stands under its own great trees from end to end, whatever woodland() would have put there.
+const roofed=(x,z)=>.95*smooth(56,42,abs(x))*smooth(-86,-72,z)*smooth(48,34,z);
+// Red snow, green autumn, blue woodland, alpha bare stone. Blue also tells how much shade to expect where the
+// shadow map does not reach.
 export function* paintLand(land, woodland) {
   const { nx, nz, step }=MAP, data=new Uint8Array(nx*nz*4);
   for (let j=0,o=0; j<nz; j++) {
     for (let i=0; i<nx; i++,o+=4) {
       const x=MAP.x+(i+.5)*step, z=MAP.z+(j+.5)*step, p=land.probe(x,z), y=p.y, s=land.season(x,z,p.snow);
       data[o]=255*s.snow; data[o+1]=255*s.autumn; data[o+3]=255*max(s.mineral,s.hot);
-      data[o+2]=255*woodland(x,z,y);
+      data[o+2]=255*max(woodland(x,z,y),roofed(x,z));
     }
     if (j%32===31) yield;
   }
@@ -59,13 +63,23 @@ vec3 turned(vec3 c, float who, float much){
   vec3 a = mix(vec3(1.95,.36,.055), vec3(1.72,.92,.10), smoothstep(.18, .62, who));
   return mix(c, a*(l*1.65 + .012), much*smoothstep(1.02, .86, who));
 }`;
+// Snow lies on what is broad, lit from above and out in the open. Between the twigs, beneath them and close to
+// the stem the green stays, on the fullest bough as well. load: how much has fallen here, part: a number of the
+// spray's own, up: its normal, tone: how light the leaf is, open: 0 at the stem and 1 outside.
+export const SNOW = /* glsl */`
+float snowLies(float load, float part, float up, float tone, float open){
+  float k = smoothstep(.26, .82, load*(.78 + .44*fract(part*5.73)));
+  return .84*k*smoothstep(-.10, .60, up)*smoothstep(.012, .088, tone + .03*k)*smoothstep(.12, .66, open);
+}
+vec3 snowOn(vec3 c, float tone, float lies){ return mix(c, mix(vec3(.38,.50,.68), vec3(.83,.885,.95), smoothstep(.012, .15, tone)), lies); }`;
 
 const done=new WeakMap();
-// The same material after a change of season. Trunks and stones only take the snow.
-export function seasonal(base, seasons, { snow=1 }={}) {
+// The same material after a change of season. Trunks and stones only take the snow. sag: metres by which a
+// loaded limb hangs lower at its end, where it also moves less in the wind.
+export function seasonal(base, seasons, { snow=1, sag=0 }={}) {
   if (done.has(base)) return done.get(base);
   const m=base.clone(), key=base.customProgramCacheKey(), leafy=key.includes('leaf-'), rate=snow.toFixed(2);
-  m.customProgramCacheKey=()=>key+'-season'+rate;
+  m.customProgramCacheKey=()=>key+'-season'+rate+(sag ? '-sag'+sag : '');
   m.onBeforeCompile=(shader,renderer)=>{
     base.onBeforeCompile(shader,renderer);
     Object.assign(shader.uniforms,seasons);
@@ -73,10 +87,19 @@ export function seasonal(base, seasons, { snow=1 }={}) {
     shader.vertexShader=`${LAND} varying vec4 vSe;\n`+shader.vertexShader;
     swap(shader,'vertexShader',hash,`${hash}
       { vec3 at = (modelMatrix*vec4(org, 1.)).xyz; vSe = vec4(texture2D(uLand, (at.xz - uLandR.xy)*uLandR.zw).rgb, rnd); }`);
-    shader.fragmentShader=`varying vec4 vSe; ${TURN}\n`+shader.fragmentShader;
-    const lay=`diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80,.86,.94), smoothstep(.30, .75, vSe.x*${rate}*(.72 + .5*fract(vSe.w*7.3)) )*smoothstep(-.05, .62, normalize(vWN).y));`;
-    if (leafy) swap(shader,'fragmentShader','#include <alphatest_fragment>',`diffuseColor.rgb = turned(diffuseColor.rgb, fract(vFx.x*.45 + vSe.w*1.7), vSe.y); ${lay}\n#include <alphatest_fragment>`);
-    else swap(shader,'fragmentShader','#include <alphatest_fragment>',`${lay}\n#include <alphatest_fragment>`);
+    if (leafy && sag) swap(shader,'vertexShader',LEAN,`${LEAN.replace('*aFx.x; }','*aFx.x*(1. - .55*vSe.x);')} gw.y -= ${sag.toFixed(2)}*vSe.x*aFx.x; }`);
+    shader.fragmentShader=`varying vec4 vSe; ${TURN} ${SNOW}\n`+shader.fragmentShader;
+    const load=`vSe.x*${rate}*(.72 + .5*fract(vSe.w*7.3))`;
+    if (leafy) swap(shader,'fragmentShader','#include <alphatest_fragment>',`
+      if (vSe.x + vSe.y > .003) {
+        float tone = dot(diffuseColor.rgb, vec3(.30,.55,.15));
+        diffuseColor.rgb = turned(diffuseColor.rgb, fract(vFx.x*.45 + vSe.w*1.7), vSe.y);
+        diffuseColor.rgb = snowOn(diffuseColor.rgb, tone, snowLies(${load}, vFx.x, normalize(vWN).y, tone, vFx.z)*(gl_FrontFacing ? 1. : .3));
+      }
+      #include <alphatest_fragment>`);
+    else swap(shader,'fragmentShader','#include <alphatest_fragment>',`
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80,.86,.94), smoothstep(.30, .75, ${load})*smoothstep(-.05, .62, normalize(vWN).y));
+      #include <alphatest_fragment>`);
   };
   done.set(base,m);
   return m;

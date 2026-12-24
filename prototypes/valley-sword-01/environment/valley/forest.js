@@ -1,16 +1,18 @@
 // Every tree and boulder of the valley, set once from the land itself. Those around the walker are modelled.
-// The rest are cards, sorted into blocks so that whole hillsides can be skipped. A tree dissolves from one
-// into the other through the same screen pattern, so it is never doubled and never missing.
+// The rest are cards that wear a portrait of the same model, sorted into blocks so that whole hillsides can be
+// skipped. Going away, the portrait fills in behind the model spray by spray and is complete before the first
+// spray of the model lets go, so a tree is never missing a part and never changes its size, shape or light.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth } from '../../../valley-01/util.js';
-import { kin } from '../leaf.js';
+import { DODGE_HEAD, WOOD, kin, melt } from '../leaf.js';
+import { SLOTS } from '../dodge.js';
 import { LAKE, VIEWS } from './geography.js';
 import { VALLEY_AIR, swap } from './ground.js';
-import { LAND, TURN, seasonal } from './habitat.js';
+import { LAND, SNOW, TURN, seasonal } from './habitat.js';
+import { portraits } from './plates.js';
 import { GIRTH, timber, dice } from './timber.js';
 
 const { abs, floor, hypot, max, min }=Math, PITCH=8.2, BLOCK=164;
-const PATTERN='fract(52.9829189*fract(dot(floor(gl_FragCoord.xy), vec2(.06711056,.00583715))))';
 
 // Set trees and stones by looking at the ground they would stand on. Returns plain typed lists.
 export function* plantForest({ land, woodland, patch, solids, seed }) {
@@ -62,18 +64,43 @@ export function* plantForest({ land, woodland, patch, solids, seed }) {
   return { trees:wild, stand, rocks };
 }
 
-// Leave out the share of an object's pixels that its other model draws at this distance.
-export function dissolve(material, uSwap) {
-  const m=material.clone(), key=material.customProgramCacheKey();
-  m.customProgramCacheKey=()=>key+'-dissolve';
+// Leaves shade each other. Past the shadow map this is how much sun a spray gets by its depth in the crown and
+// by the wood around it. Models and portraits both use it, so they agree where one takes over from the other.
+const CROWN=/* glsl */`float crownSun(float open, float wood){ return mix(.32, .95, smoothstep(.15, 1., open))*mix(1., .80, wood); }`;
+// The two kinds of foliage, in the numbers that both of them share.
+const BROAD={ tintA:[.78,.86,.80], tintB:[1.2,1.1,.88], trans:[1.5,1.32,.5,2.7], amb:1.48 }, FIR={ tintA:[.60,.78,.78], tintB:[1.0,1.03,.78], trans:[.95,1,.5,1.3], amb:1.3 };
+
+const BEND=/* glsl */`
+vec2 bendAway(vec2 root, float tall){
+  vec2 sum = vec2(0.);
+  for (int i = 0; i < ${SLOTS}; i++) {
+    if (i >= uDodgeN) break;
+    vec2 d = root - uDodge[i].xy; float a = length(d);
+    sum += d*(uDodge[i].z*(1. - smoothstep(.15, 1., a/(uDodge[i].w*2.7)))/max(a, .4));
+  }
+  return sum*(.07*tall*tall/(tall + 5.));
+}`;
+// A standing tree. When something is about to come down beside it, stem and crown bend from the root by the same
+// curve. Its low sprays part for the walker, and what hangs right before the eyes lets go instead of filling the view.
+export function standing(material) {
+  const m=material.clone(), key=material.customProgramCacheKey(), leafy=key.includes('leaf-');
+  m.customProgramCacheKey=()=>key+'-standing';
   m.onBeforeCompile=(shader,renderer)=>{
     material.onBeforeCompile(shader,renderer);
-    shader.uniforms.uSwap=uSwap;
-    shader.vertexShader='varying float vNear; uniform vec2 uSwap;\n'+shader.vertexShader;
-    swap(shader,'vertexShader','vWP = gw.xyz;','vWP = gw.xyz; vNear = smoothstep(uSwap.x, uSwap.y, distance(org.xz, cameraPosition.xz));');
-    shader.fragmentShader='varying float vNear;\n'+shader.fragmentShader;
-    swap(shader,'fragmentShader','#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-      if (vNear > .001 && vNear >= ${PATTERN}) discard;`);
+    swap(shader,'vertexShader','#include <common>',`#include <common>
+      ${leafy ? 'uniform sampler2D uField; uniform vec4 uFieldR;' : ''} ${BEND}`);
+    swap(shader,'vertexShader','vWP = gw.xyz;',`${leafy ? `
+      { vec2 off = gw.xz - cameraPosition.xz;
+        if (dot(off, off) < 12. && abs(gw.y - cameraPosition.y + .35) < 1.8) {
+          vec4 fd = texture2D(uField, (gw.xz - uFieldR.xy)*uFieldR.zw); float give = min(aFx.x*1.5, .8);
+          gw.xz += fd.xy*give; gw.y -= length(fd.xy)*give*.4;
+        } }` : ''}
+      gw.xz += bendAway(org.xz, max(gw.y - org.y, 0.));
+      vWP = gw.xyz;`);
+    if (!leafy) { shader.vertexShader=DODGE_HEAD+shader.vertexShader; return; } // leaves have it already
+    swap(shader,'fragmentShader','#include <common>',`#include <common>\n${CROWN}`);
+    swap(shader,'fragmentShader','#include <alphatest_fragment>','diffuseColor.a *= smoothstep(.16, .5, vViewPosition.z);\n#include <alphatest_fragment>');
+    swap(shader,'fragmentShader',`mix(1., uUnder, ${WOOD}*uShadeK.y)`,'mix(1., crownSun(vFx.z, vSe.z), uShadeK.y)');
   };
   return m;
 }
@@ -90,24 +117,31 @@ function index(list) {
   };
 }
 
-export function createForest({ parent, plan, Q, seed, root, tex, mats, shared, seasons }) {
-  const { trees, rocks }=plan, { stones, kinds }=timber({ Q, seed, root, tex }), phone=Q.name==='phone', high=Q.name==='high';
-  const reach=high ? 64 : phone ? 30 : 43, band=high ? 13 : 9, uSwap={ value:new THREE.Vector2(reach-band,reach) };
+export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, seasons }) {
+  const { trees, rocks }=plan, { stones, kinds }=timber({ Q, seed, root, tex }), phone=Q.name==='phone', high=Q.name==='high'; yield;
+  // Over the first half of the band the portrait fills in, over the second the model lets go.
+  const reach=high ? 64 : phone ? 30 : 43, band=high ? 17 : phone ? 10 : 13, fade=new THREE.Vector3(reach-band*.5,reach,0), uShow={ value:new THREE.Vector2(reach-band,reach-band*.52) };
   const group=new THREE.Group(); group.name='valley-forest-3d'; parent.add(group);
   // Light has one model of each family, so its second kinds share the first.
   const model=k=>phone ? [0,0,1,1,2][k] : k, count=trees.x.length;
 
-  const bark=dissolve(seasonal(mats.bark,seasons,{snow:.8}),uSwap);
-  const broad=dissolve(seasonal(mats.canopy,seasons,{snow:.85}),uSwap);
-  const needle=dissolve(seasonal(kin(mats.canopy,{ map:tex.wild, alphaTest:.4, wind:[.05,.62,.03,.004], tintA:[.50,.66,.68], tintB:[.92,.96,.74], trans:[.95,1,.5,1.2], amb:1.2, gloss:.01 }),seasons),uSwap);
+  const bark=melt(standing(seasonal(mats.bark,seasons,{snow:.8})),[reach-band*.25,reach,0]);
+  const broad=standing(seasonal(kin(mats.canopy,{ ...BROAD, fade, whole:-1 }),seasons,{ snow:.85, sag:.3 }));
+  const needle=standing(seasonal(kin(mats.canopy,{ ...FIR, map:tex.needles || tex.wild, alphaTest:.4, wind:[.15,.6,.05,.005], dodge:[.4,1.7], gloss:.01, fade, whole:-1 }),seasons,{ sag:.5 }));
   const slots=[], cap=high ? 190 : phone ? 60 : 110;
   const batch=(g,m,cast,n,name)=>{
     const b=new THREE.InstancedMesh(g,m,n); b.name=name; b.castShadow=cast; b.receiveShadow=true; b.frustumCulled=false; b.count=0; b.matrixAutoUpdate=false;
     b.instanceMatrix.setUsage(THREE.DynamicDrawUsage); b.renderOrder=0; group.add(b); return b;
   };
-  for (const k of kinds) slots.push({ wood:batch(k.wood,bark,true,cap,'valley-trunks'), leaves:k.leaves && batch(k.leaves,k.broad?broad:needle,true,cap,'valley-crowns') });
-  const rockCap=high ? 230 : phone ? 70 : 140, rockReach=high ? 92 : phone ? 44 : 64, uRock={ value:new THREE.Vector2(rockReach-12,rockReach) };
-  const stone=dissolve(seasonal(mats.rock,seasons,{snow:.95}),uRock), piles=stones.map(g=>batch(g,stone,true,rockCap,'valley-stones'));
+  for (const k of kinds) slots.push({ wood:batch(k.wood,bark,false,cap,'valley-trunks'), leaves:k.leaves && batch(k.leaves,k.broad?broad:needle,false,cap,'valley-crowns') });
+  // Shadows come from lighter copies, gathered from the ground that the shadow map covers. The models end
+  // nearer than that, and a shadow that arrived with its model would give the seam away.
+  const shadeCap=high ? 340 : phone ? 150 : 250, shades=kinds.map(k=>{
+    const veil=new THREE.MeshBasicMaterial({ map:k.map ?? null, alphaTest:k.map ? .4 : 0, side:THREE.DoubleSide, colorWrite:false, depthWrite:false });
+    const b=batch(k.shade,veil,true,shadeCap,'valley-shade'); b.visible=false; return b;
+  });
+  const rockCap=high ? 230 : phone ? 70 : 140, rockReach=high ? 92 : phone ? 44 : 64;
+  const stone=melt(seasonal(mats.rock,seasons,{snow:.95}),[rockReach-9,rockReach,6]), piles=stones.map(g=>batch(g,stone,true,rockCap,'valley-stones'));
 
   const M=new THREE.Matrix4(), E=M.elements;
   function matrix(x,y,z,a,sx,sy,sz) {
@@ -132,56 +166,93 @@ export function createForest({ parent, plan, Q, seed, root, tex, mats, shared, s
     });
     for (const p of piles) { p.visible=p.count>0; p.instanceMatrix.needsUpdate=true; }
   }
+  // Every tree whose shadow can fall into the map: axes, middle and half size are the map's own (grove.js).
+  function stage({ axes:[U,V], at, half }) {
+    for (const b of shades) b.count=0;
+    nearTree(lx,lz,104,i=>{
+      const x=trees.x[i], y=trees.y[i], z=trees.z[i], s=trees.s[i], u=x*U.x+y*U.y+z*U.z-at[0], v=x*V.x+y*V.y+z*V.z-at[1], b=shades[model(trees.kind[i])];
+      if (b.count>=shadeCap || abs(u)>half[0]+5 || v>half[1]+4 || v+(4+19*s)*V.y<-half[1]) return;
+      b.instanceMatrix.array.set(matrix(x,y,z,trees.a[i],s,s*lerp(.88,1.14,trees.h[i]),s),b.count*16); b.count++;
+    });
+    for (const b of shades) { b.visible=b.count>0; b.instanceMatrix.needsUpdate=true; }
+  }
 
   // ---- cards ----
   const quad=new THREE.BufferGeometry();
   quad.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3)); quad.setIndex([0,1,2,1,3,2]);
-  const pick=(...k)=>Object.fromEntries(k.map(n=>[n,shared[n]]));
-  const card=new THREE.ShaderMaterial({
+  const { frames, colour, relief }=yield* portraits(kinds,high ? [256,384] : phone ? [128,192] : [192,256]);
+  const pick=(...k)=>Object.fromEntries(k.map(n=>[n,shared[n]])), vec=v=>({ value:v.length>3 ? new THREE.Vector4(...v) : new THREE.Vector3(...v) });
+  const uSunC=shared.uSunC ?? { value:new THREE.Color(7,5.95,4.48) }, looks={ uTintA:vec(FIR.tintA), uTintB:vec(FIR.tintB), uTransA:vec(FIR.trans), uTintC:vec(BROAD.tintA), uTintD:vec(BROAD.tintB), uTransC:vec(BROAD.trans), uAmbs:{ value:new THREE.Vector2(FIR.amb,BROAD.amb) } };
+  const plate=show=>new THREE.ShaderMaterial({
     name:'valley-cards', side:THREE.DoubleSide,
-    uniforms:{ ...pick('uSunDir','uFogCool','uFogWarm','uFogP'), ...seasons, uSwap, uMap:{value:tex.far}, uSize:{value:new THREE.Vector2(tex.far.image.width,tex.far.image.height)}, uDay:{value:1} },
+    uniforms:{ ...pick('uSunDir','uFogCool','uFogWarm','uFogP'), ...seasons, ...looks, uShow:show, uSunC, uPlate:{value:colour}, uRelief:{value:relief}, uKinds:{value:new THREE.Vector2(kinds.length,kinds.filter(k=>k.broad).length)} },
+    // An instance keeps width, turn, height and kind where a matrix has its axes.
     vertexShader:/* glsl */`
-      varying vec2 vU; varying vec3 vP; varying vec4 vR; varying vec3 vSe; uniform vec2 uSwap; ${LAND}
+      varying vec3 vA, vB, vP, vSe, vSide, vTo; varying vec4 vR; varying float vFront; uniform vec2 uShow, uKinds; ${LAND}
       void main(){
-        vec3 o = instanceMatrix[3].xyz; float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz), cell = floor(length(instanceMatrix[2].xyz) - .5);
-        float rnd = fract(sin(dot(o.xz, vec2(12.9898,78.233)))*43758.5453);
+        vec3 o = instanceMatrix[3].xyz; float sx = instanceMatrix[0].x, turn = instanceMatrix[0].y, sy = instanceMatrix[1].y, kind = floor(instanceMatrix[2].z - .5);
+        float rnd = fract(sin(dot(o.xz, vec2(12.9898,78.233)))*43758.5453), far = distance(o.xz, cameraPosition.xz);
         vec3 f = normalize(cameraPosition - o - vec3(0., .5*sy, 0.) + vec3(1e-4, 0., 1e-4)), side = normalize(cross(vec3(0.,1.,0.), f));
         // Seen from above a card leans back, enough to keep its crown.
         vec3 up = normalize(mix(vec3(0.,1.,0.), cross(f, side), .5));
         vec3 p = o + side*position.x*sx + up*position.y*sy;
-        vU = vec2((mod(cell, 4.) + .5 + position.x*(rnd > .5 ? .992 : -.992))/4., (floor(cell/4.) + 1. - (.004 + .992*position.y))/2.);
+        // The portrait that was taken from nearest to here, turned over if from behind. Between two, both.
+        vec2 to = normalize(f.xz); float c = cos(turn), s = sin(turn), mx = to.x*c - to.y*s, mz = to.x*s + to.y*c;
+        float fa = mz < 0. ? -1. : 1., fb = mx < 0. ? -1. : 1., row = .004 + .992*position.y;
+        vA = vec3((kind + .5 + position.x*fa*.99)/uKinds.x, row*.5, fa); vB = vec3((kind + .5 + position.x*fb*.99)/uKinds.x, row*.5 + .5, fb);
+        vFront = smoothstep(-.14, .14, abs(mz) - abs(mx)); vSide = side; vTo = vec3(to.x, 0., to.y);
         vP = p; vSe = texture2D(uLand, (o.xz - uLandR.xy)*uLandR.zw).rgb;
-        vR = vec4(rnd, position.y, smoothstep(uSwap.x, uSwap.y, distance(o.xz, cameraPosition.xz)), position.x);
+        vR = vec4(rnd, smoothstep(uShow.x, uShow.y, far), step(kind, uKinds.y - .5), far);
         gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);
-        if (vR.z <= 0.) gl_Position = vec4(2., 2., 2., 1.);
+        if (vR.y <= 0.) gl_Position = vec4(2., 2., 2., 1.);
       }`,
+    // The light of three's Lambert model and of the leaves (valley-01/materials.js), term by term.
     fragmentShader:/* glsl */`
-      uniform sampler2D uMap; uniform vec2 uSize; uniform float uDay; varying vec2 vU; varying vec3 vP; varying vec4 vR; varying vec3 vSe; ${VALLEY_AIR} ${TURN}
+      uniform sampler2D uPlate, uRelief; uniform vec3 uSunC, uTintA, uTintB, uTintC, uTintD; uniform vec4 uTransA, uTransC; uniform vec2 uAmbs;
+      varying vec3 vA, vB, vP, vSe, vSide, vTo; varying vec4 vR; varying float vFront; ${VALLEY_AIR} ${TURN} ${SNOW} ${CROWN}
       void main(){
-        vec4 t = texture2D(uMap, vU); vec2 a = dFdx(vU*uSize), b = dFdy(vU*uSize);
-        if (vR.z < .999 && vR.z < ${PATTERN}) discard;
-        t.a *= 1. + max(0., .5*log2(max(dot(a,a), dot(b,b)) + 1e-6))*.22; if (t.a < .45) discard;
-        vec3 c = t.rgb*mix(vec3(.72,.86,.88), vec3(1.25,1.12,.84), vR.x)*mix(.5, 1.35, vR.y);
-        c = turned(c*1.12, fract(vR.x*1.9 + dot(t.rgb, vec3(1.3))), vSe.y);
-        float l = dot(t.rgb, vec3(.33));
-        c = mix(c, vec3(.74,.81,.91)*(.62 + 1.7*l), vSe.x*smoothstep(.02, .10, l + .055*(vR.y - .35) + .035*vR.w)*.72);
-        gl_FragColor = vec4(valleyAir(c*uDay, vP), 1.);
+        vec2 gx = dFdx(vA.xy), gy = dFdy(vA.xy); float fine = 1. - smoothstep(240., 360., vR.w);
+        vec4 t = vec4(0.), plain = vec4(.5, .74, .80, .5), q = plain;
+        if (vFront > 0.) {
+          t = textureGrad(uPlate, vA.xy, gx, gy); t.a *= min(1., 2.*vFront);
+          if (fine > 0.) { q = textureGrad(uRelief, vA.xy, gx, gy); q.x = .5 + (q.x - .5)*vA.z; q = mix(plain, q, fine); }
+        }
+        if (vFront < 1.) {
+          vec4 b = textureGrad(uPlate, vB.xy, gx, gy), r = plain; b.a *= min(1., 2. - 2.*vFront);
+          if (fine > 0.) { r = textureGrad(uRelief, vB.xy, gx, gy); r.x = .5 + (r.x - .5)*vB.z; r = mix(plain, r, fine); }
+          float k = b.a/max(t.a + b.a, 1e-4); t = vec4(mix(t.rgb, b.rgb, k), max(t.a, b.a)); q = mix(q, r, k);
+        }
+        if (vR.y < 1.) t.a = min(t.a, 1.)*mix(.3, 1., clamp((vR.y*1.14 - q.a)/.14, 0., 1.));
+        if (t.a < .4) discard;
+        vec2 n = q.xy*2. - 1.; vec3 N = normalize(vSide*n.x + vec3(0., n.y, 0.) + vTo*sqrt(max(.02, 1. - dot(n, n))));
+        // The brown timber in a portrait never turns gold or transmits light like a leaf.
+        float wood = smoothstep(.001, .012, t.r - t.g);
+        float own = mix(vR.x, q.a, .4), open = q.b;
+        vec3 c = t.rgb*mix(mix(mix(uTintA, uTintB, own), mix(uTintC, uTintD, own), vR.z), vec3(.82), wood)*mix(.62, 1., open);
+        float tone = dot(c, vec3(.30,.55,.15));
+        c = turned(c, fract(own*.45 + vR.x*1.7), vSe.y*(1. - wood));
+        c = snowOn(c, tone, snowLies(vSe.x*mix(1., .85, vR.z)*(.72 + .5*fract(vR.x*7.3)), own, N.y, tone, open));
+        vec3 V = normalize(cameraPosition - vP); vec4 tr = mix(uTransA, uTransC, vR.z)*(1. - wood);
+        float NL = dot(N, uSunDir), VL = max(dot(-V, uSunDir), 0.);
+        vec3 lit = uSunC*crownSun(open, vSe.z)*(max(NL, 0.) + tr.rgb*tr.a*(.10 + .22*max(-NL, 0.) + .80*VL*VL*VL));
+        lit += mix(vec3(.23,.245,.13), vec3(.6,.75,.9), .5 + .5*dot(N, vec3(.2104,.8417,.5050)))*2.9*mix(uAmbs.x, uAmbs.y, vR.z)*mix(.32, 1., open);
+        gl_FragColor = vec4(valleyAir(c*lit*.3183099, vP), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
+  const card=plate(uShow), grove=plate({ value:new THREE.Vector2(150,186) });
   const cards=new THREE.Group(); cards.name='valley-cards'; parent.add(cards);
   let stand;
   for (const trees of [plan.trees,plan.stand]) {
     const blocks=new Map(), away=trees===plan.stand;
     for (let i=0; i<trees.x.length; i++) { const k=away ? 0 : floor(trees.x[i]/BLOCK)*4096+floor(trees.z[i]/BLOCK); if (!blocks.has(k)) blocks.set(k,[]); blocks.get(k).push(i); }
     for (const list of blocks.values()) {
-      const b=new THREE.InstancedMesh(quad,card,list.length);
+      const b=new THREE.InstancedMesh(quad,away ? grove : card,list.length);
       if (away) { stand=b; b.visible=false; }
       list.forEach((i,n)=>{
-        const k=kinds[model(trees.kind[i])], h=k.height*trees.s[i]*lerp(.88,1.14,trees.h[i]), broadleaf=trees.kind[i]<2, bare=trees.kind[i]===4;
-        const cell=broadleaf ? [3,4,7][floor(trees.h[i]*2.999)] : [0,1,2,6][floor(trees.h[i]*3.999)], w=h*(bare ? .34 : broadleaf ? .84 : .62)*lerp(.92,1.1,trees.h[i]);
-        E.fill(0); E[0]=w; E[5]=h; E[10]=cell+1; E[12]=trees.x[i]; E[13]=trees.y[i]-.2; E[14]=trees.z[i]; E[15]=1; b.setMatrixAt(n,M);
+        const k=model(trees.kind[i]), { half, low, high:top }=frames[k], s=trees.s[i], tall=s*lerp(.88,1.14,trees.h[i]);
+        E.fill(0); E[0]=2*half*s; E[1]=trees.a[i]; E[5]=(top-low)*tall; E[10]=k+1; E[12]=trees.x[i]; E[13]=trees.y[i]+low*tall; E[14]=trees.z[i]; E[15]=1; b.setMatrixAt(n,M);
       });
       E.fill(0); E[0]=E[5]=E[10]=E[15]=1;
       b.name='valley-card-block'; b.renderOrder=3; b.matrixAutoUpdate=false; b.computeBoundingSphere(); cards.add(b);
@@ -189,12 +260,17 @@ export function createForest({ parent, plan, Q, seed, root, tex, mats, shared, s
   }
 
   return {
-    group, cards, reach,
-    // Cards take the old grove's place once its models are put away.
-    standIn(on) { if (stand) stand.visible=on; },
+    group, cards, reach, stage,
+    strike() { for (const b of shades) b.visible=false; },
+    // Cards take the old grove's place while it is far away. Its models are put away once they are complete.
+    standIn(distance) { if (stand) stand.visible=distance>149; },
     update(x,z) { if (hypot(x-lx,z-lz)<1.6) return false; lx=x; lz=z; gather(x,z); return true; },
-    day(v) { card.uniforms.uDay.value=v; },
+    day(v) { if (!shared.uSunC) uSunC.value.setRGB(7*v,5.95*v,4.48*v); }, // else the sun itself tells the cards
     counts:{ trees:count, rocks:rocks.x.length },
-    dispose() { for (const m of [bark,broad,needle,stone,card]) m.dispose(); for (const k of kinds) { k.leaves?.dispose(); if (!k.broad) k.wood.dispose(); } quad.dispose(); },
+    dispose() {
+      for (const m of [bark,broad,needle,stone,card,grove,colour,relief,quad]) m.dispose();
+      for (const b of shades) b.material.dispose();
+      for (const k of kinds) { k.leaves?.dispose(); k.shade.dispose(); if (!k.broad) k.wood.dispose(); }
+    },
   };
 }

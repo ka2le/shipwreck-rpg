@@ -4,6 +4,12 @@ Explore the connected trails with combat, wildlife and storms. For shorter tests
 
 [Enter the valley](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail downhill past the first pack. Take the right fork toward the waterfall. Turn right again to face the giant golden bloom and walk up to its outer petals. Stay there for a second and the bill will scoop you up. The bloom swallows you, deals 25 damage once and spits you back onto the ground. On the next approach, back out as the bill turns toward you.
 
+## Fir trees, shade and falling debris
+
+Take a few steps under the low branches and stop before the first pack. Watch the ferns at the edge of the trail during the first shower. Nearby plants lean away just before a fish or plank lands, then spring back. Walk on and turn around to check whether the shade stays in place.
+
+Take the path to the right of the nest and follow it down to the hollow tree. Look up through the firs as you approach. On the winter trail, look for individual sprays of needles and patches of snow caught on the boughs. Back away slowly to compare the shape of the nearest fir with the trees behind it. Distant trees use still views of the same models. Only nearby foliage bends.
+
 ## Along the trail
 
 Look for reef snails on the mossy stones to your right before the first feeding pack. Three octo-rats share a fish. Each bite costs 22 health. When one coils, step sideways and swing as it lands. The next rat closes quickly. Back away from the meal and stay clear for a few seconds to recover.

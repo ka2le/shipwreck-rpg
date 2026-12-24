@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TAU, Rand, place, chunked } from '../../valley-01/util.js';
 import { waterY } from './terrain.js';
 import { KIN } from './flora.js';
+import { kin, melt } from './leaf.js';
 
 const V = THREE.Vector3;
 const reach = {
@@ -35,12 +36,27 @@ export function nursery({root,terrain,flex,seed,Q,open=()=>false}, source, flora
   }
   const [near,middle]=Q.name==='high'?[14,24]:Q.name==='phone'?[5.5,11]:[9.5,17], far=Q.name==='phone'?.82:1;
   const levels={ ferns:[['fern-close',near],['fern',middle],['fern-far',38*far]], shrubs:[['shrub-close',near],['shrub',44*far]] };
+  // The same material with a distance of its own. Meshes that ask for the same one share it.
+  const made=new Map(), relative=(base,id,make)=>{ const k=id+base.uuid; if(!made.has(k)) made.set(k,make(base)); return made.get(k); };
   for(const [name,steps] of Object.entries(levels)) { // each model keeps the whole list
     let from=0;
     for(const [model,to] of steps) {
       if(!batches.has(model)) continue; // Light has no leaflet ferns
-      batches.set(`${name}-${model}`,batches.get(model).map(v=>({...v,items:[],range:[from,to,to<38*far]})));
+      // The next model fills in leaf by leaf inside the last metres of this one, which lets go only when that
+      // is done. range is what has to be submitted for it.
+      const last=to>=38*far, limits={ fade:last?[to*.7,to-.6,1.2]:[to-1,to+.6,1.2], near:from?[from-2.6,from-1]:undefined };
+      batches.set(`${name}-${model}`,batches.get(model).map(v=>({...v,items:[],material:relative(v.material,name+model,m=>kin(m,limits)),
+        cast:v.cast||model==='fern-far'&&Q.name!=='phone',range:[from?from-4.4:0,last?to:to+1.1]})));
       from=to;
+    }
+  }
+  // What has no distance of its own thins out before prune() puts its whole batch away.
+  for(const [name,variants] of batches) {
+    const r=(reach[name]||0)*far;
+    if(name==='gravel') for(const v of variants) v.material=relative(v.material,name,m=>melt(m,[10.5,16,4]));
+    else if(r && !flora[name]) for(const v of variants) {
+      const key=v.material.customProgramCacheKey();
+      if(key.includes('leaf-') && (name==='sticks' || !/leaf-\w+-\w+-true/.test(key))) v.material=relative(v.material,name,m=>kin(m,{fade:[r*.66,r-.5,Math.min(4,r*.18)]}));
     }
   }
   function put(name,m,variant=0) {
@@ -89,7 +105,7 @@ export function nursery({root,terrain,flex,seed,Q,open=()=>false}, source, flora
         const cell=own ? own.cell*1.5 : range ? 17 : name==='valley-forest' ? 125 : reach[name] ? 15 : 22;
         chunked(root,geometry,material,light?items.map(({m})=>({m,x:0,z:0})):items,cell,{name,cast,order});
         for(const mesh of root.children.slice(from)) {
-          if(own) mesh.userData.range=[0,own.reach+.9,false];
+          if(own) mesh.userData.range=[0,own.reach+.9];
           else if(range) mesh.userData.range=range;
         }
       }
@@ -113,8 +129,8 @@ export function openWay(stock, terrain, open) {
   };
 }
 
-// Submit only what can be seen from here. Species that shrink into the distance are dropped once they
-// have gone, and a plant with several models is drawn by one of them.
+// Submit only what can be seen from here. Leaves come and go in the shader (leaf.js). A plant is dropped once
+// the last of its leaves has gone, and one with several models is drawn by those that show at its distance.
 export function prune(children,Q) {
   const factor=Q.name==='phone'?.82:1, list=[], sets=[];
   const fades={'moss-cushions':Q.fadeMoss[1],grass:Q.fadeGrass[1],sorrel:Q.fadeSmall[1],
@@ -122,17 +138,11 @@ export function prune(children,Q) {
   for(const mesh of children) {
     if(!mesh.isInstancedMesh || !mesh.boundingSphere) continue;
     const {center,radius}=mesh.boundingSphere;
-    const range=mesh.userData.range || fades[mesh.name] && [0,fades[mesh.name]+.9,false];
+    const range=mesh.userData.range || fades[mesh.name] && [0,fades[mesh.name]+.9];
     if(range) {
-      const [from,to,hand]=range, source=mesh.instanceMatrix.array.slice(), n=source.length/16;
-      const low=new Float32Array(n), high=new Float32Array(n);
-      for(let i=0;i<n;i++) {
-        // Neighbours change model at slightly different distances, so no ring sweeps through the ferns.
-        const h=Math.sin(source[i*16+12]*12.9898+source[i*16+14]*78.233)*43758.5453, shift=(h-Math.floor(h)-.5)*2;
-        low[i]=from ? (from+shift)**2 : 0; high[i]=(to+(hand?shift:0))**2;
-      }
+      const [from,to]=range, source=mesh.instanceMatrix.array.slice(), n=source.length/16;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      sets.push({mesh,center,max:(to+radius+1)**2,source,low,high,indices:new Int32Array(n).fill(-1)});
+      sets.push({mesh,center,max:(to+radius+1)**2,source,low:from*from,high:to*to,indices:new Int32Array(n).fill(-1)});
       continue;
     }
     if(!reach[mesh.name]) continue;
@@ -143,9 +153,9 @@ export function prune(children,Q) {
   function pack(set,x,z) {
     const {mesh,center,max,source,low,high,indices}=set, target=mesh.instanceMatrix.array;
     let n=0, changed=false;
-    if((x-center.x)**2+(z-center.z)**2<=max) for(let i=0;i<low.length;i++) {
+    if((x-center.x)**2+(z-center.z)**2<=max) for(let i=0;i<indices.length;i++) {
       const d=(source[i*16+12]-x)**2+(source[i*16+14]-z)**2;
-      if(d<low[i] || d>=high[i]) continue;
+      if(d<low || d>=high) continue;
       if(indices[n]!==i) {
         indices[n]=i;
         target.set(source.subarray(i*16,i*16+16),n*16);

@@ -65,9 +65,9 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     if (!source.length) continue;
     const reach=min(flora[name]?.reach ?? reachOf[name] ?? 24,44), cast=!phone && ['fern','shrub','shuttlecock','butterbur','bracken','hazel','beech','spruce'].includes(name);
     stock[name]=source.map(({geometry,material})=>{
-      // The first grove never had to let its larger plants go. Here they shrink away before their reach.
+      // The first grove never had to let its larger plants go. Here they thin out before their reach.
       const kept=/leaf-\w+-\w+-true/.test(material.customProgramCacheKey()) || !material.customProgramCacheKey().includes('leaf-') || flora[name];
-      if (!kept) material=kin(material,{ fade:[reach*.72,reach-4.4,4] });
+      if (!kept) material=kin(material,{ fade:[reach*.66,reach-1,5] });
       const cap=round((caps[name] ?? 420)/source.length*(phone ? .7 : 1)), mesh=new THREE.InstancedMesh(geometry,seasonal(material,seasons,{snow:.8}),cap);
       mesh.name='valley-'+name; mesh.castShadow=cast; mesh.receiveShadow=true; mesh.renderOrder=1; mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.count=0; mesh.visible=false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(mesh);
@@ -139,7 +139,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
   }
 
   let lastX=1e9, lastZ=1e9, lastA=9, dirty=false, tick=0, shown=0;
-  const queue=[];
+  const queue=[], near=[];
   function plan(x,z) {
     tick++; queue.length=0;
     const r=widest+C*.71, ci=floor(x/C), cj=floor(z/C), n=Math.ceil(r/C);
@@ -151,12 +151,17 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     queue.sort((a,b)=>a.d-b.d);
     if (cells.size>420) for (const [k,c] of cells) if (c.tick<tick-40) cells.delete(k);
   }
-  function compose(x,z,angle) {
+  // Small plants behind the walker are not submitted. half is the view's own half angle: a cell counts as seen as
+  // soon as any corner of it could come into view before the next turn is noticed. Where a species is short of
+  // room, the farthest cells go without, and they hold the plants that have thinned out already.
+  function compose(x,z,angle,half) {
     for (const s of slots) s.n=0;
     const dx=-sin(angle), dz=-cos(angle);
-    for (const c of cells.values()) {
-      if (c.tick!==tick) continue;
-      const ox=(c.i+.5)*C-x, oz=(c.j+.5)*C-z, d=hypot(ox,oz), seen=d<11 || (ox*dx+oz*dz)/d>.36;
+    near.length=0;
+    for (const c of cells.values()) if (c.tick===tick) { c.far=hypot((c.i+.5)*C-x,(c.j+.5)*C-z); near.push(c); }
+    near.sort((a,b)=>a.far-b.far);
+    for (const c of near) {
+      const d=c.far, seen=d<13 || Math.acos(clamp((((c.i+.5)*C-x)*dx+((c.j+.5)*C-z)*dz)/d,-1,1))<half+.3+Math.asin(5.7/d);
       for (let k=0; k<c.sets.length; k++) {
         const a=c.sets[k], s=slots[k]; if (!a || d>s.reach+5.7 || s.sector && !seen) continue;
         const n=min(a.length,(s.cap-s.n)*16); if (n<=0) continue;
@@ -176,13 +181,13 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     // Called before the field is handed to the materials, so that plants and grid move in the same frame.
     tread(dt,eye) { field.follow(eye.x,eye.z); field.update(dt,eye.x,eye.z); },
     update(eye,camera) {
-      const on=eye.z<-30; group.visible=on; if (!on) return;
+      const on=eye.z<-14; group.visible=on; if (!on) return; // the nearest cell is still out of every plant's reach
       const e=camera.matrixWorld.elements, angle=Math.atan2(e[8],e[10]), jump=hypot(eye.x-lastX,eye.z-lastZ), turn=abs(Math.atan2(sin(angle-lastA),cos(angle-lastA)));
       const now=performance.now();
       if (jump>1.4) plan(eye.x,eye.z);
       if (queue.length) fill(now+(jump>30 && eye.z<-60 ? 90 : 1.3)); // all at once only after a jump
       if (jump>1.4 || turn>.2 || dirty && (queue.length===0 || now-shown>130)) {
-        compose(eye.x,eye.z,angle); lastA=angle; dirty=false; shown=now;
+        compose(eye.x,eye.z,angle,Math.atan(1/camera.projectionMatrix.elements[0])); lastA=angle; dirty=false; shown=now;
         if (jump>1.4) { lastX=eye.x; lastZ=eye.z; }
       }
     },
