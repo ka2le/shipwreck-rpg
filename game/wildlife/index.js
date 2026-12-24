@@ -3,7 +3,7 @@ import { inGrove, release } from '../../prototypes/living-grove-01/wildlife/inde
 import { plantSnow } from './snow.js';
 
 // Leave the first grove's startup budget to its own residents. In the
-// clearing we await prepare() before Enter so all four can be studied.
+// clearing we await prepare() before Enter so every family can be studied.
 export function hollowWildlife(ctx, sites, load) {
   const {player, targets, obstacles, scene} = ctx;
   const families = [];

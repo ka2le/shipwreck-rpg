@@ -21,7 +21,11 @@ const attacks = {
   barkjaw: [.83, 'sweep', 29],
   claspwood: [.55, 'clasp', 24],
   scavenger: [.42, 'rush', 24],
-  snowkeel: [.64, 'plow', 29]
+  snowkeel: [.64, 'plow', 29],
+  stormbell: [.55, 'static', 25],
+  tappinghunter: [.4, 'rake', 26],
+  singlewing: [.46, 'swoop', 23],
+  seedling: [.43, 'thorn', 17]
 };
 
 // The renderer decodes images in the browser. Collision needs the actual

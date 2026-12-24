@@ -22,4 +22,15 @@ The other three stops lie beyond the wide yew on the left. Keep the red Cinder t
 
 All four also live along [the winter trail in Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=barkjaw).
 
+## Around the ice
+
+Turn back and right from the clearing entrance. Watch each animal in peace, then press **H** and walk straight from its linked start for about half a second. Can you step aside after it takes aim?
+
+- [Briar Seedlings](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=seedling) dig beneath little white flowers. They take turns jumping at you. Cut when a pair of thorny hands lifts.
+- [Stormbell](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=stormbell) drifts over the neighbouring patch of ice. Wait for its tendrils to bunch together, then move sideways before the flash.
+- [Tapping Hunter](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=tappinghunter) leaves fingertip prints on the snow between the ice and the whale bones. Listen for three taps from each hand. Both hands rise before a rake.
+- [Singlewing](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=singlewing) banks around the low stone arch at the edge of the clearing. Watch the ears as it lines up its dive. Swing at the body on the way down.
+
+Find these four on [the path past the briars in Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=seedling).
+
 Move with WASD. Drag or use the arrow keys to look. With hostility on, click or hold Space to swing. On touchscreens, drag on the left to walk and on the right to look. Hold Swing to attack. Esc or Pause opens the controls. Press R or use Start over to return to the same clearing. A new page starts peaceful. Display, look speed and sound preferences are separate from the main game.

@@ -41,6 +41,15 @@ Take the far right trail at the crossroads and cross the stream. At the reef sna
 - [Boundary Scavenger](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=scavenger) stores fish and mushrooms at the snow line. Move sideways when it crouches to defend the cache.
 - [Snowkeel](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snowkeel) dives under the fungus bed across the trail from the Ventback's clutch. Watch for a ridge pushing through the snow. Step clear of its line or leave the bed.
 
+## From the briars to the frozen pool
+
+Can you lure a hunter into missing its first strike? Walk straight for about half a second from each approach. Stop to catch the warning, then sidestep or swing.
+
+- A trio of [Briar Seedlings](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=seedling) digs beside the path before the snails. The closest lifts both thorny hands and springs. One cut interrupts it and a second brings it down.
+- A [Stormbell](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell) floats above the frozen pool beyond the Ventback. Move across the ice when the tendrils point at you. A close cut interrupts the discharge.
+- Just past Snowkeel, listen for a [Tapping Hunter](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=tappinghunter) drumming on the snow with alternating hands. Step aside when both hands rise to rake.
+- Across the bend, a [Singlewing](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=singlewing) circles a stone roost. Watch the ears lift and the body turn towards you. Dodge the dive or aim for the body as it comes down.
+
 ## Controls and repeat route
 
 Move with WASD. Look with the mouse or arrow keys. Click or press Space to cut. Hold to chain two crossing cuts and a heavy third. Sidestep with A or D. Esc pauses. R starts a fresh walk. M toggles sound. On touch screens drag on the left to move and the right to look. Hold Swing and drag to aim.
