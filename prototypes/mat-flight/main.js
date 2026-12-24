@@ -15,6 +15,10 @@ const config=setupSettings(changedLevel=>{
 });
 const wind=new Forest(!config.sound);
 let flight=newFlight(config), flying=false, result=false, draw, time=0, last=0, burst=1;
+// Frame steps are capped for smooth movement. Judge short taps by their
+// event timestamps so a slow frame can't silently extend a turn.
+let arrowStart=null, pausedTiming;
+const arrowAge=(stamp=performance.now())=>arrowStart===null ? flight.time : (stamp-arrowStart)/1000;
 function chime(notes) {
   if(!wind.ctx || wind.muted) return;
   notes.forEach((hz,i)=>wind.sound(true,0,i*.104,.59,hz,hz,.14));
@@ -51,6 +55,11 @@ addEventListener('resize',()=>{
 
 function showSettings() {
   if(settings.open || byId('error').open) return;
+  if(flight.prompt) {
+    flight.time=arrowAge();
+    pausedTiming={...config};
+    arrowStart=null;
+  }
   wind.pause();
   byId('heading').textContent=flying?'Flight paused':'Flight settings';
   byId('resume').textContent=flying?'Resume':'Done';
@@ -63,6 +72,11 @@ function resume() {
   settings.close();
   last=0;
   if(flying) {
+    if(flight.prompt) {
+      // Changing the deadline mid-turn gives the new window in full.
+      if(['duration','grace','crashes','hidden'].some(key=>pausedTiming[key]!==config[key])) flight.time=0;
+      arrowStart=performance.now()-flight.time*1000;
+    }
     canvas.focus({preventScroll:true});
     wind.start();
   }
@@ -93,6 +107,7 @@ function begin() {
   wind.start();
   chime([392,523,659]);
   last=0;
+  arrowStart=null;
   burst=1;
   flight=newFlight(config);
   flying=true;
@@ -162,6 +177,7 @@ function controls() {
     const remaining=config.duration-flight.time;
     const extra=remaining<=0;
     arrow.classList.toggle('extra',extra);
+    arrow.classList.toggle('quick',config.duration<1);
     const fraction=extra ? (waitsForPilot(config)?1:1+remaining/config.grace) : remaining/config.duration;
     byId('timer').style.strokeDashoffset=1-fraction;
   }
@@ -169,8 +185,9 @@ function controls() {
     flight.retry>0 ? 'Try again!' : visible && !flight.index ? 'Tap '+opening.dir.toLowerCase()+'!' : '';
   if(guide.textContent!==message) guide.textContent=message;
 }
-function turn(direction) {
-  if(!flying || settings.open || !steer(flight,direction,config)) return;
+function turn(direction,event) {
+  if(!flying || settings.open || !steer(flight,direction,config,arrowAge(event.timeStamp))) return;
+  arrowStart=null;
   controls();
   chime(config.hidden?[784]:[784,988]);
 }
@@ -182,14 +199,14 @@ hud.onpointerdown=e=>{
   const x=e.clientX/innerWidth-.5, y=e.clientY/innerHeight-.5;
   if(config.hidden) {
     if(Math.max(Math.abs(x),Math.abs(y))<.035) return;
-    turn(Math.abs(x)>Math.abs(y) ? (x<0?'Left':'Right') : (y<0?'Up':'Down'));
+    turn(Math.abs(x)>Math.abs(y) ? (x<0?'Left':'Right') : (y<0?'Up':'Down'),e);
   } else if(!arrow.hidden) {
     const dir=arrow.dataset.dir;
-    if(e.target.closest('#arrow') || {Right:x,Left:-x,Up:-y,Down:y}[dir]>0) turn(dir);
+    if(e.target.closest('#arrow') || {Right:x,Left:-x,Up:-y,Down:y}[dir]>0) turn(dir,e);
   }
 };
 // A keyboard or assistive activation has no corresponding pointerdown.
-arrow.onclick=e=>{ if(e.detail===0) turn(arrow.dataset.dir); };
+arrow.onclick=e=>{ if(e.detail===0) turn(arrow.dataset.dir,e); };
 addEventListener('keydown',e=>{
   if(e.repeat) return;
   if(e.key==='Escape' && document.fullscreenElement) {
@@ -200,7 +217,7 @@ addEventListener('keydown',e=>{
   }
   if(settings.open || byId('error').open) return;
   if(e.key==='Escape') { e.preventDefault(); showSettings(); }
-  else if(flying && e.key.startsWith('Arrow')) { e.preventDefault(); turn(e.key.slice(5)); }
+  else if(flying && e.key.startsWith('Arrow')) { e.preventDefault(); turn(e.key.slice(5),e); }
   else if(!flying && !play.hidden && (e.key===' ' || e.key==='Enter') && !e.target.closest('button')) {
     e.preventDefault(); begin();
   }
@@ -217,7 +234,7 @@ function frame(now) {
   try {
     if(flying) {
       const previous=flight.index, wasCrashing=flight.crash>0;
-      advance(flight,config,dt);
+      advance(flight,config,dt,arrowAge());
       wind.update(0,0,false);
       if(flight.index!==previous) {
         burst=0;
@@ -233,6 +250,9 @@ function frame(now) {
       if(flight.over || flight.distance===length) finish();
     }
     draw(flight,time,dt,burst);
+    // Start the countdown only once the first frame with the cue is ready.
+    if(flight.prompt) arrowStart??=performance.now();
+    else arrowStart=null;
     requestAnimationFrame(frame);
   } catch(error) { fail(error); }
 }

@@ -41,6 +41,26 @@ test('arrow time and grace run independently of speed and allow retrying the sam
   }
 });
 
+const tight={speed:28,duration:.25,grace:0};
+test('Turbo and custom taps are judged from the first visible frame, even between slow frames',()=>{
+  assert.ok(presets.turbo.speed>16);
+  for (const [config,deadline] of [[presets.turbo,.6],[tight,.25],[{...tight,duration:.35,grace:.1},.45]]) {
+    const f=approach(config);
+    const dir=turns[0].dir;
+    assert.equal(f.time,0);
+    assert.equal(steer({...f},dir,config,-.001),false);
+    assert.equal(steer({...f},dir,config,deadline-.001),true);
+    assert.equal(steer({...f},dir,config,deadline),false);
+    advance(f,config,.12,deadline);
+    assert.ok(!f.prompt && f.retry);
+    flyUntil(f,config,()=>f.prompt);
+    assert.equal(f.time,0);
+    assert.ok(steer(f,dir,config,.2));
+    flyUntil(f,config,()=>f.index===1);
+    assert.equal(f.firstTries,0);
+  }
+});
+
 test('all four directions steer through every star, then the path ends above the lake',()=>{
   assert.equal(new Set(turns.map(t=>t.dir)).size,4);
   const f=newFlight();
@@ -73,7 +93,7 @@ test('all levels can be flown with arrows or by steering through the rings',()=>
   assert.equal(new Set(levels.map(l=>l.turns.map(g=>g.dir).join())).size,levels.length);
   for (const level of levels) {
     for (const hidden of [true,false]) {
-      for (const timing of [fast,{speed:4,duration:7,grace:4}]) {
+      for (const timing of [fast,presets.turbo,tight,{speed:4,duration:7,grace:4}]) {
         const settings={...timing,level:level.id,hidden,crashes:true,fails:0};
         const f=newFlight(settings);
         assert.equal(f.turns,level.turns);

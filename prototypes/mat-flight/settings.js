@@ -1,4 +1,4 @@
-import { levels, presets, waitsForPilot } from './flight.js';
+import { levels, presets, turnTime, waitsForPilot } from './flight.js';
 
 const byId=id=>document.getElementById(id);
 const storage='shipwreck.mat-flight.controls';
@@ -70,7 +70,7 @@ export function setupSettings(onChange) {
                       : 'The first crash ends the flight.')
       : 'Miss a turn? Try it again as often as you like.';
     byId('help').textContent=waits ? 'The mat waits until you tap.' :
-      (config.duration+config.grace)+' s '+(config.hidden ? 'or more to steer into each ring.' : 'to follow each arrow.');
+      turnTime(config)+' s '+(config.hidden ? 'or more to steer into each ring.' : 'to follow each arrow.');
     if(save) {
       try { localStorage.setItem(storage,JSON.stringify(config)); } catch {}
       onChange(changedLevel);

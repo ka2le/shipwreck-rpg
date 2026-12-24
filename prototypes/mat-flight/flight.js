@@ -34,10 +34,15 @@ export const turns=levels[0].turns;
 export const presets = {
   gentle:{ speed:7, duration:4, grace:4 },
   breezy:{ speed:10, duration:2.5, grace:1 },
-  speedy:{ speed:14, duration:1.5, grace:0.25 }
+  speedy:{ speed:14, duration:1.5, grace:0.25 },
+  turbo:{ speed:22, duration:.6, grace:0 }
 };
 export const wait = 4;
 export const waitsForPilot=settings=>settings.grace===wait && !settings.hidden && !settings.crashes;
+// Sliders use hundredths of a second. Round once so the displayed deadline
+// and the last accepted input agree even for sums like 0.1 + 0.35.
+export const turnTime=({duration,grace})=>Math.round((duration+grace)*100)/100;
+const expired=(settings,elapsed)=>!waitsForPilot(settings) && elapsed>=turnTime(settings);
 export const impactTime=1.1;
 const approach = 22;
 const hold = 9;
@@ -54,11 +59,12 @@ export function newFlight(settings={}) {
   };
 }
 
-export function steer(f, dir, settings=f) {
+export function steer(f, dir, settings=f, elapsed) {
   const gate=f.turns[f.index];
   if (!gate || f.crash || f.over || f.retry || f.missed || f.turnAt!==null) return false;
   const to=lane(dir,gate.kind);
   if (!to || (!settings.hidden && (!f.prompt || gate.dir!==dir))) return false;
+  if (!settings.hidden && elapsed!==undefined && (elapsed<0 || expired(settings,elapsed))) return false;
   const from=offset(f);
   if (settings.hidden) {
     // Measure the actual travel from here, including a half-finished bank.
@@ -116,7 +122,7 @@ function flyThrough(f,gate,settings,dt) {
   const {speed}=settings;
   const gap=gate.s-f.distance;
   const cruise=Math.min(dt,Math.max(0,gap-approach)/speed);
-  const budget=settings.duration+settings.grace+.6;
+  const budget=turnTime(settings)+.6;
   const rate=f.missed ? speed : Math.min(speed,(approach-nose)/budget);
   const toContact=(gap-nose-cruise*speed)/rate;
   const fly=Math.min(dt-cruise,toContact);
@@ -131,7 +137,7 @@ function flyThrough(f,gate,settings,dt) {
   else miss(f,settings);
 }
 
-export function advance(f,settings,dt) {
+export function advance(f,settings,dt,elapsed=f.time+dt) {
   if (f.over) return;
   const gate=f.turns[f.index];
   if (f.retry || f.crash) return recover(f,gate,dt);
@@ -153,10 +159,10 @@ export function advance(f,settings,dt) {
   const brake=clamp((gap-hold)/6,0,1);
   f.distance+=Math.min(Math.max(0,gap-hold),dt*settings.speed*brake);
   if (gate.s-f.distance>approach) return;
-  if (f.prompt) f.time+=dt;
+  f.time=f.prompt ? elapsed : 0;
   f.prompt=true;
   if (waitsForPilot(settings)) f.time=Math.min(f.time,settings.duration);
-  else if (f.time>=settings.duration+settings.grace) {
+  else if (expired(settings,f.time)) {
     f.prompt=false;
     if (settings.crashes) f.missed=true;
     else miss(f,settings);
@@ -174,7 +180,7 @@ export function offset(f) {
     const roll=Math.sin(Math.PI*t);
     const x=(from.x+dx*slide)*(1-drift);
     let y=(from.y+dy*slide)*(1-drift);
-    if (manual) {
+    if (manual && f.level==='forest') {
       // Avoid diving into the ground or rising through the hull.
       if (f.distance<142) y=Math.max(y,-1-.55*ease((f.distance-130)/12));
       if (f.distance>=225 && f.distance<280) {

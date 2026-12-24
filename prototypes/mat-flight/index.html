@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#4a225e">
-  <meta name="description" content="Fly with Ellie the elephant and Lumi the unicorn. Meet the creatures of the forest, pass the waterfall and fly through a giant hollow tree.">
+  <meta name="description" content="Fly with Ellie the elephant and Lumi the unicorn. Follow a forest trail, weave among monsters and soar over snowy peaks.">
   <link rel="icon" href="../../assets/mark.svg">
   <title>Ellie &amp; Lumi’s Flying Mat</title>
   <link rel="stylesheet" href="./flight.css">
@@ -62,13 +62,14 @@
         <button value="gentle">Gentle</button>
         <button value="breezy">Breezy</button>
         <button value="speedy">Speedy</button>
+        <button value="turbo">Turbo</button>
       </div>
       <label for="speed">Flying speed <output for="speed"></output></label>
-      <input id="speed" type="range" min="4" max="16" step="1">
+      <input id="speed" type="range" min="4" max="28" step="1">
       <label for="duration">Turn time <output for="duration"></output></label>
-      <input id="duration" type="range" min="1" max="7" step=".5">
+      <input id="duration" type="range" min=".25" max="7" step=".05" aria-describedby="help">
       <label for="grace">Extra time <output for="grace"></output></label>
-      <input id="grace" type="range" min="0" max="4" step=".25" aria-describedby="help">
+      <input id="grace" type="range" min="0" max="4" step=".05" aria-describedby="help">
       <p id="help"></p>
     </div>
     <div id="extras">

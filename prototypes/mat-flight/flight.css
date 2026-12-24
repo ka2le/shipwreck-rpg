@@ -84,6 +84,8 @@ h1 span { display:block; font-size:1.43em; color:var(--gold); -webkit-text-strok
 #arrow path { transform-origin:center; transform:rotate(var(--angle,0deg)) }
 #timer { stroke:#fff9d6; stroke-width:6; stroke-dasharray:1; transform-origin:center; transform:rotate(-90deg) }
 #arrow.extra { background:#82e8dc }
+#arrow.quick { animation:none }
+#arrow.quick #timer { stroke:var(--ink) }
 #arrow[data-dir=Right] { right:max(var(--side),4%); top:50%; translate:0 -50% }
 #arrow[data-dir=Left] { left:max(var(--side),4%); top:50%; translate:0 -50%; --angle:180deg }
 #arrow[data-dir=Up] { top:max(var(--top),4%); left:50%; translate:-50% 0; --angle:-90deg }
@@ -157,6 +159,12 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; font-size:
   #heading { margin-bottom:6px }
   #rules p,#timing p { margin-bottom:6px }
 }
+@media(max-height:384px) and (min-width:620px) {
+  #settings[open] { padding-top:7px }
+  #heading,#presets { margin-bottom:3px }
+  input[type=range] { display:block }
+  #extras,footer { padding:4px 0 12px }
+}
 @media(max-width:619px) {
   :root { --side:12px }
   #options { padding:0 12px; font-size:16px }
@@ -164,7 +172,7 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; font-size:
   #tally output { gap:3px }
   #arrow[data-dir=Up] { top:calc(var(--top) + 56px) }
   #arrow[data-dir=Up]:not([hidden]) + #guide { top:calc(var(--top) + 70px + clamp(85px,min(26vw,17.5dvh),152px)) }
-  #levels button { font-size:clamp(14px,4.1vw,17px); padding:4px 6px; gap:0; flex:1; max-width:142px; flex-direction:column }
+  #levels button { font-size:clamp(14px,4.1vw,17px); padding:4px 6px; gap:0; flex:auto; max-width:142px; flex-direction:column }
   #tip { padding-inline:var(--side); text-wrap:balance }
   #settings[open] { display:block; width:min(430px,94%); padding:18px 16px 0; font-size:16px }
   #heading { margin-bottom:12px }
