@@ -85,37 +85,67 @@ function makeSword() {
 }
 
 function makeHand() {
-  // Right hand closed round the grip; the back of the hand faces outward.
-  const s = new Sculpt(), glove = '#503425', pale = '#765034', band = '#b98a45';
-  s.ball([.036, -.002, .004], [.024, .05, .034], glove, .014, [0, .25, 0]);
-  for (let i = 0; i < 4; i++) {
-    const y = .037 - i * .0245, r = .0122 - (i === 3 ? .0014 : 0), out = i === 0 || i === 3 ? 0 : .003;
-    s.chain([[.05 + out, y, -.014, r * 1.1], [.034 + out, y - .001, -.037 - out, r * 1.08], [.004, y - .003, -.041 - out, r], [-.024, y - .004, -.028, r * .97], [-.029, y - .004, -.004, r * .9]], i % 2 ? glove : pale, .0045);
-    s.ball([.05 + out, y, -.018], [.0135, .0115, .0125], pale, .006);
+  // The grip has a 16 mm radius. Sculpt with +Y towards the guard and
+  // +Z towards the wrist, palm on the right and thumb opposing the fingers.
+  const s = new Sculpt(), hide = '#71442a', pad = '#835739', lining = new THREE.Color('#342117');
+  const wrist = V(.028, -.048, .079);
+  s.ball([.034, -.002, .002], [.019, .045, .035], hide, .012);
+  s.chain([[.033, -.023, .004, .019], [.03, -.026, .036, .025], [...wrist.toArray(), .029]], hide, .018);
+  s.chain([[.033, .023, -.006, .018], [.032, .012, .018, .02], [.027, -.007, .044, .024]], hide, .012);
+
+  // Stagger the knuckles and bring each fingertip back to the near face.
+  const fingers = [
+    [.035, .0116, -.011, .023], [.013, .012, -.006, .024],
+    [-.009, .0114, -.009, .023], [-.029, .01, -.015, .018]
+  ];
+  for (const [y, r, x, z] of fingers) {
+    s.chain([[.034, y, 0, r * 1.25], [.026, y, -.019, r * 1.12], [.005, y, -.028, r],
+      [-.014, y - .001, -.024, r], [-.027, y - .003, -.004, r * .94],
+      [-.023, y - .003, .012, r * .94], [x, y - .002, z, r * .9]], hide, .003);
   }
-  s.chain([[.04, .012, .032, .019], [.022, .032, .04, .0155], [-.004, .045, .036, .0138], [-.026, .046, .02, .0118]], pale, .008);
-  s.chain([[.046, -.02, .02, .03], [.066, -.045, .058, .03], [.084, -.068, .095, .032]], glove, .02);
-  s.ball([.08, -.062, .086], [.041, .041, .016], band, .006, [-.62, .55, 0]);
-  s.relief = (x, y, z) => Math.sin(x * 330) * Math.sin(y * 310) * Math.sin(z * 320) * .0007;
-  function seams(color, p) {
-    if (p.z > -.025) return;
-    const gap = Math.abs(Math.abs(p.x - .008) - .019);
-    const wear = .97 + .08 * Math.sin(901 * p.x + 153 * p.z) * Math.sin(786 * p.y);
-    color.multiplyScalar(wear * (gap < .0022 ? .33 : gap < .005 ? 1.45 : 1));
+  // Heel of the thumb, web and folded tip over the first two fingers.
+  s.chain([[.022, -.008, .044, .022], [.012, .016, .037, .019], [.003, .03, .035, .015]], pad, .012);
+  s.chain([[.005, .029, .035, .015], [-.017, .032, .037, .014],
+    [-.032, .026, .027, .013], [-.039, .013, .011, .0115]], pad, .004);
+  function wear(color, p, n, ao) {
+    const distance = Math.hypot(p.x, p.z);
+    color.lerp(lining, 1 - smoothstep(.016, .034, distance));
+    const grain = Math.sin(p.x * 1390 + p.z * 465) * Math.cos(p.y * 1125 - p.z * 318);
+    const crease = smoothstep(.034, .038, distance) * smoothstep(.001, .005, Math.abs(p.z - .003 + p.y * .12));
+    color.multiplyScalar((.92 + .12 * grain + .22 * Math.max(0, n.y) + .11 * crease) * ao);
   }
-  return new THREE.Mesh(s.mesh({cell: .004, margin: .01, occlusion: .024, paint: seams}), new THREE.MeshStandardMaterial({vertexColors: true, roughness: .72}));
+  const hand = new THREE.Mesh(s.mesh({cell: .0026, margin: .006, occlusion: .018, paint: wear}),
+    new THREE.MeshStandardMaterial({vertexColors: true, roughness: .72}));
+  hand.rotation.y = Math.PI + 1.16;
+  hand.position.y = .024;
+  hand.updateMatrix();
+  return {hand, wrist: wrist.applyMatrix4(hand.matrix)};
 }
 
 function makeForearm() {
   // Points down -Y from the wrist: leather bracer over a deep teal sleeve.
   const s = new Sculpt(), teal = '#1f5c5e', leather = '#54341f', bronze = '#b98a45';
-  s.chain([[0, .01, 0, .034], [0, -.09, 0, .044], [0, -.19, .004, .053]], leather, .012);
+  s.chain([[0, -.04, 0, .037], [0, -.09, 0, .044], [0, -.19, .004, .053]], leather, .012);
   s.chain([[0, -.17, .002, .058], [0, -.27, .004, .068], [.004, -.42, .008, .082], [.01, -.62, .01, .09]], teal, .008);
-  for (const [y, r] of [[-.012, .037], [-.165, .057]]) s.ball([0, y, .002], [r + .004, .0085, r + .004], bronze, .004);
+  s.ball([0, -.165, .002], [.061, .0085, .061], bronze, .004);
   s.chain([[0, -.03, -.042, .006], [0, -.09, -.05, .009], [0, -.15, -.056, .005]], bronze, .006);
   for (const x of [-1, 1]) for (let i = 0; i < 3; i++) s.limb([0, -.055 - i * .035, -.045 - i * .003], [x * .022, -.04 - i * .035, -.04 - i * .003], .0055, .003, bronze, .004);
   s.relief = (x, y, z) => y < -.18 ? Math.sin(y * 62 + Math.sin(Math.atan2(x, z) * 3) * 1.4) * .0042 + Math.sin(Math.atan2(x, z) * 7 + y * 30) * .0016 : 0;
-  return new THREE.Mesh(s.mesh({cell: .0095, margin: .012, occlusion: .035}), new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8}));
+  const arm = new THREE.Mesh(s.mesh({cell: .0095, margin: .012, occlusion: .035}), new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8}));
+  // Turn the cuff around the wrist pivot so the leather still overlaps
+  // the glove when the wrist bends. Dimensions in millimetres.
+  const edge = '#2c1a14', trim = '#d9a95f', segments = 48;
+  const rings = [
+    [35, -39, edge], [41, -37, bronze], [42, -35, trim], [42, -32, bronze], [40, -31, edge],
+    [40, -29, leather], [39, -15, leather], [39, -14, edge], [41, -13, bronze], [41, -10, trim],
+    [40, -9, bronze], [39, -8, edge], [39, 0, leather], [38, 3, '#905735'], [35, 5, leather], [23, 5, edge], [21, 0, edge]
+  ];
+  const cuff = new THREE.LatheGeometry(rings.map(([r, y]) => new THREE.Vector2(r / 1000, y / 1000)), segments);
+  const colors = [], strip = rings.flatMap(([, , color]) => new THREE.Color(color).toArray());
+  for (let i = 0; i <= segments; i++) colors.push(...strip);
+  cuff.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  arm.add(new THREE.Mesh(cuff, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .52, metalness: .24})));
+  return arm;
 }
 
 // Keys: [time, hand position, blade direction, cutting edge direction].
@@ -142,8 +172,9 @@ export class SwordArm {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(54, 1, .02, 6);
     this.arm = new THREE.Group();
-    const {sword, blade} = makeSword();
-    this.blade = blade; this.held = new THREE.Group(); this.held.add(sword, makeHand()); this.forearm = makeForearm();
+    const {sword, blade} = makeSword(), {hand, wrist} = makeHand();
+    this.wrist = wrist;
+    this.blade = blade; this.held = new THREE.Group(); this.held.add(sword, hand); this.forearm = makeForearm();
     this.arm.add(this.held, this.forearm); this.scene.add(this.arm);
     this.sun = new THREE.DirectionalLight('#ffdfb0', 3.1); this.sky = new THREE.HemisphereLight('#cfe6ff', '#6c5a48', 1.15);
     this.scene.add(this.sun, this.sun.target, this.sky);
@@ -239,8 +270,17 @@ export class SwordArm {
     this.arm.rotation.set(this.tilt + this.lag.y * .55 + jolt * .18 - this.drop * .6, -this.lag.x * .75, -this.lag.z - this.lag.x * .45 + jolt * .1);
 
     this.held.matrixAutoUpdate = false; this.matrixFor(this.now, this.held.matrix); this.held.matrixWorldNeedsUpdate = true;
-    const wrist = V(.086, -.071, .1).applyMatrix4(this.held.matrix), elbow = V(.36, -.66, -.02).lerp(V(wrist.x * .6 + .16, -.7, .06), .5);
-    this.forearm.position.copy(wrist); this.forearm.quaternion.setFromUnitVectors(V(0, -1, 0), elbow.sub(wrist).normalize());
+    const wrist = this.forearm.position.copy(this.wrist).applyMatrix4(this.held.matrix);
+    const forearm = V(.42 + wrist.x * .32, -.66, .02).sub(wrist).normalize();
+    // Keep the bracer at least 37 degrees off the wrist-to-pommel line.
+    // Bias the elbow right when they line up so it doesn't flip sides.
+    const pommel = V(0, -.128, 0).applyMatrix4(this.held.matrix).sub(wrist).normalize();
+    const along = forearm.dot(pommel);
+    if (along > .8) {
+      forearm.x += (along - .8) * 2.5;
+      forearm.projectOnPlane(pommel).setLength(.6).addScaledVector(pommel, .8);
+    }
+    this.forearm.quaternion.setFromUnitVectors(V(0, -1, 0), forearm);
 
     const g = this.trail.geometry, pos = g.attributes.position, info = g.attributes.aTrail; let i = 0;
     for (const p of this.points) { p.a.toArray(pos.array, i * 6); p.b.toArray(pos.array, i * 6 + 3); info.array.set([Math.min(1, p.age / .15), 0, Math.min(1, p.age / .15), 1], i * 4); i++; }
