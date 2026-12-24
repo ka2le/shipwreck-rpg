@@ -13,6 +13,7 @@ export default defineConfig({
         livingGrove: resolve('prototypes/living-grove-01/index.html'),
         groveSword: resolve('prototypes/grove-sword-01/index.html'),
         valleySword: resolve('prototypes/valley-sword-01/index.html'),
+        matFlight: resolve('prototypes/mat-flight/index.html'),
         allCreatures: resolve('prototypes/all-creatures-01/index.html'),
         pelicanPlant: resolve('prototypes/pelican-plant-eats-player-01/index.html'),
         valleyFirstWalk: resolve('reviews/valley-v1/index.html'),

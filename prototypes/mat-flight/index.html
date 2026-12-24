@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4a225e">
+  <meta name="description" content="Fly with Ellie the elephant and Lumi the unicorn. Follow the arrows through the branches, under the ship and across the lake.">
+  <link rel="icon" href="../../assets/mark.svg">
+  <title>Ellie &amp; Lumi’s Flying Mat</title>
+  <link rel="stylesheet" href="./flight.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Ellie and Lumi flying across the valley" tabindex="-1"></canvas>
+  <main>
+    <div id="cover">
+      <h1>Ellie &amp; Lumi’s <span>Flying Mat</span></h1>
+      <div id="start">
+        <p id="loading" role="status">Growing the forest…</p>
+        <button class="primary" id="play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4Q5 1 8 3L21 11Q23 12 21 13L8 21Q5 23 5 20Z"/></svg><span>Fly!</span></button>
+        <p id="tip" hidden>Tap the arrow or use the arrow keys</p>
+      </div>
+    </div>
+    <div id="hud" hidden>
+      <output id="stars" aria-label="Stars collected"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 1 3.2 6.8 7.5 1-5.4 5.3 1.3 7.6-6.6-3.6-6.6 3.6 1.3-7.6-5.4-5.3 7.5-1z"/></svg><span></span></output>
+      <button id="arrow" hidden>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle id="timer" cx="50" cy="50" r="44" pathLength="1"/>
+          <path d="M24 50H74M53 28L75 50 53 72"/>
+        </svg>
+      </button>
+      <div id="guide" role="status"></div>
+    </div>
+    <button id="options" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+      <span>Settings</span>
+    </button>
+  </main>
+  <dialog id="settings" aria-labelledby="heading">
+    <h2 id="heading">Flight settings</h2>
+    <div id="presets" role="group" aria-label="Difficulty">
+      <button value="gentle">Gentle</button>
+      <button value="breezy">Breezy</button>
+      <button value="speedy">Speedy</button>
+    </div>
+    <label for="speed">Flying speed <output for="speed"></output></label>
+    <input id="speed" type="range" min="4" max="16" step="1">
+    <label for="duration">Arrow time <output for="duration"></output></label>
+    <input id="duration" type="range" min="1" max="7" step=".5">
+    <label for="grace">Extra time <output for="grace"></output></label>
+    <input id="grace" type="range" min="0" max="4" step=".25" aria-describedby="help">
+    <p id="help"></p>
+    <label for="sound">Wind &amp; chimes <input type="checkbox" id="sound"></label>
+    <footer>
+      <button id="restart" hidden>Start over</button>
+      <button id="resume" class="primary" autofocus>Done</button>
+    </footer>
+  </dialog>
+  <dialog id="error" aria-labelledby="failure">
+    <h2 id="failure">The valley couldn’t load</h2>
+    <p>Check your connection and WebGL 2 support, then try again.</p>
+    <details><summary>Details</summary><pre></pre></details>
+    <button id="retry" class="primary">Retry</button>
+  </dialog>
+  <noscript>Enable JavaScript to fly with Ellie and Lumi.</noscript>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

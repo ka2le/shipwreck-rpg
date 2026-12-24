@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import { resolution, clamp } from '../../shared/walk.js';
+import { createGrove } from '../valley-sword-01/environment/grove.js';
+import { Rand, lerp } from '../valley-01/util.js';
+import { at, heading, offset, ease, length, turns } from './flight.js';
+import { createMat } from './mat.js';
+import { createOpenings } from './openings.js';
+
+function sparkles(mat) {
+  const count=140, r=Rand(4), dummy=new THREE.Object3D();
+  const dust=new THREE.InstancedMesh(new THREE.OctahedronGeometry(),new THREE.MeshBasicMaterial({toneMapped:false}),count);
+  dust.frustumCulled=false;
+  mat.add(dust);
+  const seeds=Array.from({length:count},(_,i)=>{
+    dust.setColorAt(i,new THREE.Color(r.pick(['#ffe657','#ff95dc','#fffbd5','#4ffff0'])));
+    return {x:r.sign()*(.65+r()*.5), t:r(), y:r.gauss(), z:r.gauss()};
+  });
+  return (time,burst)=>{
+    dust.count=burst<1 ? count : 40;
+    for(let i=0;i<dust.count;i++){
+      const p=seeds[i], u=(p.t+time*1.1)%1;
+      if(i<40){
+        dummy.position.set(p.x+.15*p.z*u,-.08+.28*p.y*u,1+1.5*u);
+        dummy.scale.setScalar(.038*(1-u));
+      }else{
+        dummy.position.set(p.x*(.18+p.t*3.1*burst),(.75+p.y)*burst*3+2*burst*(1-burst),p.z*burst);
+        dummy.scale.setScalar(.094*(1-burst));
+      }
+      dummy.rotation.set(0,i,time*5);
+      dummy.scale.y*=1.8;
+      dummy.updateMatrix();
+      dust.setMatrixAt(i,dummy.matrix);
+    }
+    dust.instanceMatrix.needsUpdate=true;
+  };
+}
+
+export async function createScene(canvas) {
+  const touch=matchMedia('(pointer:coarse)').matches;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(54,1,.08,4200);
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'});
+  const resize=()=>{
+    camera.aspect=innerWidth/innerHeight;
+    renderer.setPixelRatio(resolution(innerWidth,innerHeight,devicePixelRatio,touch?'phone':'low'));
+    renderer.setSize(innerWidth,innerHeight,false);
+  };
+  resize();
+  addEventListener('resize',resize);
+
+  let bark;
+  const world=await createGrove({
+    scene,renderer,quality:'phone',seed:17653,
+    populate({mats}) {
+      bark=mats.bark;
+      return {update(){},dispose(){}};
+    }
+  });
+  world.look({sky:3.6,sun:6,exposure:1.08});
+  const openings=createOpenings(scene,bark);
+  const mat=createMat(), sparkle=sparkles(mat.root);
+  scene.add(mat.root);
+
+  function draw(flight,time,dt,burst) {
+    const s=flight.distance;
+    const portrait=clamp((1.22-camera.aspect)/.75,0,1);
+    const launch=1-ease(s/10), finish=ease((s-length+16)/16);
+    const cover=launch+finish;
+    const deck=ease((s-210)/12)*(1-ease((s-266)/15));
+    const {x,y,lean,pitch}=offset(flight);
+    const yaw=heading(s);
+    const arc=heading(s+6)-heading(s-4);
+    const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+    const center=at(s);
+    const bank=(lean+clamp(arc*.18,-.16,.16))*(reduced?.5:1);
+    const bob=reduced?0:.066*Math.sin(2.4*time);
+    mat.root.position.copy(center).addScaledVector(right,x);
+    mat.root.position.y+=y+bob;
+    mat.root.rotation.set(pitch+(reduced?0:.035*Math.sin(3*time)),yaw+cover*2.88+lean*.57,bank+.03*Math.cos(time*2.4),'YXZ');
+    mat.update(time,dt,bank);
+    sparkle(time,reduced?1:burst);
+    openings(s,time);
+
+    // Independent chase camera. Let the mat lead a turn, then follow it
+    // through the opening. The camera, too, ducks under the ship's beams.
+    const gate=turns[flight.index];
+    const down=gate?.dir==='Down' ? ease((30-(gate.s-s))/12) * ease((gate.s-s)/12) : 0;
+    let lift=0;
+    for(const g of turns) if(g.dir==='Up') lift+=ease((s-g.s+33)/10)*ease((g.s+8-s)/14);
+    const duck=ease((s-135)/12)*(1-ease((s-153)/9));
+    const d=lerp(4.5+.7*portrait,4.35+.55*portrait,cover);
+    const h=lerp(2.83+.18*portrait-.86*deck-1.38*lift-1.75*duck,1.53,cover);
+    const aim=yaw+arc*.36;
+    const lag=.48*(1-portrait*.27) * (1-deck*.5);
+    camera.position.copy(center).addScaledVector(right,x*(1-lag)+down*.75*(1-portrait));
+    camera.position.x+=Math.sin(aim)*d;
+    camera.position.z+=Math.cos(aim)*d;
+    camera.position.y+=h+y*(1-lag*.72+(deck+duck)*lag*.72);
+    camera.fov=lerp(56+20*portrait,43+34*portrait,cover);
+    const eye=lerp(.766-.05*portrait-.06*deck-.03*lift-.06*duck-.1*down*(1-portrait),.64-.055*portrait,cover);
+    const tilt=Math.atan(h/d)-Math.atan((eye-.5)*2*Math.tan(camera.fov*Math.PI/360));
+    camera.rotation.set(-tilt,aim,0,'YXZ');
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    world.update(time,dt,camera);
+    renderer.render(scene,camera);
+  }
+  return draw;
+}

@@ -3,6 +3,7 @@ import './studies.css';
 
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
+  ['mat-flight', 'Ellie & Lumi’s Flying Mat', 'Tap the arrows to guide two friends through the valley.'],
   ['all-creatures-01', 'All creatures – Hostility test', 'Switch attacks on or off in one clearing.'],
   ['pelican-plant-eats-player-01', 'Pelican plant eats player – Test 1', 'Step into the petals, then try backing away.']
 ];
