@@ -7,13 +7,13 @@ import { Forest } from '../../site/sound.js';
 import { walkingControls } from '../../site/input.js';
 import { retreat } from './trail.js';
 import { createBites } from './wildlife/bites.js';
-import { approach, winterTrail } from '../../game/wildlife/sites.js';
+import { approach, valleyTrail } from '../../game/wildlife/sites.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
 const settings=byId('settings'), options=byId('options'), meter=byId('meter'), speed=byId('speed');
 const args=new URLSearchParams(location.search);
-const entry=approach(winterTrail,args.get('start'));
+const entry=approach(valleyTrail,args.get('start'));
 const namespace='shipwreck.valley-sword.';
 function read(key) { try{return localStorage.getItem(namespace+key);}catch{return null;} }
 function save(key,value) { try{localStorage.setItem(namespace+key,value);}catch{/* preference is session-only */} }
@@ -266,7 +266,7 @@ async function boot(){
     if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
     resize();
     let terrain,shared,tex;
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings:winterTrail,
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings:valleyTrail,
       populate(options) {
         ({terrain,shared,tex}=options);
         return createWildlife({...options,bites,reduced,onModelError:fail});

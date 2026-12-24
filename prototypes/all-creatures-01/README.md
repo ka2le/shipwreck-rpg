@@ -33,4 +33,27 @@ Turn back and right from the clearing entrance. Watch each animal in peace, then
 
 Find these four on [the path past the briars in Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=seedling).
 
+## The outer clearing
+
+Which warning gives you enough time to dodge on your first try? Start at any animal below and watch a feeding or resting cycle. Press **H**, walk straight for a little under half a second and stop. Try **A** or **D** as it takes aim. Press **R** to repeat the approach.
+
+| From the willows around the back of the clearing | Watch for |
+|---|---|
+| [Silk Slug](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=silkslug) | The feelers spread. Only the moving lip can slow you. |
+| [Veilspinner](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=veilspinner) | Each pleated fan sweeps inwards before the cast. |
+| [Duskcoil](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=duskcoil) | A ripple runs along the copper bands. Cut at the head. |
+| [Cuphorn](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=cuphorn) | The horns dip together and turn towards you. |
+| [Thorn Prowler](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=thornprowler) | The animal crouches to launch a hooked forepaw. |
+| [Rime Antler](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=rimeantler) | The stag levels its antlers at you. |
+
+| From the snow towards the whale bones | Watch for |
+|---|---|
+| [Alarm Caller](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=alarmcaller) | A double whistle signals a root lifting under the perch. |
+| [Glassbrood](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=glassbrood) | The animal turns away from its eggs to spit. |
+| [Lantern Wyrm](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=lanternwyrm) | The glowing throat swells before a shot. |
+| [Spindler](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=spindler) | A brush against beaded silk sets the legs gathering. |
+| [Mantleback](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=mantleback) | On the far side of the bones, look for a puff of spores before the shove. |
+
+## Controls
+
 Move with WASD. Drag or use the arrow keys to look. With hostility on, click or hold Space to swing. On touchscreens, drag on the left to walk and on the right to look. Hold Swing to attack. Esc or Pause opens the controls. Press R or use Start over to return to the same clearing. A new page starts peaceful. Display, look speed and sound preferences are separate from the main game.

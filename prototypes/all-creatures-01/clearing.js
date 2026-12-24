@@ -114,7 +114,7 @@ export async function clearing(options) {
   const locate=()=>Object.assign(player,startPose(world,entry),{hp:100,maxHp:100});
   locate();
   const sword=createSword(ctx);
-  const hollow=hollowWildlife(ctx,trail,load);
+  const hollow=hollowWildlife(ctx,trail,load,28);
   function finish(data) {
     data.scene.traverse(o=>{
       if(!o.isMesh) return;
@@ -170,10 +170,10 @@ export async function clearing(options) {
   scene.add(plant.root);
   const fighters=[...rats,rivals,vent];
   const residentsAt=[
-    [ledge,'Reef snails'],[den,'Wreck-mole'],[bush,'Pelican plant'],[nest,'Ventback'],
-    ...targets.map(t=>[t,trail.find(site=>site.kind===t.kind)?.name ??
-      {rival:'Cinder Rootknife',rat:'Octo-rat',vent:'Ventback'}[t.kind]])
+    [ledge,'Reef snails'],[den,'Wreck-mole'],[bush,'Pelican plant'],[nest,'Ventback']
   ];
+  const labels={rival:'Cinder Rootknife',rat:'Octo-rat',vent:'Ventback'};
+  for(const site of trail) labels[site.kind]=site.name;
   function clear(){sword.clear();options.clearInput();}
   function restore() {
     clear();
@@ -231,12 +231,14 @@ export async function clearing(options) {
     focus() {
       if(hostile()) return '';
       let name='',score=Infinity;
-      for(const [point,label] of residentsAt) {
+      function consider(point,label) {
         const dx=point.x-player.x,dz=point.z-player.z,d=Math.hypot(dx,dz);
         const angle=Math.acos(MathUtils.clamp((-dx*Math.sin(player.yaw)-dz*Math.cos(player.yaw))/d,-1,1));
         const rank=angle+d*.038;
         if(d<8.5&&angle<.37&&rank<score){name=label;score=rank;}
       }
+      for(const [point,label] of residentsAt) consider(point,label);
+      for(const target of targets) consider(target,labels[target.kind]);
       return name;
     },
     state:()=>({hollow:hollow.state(),mole:mole.state(),snails:snails.state(),bloom:bites.state(),vent:vent.state(),

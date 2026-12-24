@@ -1,0 +1,114 @@
+import {MathUtils} from 'three';
+import {v,smooth} from '../scavenger/surfaces.js';
+import {wrapPi} from '../../../prototypes/valley-01/util.js';
+import {rig} from './rig.js';
+import {resting} from './spring.js';
+import {spit} from './spit.js';
+
+const {abs,atan2,sin,hypot,max}=Math;
+const {damp,clamp}=MathUtils;
+const notice=3.63,retreat=4.21,lock=.49,release=1.112;
+
+export function createEncounter(ctx,site) {
+  const body=rig(ctx,site),{player}=ctx;
+  const a={muzzle:v(),egg:v(),aim:v()},home=site.yaw+resting;
+  const target={
+    id:site.id+'-adult',kind:'glassbrood',x:site.x,z:site.z,
+    radius:.784,bodyRadius:.933,maxHp:68,
+    hit({damage,side=1,heavy=false}) {
+      if(!ctx.hostile()||!target.hp) return 'miss';
+      target.hp=max(0,target.hp-damage);
+      a.side=side;
+      a.force=heavy?1.39:1;
+      if(!target.hp) jet.cancel();
+      enter(target.hp?'flinch':'dead');
+      return 'hit';
+    }
+  };
+  const jet=spit(ctx,body,target);
+  function enter(state) {
+    a.state=target.state=state;
+    a.age=0;
+    target.engaged=['turn','windup','lunge'].includes(state);
+  }
+  function reset(){
+    target.hp=target.maxHp;
+    Object.assign(a,{time:0,turn:0,side:1,force:1,yaw:home,land:home,pair:1,beat:0,
+      alarm:0,charge:0,snap:0,roll:0,offset:0,nudge:0});
+    a.aim.set(site.x,0,site.z);
+    body.reset();
+    jet.cancel();
+    enter('tend');
+    update(0);
+  }
+
+  function update(dt) {
+    const active=ctx.hostile() && target.hp>0;
+    const dx=player.x-site.x,dz=player.z-site.z,d=hypot(dx,dz);
+    const angle=atan2(dx,dz);
+    a.time+=dt;
+    a.age+=dt;
+    if(!active) jet.cancel();
+    if(!target.hp && a.state!=='dead') {
+      // A retry can restore zero health after reset.
+      enter('dead');
+      a.age=1;
+    }
+    if(target.engaged && !active) enter('recover');
+    if(a.state==='flinch' && a.age>.432) enter('recover');
+    if(a.state==='lunge' && a.age>.307) enter('recover');
+    if(a.state==='recover' && a.age>1.446) enter('tend');
+    if(a.state==='tend' && active && d<notice && ctx.clearPath(site.x,site.z,player.x,player.z)){
+      enter('turn');
+    }
+    if(a.state==='turn' && abs(wrapPi(angle-a.yaw))<1.46) enter('windup');
+    if(a.state==='turn'||a.state==='windup') {
+      if(d>retreat||!ctx.clearPath(site.x,site.z,player.x,player.z)) {
+        enter('recover');
+      } else if(a.state==='turn'||a.age<lock) {
+        a.aim.set(player.x,player.y-.666,player.z);
+      } else if(a.age>=release) {
+        enter('lunge');
+      }
+    }
+
+    const warning=a.state==='windup',firing=a.state==='lunge';
+    const age=a.age,down=a.state==='dead';
+    const tending=a.state==='tend'||(a.state==='recover' && age>.58);
+    if(!down) {
+      const desired=tending?home:atan2(a.aim.x-site.x,a.aim.z-site.z);
+      const error=wrapPi(desired-a.yaw);
+      const speed=tending?1.48:2.73;
+      a.yaw+=clamp(error,-dt*speed,dt*speed);
+      // Plant ahead of the chest so neither forearm has to stretch
+      // across the body even when the intruder comes from behind.
+      a.land=a.yaw+clamp(wrapPi(desired-a.yaw),-.215*speed,.215*speed);
+      a.turn=damp(a.turn,tending?0:clamp(wrapPi(desired-a.yaw),-.67,.67),17,dt);
+      a.beat+=dt;
+      if(a.beat>.15) {
+        a.pair=-a.pair;
+        a.beat-=.15;
+      }
+    }
+    a.alarm=damp(a.alarm,tending||down?0:1,down?12:6.4,dt);
+    const pressure=warning?smooth(.103,.945,age):firing?1-smooth(.012,.153,age):0;
+    a.charge=damp(a.charge,pressure,firing?49:20,dt);
+    a.snap=firing?smooth(0,.061,age)*(1-smooth(.088,.295,age)):0;
+    a.impact=down||a.state==='flinch'?a.force*sin(11*age)*(1-smooth(.099,.39,age)):0;
+    // The nodule rocks back in the hollow after each gentle shove.
+    if(tending && abs(wrapPi(a.yaw-home))<.075){
+      a.nudge+=dt;
+      a.roll=.068*sin(a.nudge*1.59);
+      a.offset=.119*sin(a.nudge*.795);
+    }
+    target.y=body.pose(a,dt,d);
+    if(active) {
+      jet.update(a,dt);
+      if(firing && !age && dt>0) jet.launch(a.muzzle,a.aim);
+    }
+  }
+  return {root:body.root,ready:body.ready,dispose:body.dispose,targets:[target],reset,update,state:()=>({
+    state:a.state,age:a.age,hp:target.hp,engaged:target.engaged,
+    locked:a.state==='windup' && a.age>=lock,egg:a.egg.toArray(),spit:jet.position?.toArray()??null
+  })};
+}

@@ -1,13 +1,15 @@
 import { MathUtils } from 'three';
 import { inGrove, release } from '../../prototypes/living-grove-01/wildlife/index.js';
+import { bearing } from '../../prototypes/valley-sword-01/sword/combat.js';
 import { plantSnow } from './snow.js';
 
-// Leave the first grove's startup budget to its own residents. In the
-// clearing we await prepare() before Enter so every family can be studied.
-export function hollowWildlife(ctx, sites, load) {
-  const {player, targets, obstacles, scene} = ctx;
+// Stream habitats ahead of the walker. Keep visited families so returning
+// along a trail preserves wounds, deaths and the position of each animal.
+export function hollowWildlife(ctx, sites, load, view = 42) {
+  const {player, targets, obstacles, scene, forest} = ctx;
   const families = [];
-  let snare = 0, loading, disposed = false;
+  const waiting = new Set(sites);
+  let snare = 0, disposed = false;
 
   function hurt(hit) {
     if (!hostile()) return 'miss';
@@ -17,56 +19,92 @@ export function hollowWildlife(ctx, sites, load) {
   }
   const hostile = () => ctx.active() && player.hp > 0 && !ctx.bites?.captured;
   const distance = site => Math.hypot(player.x-site.x, player.z-site.z);
-  const nearby = () => sites.some(site => distance(site) < 92);
 
-  async function populate() {
-    const {creatures, barkjawUrl} = await import('./creatures.js');
-    const {scene: barkjaw} = await load(barkjawUrl).catch(error => {
-      throw Object.assign(error, {model:'Barkjaw'});
+  function call(bird) {
+    if (!forest?.ctx || forest.muted) return;
+    const level = 1 - distance(bird)/17;
+    if (level <= 0) return;
+    const pan = Math.sin(bearing(player, bird));
+    forest.sound(true, pan, 0, .14, 1670, 3180, .079*level);
+    forest.sound(true, pan, .15, .22, 3030, 1880, .085*level);
+  }
+
+  function releaseActor(actor) {
+    actor.dispose?.();
+    release(actor.root);
+  }
+
+  async function populate(habitat) {
+    const {creatures, models} = await import('./creatures.js');
+    const {kind} = habitat;
+    if (disposed) return;
+    const model = models[kind] && (await load(models[kind])).scene;
+    if (disposed) return release(model);
+    const snow = plantSnow(habitat, ctx.height, ctx.quality);
+    const height = snow?.height ?? ctx.height;
+    const site = habitat.ground(height);
+    const actor = creatures[kind]({...ctx, height, hostile, hurt, call, snow, [kind]:model}, site);
+    if (snow) actor.root.add(snow.root);
+    const coverage = {value: 1};
+    const surfaces = new Set();
+    actor.root.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      for (const mat of [mesh.material].flat()) {
+        if (!mat.isMeshStandardMaterial) continue;
+        mesh.receiveShadow = true;
+        if (surfaces.has(mat)) continue;
+        surfaces.add(mat);
+        inGrove(mat, ctx.shared, coverage);
+      }
     });
-    if (disposed) return release(barkjaw);
-    for (const habitat of sites) {
-      const snow = plantSnow(habitat, ctx.height, ctx.quality);
-      const height = snow?.height ?? ctx.height;
-      const site = habitat.ground(height);
-      const actor = creatures[site.kind]({...ctx, height, hostile, hurt, barkjaw, snow}, site);
-      if (snow) actor.root.add(snow.root);
-      const coverage = {value: 1};
-      const surfaces = new Set();
-      actor.root.traverse(mesh => {
-        if (!mesh.isMesh) return;
-        for (const mat of [mesh.material].flat()) {
-          if (!mat.isMeshStandardMaterial) continue;
-          mesh.receiveShadow = true;
-          if (surfaces.has(mat)) continue;
-          surfaces.add(mat);
-          inGrove(mat, ctx.shared, coverage);
-        }
-      });
-      actor.reset();
-      scene.add(actor.root);
-      targets.push(...actor.targets);
-      obstacles.push(...(actor.obstacles ?? []));
-      families.push({site, actor, coverage});
+    try {
+      await actor.ready;
+    } catch (error) {
+      releaseActor(actor);
+      throw error;
     }
-    await Promise.all(families.map(({actor}) => actor.ready));
-    if (!disposed) update(0);
+    if (disposed) return releaseActor(actor);
+    actor.reset();
+    targets.push(...actor.targets);
+    obstacles.push(...(actor.obstacles ?? []));
+    const family = {site, actor, coverage, elapsed: 0};
+    families.push(family);
+    tick(family, 0);
   }
 
   function prepare() {
-    if (!nearby()) return;
-    return loading ??= populate();
+    let batch;
+    for (const site of waiting) {
+      if (distance(site) > view + 16) continue;
+      waiting.delete(site);
+      batch ??= [];
+      batch.push(populate(site).catch(error => {
+        throw Object.assign(error, {model:site.name});
+      }));
+    }
+    if (batch) return Promise.all(batch);
+  }
+
+  function tick(family, dt) {
+    const {site, actor, coverage} = family;
+    const d = distance(site);
+    // Detach distant rigs so Three also skips updating their bone matrices.
+    if (d >= view) {
+      if (actor.root.parent) actor.root.removeFromParent();
+      return;
+    }
+    if (!actor.root.parent) scene.add(actor.root);
+    coverage.value = 1 - MathUtils.smoothstep(d, view - 8, view);
+    family.elapsed += dt;
+    if (d > 13 && family.elapsed < .1 && dt) return;
+    actor.update(family.elapsed);
+    family.elapsed = 0;
   }
 
   function update(dt) {
-    if (!loading) prepare()?.catch(error => ctx.fail(error, error.model ?? 'Hollow wildlife'));
+    if (waiting.size) prepare()?.catch(error => ctx.fail(error, error.model));
     snare = Math.max(0, snare - dt);
-    for (const {site, actor, coverage} of families) {
-      const d = distance(site);
-      coverage.value = 1 - MathUtils.smoothstep(d, 31, 42);
-      actor.root.visible = d < 42;
-      if (actor.root.visible) actor.update(dt);
-    }
+    for (const family of families) tick(family, dt);
   }
 
   return {
@@ -74,11 +112,13 @@ export function hollowWildlife(ctx, sites, load) {
     get pace() { return snare > 0 ? .24 : 1; },
     reset(retry) {
       snare = 0;
-      for (const {actor} of families) {
+      for (const family of families) {
+        const {actor} = family;
+        family.elapsed = 0;
         const hp = actor.targets.map(t => t.hp);
         actor.reset();
         if (retry) actor.targets.forEach((t,i) => { t.hp = hp[i]; });
-        actor.update(0);
+        tick(family, 0);
       }
     },
     state: () => families.map(({site, actor}) => ({
@@ -86,10 +126,7 @@ export function hollowWildlife(ctx, sites, load) {
     })),
     dispose() {
       disposed = true;
-      for (const {actor} of families) {
-        actor.dispose?.();
-        release(actor.root);
-      }
+      for (const {actor} of families) releaseActor(actor);
     }
   };
 }

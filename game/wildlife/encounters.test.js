@@ -11,8 +11,8 @@ import {openValley} from '../../prototypes/valley-sword-01/environment/valley/ro
 import {finish} from '../../prototypes/valley-sword-01/environment/valley/land.js';
 import {combat} from '../../prototypes/valley-sword-01/sword/combat.js';
 import {walker, clearPath} from '../../prototypes/valley-sword-01/trail.js';
-import {winterTrail, meadowTrail, approach} from './sites.js';
-import {creatures, barkjawUrl} from './creatures.js';
+import {valleyTrail, meadowTrail, approach} from './sites.js';
+import {creatures, models} from './creatures.js';
 import {plantSnow} from './snow.js';
 
 const noise=Noise(17653);
@@ -25,25 +25,43 @@ const attacks = {
   stormbell: [.55, 'static', 25],
   tappinghunter: [.4, 'rake', 26],
   singlewing: [.46, 'swoop', 23],
-  seedling: [.43, 'thorn', 17]
+  seedling: [.43, 'thorn', 17],
+  cuphorn: [.46, 'scoop', 31],
+  rimeantler: [.48, 'antler', 31],
+  mantleback: [.47, 'shove', 31],
+  duskcoil: [.4, 'bite', 28],
+  glassbrood: [.4, 'spit', 21],
+  veilspinner: [.46, 'silk', 21],
+  lanternwyrm: [.31, 'ember', 27],
+  spindler: [.53, 'fang', 28],
+  silkslug: [.4, 'smear', 18],
+  thornprowler: [.42, 'slash', 28],
+  alarmcaller: [.4, 'lash', 22]
 };
 
 // The renderer decodes images in the browser. Collision needs the actual
 // rig, skin and animated bones but no pixels.
-async function grazers() {
-  const data = await readFile(new URL(barkjawUrl));
+async function loadRig(url) {
+  const data = await readFile(new URL(url));
   const loader = new GLTFLoader().register(()=>({
     name:'headless', loadTexture:async()=>new Texture()
   }));
   return (await loader.parseAsync(data.buffer, '')).scene;
 }
 
-for (const [name, sites] of [['winter trail', winterTrail],
+for (const [name, sites] of [['valley', valleyTrail],
     ['clearing', meadowTrail({x:-169,z:-446})]]) {
   test(name+' approaches allow an attack, a retreat and a peaceful visit', async () => {
     assert.equal(approach(sites, null), undefined);
+    assert.deepEqual(sites.map(s=>s.kind).sort(),Object.keys(creatures).sort());
     for (const habitat of sites) {
       const kind=habitat.kind, [seconds, attack, damage]=attacks[kind];
+      const start=approach(sites, kind);
+      for (const other of sites) {
+        if (habitat===other) continue;
+        assert.ok(Math.hypot(start.x-other.x,start.z-other.z)>other.r,
+          kind+' approach enters '+other.name);
+      }
       const snow=plantSnow(habitat,terrain.height,'phone');
       const height=snow?.height ?? terrain.height;
       const site=habitat.ground(height);
@@ -51,10 +69,11 @@ for (const [name, sites] of [['winter trail', winterTrail],
       let enabled;
       const actor=creatures[kind]({
         quality:'phone', height, snow, player, constrain:terrain.constrain,
-        barkjaw:kind==='barkjaw' ? await grazers() : undefined,
+        [kind]:models[kind] ? await loadRig(models[kind]) : undefined,
         hostile:()=>enabled, clearPath:(...p)=>clearPath(terrain,...p),
         hurt:event=>sword.hurt(event)
       },site);
+      await actor.ready;
       const move=walker(terrain,actor.targets,actor.obstacles);
       const sword=combat({player,targets:actor.targets});
       function walk(seconds,forward=0) {
@@ -66,7 +85,7 @@ for (const [name, sites] of [['winter trail', winterTrail],
         }
       }
       for(const action of ['stay','retreat','peace']) {
-        Object.assign(player,startPose(terrain,approach(sites,kind)));
+        Object.assign(player,startPose(terrain,start));
         enabled=action!=='peace';
         sword.reset();
         actor.reset();

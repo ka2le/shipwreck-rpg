@@ -1,0 +1,220 @@
+import {Bone,Group,MathUtils,MeshPhysicalMaterial,Skeleton} from 'three';
+import {Rand,wrapPi,clamp,smooth,lerp} from '../../../prototypes/valley-01/util.js';
+import {v,surface,grain} from '../scavenger/surfaces.js';
+import {carapace} from './carapace.js';
+import {legs} from './legs.js';
+import {den,shade} from './den.js';
+
+const {sin,cos,hypot,max,abs,atan2,PI}=Math;
+const {damp}=MathUtils;
+const range=(p,q)=>hypot(q.x-p.x,q.z-p.z);
+const bearing=(p,q)=>atan2(q.x-p.x,q.z-p.z);
+const lock=.392, launch=.945, leap=.317, rest=1.638;
+
+function sculpt(root,ctx,site) {
+  const model=new Group(),bones=[];
+  const phone=ctx.quality==='phone',density=phone?.311:ctx.quality==='high'?1.26:.81;
+  function joint(name,p,parent=model) {
+    const bone=new Bone();
+    bone.name=name;
+    bone.slot=bones.push(bone)-1;
+    bone.position.copy(p);
+    bone.rest=p;
+    if(parent.isBone) bone.position.sub(parent.rest);
+    parent.add(bone);
+    return bone;
+  }
+  const skin=surface(true),fur=surface(true),nacre=surface(true),lens=surface(true);
+  const rig={joint,skin,fur,nacre,lens,random:Rand(2121),phone,density};
+  const body=carapace(rig), walk=legs(rig,body.breast);
+  model.updateMatrixWorld(true);
+  const skeleton=new Skeleton(bones), map=grain(site.seed,3.8);
+  const armour=skin.build('Umber cuticle',{map,bumpMap:map,bumpScale:.0011,roughness:.36},skeleton);
+  const hairs=fur.build('Tactile combs',{roughness:.64},skeleton);
+  const enamel=lens.build('Teal lenses and copper hooks',{roughness:.153},skeleton);
+  const glaze={map,bumpMap:map,bumpScale:.0014,roughness:.309,metalness:.116};
+  const shell=nacre.build('Opaline silk gland',glaze,skeleton);
+  if(!phone) {
+    shell.material.dispose();
+    shell.material=new MeshPhysicalMaterial({...glaze,name:shell.name,vertexColors:true,
+      iridescence:.91,iridescenceIOR:1.41,iridescenceThicknessMap:map,
+      iridescenceThicknessRange:[167,543]});
+  }
+  armour.castShadow=shell.castShadow=!phone;
+  for(const part of [armour,hairs,enamel,shell]) {
+    part.boundingSphere.center.set(0,.82,0);
+    part.boundingSphere.radius=3.12;
+    model.add(part);
+  }
+  model.name='Spindler';
+  root.add(model);
+  const wire=den(root,site,phone,map), shadow=shade(root,ctx,walk.feet);
+
+  return {wire,jaws:body.jaws,pose(a,tip,reset) {
+    model.position.set(a.x,a.y,a.z);
+    model.rotation.y=a.yaw;
+    const dx=.69*sin(a.yaw),dz=.69*cos(a.yaw);
+    a.slope=clamp((ctx.height(a.x-dx,a.z-dz)-ctx.height(a.x+dx,a.z+dz))/1.38,-.29,.29);
+    body.pose(a);
+    walk.pose(a,ctx,tip,reset);
+    const d=range(a,ctx.player);
+    hairs.visible=d<(phone?6:11);
+    enamel.visible=d<15;
+    shadow(a,d<9);
+  }};
+}
+
+// Closest point of a moving hook edge to the upright walker. A gap
+// between the player's flank and both hooks is a clean miss.
+function contact(a,b,p) {
+  const x=b.x-a.x,z=b.z-a.z;
+  const t=clamp(((p.x-a.x)*x+(p.z-a.z)*z)/(x*x+z*z||1),0,1);
+  const y=lerp(a.y,b.y,t);
+  return y>p.y-1.621&&y<p.y+.08&&hypot(a.x+x*t-p.x,a.z+z*t-p.z)<.297;
+}
+
+export function createEncounter(ctx,site) {
+  const root=new Group(), {player}=ctx;
+  const spider=sculpt(root,ctx,site),wire=spider.wire;
+  const target={id:site.id+'-hunter',kind:'spindler',radius:.703,bodyRadius:.763,maxHp:72,hit};
+  // Keep the eye camera clear of the high gland on a rear approach.
+  const abdomen={get bodyRadius(){return target.hp?.612:0}};
+  const a={},from={},aim={};
+  let connected,hits,elapsed;
+
+  function enter(state) {
+    target.state=a.state=state;
+    target.engaged=state==='windup'||state==='lunge';
+    a.age=0;
+    from.x=a.x;
+    from.z=a.z;
+    if(state==='windup') {
+      aim.x=player.x;
+      aim.z=player.z;
+    }
+  }
+
+  function reset() {
+    Object.assign(a,{x:site.x,z:site.z,yaw:site.yaw,time:0,dt:0,stride:0,
+      impact:0,side:1,pushX:0,pushZ:0,look:0,coil:0,flight:0,land:0});
+    hits=elapsed=0;
+    target.hp=target.maxHp;
+    connected=false;
+    wire.reset();
+    enter('listen');
+    pose(wire.update(a,player,true).tip,true);
+  }
+
+  function hit({damage,side=1,knockback=2.4,dx=0,dz=0}) {
+    if(!ctx.hostile()||!target.hp) return 'miss';
+    target.hp=max(0,target.hp-damage);
+    a.impact=1;
+    a.side=side;
+    a.pushX=knockback*dx*.112;
+    a.pushZ=knockback*dz*.112;
+    enter(target.hp?'flinch':'dead');
+    return 'hit';
+  }
+
+  function move(x,z) {
+    const p=ctx.constrain(x,z,a.x,a.z);
+    const k=1/max(1,range(site,p)/2.429);
+    a.x=lerp(site.x,p.x,k);
+    a.z=lerp(site.z,p.z,k);
+  }
+
+  function turn(goal,speed) {
+    a.yaw+=clamp(wrapPi(goal-a.yaw),-a.dt*speed,a.dt*speed);
+  }
+
+  function animate(hostile,tripped) {
+    const {state,age}=a;
+    if(!target.hp||state==='flinch') {
+      if(!target.hp&&state!=='dead') {
+        enter('dead');
+        a.age=1;
+      }
+      const kick=1-Math.exp(-age*10);
+      move(from.x+a.pushX*kick,from.z+a.pushZ*kick);
+      if(age>.491&&target.hp) enter('recover');
+    } else if(!hostile&&target.engaged) {
+      enter('recover');
+    } else if(state==='listen') {
+      turn(site.yaw,3.25);
+      if(hostile&&(tripped||range(site,player)<2.414)&&ctx.clearPath(a.x,a.z,player.x,player.z)) {
+        enter('windup');
+      }
+    } else if(state==='windup') {
+      if(age<lock) {
+        aim.x=player.x;
+        aim.z=player.z;
+      }
+      turn(bearing(site,aim),5.24);
+      const rock=.186*smooth(.074,.801,age);
+      move(from.x-rock*sin(a.yaw),from.z-rock*cos(a.yaw));
+      if(age>=launch) {
+        a.travel=clamp(range(a,aim)-1.079,0,2.52);
+        connected=false;
+        enter('lunge');
+      }
+    } else if(state==='lunge') {
+      const advance=smooth(0,.248,age)*a.travel;
+      const x=from.x+sin(a.yaw)*advance, z=from.z+cos(a.yaw)*advance;
+      if(hypot(player.x-x,player.z-z)>.991) move(x,z);
+    } else {
+      // Stay within reach for a riposte before scuttling back to the line.
+      const t=smooth(.607,rest,age);
+      move(lerp(from.x,site.x,t),lerp(from.z,site.z,t));
+      if(age>.724) turn(site.yaw,3.81);
+      if(age>=rest) enter('listen');
+    }
+  }
+
+  function pose(thread,reset) {
+    const {age,time,state,x,z,dt}=a;
+    const lunge=state==='lunge', listen=state==='listen';
+    a.down=state==='dead'?smooth(.032,.661,age):0;
+    a.y=ctx.height(x,z);
+    a.breath=sin(time*2.813)*(1-a.down);
+    a.impact=damp(a.impact,0,6.52,dt);
+    a.look=damp(a.look,listen&&range(a,player)<5.4?clamp(wrapPi(bearing(a,player)-a.yaw),-.42,.42):0,8,dt);
+    a.coil=state==='windup'?smooth(.093,.831,age):damp(a.coil,0,lunge?24:9,dt);
+    a.flight=lunge?sin(PI*smooth(0,leap,age)):damp(a.flight,0,11,dt);
+    a.land=lunge?smooth(.177,.311,age):damp(a.land,0,4.32,dt);
+    a.rise=.023*a.breath-.145*a.coil+.327*a.flight-.137*a.land-.085*a.impact-.39*a.down;
+    spider.pose(a,thread,reset);
+    target.x=x;
+    target.y=a.y+.741+a.rise;
+    target.z=z;
+    abdomen.x=x-1.08*sin(a.yaw);
+    abdomen.z=z-1.08*cos(a.yaw);
+  }
+
+  function update(dt) {
+    elapsed+=dt;
+    const d=range(site,player);
+    if(dt&&a.state==='listen'&&target.hp&&d>13&&elapsed<.113) return;
+    a.dt=elapsed;
+    elapsed=0;
+    if(target.hp) a.time+=a.dt;
+    a.age+=a.dt;
+    const {tip,tripped}=wire.update(a,player,d<11);
+    const {x,z,yaw}=a;
+    animate(ctx.hostile(),tripped);
+    const moved=hypot(a.x-x,a.z-z)+abs(a.yaw-yaw)*1.329;
+    a.stride+=moved/.773+(a.state==='windup'?a.dt*2.745:0);
+    pose(tip,false);
+    if(a.state!=='lunge') return;
+    if(!connected&&a.age>.052&&spider.jaws.some(({points:[u,w,t],last})=>
+        contact(u,w,player)||contact(w,t,player)||contact(last,t,player))&&
+        ctx.clearPath(a.x,a.z,player.x,player.z)) {
+      connected=true;
+      if(ctx.hurt({source:target,x:a.x,z:a.z,kind:'fang',damage:28,knockback:4.7})==='hit') hits++;
+    }
+    if(a.age>=leap) enter('recover');
+  }
+  return {root,targets:[target],obstacles:[abdomen,...wire.obstacles],reset,update,state:()=>({
+    state:a.state,age:a.age,x:a.x,y:target.y,z:a.z,yaw:a.yaw,hp:target.hp,engaged:target.engaged,
+    locked:a.state==='lunge'||a.state==='windup'&&a.age>=lock,hits,vibration:wire.tension()
+  })};
+}
