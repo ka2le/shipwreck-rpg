@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Geo, Rand, TAU, place, sweep } from '../valley-01/util.js';
 import { kin, melt } from '../valley-sword-01/environment/leaf.js';
+import { plantView, STEP } from '../valley-sword-01/environment/vegetation.js';
 import { LAKE, PLACES } from '../valley-sword-01/environment/valley/geography.js';
-import { at, heading, turns } from './flight.js';
+import { at, heading, levels, turns } from './flight.js';
 
 const { abs, sin, cos }=Math;
 
@@ -80,31 +81,35 @@ export function createUnderstory({scene, terrain, shared, mats, seed, touch, cle
   function batch(name,reach,{cast=false,base,geometry,...look}={}) {
     const source=scene.getObjectByName(name);
     if(touch && !cast) reach*=.84;
-    const material=base===mats.bark ? melt(base,[reach-4,reach,1]) :
-      kin(base||source.material,{fade:[reach*.71,reach,reach*.09],...look});
+    const material=base===mats.bark ? melt(base,[reach*.78,reach,reach*.08]) :
+      kin(base||source.material,{fade:[reach*.58,reach,reach*.12],...look});
     const matrices=[];
-    batches.push({name,reach,cast,geometry:geometry||source.geometry,material,matrices});
+    geometry ||= source.geometry;
+    if(!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const {radius,center}=geometry.boundingSphere;
+    batches.push({name,reach,cast,geometry,material,matrices,radius:radius+center.length()});
     return matrix=>matrices.push(matrix);
   }
   const lightWood=sapwood();
-  const trunk=batch('forest-trunks',65,{base:mats.bark});
-  const rear=batch('light-trunk',66,{base:mats.bark,geometry:lightWood});
-  const crown=batch('valley-crowns',53,{cast:true,base:mats.canopy});
-  const bough=batch('canopy',42,{cast:true}), vines=batch('hanging',34);
+  const trunk=batch('forest-trunks',78,{base:mats.bark});
+  const rear=batch('light-trunk',78,{base:mats.bark,geometry:lightWood});
+  const crown=batch('valley-crowns',72,{cast:true,base:mats.canopy});
+  const bough=batch('canopy',56,{cast:true}), vines=batch('hanging',45);
   const plants={
-    shrub:batch('shrub',34,{cast:true,whole:1}), beech:batch('beech',31,{whole:1}), spruce:batch('spruce',31,{whole:1}),
-    bracken:batch('bracken',24), fern:batch('fern-far',23), butterbur:batch('butterbur',18),
-    grass:batch('grass',15), sorrel:batch('sorrel',16), sedge:batch('sedge',17),
-    anemone:batch('anemone',20), violet:batch('violet',17), moonbell:batch('moonbell',19),
-    litter:batch('raked-leaves',16), moss:batch('hummock',24,{base:mats.bark}),
-    pink:batch('anemone',20,{tintA:[1.8,.22,.46],tintB:[1.4,.51,.73],amb:1.75}),
-    gold:batch('kingcup',20),
+    shrub:batch('shrub',46,{cast:true}), beech:batch('beech',48), spruce:batch('spruce',48),
+    bracken:batch('bracken',39), fern:batch('fern-far',40), butterbur:batch('butterbur',36),
+    grass:batch('grass',34), sorrel:batch('sorrel',30), sedge:batch('sedge',36),
+    anemone:batch('anemone',32), violet:batch('violet',29), moonbell:batch('moonbell',34),
+    litter:batch('raked-leaves',26), moss:batch('hummock',39,{base:mats.bark}),
+    pink:batch('anemone',32,{tintA:[1.8,.22,.46],tintB:[1.4,.51,.73],amb:1.75}),
+    gold:batch('kingcup',32),
   };
   const path=Array.from({length:202},(_,i)=>at(i));
   const close=(x,z,r)=>path.some(p=>(p.x-x)**2+(p.z-z)**2<r*r);
   const reserved=(s,d)=>clearings.some(([along,side,r])=>(s-along)**2+(d-side)**2<(r+1)**2);
   const falls=(s,d)=>s>57 && s<94 && d>0;
   const elder=(s,d)=>s>118 && s<142 && abs(d)<10;
+  const banks=levels.flatMap(level=>level.turns.filter(g=>g.kind==='tree' && g.x));
 
   function plant(name,s,d,size,lean=.3) {
     const {x,z}=beside(s,d), y=terrain.height(x,z);
@@ -113,9 +118,9 @@ export function createUnderstory({scene, terrain, shared, mats, seed, touch, cle
     if(n.y<.64) return;
     const height=R.range(.86,1.14), a=R()*TAU;
     if(name==='moss' && clearings.some(([along,side,r])=>(s-along)**2+(d-side)**2<r*r)) return;
-    // The mat sweeps out beyond the path to these two stars. Keep
-    // low flowers beneath its corners and taller plants outside the bank.
-    const bank=turns.some(g=>g.kind==='tree' && g.x*d>0 && abs(g.s-s)<11 && abs(d)<5.9);
+    // Keep every course clear so a restart or level change can reuse
+    // the same wood, including bends taken in the opposite direction.
+    const bank=banks.some(g=>g.x*d>0 && abs(g.s-s)<11 && abs(d)<5.9);
     if(bank && ['beech','spruce','shrub'].includes(name)) return;
     if(bank && ['fern','bracken','moonbell'].includes(name)) size*=.6;
     plants[name](place(x,y-.025*size,z,a,size,n,lean,size*height));
@@ -204,20 +209,22 @@ export function createUnderstory({scene, terrain, shared, mats, seed, touch, cle
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     group.add(m);
   }
-  let last=-100;
+  const view=plantView();
   return {
     update(s,time,dt,camera){
       if(s<100) thaw.update();
-      group.visible=s<260;
-      if(!group.visible || abs(s-last)<1.25) return;
-      last=s;
-      const {x,z}=camera.position, view=camera.matrixWorld.elements;
+      group.visible=s<290;
+      if(!group.visible || !view.update(camera.position,camera)) return;
+      const {x,z}=camera.position;
       for(const b of batches){
         const mesh=b.mesh;
         mesh.count=0;
         for(const m of b.matrices){
           const dx=m.elements[12]-x, dz=m.elements[14]-z;
-          if(dx*dx+dz*dz>(b.reach+3)**2 || (!b.cast && dx*view[8]+dz*view[10]>5)) continue;
+          if(dx*dx+dz*dz>(b.reach+STEP)**2) continue;
+          // A bole extends high above its anchor, even when the forest
+          // floor is out of frame. Keep the whole tree in the test.
+          if(!b.cast && !view.includes(m.elements[12],m.elements[13],m.elements[14],b.radius*m.getMaxScaleOnAxis()+.5)) continue;
           mesh.setMatrixAt(mesh.count++,m);
         }
         mesh.visible=mesh.count>0;

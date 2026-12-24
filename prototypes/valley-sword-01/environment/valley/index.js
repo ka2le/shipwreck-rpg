@@ -14,7 +14,7 @@ import { createAir } from './air.js';
 // Moist grove air inside, clear mountain air outside: density, falloff with height, base, near dimming.
 const CLEAR=[.0011,.0075,-70,.4], COOL=[.47,.58,.66];
 
-export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[] }) {
+export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], flightStart }) {
   const { land, solids }=ways, group=new THREE.Group(); group.name='wide-valley'; group.visible=false;
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
   const woodland=createWoodland(land), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[] };
@@ -27,9 +27,10 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   const plan=yield* plantForest(env), forest=yield* createForest({ ...env, plan }); yield;
   // Keep the grazing grounds and snow beds clear of knee-high plants.
   env.bare.push(...clearings);
-  const cover=yield* createCover(env), waters=yield* createWaters(env), weather=createAir(env); yield;
-  yield* tiles.prepare(SPAWN.x,SPAWN.z);
-  forest.update(0,-40);
+  const cover=yield* createCover(env,flightStart), waters=yield* createWaters(env), weather=createAir(env); yield;
+  const start=flightStart || SPAWN;
+  yield* tiles.prepare(start.x,start.z);
+  forest.update(flightStart?.x ?? 0,flightStart?.z ?? -40);
 
   const base=shared.uFogP.value.clone(), cool=shared.uFogCool.value.clone();
   const state={ away:false };
@@ -37,14 +38,14 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
     group, land, tiles, forest, cover, state,
     get mist() { return base.x; }, set mist(v) { base.x=v; },
     // Rebuilds only what the eye could notice. Returns how loudly plants brush past.
-    update(time, dt, camera, eye) {
+    update(time, dt, camera, eye, ahead) {
       const k=smooth(-40,-77,eye.z), P=shared.uFogP.value;
       P.set(k>0 ? lerp(base.x,CLEAR[0]*base.x/.0115,k) : base.x,lerp(base.y,CLEAR[1],k),lerp(base.z,CLEAR[2],k),lerp(base.w,CLEAR[3],k));
       shared.uFogCool.value.setRGB(lerp(cool.r,COOL[0],k),lerp(cool.g,COOL[1],k),lerp(cool.b,COOL[2],k));
       if (!group.visible) { tiles.update(eye.x,eye.z,{ hidden:true }); return; } // ready before it is seen again
       tiles.update(eye.x,eye.z);
       forest.update(eye.x,eye.z);
-      cover.update(eye,camera);
+      cover.update(eye,camera,ahead);
       waters.update(time,dt,eye);
       marks.update(time,dt,eye);
       weather.update(time,dt,eye);

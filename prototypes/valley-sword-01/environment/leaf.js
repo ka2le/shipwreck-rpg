@@ -123,7 +123,9 @@ function stir(material, { under = .36, dodge = [.2, 1], whole = 0 } = {}) {
       swap(shader, 'vertexShader', PLACED, `${PLACED}\n      if (vKeep <= 0.) gl_Position = vec4(2., 2., 2., 1.);`, key);
       shader.vertexShader = `${DODGE_HEAD}uniform vec2 uNear, uDodgeK; uniform float uWhole; varying float vKeep;\n` + shader.vertexShader;
       if (!bare) swap(shader, 'fragmentShader', '#include <alphatest_fragment>', ERODE, key);
-      else if (!fades) swap(shader, 'fragmentShader', '#include <alphatest_fragment>', `if (vKeep < 1. && ${GRAIN} > vKeep) discard;\n#include <alphatest_fragment>`, key);
+      // Solid blades have no painted edge. Even those born with uFade
+      // (grass, rushes, moss) need the fractional part of the transition.
+      else swap(shader, 'fragmentShader', '#include <alphatest_fragment>', `if (vKeep < 1. && ${GRAIN} > vKeep) discard;\n#include <alphatest_fragment>`, key);
       shader.fragmentShader = 'varying float vKeep;\n' + shader.fragmentShader;
     }
     swap(shader, 'fragmentShader', '#include <lights_fragment_begin>', shade(), key);

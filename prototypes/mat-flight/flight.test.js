@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, at, heading, length, newFlight, offset, presets, steer, turns } from './flight.js';
+import { advance, at, heading, length, levels, newFlight, offset, presets, steer, turns, waitsForPilot } from './flight.js';
 
 function approach(config) {
   const f=newFlight();
@@ -59,4 +59,145 @@ test('all four directions steer through every star, then the path ends above the
   assert.equal(f.distance,length);
   assert.equal(f.firstTries,turns.length);
   assert.ok(at(length).z<-500);
+});
+
+const fast={speed:16,duration:1,grace:0,crashes:true,fails:0};
+const manual={...fast,hidden:true};
+function flyUntil(f,settings,done) {
+  for(let i=0;i<1000 && !done();i++) advance(f,settings,.025);
+  assert.ok(done(),`Stopped at ${f.distance} m, star ${f.index+1}`);
+}
+
+test('all levels can be flown with arrows or by steering through the rings',()=>{
+  assert.equal(newFlight({level:'unknown'}).turns,turns);
+  assert.equal(new Set(levels.map(l=>l.turns.map(g=>g.dir).join())).size,levels.length);
+  for (const level of levels) {
+    for (const hidden of [true,false]) {
+      for (const timing of [fast,{speed:4,duration:7,grace:4}]) {
+        const settings={...timing,level:level.id,hidden,crashes:true,fails:0};
+        const f=newFlight(settings);
+        assert.equal(f.turns,level.turns);
+        for (const [i,gate] of level.turns.entries()) {
+          assert.ok(gate.s-(level.turns[i-1]?.s??0)>=30);
+          flyUntil(f,settings,()=>hidden?gate.s-f.distance<=18:f.prompt);
+          assert.equal(f.prompt,!hidden);
+          assert.ok(steer(f,gate.dir,settings));
+          flyUntil(f,settings,()=>f.index===i+1);
+          assert.equal(f.fails,0);
+          const p=offset(f);
+          assert.ok(Math.hypot(p.x-gate.x,p.y-gate.y)<.2);
+        }
+        flyUntil(f,settings,()=>f.distance===length);
+        assert.equal(f.firstTries,f.turns.length);
+        assert.equal(steer(f,'Up',settings),false);
+      }
+    }
+  }
+});
+
+test('free steering banks before the prompt range and can reverse a wrong turn',()=>{
+  const f=newFlight(manual);
+  assert.ok(steer(f,'Left'));
+  flyUntil(f,manual,()=>f.distance>=11);
+  assert.ok(offset(f).x<-2.8);
+  const x=offset(f).x;
+  assert.ok(steer(f,'Right'));
+  assert.equal(offset(f).x,x);
+  advance(f,manual,.12);
+  assert.ok(offset(f).x>x && offset(f).x<0);
+  flyUntil(f,manual,()=>f.index===1);
+  assert.equal(f.fails,0);
+});
+
+test('a late correction still moves, but a full reversal needs more room',()=>{
+  for (const wrong of [false,true]) {
+    const f=newFlight(manual);
+    flyUntil(f,manual,()=>f.distance>=13);
+    if (wrong) assert.ok(steer(f,'Left'));
+    flyUntil(f,manual,()=>f.distance>=26);
+    const before=offset(f).x;
+    assert.ok(steer(f,'Right'));
+    advance(f,manual,.1);
+    assert.ok(offset(f).x>before);
+    flyUntil(f,manual,()=>f.index || f.crash);
+    assert.equal(f.index,wrong?0:1);
+    assert.equal(f.fatal,wrong);
+  }
+});
+
+test('an early bank drifts back, and a last instant tap cannot teleport into the ring',()=>{
+  for (const distance of [0,31]) {
+    const f=newFlight(manual);
+    flyUntil(f,manual,()=>f.distance>=distance);
+    assert.ok(steer(f,'Right'));
+    flyUntil(f,manual,()=>f.crash);
+    assert.ok(offset(f).x<1);
+    assert.equal(f.index,0);
+    assert.equal(f.retry,0);
+    const hit=offset(f);
+    assert.equal(steer(f,'Right'),false);
+    flyUntil(f,{...manual,fails:3},()=>f.over);
+    assert.deepEqual(offset(f),hit);
+    assert.equal(f.fails,1);
+  }
+});
+
+test('a missed hidden turn with free retries gives the full approach back, even on Gentle',()=>{
+  const settings={...presets.gentle,hidden:true};
+  const f=newFlight(settings);
+  assert.equal(waitsForPilot(settings),false);
+  flyUntil(f,settings,()=>f.distance>=12);
+  assert.ok(steer(f,'Up'));
+  for(let i=0;i<64;i++) advance(f,settings,.125);
+  assert.ok(!f.prompt && !f.retry);
+  flyUntil(f,settings,()=>f.retry);
+  assert.ok(offset(f).y>2);
+  assert.equal(f.fails,0);
+  flyUntil(f,settings,()=>!f.retry);
+  assert.equal(f.distance,12);
+  assert.ok(steer(f,'Right'));
+  flyUntil(f,settings,()=>f.index===1);
+  assert.equal(f.firstTries,0);
+});
+
+test('crash allowance is per run, keeps collected stars and resets on replay',()=>{
+  const settings={...fast,level:'weave',fails:1};
+  const f=newFlight(settings);
+  flyUntil(f,settings,()=>f.prompt);
+  assert.ok(steer(f,f.turns[0].dir));
+  flyUntil(f,settings,()=>f.crash);
+  assert.equal(f.fails,1);
+  assert.equal(f.index,1);
+  assert.equal(f.retry,0);
+  assert.equal(f.fatal,false);
+  flyUntil(f,settings,()=>f.prompt);
+  assert.ok(steer(f,f.turns[1].dir));
+  flyUntil(f,settings,()=>f.over);
+  assert.equal(f.fails,2);
+  assert.equal(f.index,2);
+  assert.equal(f.firstTries,1);
+  const replay=newFlight(settings);
+  assert.equal(replay.level,'weave');
+  assert.equal(replay.index,0);
+  assert.equal(replay.fails,0);
+  flyUntil(replay,settings,()=>replay.crash);
+  assert.equal(replay.fatal,false);
+});
+
+test('changing controls during a pause preserves a committed turn and gives timed grace',()=>{
+  const f=approach(presets.gentle);
+  assert.ok(steer(f,'Right'));
+  flyUntil(f,manual,()=>f.index===1);
+  const settings={...presets.gentle,crashes:true,fails:0};
+  assert.equal(waitsForPilot(settings),false);
+  flyUntil(f,settings,()=>f.prompt);
+  for (let i=0;i<100;i++) advance(f,presets.gentle,.125);
+  for (let i=0;i<31;i++) advance(f,settings,.125);
+  assert.ok(f.prompt);
+  advance(f,settings,.125);
+  assert.ok(!f.prompt && !f.retry && !f.crash);
+  const hover=f.distance;
+  flyUntil(f,settings,()=>f.crash);
+  assert.ok(f.distance>hover && f.distance>f.turns[1].s-2);
+  assert.equal(f.fatal,true);
 });

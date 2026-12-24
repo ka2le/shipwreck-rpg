@@ -14,6 +14,7 @@ import { woodFloor } from './soil.js';
 import { standing } from './valley/forest.js';
 import { floorMaterial } from './valley/ground.js';
 import { seasonal } from './valley/habitat.js';
+import { createCover } from './valley/cover.js';
 import { finish } from './valley/land.js';
 import { portraits } from './valley/plates.js';
 import { crag, weathered } from './valley/relics.js';
@@ -69,6 +70,68 @@ test('every material still composes into one sound shader, and none of them scal
 test('a relative has its own distance and leaves its family alone', ()=>{
   const { mats }=palette(), shared=new THREE.Vector3(5,9,1), own=assemble(kin(mats.leaf,{ fade:shared })).uniforms, base=assemble(mats.leaf).uniforms;
   assert.equal(own.uFade.value,shared); assert.ok(base.uFade.value.x>1e4); assert.equal(own.uTime,base.uTime);
+});
+
+// Flat, unobstructed grassland. Count terrain probes to distinguish a
+// change of draw list from the much more expensive job of planting a cell.
+function meadow(t,flight=false) {
+  t.mock.method(performance,'now',()=>0); // settle the queue in a single update
+  const {mats}=palette(), root=new THREE.Group(), grass=new THREE.InstancedMesh(new THREE.PlaneGeometry(),mats.grass,1);
+  grass.name='grass'; root.add(grass);
+  const camera=new THREE.PerspectiveCamera(68,16/9,.06,4200);
+  camera.position.set(0,1.6,-300);
+  const probes=[], ground={y:0,level:-100,trail:10,half:1,wet:12,snow:0};
+  const land={noise:{n2:()=>0},season:()=>({autumn:0,hot:0,mineral:0}),probe(x,z) {
+    if (x%8===4 && z%8===-4) probes.push([x,z]);
+    return ground;
+  }};
+  const Q={name:'phone',fadeGrass:[11,18,5],fadeSmall:[8,14,4]};
+  const cover=finish(createCover({root,parent:new THREE.Group(),land,woodland:()=>0,solids:{hits:()=>false},
+    bare:[],Q,seed:17653,seasons:{},flora:{}},flight ? camera.position : undefined));
+  t.after(()=>cover.dispose());
+  const turf=cover.group.getObjectByName('valley-short-grass');
+  const draw=(yaw,ahead)=>{
+    camera.rotation.set(-.15,yaw,0,'YXZ');
+    camera.updateMatrixWorld();
+    cover.update(camera.position,camera,ahead);
+    return turf.instanceMatrix.array.slice(0,turf.count*16);
+  };
+  return {camera,draw,probes,turf};
+}
+
+test('a sudden turn shows the far grass on the first frame without replanting', t=>{
+  const {camera,draw,probes,turf}=meadow(t);
+  const front=draw(0), version=turf.instanceMatrix.version;
+  const shader=assemble(turf.material);
+  assert.match(shader.fragmentShader,/> vKeep\) discard/);
+  assert.ok(shader.uniforms.uFade.value.y>30);
+  draw(0);
+  assert.equal(turf.instanceMatrix.version,version,'resting camera uploads nothing');
+  probes.length=0;
+  const back=draw(Math.PI);
+  assert.ok(back.some((z,i)=>i%16===14 && z>camera.position.z+30));
+  assert.ok(front.some((z,i)=>i%16===14 && z<camera.position.z-30));
+  assert.deepEqual(draw(0),front);
+  assert.equal(probes.length,0);
+  camera.position.x=250; draw(0);
+  camera.position.x=0; probes.length=0;
+  assert.deepEqual(draw(0),front,'evicted cells grow in exactly the same places');
+  assert.ok(probes.length>0,'old walking ground was released');
+});
+
+test('flight plants beyond the bend and keeps a fixed patch for the next launch', t=>{
+  const {camera,draw,probes}=meadow(t,true);
+  probes.length=0;
+  const launch=draw(0,{x:24,z:-300});
+  assert.ok(probes.some(([x])=>x>72),'the queued patch follows the route even if the camera is looking elsewhere');
+  probes.length=0;
+  draw(0,{x:0,z:-324});
+  assert.ok(probes.some(([,z])=>z<-372),'a change of course replaces the old lead');
+  camera.position.z=-540; draw(0);
+  probes.length=0;
+  camera.position.z=-300;
+  assert.deepEqual(draw(0),launch);
+  assert.equal(probes.length,0,'launch is ready before the first frame');
 });
 
 // ---- falling debris ----

@@ -22,7 +22,7 @@ function site([s,offset]) {
 
 // Use the valley's animation rigs directly. The riders pass through without
 // entering any encounter or adding targets to the scene.
-export async function createMatWildlife({scene, terrain, shared}) {
+export async function createMatWildlife({scene, terrain, shared, renderer},camera) {
   const [{inGrove, limitMaps, release}, {scene:ox}, patagium] = await Promise.all([
     import('../living-grove-01/wildlife/index.js'),
     new GLTFLoader().loadAsync(new URL('../../game/wildlife/barkjaw/barkjaw.glb',import.meta.url).href),
@@ -123,6 +123,10 @@ export async function createMatWildlife({scene, terrain, shared}) {
       z-1.3*sin(turn));
     flyer.pose({...glide, phase, time, yaw:turn, pitch:-.046+.065*sin(phase)},0,pass>-8);
   });
+  // The Singlewing first enters view at the falls, mid-turn. Prepare its
+  // wing texture and the residents' materials before the riders launch.
+  renderer.initTexture(patagium);
+  renderer.compile(group,camera,scene);
   return {
     update(s,time,dt,camera) {
       ctx.player.copy(camera.position);

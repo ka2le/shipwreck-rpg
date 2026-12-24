@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Geo, Rand, TAU, place, sweep } from '../valley-01/util.js';
-import { at, heading, turns, ease } from './flight.js';
+import { at, heading, ease } from './flight.js';
 
 const V=THREE.Vector3;
 const unlit=color=>new THREE.MeshBasicMaterial({color,toneMapped:false,side:THREE.DoubleSide});
@@ -77,7 +77,7 @@ function bunting(group, ends) {
 }
 
 // Bright tethered balloons over the lake. The gap is between the strings
-// for the right turn, above the pennants for the climb.
+// on a bank, above the pennants for the climb.
 function balloons(group, side) {
   const xs=side ? [-5,-.25,5.75] : [-5,5];
   for(const x of xs) {
@@ -110,14 +110,22 @@ function starShape() {
 
 export function createOpenings(scene,bark) {
   const bough=scene.getObjectByName('canopy'), shape=starShape();
-  const gates=turns.map(gate=>{
+  const built=new Map();
+  function build(gate) {
+    const key=gate.s+gate.kind+gate.dir;
+    if(built.has(key)) return built.get(key);
     const group=new THREE.Group(), target=new THREE.Group();
     group.position.copy(at(gate.s));
     group.rotation.y=heading(gate.s);
     scene.add(group);
     if(gate.kind==='tree') growTree(group,gate,bark,bough);
     if(gate.kind==='mast') bunting(group,[[-.55,3.1],[1.2,1.7],[4.4,2.45]]);
-    if(gate.kind==='kites') balloons(group,!!gate.x);
+    if(gate.kind==='kites') {
+      const rig=new THREE.Group();
+      group.add(rig);
+      if(gate.x<0) rig.scale.x=-1;
+      balloons(rig,!!gate.x);
+    }
     target.position.set(gate.x,gate.y+.57,.4);
     group.add(target);
     const rim=new THREE.Group();
@@ -132,15 +140,25 @@ export function createOpenings(scene,bark) {
     const star=mesh(target,shape,new THREE.MeshStandardMaterial({color:0xffb523,emissive:0xffa500,emissiveIntensity:.8}));
     mesh(star,shape,orange,0,0,-.08).scale.setScalar(1.13);
     mesh(star,shape,light,0,0,.095).scale.setScalar(.78);
-    return {gate,group,target,star,rim};
-  });
-  return function update(distance,t) {
+    const opening={gate,group,target,star,rim};
+    built.set(key,opening);
+    return opening;
+  }
+  let course, gates=[];
+  return function update({distance,turns,hidden},t) {
+    // Keep common trees and the ship rigging when switching levels.
+    if(course!==turns) {
+      for(const {group} of gates) group.visible=false;
+      course=turns;
+      gates=turns.map(build);
+    }
+    const reveal=hidden ? 28 : 35;
     for(const {gate,group,target,star,rim} of gates) {
       const gap=gate.s-distance;
       group.visible=gap>-10 && gap<120;
-      target.visible=gap>0 && gap<35;
+      target.visible=gap>0 && gap<reveal;
       if(!target.visible) continue;
-      target.scale.setScalar(ease((35-gap)/5));
+      target.scale.setScalar(ease((reveal-gap)/5));
       star.position.y=.12*Math.sin(2*t);
       star.rotation.set(0,.36*Math.sin(3*t),.12*Math.sin(2*t));
       star.scale.setScalar(ease(gap/3)*(.98+.08*Math.sin(5*t)));

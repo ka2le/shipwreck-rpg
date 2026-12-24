@@ -1,6 +1,9 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { PLACES, LAKE, TRAILS } from '../valley-sword-01/environment/valley/geography.js';
 import { clamp } from '../../shared/walk.js';
+import { lane, levels } from './levels.js';
+
+export { levels };
 
 // Skim the winter trail past the spring and through the Elder. Keep the
 // ship's original approach, so the mat still fits under its broken beams.
@@ -26,17 +29,7 @@ export function heading(distance) {
   return Math.atan2(-d.x,-d.z);
 }
 
-// Offsets are measured across and above the route in the pilot's frame.
-export const turns = [
-  { s:34, dir:'Right', x:2.9, y:0, kind:'tree' },
-  { s:72, dir:'Up', x:0, y:2.35, kind:'tree' },
-  { s:110, dir:'Left', x:-2.9, y:0, kind:'tree' },
-  { s:148, dir:'Down', x:0, y:-1.55, kind:'tree' },
-  { s:225, dir:'Down', x:0, y:-2.25, kind:'deck' },
-  { s:257, dir:'Left', x:-2.05, y:0, kind:'mast' },
-  { s:304, dir:'Up', x:0, y:2.35, kind:'kites' },
-  { s:349, dir:'Right', x:2.9, y:0, kind:'kites' },
-];
+export const turns=levels[0].turns;
 
 export const presets = {
   gentle:{ speed:7, duration:4, grace:4 },
@@ -44,62 +37,160 @@ export const presets = {
   speedy:{ speed:14, duration:1.5, grace:0.25 }
 };
 export const wait = 4;
+export const waitsForPilot=settings=>settings.grace===wait && !settings.hidden && !settings.crashes;
+export const impactTime=1.1;
 const approach = 22;
 const hold = 9;
-export function newFlight() {
-  return { distance:0, index:0, time:0, retry:0, firstTries:0, retried:false, turnAt:null, prompt:false };
+const nose=1.5;
+const reach=24;
+
+export function newFlight(settings={}) {
+  const level=levels.find(l=>l.id===settings.level) ?? levels[0];
+  return {
+    level:level.id, turns:level.turns, distance:0, index:0,
+    time:0, retry:0, firstTries:0, retried:false, prompt:false,
+    turnAt:null, bank:null, landing:null, hidden:!!settings.hidden,
+    missed:false, crash:0, fails:0, fatal:false, over:false,
+  };
 }
-export function steer(flight, dir) {
-  if (!flight.prompt || turns[flight.index].dir !== dir) return false;
-  flight.turnAt = flight.distance;
-  flight.prompt = false;
+
+export function steer(f, dir, settings=f) {
+  const gate=f.turns[f.index];
+  if (!gate || f.crash || f.over || f.retry || f.missed || f.turnAt!==null) return false;
+  const to=lane(dir,gate.kind);
+  if (!to || (!settings.hidden && (!f.prompt || gate.dir!==dir))) return false;
+  const from=offset(f);
+  if (settings.hidden) {
+    // Measure the actual travel from here, including a half-finished bank.
+    // A reversal across the whole trail takes twice as long as a first turn.
+    const span=Math.max(.32,Math.hypot(to.x-from.x,to.y-from.y)/4.8);
+    f.bank={from,to,span,age:0,start:f.distance};
+  } else {
+    f.turnAt=f.distance;
+    f.bank={from,to,span:Math.min(10,gate.s-f.distance)};
+  }
+  f.prompt=false;
   return true;
 }
 
-// Reaction time is independent of flight speed. The mat eases to a safe
-// hover before the obstacle, even on the fastest setting.
-export function advance(f, settings, dt) {
-  const gate = turns[f.index];
-  if (!gate || f.turnAt !== null) {
-    f.distance = Math.min(length, f.distance + dt*settings.speed);
-    if (gate && f.distance >= gate.s) {
-      if (!f.retried) f.firstTries++;
-      f.retried = false;
-      f.index++;
-      f.turnAt = null;
-      f.time = 0;
-    }
-    return;
-  }
-  const gap = gate.s - f.distance;
-  const brake = clamp((gap-hold)/6,0,1);
-  f.distance = Math.min(gate.s-hold, f.distance + dt*settings.speed*brake);
-  if (gate.s-f.distance > approach) return;
-  if (f.retry > 0) {
-    f.retry = Math.max(0, f.retry - dt);
-    return;
-  }
-  if (f.prompt) f.time += dt;
-  f.prompt = true;
-  if (settings.grace < wait && f.time >= settings.duration + settings.grace) {
-    f.time = 0;
-    f.prompt = false;
-    f.retried = true;
-    f.retry = .8;
+function pass(f,landing) {
+  f.landing=landing;
+  f.bank=null;
+  f.turnAt=null;
+  if (!f.retried) f.firstTries++;
+  f.retried=false;
+  f.index++;
+  f.time=0;
+}
+
+function miss(f,settings) {
+  f.retried=true;
+  f.time=0;
+  if (settings.crashes) {
+    f.fails++;
+    f.fatal=f.fails>(settings.fails??0);
+    f.crash=impactTime;
+  } else {
+    f.retry=.8;
   }
 }
 
-// The riders bank into the chosen opening, pass through its centre and
-// settle back onto the trail. Under the deck they stay low until it clears.
+function recover(f,gate,dt) {
+  f.retry=Math.max(0,f.retry-dt);
+  f.crash=Math.max(0,f.crash-dt);
+  if (f.retry || f.crash) return;
+  if (f.fatal) {
+    f.over=true;
+    return;
+  }
+  // A missed arrow can retry where it hovered. After an impact, give
+  // the riders the full approach again without taking back their stars.
+  if (f.distance>=gate.s-nose) f.distance=gate.s-approach;
+  f.bank=null;
+  f.missed=false;
+}
+
+function flyThrough(f,gate,settings,dt) {
+  // No hovering in free flight. Slow the approach only enough to allow
+  // the selected reaction time plus a bank from the middle of the trail.
+  const {speed}=settings;
+  const gap=gate.s-f.distance;
+  const cruise=Math.min(dt,Math.max(0,gap-approach)/speed);
+  const budget=settings.duration+settings.grace+.6;
+  const rate=f.missed ? speed : Math.min(speed,(approach-nose)/budget);
+  const toContact=(gap-nose-cruise*speed)/rate;
+  const fly=Math.min(dt-cruise,toContact);
+  if (f.bank) f.bank.age+=cruise+fly;
+  if (fly<toContact) {
+    f.distance+=cruise*speed+fly*rate;
+    return;
+  }
+  f.distance=gate.s-nose;
+  const p=offset(f);
+  if (!f.missed && Math.hypot(p.x-gate.x,p.y-gate.y)<=.9) pass(f,p);
+  else miss(f,settings);
+}
+
+export function advance(f,settings,dt) {
+  if (f.over) return;
+  const gate=f.turns[f.index];
+  if (f.retry || f.crash) return recover(f,gate,dt);
+  if (!gate || f.turnAt!==null) {
+    f.distance=Math.min(length,f.distance+dt*settings.speed);
+    if (gate && f.distance>=gate.s) pass(f,gate);
+    return;
+  }
+  f.hidden=!!settings.hidden;
+  if (f.hidden || f.missed) {
+    f.prompt=false;
+    return flyThrough(f,gate,settings,dt);
+  }
+
+  // With the arrow visible, reaction time is independent of speed.
+  // A player can also switch the arrow back on during a bank.
+  if (f.bank) f.bank.age+=dt;
+  const gap=gate.s-f.distance;
+  const brake=clamp((gap-hold)/6,0,1);
+  f.distance+=Math.min(Math.max(0,gap-hold),dt*settings.speed*brake);
+  if (gate.s-f.distance>approach) return;
+  if (f.prompt) f.time+=dt;
+  f.prompt=true;
+  if (waitsForPilot(settings)) f.time=Math.min(f.time,settings.duration);
+  else if (f.time>=settings.duration+settings.grace) {
+    f.prompt=false;
+    if (settings.crashes) f.missed=true;
+    else miss(f,settings);
+  }
+}
+
+// The same position drives the riders, camera and free-flight collisions.
 export function offset(f) {
-  const entering = f.turnAt !== null;
-  const gate = turns[f.index - (entering ? 0 : 1)];
-  if (!gate) return { x:0, y:0, lean:0, pitch:0 };
-  const run = entering ? Math.min(10, gate.s-f.turnAt) : 14;
-  const progress = entering ? (f.distance-f.turnAt)/run : (f.distance-gate.s-1)/run;
-  const slide = entering ? ease(progress) : 1-ease(progress);
-  const roll = Math.sin(Math.PI*clamp(progress,0,1)) * (entering ? 1 : -.6);
-  let y = gate.y * slide;
-  if (gate.kind === 'deck' && !entering) y = Math.min(0, LAKE+1.55-at(f.distance).y) * (1-ease((f.distance-gate.s)/15));
-  return { x:gate.x*slide, y, lean:-gate.x*.115*roll, pitch:gate.y*.08*roll };
+  if (f.bank) {
+    const {from,to,span,age,start}=f.bank;
+    const manual=f.turnAt===null;
+    const t=clamp((manual?age:f.distance-f.turnAt)/span,0,1);
+    const slide=ease(t), drift=manual?ease((f.distance-start-reach)/8):0;
+    const dx=to.x-from.x, dy=to.y-from.y;
+    const roll=Math.sin(Math.PI*t);
+    const x=(from.x+dx*slide)*(1-drift);
+    let y=(from.y+dy*slide)*(1-drift);
+    if (manual) {
+      // Avoid diving into the ground or rising through the hull.
+      if (f.distance<142) y=Math.max(y,-1-.55*ease((f.distance-130)/12));
+      if (f.distance>=225 && f.distance<280) {
+        const water=LAKE-at(f.distance).y;
+        const clearance=clamp(y,water+.6,water+2.35);
+        y+=ease((280-f.distance)/11)*(clearance-y);
+      }
+    }
+    return {x,y,lean:clamp(-dx*.115,-.38,.38)*roll,pitch:dy*.08*roll};
+  }
+  if (!f.landing) return {x:0,y:0,lean:0,pitch:0};
+  const gate=f.turns[f.index-1];
+  const progress=clamp((f.distance-gate.s-1)/14,0,1);
+  const slide=1-ease(progress), roll=-.6*Math.sin(Math.PI*progress);
+  const {x,y}=f.landing;
+  // Stay below the beams until the path itself has dipped.
+  const height=gate.kind==='deck' ? Math.min(0,LAKE+1.55-at(f.distance).y)*(1-ease((f.distance-gate.s)/15)) : y*slide;
+  return {x:x*slide,y:height,lean:-x*.115*roll,pitch:y*.08*roll};
 }

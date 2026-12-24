@@ -31,7 +31,7 @@ const HIGH = {
   gx: 176, gz: 216, trunkSeg: 118, trunkRings: 70, limbSeg: 12, rootSeg: 10, trailChance: .72, branchLevels: 2, leafKeep: 0.7, leafScale: 1.03, boughCards: 7, boughSub: 2,
   bgTrees: 46, bgSeg: 14, bgLeafKeep: 0.6, rocks: 165, rockRows: 20,
   heroFern: 245, fern: 580, shrubs: 230, grass: 2400, grassBlades: 17, carpet: 1550, wort: 210, fallen: 570, rare: 1, coils: 34,
-  beams: 2, mist: 0, motes: 280, mtCols: 320, mtRows: 48, farTrees: 900, fadeSmall: [11, 19, 6], fadeGrass: [15, 26, 6],
+  beams: 2, mist: 0, motes: 280, mtCols: 320, mtRows: 48, farTrees: 900, fadeSmall: [14, 24, 5], fadeGrass: [18, 30, 5],
   // Close layer. close* give [nearest z, distance from the path] or a count; the rest stays painted.
   close: true, leafTex: 1536, leafGap: .08, leafRows: 3,
   closeShrubs: [-6, 5.4], shrubModel: { stems: 7, nodes: 4, leaves: 4, rows: 2, size: 0.145 },
@@ -47,7 +47,7 @@ const LOW = {
   gx: 128, gz: 156, trunkSeg: 78, trunkRings: 48, limbSeg: 8, rootSeg: 7, trailChance: .43, branchLevels: 1, leafKeep: 0.83, leafScale: 1.21, boughCards: 5, boughSub: 1,
   bgTrees: 36, bgSeg: 9, bgLeafKeep: 0.42, rocks: 105, rockRows: 13,
   heroFern: 155, fern: 330, shrubs: 135, grass: 1260, grassBlades: 12, carpet: 850, wort: 120, fallen: 320, rare: 0.8, coils: 18,
-  beams: 1, mist: 4, motes: 130, mtCols: 200, mtRows: 32, farTrees: 560, fadeSmall: [8, 14, 4], fadeGrass: [11, 18, 5],
+  beams: 1, mist: 4, motes: 130, mtCols: 200, mtRows: 32, farTrees: 560, fadeSmall: [11, 19, 4], fadeGrass: [14, 23, 4],
   leafTex: 1024, leafGap: .095, leafRows: 2,
   closeShrubs: [1.5, 4.2], shrubModel: { stems: 5, nodes: 3, leaves: 4, rows: 2, size: 0.165 },
   closeFerns: 30, closeFernZ: 4, fernModel: { fronds: 9, nodes: 14, rows: 1 },
@@ -91,7 +91,7 @@ export function fitSun(light) {
   cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 4; cam.far = 125; cam.updateProjectionMatrix();
 }
 
-export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings }) {
+export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, flightStart }) {
   const Q = QUALITY[quality] || HIGH;
   seed = (Math.abs(Math.floor(seed)) || 1) % 100000;
 
@@ -187,7 +187,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const frustum=new THREE.Frustum(), vp=new THREE.Matrix4();
   const wildlife=await populate({scene,renderer,quality,seed,shared,tex,mats,noise,terrain:wide,habitats});
   const travel=shadowTravel(sun,renderer,shared);
-  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings}));
+  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,flightStart}));
   woods.visible=false;
   root.add(woods,herbs);
   // From the far side of the valley the whole first walk is put away at once.
@@ -228,7 +228,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
 
   let first = true;
 
-  function update(time, delta, camera) {
+  function update(time, delta, camera, ahead) {
     const dt = Math.min(Math.max(delta || 0, 0), 0.1);
     if (first) {
       first = false; renderer.shadowMap.needsUpdate = true;
@@ -258,7 +258,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
       valley.group.visible=revealed; farRange.visible=!revealed;
       mist.geometry.setDrawRange(0,revealed ? mist.geometry.index.count-18 : Infinity);
     }
-    valley.update(time,dt,camera,eye);
+    valley.update(time,dt,camera,eye,ahead);
     home.visible=!revealed || !valley.state.away;
     mist.visible=eye.z>-92;
     if(revealed && eye.z>-130) {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { resolution, clamp } from '../../shared/walk.js';
 import { createGrove } from '../valley-sword-01/environment/grove.js';
 import { Rand, lerp } from '../valley-01/util.js';
-import { at, heading, offset, ease, length, turns } from './flight.js';
+import { at, heading, offset, ease, length, impactTime } from './flight.js';
 import { createMat } from './mat.js';
 import { createOpenings } from './openings.js';
 import { createMatWildlife, wildlifeClearings } from './wildlife.js';
@@ -57,14 +57,14 @@ export async function createScene(canvas) {
   });
   let env;
   const world=await createGrove({
-    scene,renderer,quality:'phone',seed:17653,clearings,
+    scene,renderer,quality:'phone',seed:17653,clearings,flightStart:at(0),
     populate(resources) {
       env={...resources,touch,clearings:wildlifeClearings};
       return {update(){},dispose(){}};
     }
   });
   world.look({sky:3.6,sun:6,exposure:1.08});
-  const wildlife=await createMatWildlife(env);
+  const wildlife=await createMatWildlife(env,camera);
   const understory=createUnderstory(env);
   const landmarks=createLandmarks(env);
   const openings=createOpenings(scene,env.mats.bark);
@@ -72,7 +72,7 @@ export async function createScene(canvas) {
   scene.add(mat.root);
 
   function draw(flight,time,dt,burst) {
-    const s=flight.distance;
+    const {distance:s,turns}=flight;
     const portrait=clamp((1.22-camera.aspect)/.75,0,1);
     const launch=1-ease(s/10), finish=ease((s-length+16)/16);
     const cover=launch+finish;
@@ -82,14 +82,22 @@ export async function createScene(canvas) {
     const arc=heading(s+6)-heading(s-4);
     const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
     const center=at(s);
-    const bank=(lean+clamp(arc*.18,-.16,.16))*(reduced?.5:1);
+    // Let the mat bounce away from the obstacle before the next approach.
+    const impact=1-flight.crash/impactTime;
+    const kick=reduced ? 0 : Math.sin(impact*Math.PI*3)*(1-impact);
+    const bank=(lean+clamp(arc*.18,-.16,.16))*(reduced?.5:1)+kick*.28;
     const bob=reduced?0:.066*Math.sin(2.4*time);
     mat.root.position.copy(center).addScaledVector(right,x);
-    mat.root.position.y+=y+bob;
-    mat.root.rotation.set(pitch+(reduced?0:.035*Math.sin(3*time)),yaw+cover*2.88+lean*.57,bank+.03*Math.cos(time*2.4),'YXZ');
+    mat.root.position.y+=y+bob+Math.abs(kick)*.36;
+    if(flight.crash) {
+      const recoil=ease(impact*3)*.95;
+      mat.root.position.x+=Math.sin(yaw)*recoil;
+      mat.root.position.z+=Math.cos(yaw)*recoil;
+    }
+    mat.root.rotation.set(pitch+kick*.22+(reduced?0:.035*Math.sin(3*time)),yaw+cover*2.88+lean*.57,bank+.03*Math.cos(time*2.4),'YXZ');
     mat.update(time,dt,bank);
     sparkle(time,reduced?1:burst);
-    openings(s,time);
+    openings(flight,time);
 
     // Independent chase camera. Let the mat lead a turn, then follow it
     // through the opening. The camera, too, ducks under the ship's beams.
@@ -101,25 +109,31 @@ export async function createScene(canvas) {
     let arch=0;
     for(const g of turns) if(g.x && g.kind==='tree') arch+=ease((s-g.s+6)/7)*(1-ease((s-g.s-5)/6));
     const spring=ease((s-65)/12)*(1-ease((s-78)/10));
-    const d=lerp(4.5+.7*portrait,4.35+.55*portrait,cover);
-    const h=lerp(2.83+.18*portrait-.86*deck-1.38*lift-1.75*duck-.86*arch,1.53,cover);
+    const d=lerp(4.5+.7*portrait,4.68+.4*portrait,cover);
+    const h=lerp(2.83+.18*portrait-.86*deck-1.38*lift-1.75*duck-.86*arch+.48*duck*down,1.53,cover);
     // On a narrow screen, look around the riders at nearby animals while
     // keeping the centre of the mat in view. Ease back for each opening.
     const glance=(s0,span)=>ease((s-s0+span)/span)*ease((s0+span-s)/span);
     const pan=.39*glance(8,9)-.36*glance(43,7)-.32*glance(158,9)-.28*glance(279,10);
-    const aim=yaw+arc*.36-spring*(.23+.26*portrait)+portrait*pan*(reduced?.5:1);
-    const lag=.48*(1-portrait*.68) * (1-deck*.5);
-    camera.position.copy(center).addScaledVector(right,x*(1-lag)+down*.75*(1-portrait));
+    let aim=yaw+arc*.36-spring*(.23+.26*portrait)+portrait*pan*(reduced?.5:1);
+    // Sight along the bend to the middle of the trail. The opening stays
+    // on the correct side even where the lake curves the other way.
+    if(gate && gate.s-s<33) {
+      const toward=at(gate.s).sub(center), gap=gate.s-s;
+      aim=lerp(aim,Math.atan2(-toward.x,-toward.z),ease((33-gap)/13)*ease(gap/9));
+    }
+    const lag=(flight.hidden?.28:.48)*(1-portrait*.68) * (1-deck*.5);
+    camera.position.copy(center).addScaledVector(right,x*(1-lag));
     camera.position.x+=Math.sin(aim)*d;
     camera.position.z+=Math.cos(aim)*d;
     camera.position.y+=h+y*(1-lag*.72+(deck+duck)*lag*.72);
-    camera.fov=lerp(56+20*portrait,43+34*portrait,cover);
-    const eye=lerp(.766-.05*portrait-.06*deck-.03*lift-.06*duck-.1*down*(1-portrait),.64-.055*portrait,cover);
+    camera.fov=lerp(56+20*portrait,48+29*portrait,cover);
+    const eye=lerp(.766-.05*portrait-.06*deck-.03*lift-.06*duck-.1*down*(1-portrait),.565,cover);
     const tilt=Math.atan(h/d)-Math.atan((eye-.5)*2*Math.tan(camera.fov*Math.PI/360));
     camera.rotation.set(-tilt,aim,0,'YXZ');
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    world.update(time,dt,camera);
+    world.update(time,dt,camera,at(s+20));
     understory.update(s,time,dt,camera);
     wildlife.update(s,time,dt,camera);
     landmarks(camera);

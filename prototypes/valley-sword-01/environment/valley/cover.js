@@ -1,14 +1,15 @@
 // Everything knee-high. The grove's own plants and its new species grow in cells around the walker. A cell
-// always grows the same way, because water, shade, height and season decide its community. Nothing is
-// stored for places out of reach and nothing is planted twice.
+// always grows the same way, because water, shade, height and season decide its community. The walking
+// circle, the next bend and the flight's launch patch can share a cell without planting it twice.
 import * as THREE from 'three';
 import { TAU, Rand, clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { FlexField } from '../../../valley-01/interaction.js';
 import { kin } from '../leaf.js';
+import { plantView, shortGrass, STEP } from '../vegetation.js';
 import { LAKE } from './geography.js';
 import { seasonal } from './habitat.js';
 
-const { abs, cos, sin, floor, hypot, max, min, round, sqrt }=Math, C=8;
+const { abs, cos, sin, floor, hypot, max, round, sqrt }=Math, C=8;
 
 // Footprint, how far it follows the slope, fewest and most in a family, metres a trail keeps clear of it.
 const KINDS={
@@ -50,7 +51,7 @@ class Meadow extends FlexField {
   }
 }
 
-export function* createCover({ parent, land, woodland, patch, solids, bare, Q, seed, root, mats, seasons, flora }) {
+export function* createCover({ parent, land, woodland, patch, solids, bare, Q, seed, root, seasons, flora },flightStart) {
   const high=Q.name==='high', phone=Q.name==='phone', thick=high ? 1.3 : phone ? .5 : .92, far=high ? 1 : phone ? .72 : .86, n2=land.noise.n2;
   const group=new THREE.Group(); group.name='valley-cover'; parent.add(group);
   // Models come from the first walk, whichever of its two gardens grew them.
@@ -58,27 +59,46 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     const list=[]; for (const m of root.children) if (m.isInstancedMesh && m.name===name && !list.some(v=>v.geometry===m.geometry)) list.push({ geometry:m.geometry, material:m.material });
     return list;
   };
-  const stock={}, slots=[], reachOf={ grass:Q.fadeGrass[1]+1, sorrel:Q.fadeSmall[1]+1, 'fallen-leaves':Q.fadeSmall[1]+1, 'raked-leaves':Q.fadeSmall[1]+1, fern:42*far, shrub:43*far, silverwort:26*far, moonbell:26*far, mushrooms:17 };
-  const caps={ grass:high ? 3400 : phone ? 620 : 1500, sorrel:900, 'raked-leaves':900, 'fallen-leaves':800, bilberry:900, anemone:900, oat:700, sedge:800, fern:620, violet:600 };
+  const stock={}, slots=[], reachOf={ grass:Q.fadeGrass[1], sorrel:Q.fadeSmall[1], 'fallen-leaves':Q.fadeSmall[1],
+    fern:42*far, shrub:43*far, silverwort:32*far, moonbell:32*far, mushrooms:17 };
+  const caps={ grass:high ? 6000 : phone ? 2500 : 3200, sorrel:900, 'raked-leaves':900, 'fallen-leaves':800, bilberry:900, anemone:900, oat:700, sedge:800, fern:620, violet:600 };
+  const skirt=shortGrass();
+  function slot(name,geometry,material,reach,cap,cast=false) {
+    const mesh=new THREE.InstancedMesh(geometry,seasonal(material,seasons,{snow:.8}),cap);
+    mesh.name='valley-'+name; mesh.castShadow=cast; mesh.receiveShadow=true; mesh.renderOrder=1; mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.count=0; mesh.visible=false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(mesh);
+    const s={ mesh, reach, limit:(reach+STEP)**2, cap, n:0, radius:TINY.has(name) || name==='short-grass' ? 2 : 5 };
+    slots.push(s);
+    return s;
+  }
   for (const name of Object.keys(KINDS)) {
     const source=flora[name] ? flora[name].variants : own(name==='fern' ? (phone ? 'fern-far' : 'fern') : name).slice(0,2);
     if (!source.length) continue;
-    const reach=min(flora[name]?.reach ?? reachOf[name] ?? 24,44), cast=!phone && ['fern','shrub','shuttlecock','butterbur','bracken','hazel','beech','spruce'].includes(name);
+    const cast=!phone && ['fern','shrub','shuttlecock','butterbur','bracken','hazel','beech','spruce'].includes(name);
     stock[name]=source.map(({geometry,material})=>{
-      // The first grove never had to let its larger plants go. Here they thin out before their reach.
-      const kept=/leaf-\w+-\w+-true/.test(material.customProgramCacheKey()) || !material.customProgramCacheKey().includes('leaf-') || flora[name];
-      if (!kept) material=kin(material,{ fade:[reach*.66,reach-1,5] });
-      const cap=round((caps[name] ?? 420)/source.length*(phone ? .7 : 1)), mesh=new THREE.InstancedMesh(geometry,seasonal(material,seasons,{snow:.8}),cap);
-      mesh.name='valley-'+name; mesh.castShadow=cast; mesh.receiveShadow=true; mesh.renderOrder=1; mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.count=0; mesh.visible=false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(mesh);
-      slots.push({ mesh, reach, cap, n:0, sector:TINY.has(name) });
-      return slots.length-1;
+      // Use the same outer edge for the shader and the draw list. In
+      // particular the tall saplings on High still have leaves past 44 m.
+      let reach=flora[name]?.reach ?? reachOf[name] ?? 24;
+      if (material.customProgramCacheKey().includes('leaf-') && name!=='grass') {
+        reach=max(reach,(TINY.has(name) ? 30 : 39)*far);
+        material=kin(material,{fade:[reach*.62,reach,reach*.14]});
+      }
+      const id=slots.length;
+      const s=slot(name,geometry,material,reach,round((caps[name] ?? 420)/source.length*(phone ? .7 : 1)),cast);
+      if (name==='grass') {
+        const to=high ? 55 : phone ? 38 : 46;
+        s.short=slot('short-grass',skirt,kin(material,{fade:[to*.58,to,6]}),to,high ? 13000 : phone ? 4200 : 7200);
+      }
+      return id;
     });
   }
   yield;
   const stand={ oat:'sedge', bramble:'bracken', hazel:'beech', tongue:'sorrel', silverwort:'sedge' };
   const widest=max(...slots.map(s=>s.reach)), cells=new Map(), key=(i,j)=>(i+2048)*8192+j+4096;
 
+  // The flying route thaws the winter meadow in its ground and season map.
+  // Plant those same banks in spring without changing the walking world.
+  const snowAt=p=>flightStart ? 0 : p.snow;
   const u={ x:0, y:0, z:0 };
   function grow(i,j) {
     const R=Rand(((i*73856093)^(j*19349663)^(seed*83492791))>>>0), sets=[], x0=i*C, z0=j*C;
@@ -89,7 +109,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       for (const b of roofs) if ((x-b.x)**2+(z-b.z)**2<b.r*b.r) return false;
       const kind=KINDS[name], p=land.probe(x,z), y=p.y, d=p.trail-p.half;
       if (d<kind[4]+.28*s*kind[0] || z>-92 && patch(x,z)>-.4 || solids.hits(x,z,.02)) return false;
-      const depth=max(LAKE,p.level)-y; if (depth>(facts.wade ? .42 : -.03) || p.snow>.6 && !facts.cold) return false;
+      const depth=max(LAKE,p.level)-y; if (depth>(facts.wade ? .42 : -.03) || snowAt(p)>.6 && !facts.cold) return false;
       // Lean with the slope by the plant's own habit.
       const a=R()*TAU, k=kind[1], e=.22, gx=(y-land.probe(x+e,z).y)/e*k, gz=(y-land.probe(x,z+e).y)/e*k, l=1/hypot(gx,1,gz);
       u.x=gx*l; u.y=l; u.z=gz*l;
@@ -100,7 +120,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       return true;
     }
     const read=(x,z)=>{
-      const p=land.probe(x,z), y=p.y, depth=max(LAKE,p.level)-y, wet=p.wet, snow=p.snow, trail=p.trail-p.half, up=y-LAKE, w=woodland(x,z,y), s=land.season(x,z,snow);
+      const p=land.probe(x,z), y=p.y, depth=max(LAKE,p.level)-y, wet=p.wet, snow=snowAt(p), trail=p.trail-p.half, up=y-LAKE, w=woodland(x,z,y), s=land.season(x,z,snow);
       return { y, depth, wet, snow, trail, up, w, autumn:s.autumn, mineral:s.mineral, hot:s.hot };
     };
     // A sward first. It thins under trees, in leaf litter and on stone, and stops at the snow.
@@ -138,34 +158,70 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     return sets.map(a=>a && new Float32Array(a));
   }
 
-  let lastX=1e9, lastZ=1e9, lastA=9, dirty=false, tick=0, shown=0;
-  const queue=[], near=[];
-  function plan(x,z) {
-    tick++; queue.length=0;
-    const r=widest+C*.71, ci=floor(x/C), cj=floor(z/C), n=Math.ceil(r/C);
-    for (let a=-n; a<=n; a++) for (let b=-n; b<=n; b++) {
-      const i=ci+a, j=cj+b, d=hypot((i+.5)*C-x,(j+.5)*C-z); if (d>r) continue;
-      const k=key(i,j), cell=cells.get(k);
-      if (cell) { cell.d=d; cell.tick=tick; } else queue.push({ i, j, k, d });
+  // Keep the entire walking circle ready, independently of yaw. In flight
+  // add the next bend to it. An extra ring absorbs motion between plans,
+  // and a second ring on the way out prevents churn along a cell boundary.
+  // Families may spill beyond their original cell by up to five metres.
+  const fringe=11+STEP, ready=widest+fringe, queue=[], near=[], view=plantView();
+  let lastX=Infinity, lastZ=Infinity, leadX=Infinity, leadZ=Infinity;
+  function plan(x,z,lead) {
+    lastX=x; lastZ=z; leadX=lead.x; leadZ=lead.z;
+    queue.length=0;
+    const r=ready+C;
+    for (const [k,c] of cells) {
+      if (!c.pinned && hypot(c.x-x,c.z-z)>r+C && hypot(c.x-lead.x,c.z-lead.z)>r+C) cells.delete(k);
     }
-    queue.sort((a,b)=>a.d-b.d);
-    if (cells.size>420) for (const [k,c] of cells) if (c.tick<tick-40) cells.delete(k);
+    // Discard the previous queue on a jump or change of course. The two
+    // circles can overlap or be far apart, so visit each just once.
+    function circle(cx,cz,forward) {
+      const ci=floor(cx/C), cj=floor(cz/C), n=Math.ceil(r/C);
+      for (let i=ci-n;i<=ci+n;i++) for (let j=cj-n;j<=cj+n;j++) {
+        const k=key(i,j); if (cells.has(k)) continue;
+        const px=(i+.5)*C, pz=(j+.5)*C, d=hypot(px-x,pz-z);
+        if (forward ? d<=r || hypot(px-cx,pz-cz)>r : d>r) continue;
+        queue.push({i,j,k,x:px,z:pz,d});
+      }
+    }
+    circle(x,z,false);
+    if (x!==lead.x || z!==lead.z) circle(lead.x,lead.z,true);
+    queue.sort((a,b)=>b.d-a.d);
   }
-  // Small plants behind the walker are not submitted. half is the view's own half angle: a cell counts as seen as
-  // soon as any corner of it could come into view before the next turn is noticed. Where a species is short of
-  // room, the farthest cells go without, and they hold the plants that have thinned out already.
-  function compose(x,z,angle,half) {
+  function growNext(pinned=false) {
+    const c=queue.pop();
+    c.sets=grow(c.i,c.j); c.pinned=pinned;
+    cells.set(c.k,c);
+    return c.sets.length && c.d<=ready+C/2;
+  }
+  // One fixed patch for Fly again. It grows during the existing loading
+  // steps so a first frame or a restart needs no synchronous planting.
+  if (flightStart) {
+    plan(flightStart.x,flightStart.z,flightStart);
+    while (queue.length) { growNext(true); yield; }
+  }
+  function pack(s,a,x,z) {
+    const target=s.mesh.instanceMatrix.array;
+    for (let i=0;i<a.length && s.n<s.cap;i+=16) {
+      const px=a[i+12], pz=a[i+14];
+      if ((px-x)**2+(pz-z)**2>s.limit) continue;
+      if (!s.mesh.castShadow && !view.includes(px,a[i+13],pz,s.radius)) continue;
+      const at=s.n++*16;
+      for (let j=0;j<16;j++) target[at+j]=a[i+j];
+    }
+  }
+  function compose(x,z) {
     for (const s of slots) s.n=0;
-    const dx=-sin(angle), dz=-cos(angle);
     near.length=0;
-    for (const c of cells.values()) if (c.tick===tick) { c.far=hypot((c.i+.5)*C-x,(c.j+.5)*C-z); near.push(c); }
-    near.sort((a,b)=>a.far-b.far);
+    for (const c of cells.values()) {
+      c.d=hypot(c.x-x,c.z-z);
+      if (c.d<=ready) near.push(c);
+    }
+    near.sort((a,b)=>a.d-b.d);
     for (const c of near) {
-      const d=c.far, seen=d<13 || Math.acos(clamp((((c.i+.5)*C-x)*dx+((c.j+.5)*C-z)*dz)/d,-1,1))<half+.3+Math.asin(5.7/d);
-      for (let k=0; k<c.sets.length; k++) {
-        const a=c.sets[k], s=slots[k]; if (!a || d>s.reach+5.7 || s.sector && !seen) continue;
-        const n=min(a.length,(s.cap-s.n)*16); if (n<=0) continue;
-        s.mesh.instanceMatrix.array.set(n===a.length ? a : a.subarray(0,n),s.n*16); s.n+=n/16;
+      for (let k=0;k<c.sets.length;k++) {
+        const a=c.sets[k]; if (!a) continue;
+        const s=slots[k];
+        if (c.d<=s.reach+fringe) pack(s,a,x,z);
+        if (s.short && c.d<=s.short.reach+fringe) pack(s.short,a,x,z);
       }
     }
     for (const s of slots) {
@@ -173,24 +229,27 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       if (s.n) { const m=s.mesh.instanceMatrix; m.clearUpdateRanges(); m.addUpdateRange(0,s.n*16); m.needsUpdate=true; }
     }
   }
-  const field=new Meadow((x,z)=>{ const p=land.probe(x,z); return p.snow>.5 || p.y<LAKE ? .12 : .62*smooth(.1,.9,p.trail-p.half); });
-  function fill(until) { while (queue.length) { const c=queue.shift(); if (!cells.has(c.k)) cells.set(c.k,{ i:c.i, j:c.j, d:c.d, tick, sets:grow(c.i,c.j) }); dirty=true; if (performance.now()>until) break; } }
-
+  const field=new Meadow((x,z)=>{ const p=land.probe(x,z); return snowAt(p)>.5 || p.y<LAKE ? .12 : .62*smooth(.1,.9,p.trail-p.half); });
   return {
     field, group,
     // Called before the field is handed to the materials, so that plants and grid move in the same frame.
     tread(dt,eye) { field.follow(eye.x,eye.z); field.update(dt,eye.x,eye.z); },
-    update(eye,camera) {
-      const on=eye.z<-14; group.visible=on; if (!on) return; // the nearest cell is still out of every plant's reach
-      const e=camera.matrixWorld.elements, angle=Math.atan2(e[8],e[10]), jump=hypot(eye.x-lastX,eye.z-lastZ), turn=abs(Math.atan2(sin(angle-lastA),cos(angle-lastA)));
-      const now=performance.now();
-      if (jump>1.4) plan(eye.x,eye.z);
-      if (queue.length) fill(now+(jump>30 && eye.z<-60 ? 90 : 1.3)); // all at once only after a jump
-      if (jump>1.4 || turn>.2 || dirty && (queue.length===0 || now-shown>130)) {
-        compose(eye.x,eye.z,angle,Math.atan(1/camera.projectionMatrix.elements[0])); lastA=angle; dirty=false; shown=now;
-        if (jump>1.4) { lastX=eye.x; lastZ=eye.z; }
+    update(eye,camera,ahead=eye) {
+      const {x,z}=eye;
+      const jump=hypot(x-lastX,z-lastZ);
+      if (jump>C/2 || hypot(ahead.x-leadX,ahead.z-leadZ)>C/2) plan(x,z,ahead);
+      const until=performance.now()+(jump>30 && z<-60 ? 16 : 1.4);
+      let dirty=false;
+      while (queue.length) {
+        if (growNext()) dirty=true;
+        if (performance.now()>=until) break;
       }
+      if (view.update(eye,camera,dirty)) compose(x,z);
     },
-    dispose() { field.texture.dispose(); for (const s of slots) s.mesh.material.dispose(); },
+    dispose() {
+      cells.clear(); near.length=queue.length=0;
+      field.texture.dispose(); skirt.dispose();
+      for (const s of slots) s.mesh.material.dispose();
+    },
   };
 }
