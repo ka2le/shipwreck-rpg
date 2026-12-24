@@ -10,11 +10,10 @@ const angle = a => atan2(sin(a),cos(a));
 // All directions here follow the sculpt. Its nose is local +Z, yaw turns to +X.
 export function createHunt(ctx, home) {
   const { player, height, constrain, targets, carrion } = ctx;
-  const seed = home.x * 17.31 + home.z * 11.07;
+  let seed;
   const target = {id:home.id, kind:'rat', radius:.48, maxHp:48, hit};
   const motion = { target, update, reset };
-  const firstMeal = target.denMeal = chooseMeal(home);
-  let meal, flank, flights, locked, reach, spent, flightTime, vx, vz, slide;
+  let firstMeal, meal, flank, flights, locked, reach, spent, flightTime, vx, vz, slide, scout;
 
   function enter(state) {
     target.state = state;
@@ -40,10 +39,15 @@ export function createHunt(ctx, home) {
     enter('forage');
   }
   function reset() {
+    seed = home.x * 17.31 + home.z * 11.07;
+    firstMeal = home.camp ? home.camp.meal : chooseMeal(home);
+    target.id = home.id;
+    target.denMeal = home.camp ?? firstMeal;
     flights = vx = vz = slide = 0;
     flank = sin(seed) < 0 ? -1 : 1;
-    Object.assign(target,{x:home.x,z:home.z,y:height(home.x,home.z)+.24,hp:target.maxHp,rest:0});
+    Object.assign(target,{x:home.x,z:home.z,y:height(home.x,home.z)+.24,hp:home.hp ?? target.maxHp,rest:0});
     forage(firstMeal);
+    if (!target.hp) enter('dead');
     Object.assign(motion,{yaw:meal ? bearing(home,meal) : 0, speed:0, turn:0, lift:0,
       time:Math.abs(seed%5), flinch:0, side:1, phase:0, ground:target.y-.24});
   }
@@ -79,9 +83,10 @@ export function createHunt(ctx, home) {
       // Protect the fish. Break pursuit before the next fight and require
       // a fresh approach to the meal to wake the pack again.
       if (!t.engaged && meal && !carrion.includes(meal)) forage();
-      const range = distance(player,firstMeal || home);
+      const range = distance(player,home.camp || firstMeal || home);
       if (t.engaged && (!player.hp || d>16 || range>11.5)) forage();
       else if (!t.engaged && player.hp && d<notice && range<(meal ? 7.6 : notice) &&
+          (!home.camp || ctx.clearPath(t.x,t.z,player.x,player.z)) &&
           !targets.some(o=>(o.kind==='rival' || o.kind==='vent') && o.engaged)) {
         t.engaged = true;
         enter('alert');
@@ -106,6 +111,24 @@ export function createHunt(ctx, home) {
           flank *= -1;
           enter('circle');
         }
+        break;
+      case 'sniff':
+        // Between falls a pack searches the banks, peeling away to inspect
+        // fresh remains whenever a fish comes down near the den.
+        if (home.camp && age>1.3+.64*sin(seed+flights)) {
+          const to=chooseMeal(t);
+          if (to) forage(to);
+          else {
+            const a=seed+2.4*++flights;
+            scout=constrain(home.x+1.85*sin(a),home.z+1.85*cos(a));
+            enter('scout');
+          }
+        }
+        break;
+      case 'scout':
+        face=bearing(t,scout);
+        tx=sin(face)*2.6; tz=cos(face)*2.6;
+        if(distance(t,scout)<.29 || age>1.6) enter('sniff');
         break;
       case 'circle':
         face = bearing(t,meal);
@@ -132,7 +155,7 @@ export function createHunt(ctx, home) {
         if (!t.rest && d<=max(1.54,4.05-.58*fleeing) && Math.abs(angle(face-yaw))<.32) {
           // Keep the gap even if the player cuts this attacker down mid-leap.
           for (const other of targets) {
-            if(other.kind==='rat' && other.denMeal===firstMeal && other.hp) other.rest=1.4;
+            if(other.kind==='rat' && other.denMeal===t.denMeal && other.hp) other.rest=1.4;
           }
           enter('windup');
           tx=tz=0;

@@ -10,7 +10,8 @@ const angle=a=>atan2(sin(a),cos(a));
 const facing=(a,b)=>atan2(b.z-a.z,a.x-b.x);
 
 export function createVent(ctx,site) {
-  const {root,gltf,clutch,id,x,z}=site;
+  const {root,gltf,clutch,id}=site;
+  let {x,z}=site;
   const {player}=ctx;
   const eggs=clutch.localToWorld(new Vector3(1.97,0,1.68));
   eggs.yaw=clutch.rotation.y;
@@ -18,7 +19,7 @@ export function createVent(ctx,site) {
   const rig=animate(root,gltf);
   // The held sword lands about 50 damage/s including the heavy third cut.
   const target={id,kind:'vent',maxHp:3900,bodyRadius:0,hit};
-  const body={target,eggs,y:ctx.height(x,z)};
+  const body={target,eggs,y:ctx.height(x,z),height:site.regional?ctx.height:null};
   let next,spent,hits,attacks;
 
   function enter(state) {
@@ -26,16 +27,27 @@ export function createVent(ctx,site) {
     body.age=0;
   }
   function reset() {
+    if(site.regional) {
+      ({x,z}=site);
+      target.id=site.id;
+      Object.assign(stops[0],{x:x-1.6,z:z-1.09});
+      Object.assign(stops[1],{x:x-1.27,z:z+1.6});
+      clutch.position.set(x,0,z);
+      clutch.localToWorld(eggs.set(1.97,0,1.68));
+      clutch.position.y=ctx.height(eggs.x,eggs.z);
+      body.y=ctx.height(stops[0].x,stops[0].z);
+    }
     Object.assign(body,stops[0],{yaw:1.55,turn:0,clock:0,flinch:0,side:1,
       vx:0,vz:0,strike:0,look:0});
-    target.hp=target.maxHp;
+    target.hp=site.hp?.[0] ?? target.maxHp;
     target.engaged=spent=false;
     hits=attacks=0;
     next=1;
-    enter('patrol');
+    enter(target.hp?'patrol':'dead');
+    if(!target.hp) body.age=1;
     rig.reset(body);
     present();
-    root.visible=clutch.visible=distance(player,site)<32;
+    root.visible=clutch.visible=distance(player,site)<(site.regional?46:32);
   }
   function hit({damage,heavy,side}) {
     if (!target.hp) return 'miss';
@@ -156,12 +168,14 @@ export function createVent(ctx,site) {
     const room=Math.min(1,distance(b,eggs)/3.18);
     b.x=eggs.x+(b.x-eggs.x)/room;
     b.z=eggs.z+(b.z-eggs.z)/room;
+    if(b.height) b.y=b.height(b.x,b.z);
     b.vx=damp(b.vx,(b.x-oldX)/dt,18,dt);
     b.vz=damp(b.vz,(b.z-oldZ)/dt,18,dt);
   }
   function update(dt) {
     const range=distance(player,site);
-    root.visible=clutch.visible=range<32;
+    root.visible=clutch.visible=range<(site.regional?46:32);
+    if(site.coverage) site.coverage.value=1-smoothstep(range,37,46);
     if ((!root.visible && !target.engaged) || !dt) return;
     if (target.hp || body.age<1) {
       body.clock+=dt;
@@ -174,7 +188,7 @@ export function createVent(ctx,site) {
     if (!spent && target.state==='lunge' && body.strike>=.828 &&
         distance(player,mouth)<1.17 && Math.abs(player.y-mouth.y-.62)<1) {
       spent=true;
-      const result=ctx.hurt({source:id,x:rig.skull.x,y:mouth.y,z:rig.skull.z,
+      const result=ctx.hurt({source:target.id,x:rig.skull.x,y:mouth.y,z:rig.skull.z,
         kind:'tusks',damage:90,knockback:9});
       if (result==='hit') hits++;
     }

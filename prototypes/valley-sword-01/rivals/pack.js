@@ -15,7 +15,7 @@ const active = e => e.state === 'windup' || e.state === 'lunge';
 const alive = e => e.hp > 0;
 const enter = (e,state,t=0) => { e.state=state; e.t=t; };
 
-export function createPack(ctx, seed=237) {
+export function createPack(ctx, seed=237, camp=null) {
   const {player, height, constrain, clearPath} = ctx;
   const targets=den.map(([x,z],slot)=>({
     slot, id:'cinder-'+(slot+1), kind:'rival', home:constrain(x,z), spec:CINDER,
@@ -25,15 +25,19 @@ export function createPack(ctx, seed=237) {
   let engaged, wait, clock, random, stats;
 
   function reset() {
-    random=mulberry(seed);
+    random=mulberry(camp?.seed ?? seed);
     engaged=false; wait=clock=0;
     stats={time:0, warnings:0, interrupted:0, lunges:0, hits:0, dodged:0};
     for (const e of targets) {
+      if(camp) {
+        e.id=camp.id+'-'+(e.slot+1);
+        e.home=camp.homes[e.slot];
+      }
       const {x,z}=e.home;
-      Object.assign(e,{x,z,y:height(x,z)+.85, hp:e.maxHp, engaged:false, heading:random()*6.28,
+      Object.assign(e,{x,z,y:height(x,z)+.85, hp:camp?.hp?.[e.slot] ?? e.maxHp, engaged:false, heading:random()*6.28,
         vx:0, vz:0, goal:null, pulse:random()*10, cooldown:0, lunge:null, struck:null,
         via:null, steer:0});
-      enter(e,'idle',random()*3);
+      enter(e,e.hp?'idle':'dead',e.hp?random()*3:-10);
     }
   }
 
@@ -235,10 +239,10 @@ export function createPack(ctx, seed=237) {
     if(!foes.length && targets.every(e=>e.t<-10)) return;
     // Notice the western approach from either direction. A tree line
     // separates this hunt from the pool, and the nest is a separate fight.
-    const range=Math.hypot(player.x+9,player.z+41);
-    if(!engaged && foes.length && player.x<-2.9 && range<10.8 &&
-        foes.some(e=>distance(player,e)<9.5)) wake();
-    if(engaged && (range>14.1 || player.x>.7 || player.z< -53.7)) {
+    const range=camp ? distance(player,camp) : Math.hypot(player.x+9,player.z+41);
+    if(!engaged && foes.length && (camp || player.x<-2.9) && range<10.8 &&
+        foes.some(e=>distance(player,e)<9.5 && (!camp || clearPath(e.x,e.z,player.x,player.z)))) wake();
+    if(engaged && (range>14.1 || !camp && (player.x>.7 || player.z< -53.7))) {
       engaged=false;
       for(const e of foes) {
         e.engaged=false; e.lunge=null; e.via=null; e.steer=0;

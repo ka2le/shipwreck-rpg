@@ -58,7 +58,7 @@ export function animateRat({height,quality}, {root,gltf}, motion) {
     if (!dt) cycle=drive=sx=sz=spin=0;
     c=cos(yaw); s=sin(yaw);
     const leap=t.state==='leap', dead=t.state==='dead', windup=t.state==='windup';
-    const run=['charge','flank','forage','circle','alert'].includes(t.state) || windup && motion.speed>1;
+    const run=['charge','flank','forage','circle','alert','scout'].includes(t.state) || windup && motion.speed>1;
     const speed = run ? min(7.1,motion.speed) : 0;
     const rate = run && dt ? motion.turn/dt : 0;
     const hz = min(5.35,2.1 + speed*.46 + .15*abs(rate));

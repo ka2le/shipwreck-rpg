@@ -11,7 +11,8 @@ export function createRat(ctx, spawn) {
   function update(dt) {
     const d=Math.hypot(player.x-target.x,player.z-target.z);
     const settled = !target.hp && motion.age>1.3;
-    root.visible=d<19 && (!settled || d<8);
+    root.visible=d<(spawn.camp?25:19) && (!settled || d<8) && spawn.hp!==0;
+    if (spawn.coverage) spawn.coverage.value=1-Math.max(0,Math.min(1,(d-20)/5));
     if (!root.visible && !target.engaged) return;
     if (dt>0 && !settled) motion.update(dt);
     if (dt>0 && root.visible && !settled) pose(dt,d);

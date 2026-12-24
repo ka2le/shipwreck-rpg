@@ -15,13 +15,14 @@ import { createCarrion } from './carrion/index.js';
 import { createLoot } from './loot/index.js';
 import { createVent } from './vent/index.js';
 import { createSkyEvent } from './sky-event.js';
+import { population } from './wildlife/population.js';
 
 export async function encounters(options) {
   const {world, player, scene, camera, quality, shared, renderer, fail}=options;
   const loader=new GLTFLoader(), targets=[], actors=[], rats=[], placed=[];
-  const move=walker(world,targets);
+  const obstacles=[], move=walker(world,targets,obstacles);
   const carrion=remains.map(site=>groundPoint(world,site));
-  const ctx={...options,targets,carrion,height:world.height,constrain:world.constrain,
+  const ctx={...options,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
     clearPath:(...p)=>clearPath(world,...p),
     hurt(hit) {
       if(!options.active() || !clearPath(world,player.x,player.z,hit.x,hit.z)) return 'miss';
@@ -41,8 +42,8 @@ export async function encounters(options) {
     await limitMaps(data.scene,quality);
     return data;
   }
-  function mount(id,gltf,{x,y,z},yaw=0) {
-    const root=new Group(), coverage={value:1};
+  function mount(id,gltf,{x,y,z},yaw=0,coverage={value:1}) {
+    const root=new Group();
     root.name=id;
     root.add(gltf.scene);
     root.position.set(x,y,z);
@@ -55,7 +56,7 @@ export async function encounters(options) {
     scene.add(root);
     placed.push(root);
     root.updateMatrixWorld(true);
-    return {id,root,gltf,x,z};
+    return {id,root,gltf,x,z,coverage};
   }
 
   const ratModel=load(ratUrl);
@@ -63,14 +64,17 @@ export async function encounters(options) {
   const sky=ctx.sky=register(createSkyEvent(ctx));
   const model=await ratModel.catch(error=>{throw Object.assign(error,{model:'octo-rat'});});
   const rivals=register(createRivals(ctx));
-  for (const [i,home] of nests.entries()) {
+  function ratAt(id,site) {
     const body=clone(model.scene);
     body.traverse(o=>{ if(o.isMesh) o.material=o.material.clone(); });
-    const rat=mount('rat-'+(i+1),{...model,scene:body},groundPoint(world,home));
+    return mount(id,{...model,scene:body},site);
+  }
+  for (const [i,home] of nests.entries()) {
+    const rat=ratAt('rat-'+(i+1),groundPoint(world,home));
     rats.push(register(createRat(ctx,rat)));
     if(!i) renderer.compile(rat.root,camera,scene);
   }
-  let loot,vent,loadingVent=false;
+  let loot,vent,nestModels;
   // The rat is always ready on entry. The distant nest and the mole's
   // burrows stream in without delaying the first step through the shoots.
   async function loadMole() {
@@ -78,20 +82,28 @@ export async function encounters(options) {
     loot=register(createLoot(ctx,mole));
     renderer.compile(mole.root,camera,scene);
   }
-  async function loadNest() {
-    loadingVent=true;
-    const [parent,eggs]=await Promise.all([load(parentUrl),load(clutchUrl)]);
-    const site=groundPoint(world,[-12,-60]);
-    const guard=mount('vent',parent,site,1);
-    const clutch=mount('clutch',eggs,site,1).root;
-    vent=register(createVent(ctx,{...guard,clutch}));
-    renderer.compile(guard.root,camera,scene);
+  async function nestAt(site) {
+    const [parent,eggs]=await nestModels;
+    function instance(gltf) {
+      const body=clone(gltf.scene);
+      body.traverse(o=>{ if(o.isMesh) o.material=o.material.clone(); });
+      return {...gltf,scene:body};
+    }
+    const guard=mount(site.id,instance(parent),site,1);
+    const clutch=mount('clutch',instance(eggs),site,1,guard.coverage).root;
+    return {...guard,clutch};
   }
   loadMole().catch(error=>fail(error,'wreck-mole'));
   function approachNest() {
-    if(!loadingVent && player.z<-12) loadNest().catch(error=>fail(error,'Ventback'));
+    if(nestModels || player.z>=-12) return;
+    nestModels=Promise.all([load(parentUrl),load(clutchUrl)]);
+    nestAt({id:'vent',...groundPoint(world,[-12,-60])}).then(site=>{
+      vent=register(createVent(ctx,site));
+      renderer.compile(site.root,camera,scene);
+    }).catch(error=>fail(error,'Ventback'));
   }
   approachNest();
+  const valley=population(ctx,{load,ratAt,nestAt});
 
   return {
     step(realDt,input,bob) {
@@ -101,12 +113,14 @@ export async function encounters(options) {
       sword.update(dt);
       for (const actor of actors) actor.update(dt);
       approachNest();
+      valley.update(dt);
       return dt;
     },
     before(dt){ sword.camera(dt); },
     after(dt){ sword.render(dt); },
     reset(retry) {
       sword.reset();
+      valley.reset(retry);
       for(const actor of actors) {
         // Retry keeps cleared fights and collected trinkets. The remaining
         // hunters return to their dens before the player moves.
@@ -115,16 +129,17 @@ export async function encounters(options) {
         actor.reset();
       }
     },
-    clear(){ sword.clear(); },
+    clear(){ sword.clear(); sky.clearForecast?.(); },
     state() {
       return {
         sword:sword.state(), rats:rats.map(a=>a.state()), vent:vent?.state(),
-        rivals:rivals.state(),loot:loot?.state(),sky:sky.state(),carrion:piles.state(),
+        rivals:rivals.state(),loot:loot?.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };
     },
     dispose() {
       sword.dispose?.();
+      valley.dispose();
       for(const actor of actors) actor.dispose?.();
       for(const root of placed) release(root);
     }

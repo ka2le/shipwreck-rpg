@@ -25,11 +25,12 @@ export function clearPath(world,x,z,tx,tz) {
   return true;
 }
 
-export function walker(world,targets) {
+export function walker(world,targets,obstacles=[]) {
+  const groups=[targets,obstacles];
   const bounds={
     height:world.height,
     constrain(x,z,ox,oz) {
-      for (const t of targets) {
+      for (const group of groups) for (const t of group) {
         if(t.hp<=0 || t.bodyRadius===0) continue;
         const dx=x-t.x,dz=z-t.z;
         const r=(t.bodyRadius??.28)+.27;

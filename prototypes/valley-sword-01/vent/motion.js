@@ -67,16 +67,23 @@ function contact(root,feet) {
   marks.boundingSphere=new Sphere(new Vector3(),7);
   root.add(marks);
   const m=new Matrix4();
+  let ledge;
   function patch(i,x,z,rx,rz,a,yaw=0) {
     m.makeRotationY(yaw);
     m.elements[0]*=rx; m.elements[2]*=rx;
     m.elements[8]*=rz; m.elements[10]*=rz;
     m.elements[5]=a;
-    marks.setMatrixAt(i,m.setPosition(x,.007,z));
+    let y=.007;
+    if(ledge.height) {
+      const c=cos(ledge.yaw),s=sin(ledge.yaw);
+      y+=ledge.height(ledge.x+x*c+z*s,ledge.z+z*c-x*s)-ledge.y;
+    }
+    marks.setMatrixAt(i,m.setPosition(x,y,z));
   }
   return (body,range)=>{
     marks.visible=range<24;
     if (!marks.visible) return;
+    ledge=body;
     patch(0,-.12,0,3.54,2.1,.81);
     patch(1,-2.16,.19,1.41,1.05,.47);
     patch(2,2.32,.42,1.45,.84,.42,-.42);

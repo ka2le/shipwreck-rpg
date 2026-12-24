@@ -116,8 +116,15 @@ export function swordHud({player, targets, camera}) {
     wound.style.opacity = Math.max(red, (.34 - h) * 1.2);
     direction.style.opacity = incoming;
     cross.style.setProperty('--hit', Math.min(1, mark));
+    // A region can unload while a wounded hunter still has a visible bar.
+    // Follow the reusable rig and retire bars when it leaves the target list.
+    for (const [target, bar] of bars) {
+      if (targets.includes(target)) continue;
+      bar.remove();
+      bars.delete(target);
+    }
     for (const target of targets) {
-      let bar = bars.get(target.id);
+      let bar = bars.get(target);
       if (!showFoe(target)) {
         if (bar) bar.hidden = true;
         continue;
@@ -127,7 +134,7 @@ export function swordHud({player, targets, camera}) {
         bar.className = 'foe';
         bar.append(document.createElement('i'));
         root.append(bar);
-        bars.set(target.id, bar);
+        bars.set(target, bar);
       }
       bar.hidden = false;
       bar.classList.toggle('warn', target.state === 'windup');

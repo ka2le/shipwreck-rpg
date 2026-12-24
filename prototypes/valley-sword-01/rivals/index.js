@@ -7,13 +7,14 @@ import {createPack} from './pack.js';
 import {Rootknife} from './motion.js';
 import modelUrl from './rootknife.glb?url';
 
-export function createRivals(ctx) {
-  const pack=createPack(ctx), parent=new Group(), models=[];
+export function createRivals(ctx,camp=null) {
+  const pack=createPack(ctx,237,camp), parent=new Group(), models=[];
   parent.name='Cinder Rootknives';
   ctx.scene.add(parent);
   let disposed=false;
   // Stream alongside the other animals. Never admit an unseen combatant.
-  new GLTFLoader().loadAsync(modelUrl).then(({scene})=>{
+  ctx.cinderModel ??= new GLTFLoader().loadAsync(modelUrl);
+  ctx.cinderModel.then(({scene})=>{
     if(disposed) return release(scene);
     for(const e of pack.targets) {
       const rig=new Rootknife(clone(scene),ctx.shared);
@@ -40,20 +41,21 @@ export function createRivals(ctx) {
     for(const e of pack.targets) {
       const rig=models[e.slot],d=Math.hypot(e.x-ctx.player.x,e.z-ctx.player.z);
       const gone=e.hp?0:-e.t;
-      rig.root.visible=d<20 && gone<9;
+      const far=camp ? 32 : 20;
+      rig.root.visible=d<far && gone<9;
       rig.shade.mesh.visible=rig.root.visible && d<11;
       if(!rig.root.visible) continue;
       if(e.struck) {
         rig.struck(e.struck.side,e.struck.heavy);
         e.struck=null;
       }
-      rig.coverage.value=smooth(20,14,d)*smooth(9,6,gone);
+      rig.coverage.value=smooth(far,far-6,d)*smooth(9,6,gone);
       rig.update(e,dt,e.x,e.z,ctx.height,pack.clock+e.slot*3.1);
       if(rig.shade.mesh.visible) rig.shade.pose(rig.bones,ctx.height,smooth(11,8,d)*rig.coverage.value);
     }
   }
   return {
-    targets:pack.targets, update, reset,
+    targets:pack.targets, update, reset, root:parent,
     state:()=>({...pack.state(),ready:models.length===pack.targets.length}),
     dispose() {disposed=true; release(parent);}
   };

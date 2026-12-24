@@ -109,22 +109,34 @@ function contact() {
   return g.build();
 }
 
-// Pool just one fish and three fragments. No per-shower GPU allocation.
-export function flotsam(root,shared) {
-  const shadow=contact();
-  return [silverfish(),plank(45),plank(97),plank(33)].map((geometry,index)=>{
-    const fish=index===0;
+// Reuse boards, wet scales and contact patches across all storms. Each live
+// fish needs its own moving spine, but only until it strikes the ground.
+export function flotsam(root,shared,count) {
+  const shadow=contact(),silver=silverfish(),boards=[plank(45),plank(97),plank(33)];
+  const palette=[0xffffff,0xade5ee,0xffdba9,0xcacdd2,0xffffff,0xffd298].map((tint,i)=>{
+    const fish=i<3;
     const material=new T.MeshStandardMaterial({
-      vertexColors:true,side:T.DoubleSide,roughness:fish ? .27 : .72,metalness:fish ? .18 : .02,
+      vertexColors:true,color:tint,side:T.DoubleSide,roughness:fish ? .27 : .72,metalness:fish ? .18 : .02,
       bumpMap:shared.uNoise.value,bumpScale:fish ? .053 : .23
     });
     material.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         diffuseColor.rgb*=.49+texture2D(bumpMap,vBumpMapUv).g;
+      `).replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        // Even in the shade, wet scales and broken fibres catch the sky.
+        float grazing=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.27,.34,.41);
+        reflectedLight.indirectSpecular+=vec3(.04,.087,.13)*grazing;
       `);
     };
-    const body=new T.Mesh(geometry,material);
+    return material;
+  });
+  return Array.from({length:count},(_,index)=>{
+    const fish=index%5===0 || index%5===2;
+    const geometry=fish ? (index?silver.clone():silver) : boards[index%3];
+    const body=new T.Mesh(geometry,palette[(fish?0:3)+index%3]);
     const shade=new T.Mesh(shadow,new T.MeshBasicMaterial({
       vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1
     }));
@@ -133,11 +145,16 @@ export function flotsam(root,shared) {
     root.add(body,shade);
     body.visible=shade.visible=false;
     const points=geometry.attributes.position;
-    const rest=fish && points.array.slice();
+    const rest=fish && points.array.slice(),speed=22+(index%8);
     function beat(t) {
+      if(t===null) {
+        points.array.set(rest);
+        points.needsUpdate=true;
+        return;
+      }
       for(let j=0;j<points.count;j++) {
         const x=rest[j*3];
-        const flex=t===null ? 0 : sin(26*t-5*x)*(.024+.14*smooth(-.11,.68,x));
+        const flex=sin(speed*t-5*x)*(.024+.14*smooth(-.11,.68,x));
         points.setY(j,rest[j*3+1]+flex);
       }
       points.needsUpdate=true;

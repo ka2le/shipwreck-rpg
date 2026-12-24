@@ -266,10 +266,10 @@ async function boot(){
     renderer=new THREE.WebGLRenderer({canvas,antialias:!touch && requested!=='phone',powerPreference:'high-performance'});
     if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
     resize();
-    let terrain,shared;
+    let terrain,shared,tex;
     world=await createGrove({scene,renderer,quality:quality.value,seed:17653,
       populate(options) {
-        ({terrain,shared}=options);
+        ({terrain,shared,tex}=options);
         return createWildlife({...options,onModelError:fail});
       }
     });
@@ -281,7 +281,7 @@ async function boot(){
     }catch{/* Start normally if preferences are unavailable. */}
     reset(start);
     combat=await encounters({scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
-      player:pose,world,shared,terrain,active:()=>active,muted:()=>forest.muted,reset,fail});
+      player:pose,world,shared,terrain,tex,active:()=>active,muted:()=>forest.muted,reset,fail});
     input=walkingControls({canvas,stick:byId('stick'),pose:()=>pose,active:()=>active,begin,pause,reset,mute,speed:()=>Number(speed.value)});
     draw(performance.now());
     if(renderer.info.programs?.some(p=>p.diagnostics?.runnable===false))throw new Error('Forest shader compilation failed.');

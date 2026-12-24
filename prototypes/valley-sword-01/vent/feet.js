@@ -100,13 +100,14 @@ export function footholds(model) {
       foot.position.set(-f.x,0,-f.z).applyQuaternion(foot.quaternion);
       foot.position.x+=px;
       foot.position.z+=pz;
-      foot.position.y+=f.lift;
+      const ground=body.height ? body.height(f.wx,f.wz)-body.y : 0;
+      foot.position.y+=ground+f.lift;
       f.px=px; f.pz=pz;
       // Let the elbow fold out as weight passes over the bent wrist.
       const dx=px-f.x,dz=pz-f.z, side=Math.sign(f.z);
-      f.elbow.position.set(.57*dx+.3*f.lift,.09*(1-drop)+.74*f.lift,
+      f.elbow.position.set(.57*dx+.3*f.lift,.09*(1-drop)+.74*(f.lift+ground),
         .57*dz+(.34*f.lift+.085*drop)*side);
-      f.upper.position.set(.22*dx,.2*f.lift,.22*dz);
+      f.upper.position.set(.22*dx,.2*(f.lift+ground),.22*dz);
     }
     return {sway:direction, heave:sin(PI*phase)};
   }

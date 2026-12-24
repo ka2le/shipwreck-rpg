@@ -1,0 +1,72 @@
+// The valley beyond the overlook. Everything here stays out of the opening view. It appears with the lower
+// wood, streams around the walker, and hands the shared air and light over on the way down.
+import * as THREE from 'three';
+import { lerp, smooth } from '../../../../prototypes/valley-01/util.js';
+import { SPAWN } from '../../../../prototypes/valley-01/layout.js';
+import { createTiles } from './tiles.js';
+import { createWoodland, paintLand } from './habitat.js';
+import { plantForest, createForest } from './forest.js';
+import { createCover } from './cover.js';
+import { createWaters } from './waters.js';
+import { createLandmarks } from './landmarks.js';
+import { createAir } from './air.js';
+
+// Moist grove air inside, clear mountain air outside: density, falloff with height, base, near dimming.
+const CLEAR=[.0011,.0075,-70,.4], COOL=[.47,.58,.66];
+
+export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px }) {
+  const { land, solids }=ways, group=new THREE.Group(); group.name='wide-valley'; group.visible=false;
+  // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
+  const woodland=createWoodland(land), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[] };
+  env.seasons=yield* paintLand(land,woodland);
+  const tiles=createTiles(env); env.patch=tiles.patch; yield;
+  // Landmarks settle first. Trees and plants then keep clear of them.
+  const marks=yield* createLandmarks(env); yield;
+  const plan=yield* plantForest(env), forest=createForest({ ...env, plan }); yield;
+  const cover=yield* createCover(env), waters=yield* createWaters(env), weather=createAir(env); yield;
+  yield* tiles.prepare(SPAWN.x,SPAWN.z);
+  forest.update(0,-40);
+
+  const base=shared.uFogP.value.clone(), cool=shared.uFogCool.value.clone();
+  const state={ away:false };
+  return {
+    group, land, tiles, forest, cover, state,
+    get mist() { return base.x; }, set mist(v) { base.x=v; },
+    // Rebuilds only what the eye could notice. Returns how loudly plants brush past.
+    update(time, dt, camera, eye) {
+      const k=smooth(-40,-77,eye.z), P=shared.uFogP.value;
+      P.set(k>0 ? lerp(base.x,CLEAR[0]*base.x/.0115,k) : base.x,lerp(base.y,CLEAR[1],k),lerp(base.z,CLEAR[2],k),lerp(base.w,CLEAR[3],k));
+      shared.uFogCool.value.setRGB(lerp(cool.r,COOL[0],k),lerp(cool.g,COOL[1],k),lerp(cool.b,COOL[2],k));
+      if (!group.visible) { tiles.update(eye.x,eye.z,{ hidden:true }); return; } // ready before it is seen again
+      tiles.update(eye.x,eye.z);
+      forest.update(eye.x,eye.z);
+      cover.update(eye,camera);
+      waters.update(time,dt,eye);
+      marks.update(time,dt,eye);
+      weather.update(time,dt,eye);
+      const away=state.away ? Math.hypot(eye.x,eye.z+30)>178 : Math.hypot(eye.x,eye.z+30)>192;
+      if (away!==state.away) { state.away=away; forest.standIn(away); }
+    },
+    overcast(density) { for (const part of [forest,waters,weather]) part.day(1-.42*density); },
+    // Compile and upload during loading, not on the step that brings the valley into view. The drawing goes to
+    // a few unseen pixels in one plain material. also lists what else appears on that step.
+    warm(renderer, scene, also=[]) {
+      const camera=new THREE.PerspectiveCamera(68,1.8,.06,4200), shown=[group,...also], was=shown.map(o=>o.visible);
+      const plain=new THREE.MeshBasicMaterial({ colorWrite:false }), target=new THREE.WebGLRenderTarget(4,4), before=renderer.getRenderTarget();
+      camera.position.set(0,1.6,6.9); camera.updateMatrixWorld();
+      for (const o of shown) o.visible=true;
+      try {
+        renderer.compile(group,camera,scene);
+        scene.overrideMaterial=plain; renderer.setRenderTarget(target); renderer.render(scene,camera);
+      } finally {
+        scene.overrideMaterial=null; renderer.setRenderTarget(before);
+        shown.forEach((o,i)=>{ o.visible=was[i]; });
+        target.dispose(); plain.dispose();
+      }
+    },
+    dispose() {
+      tiles.dispose(); forest.dispose(); cover.dispose(); waters.dispose(); marks.dispose(); weather.dispose();
+      env.seasons.uLand.value.dispose();
+    },
+  };
+}

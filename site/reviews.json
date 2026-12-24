@@ -1,5 +1,10 @@
 [
   {
+    "slug": "valley-v1",
+    "title": "Sword in the Valley · First walk",
+    "commit": "0788f9a6649035777abde5542dbbe450483e26a2"
+  },
+  {
     "slug": "grove-v2",
     "title": "Awakening Grove · Second walk",
     "commit": "277b3acb2c615561f17939b8f10c6e0c738ab0eb"
