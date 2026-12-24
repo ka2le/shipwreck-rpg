@@ -22,7 +22,7 @@ async function open(touch=false){
   return page;
 }
 const report=page=>page.evaluate(()=>window.groveReport());
-async function grove(page,quality,url=base){
+async function grove(page,quality,url=base,armed=false){
   await page.goto(url+'?debug&quality='+quality,{waitUntil:'domcontentloaded'});
   await page.locator('#play:visible,#error:visible').waitFor({timeout:110000});
   assert.equal(await page.isVisible('#error'),false,await page.locator('#error').textContent());
@@ -31,7 +31,8 @@ async function grove(page,quality,url=base){
   assert.equal(start.quality,quality);
   assert.ok(start.render.triangles>0);
   assert.ok(start.trails>=60);
-  assert.ok(await page.evaluate(()=>!performance.getEntriesByType('resource').some(r=>r.name.endsWith('.glb'))));
+  const loadedModel=await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('.glb')));
+  assert.equal(loadedModel,armed);
   return start;
 }
 try{
@@ -58,6 +59,7 @@ try{
   await page.waitForSelector('#reset:visible');
   await page.click('#open-studies');
   const livingUrl=await page.locator('#studies a[href*="living-grove-01"]').evaluate(a=>a.href);
+  const swordUrl=await page.locator('#studies a[href*="grove-sword-01"]').evaluate(a=>a.href);
   await page.click('#studies a[href*="combat-01"]');
   // The static canvas arrives before the script and key handlers on a cold network.
   await page.waitForSelector('#distance:not(:empty)');
@@ -201,6 +203,38 @@ try{
   assert.equal(await living.isVisible('dialog'),false);
   await living.close();
   console.log('Living Grove opening, deferred wildlife and branch contact passed');
+  const armed=await open();
+  const atRest=await grove(armed,'low',swordUrl,true);
+  assert.equal(atRest.position.hp,100);
+  assert.equal(atRest.position.z,start.position.z);
+  assert.ok(atRest.combat.rats.length>=5);
+  assert.deepEqual(Object.keys(atRest.wildlife).sort(),['amber','bloom','turquoise']);
+  await armed.locator('#play').press('Enter');
+  await armed.keyboard.down('Space');
+  await armed.waitForFunction(()=>window.groveReport().combat.sword.swings>=1);
+  await armed.keyboard.up('Space');
+  await armed.keyboard.down('d');
+  await armed.waitForFunction(()=>window.groveReport().position.x>.6);
+  await armed.keyboard.up('d');
+  await armed.keyboard.press('r');
+  await armed.waitForFunction(()=>window.groveReport().combat.sword.swings===0);
+  await shot(armed,'grove-sword');
+  await armed.keyboard.press('Escape');
+  await armed.waitForSelector('#reset:visible');
+  await armed.close();
+  const handheld=await open(true);
+  await grove(handheld,'phone',swordUrl,true);
+  await handheld.tap('#play');
+  await handheld.tap('#swing');
+  await handheld.waitForFunction(()=>window.groveReport().combat.sword.swings>0);
+  await shot(handheld,'phone-sword');
+  await handheld.setViewportSize({width:844,height:390});
+  await handheld.tap('#pause');
+  await handheld.waitForSelector('#play:visible');
+  await handheld.tap('#reset');
+  await handheld.waitForFunction(()=>window.groveReport().combat.sword.swings===0);
+  await handheld.close();
+  console.log('Sword in the Grove, opening, sidestep, sword, reset and touch controls passed');
   assert.deepEqual(errors,[]);
   console.log('Phone walking, turning, rotation, pause and archive passed at '+base);
 } finally {

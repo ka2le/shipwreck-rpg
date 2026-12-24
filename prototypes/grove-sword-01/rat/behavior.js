@@ -1,0 +1,243 @@
+import { MathUtils } from 'three';
+
+const { clamp, damp } = MathUtils;
+const { sin, cos, atan2, hypot, min, max } = Math;
+const notice = 9, chase = 7.1, windup = .46;
+const distance = (a,b) => hypot(a.x-b.x,a.z-b.z);
+const bearing = (a,b) => atan2(b.x-a.x,b.z-a.z);
+const angle = a => atan2(sin(a),cos(a));
+
+// All directions here follow the sculpt. Its nose is local +Z, yaw turns to +X.
+export function createHunt(ctx, home) {
+  const { player, height, constrain, targets, carrion } = ctx;
+  const seed = home.x * 17.31 + home.z * 11.07;
+  const target = {id:home.id, kind:'rat', radius:.48, maxHp:48, hit};
+  const motion = { target, update, reset };
+  const firstMeal = chooseMeal(home);
+  let meal, flank, flights, locked, reach, spent, flightTime, vx, vz, slide;
+
+  function enter(state) {
+    target.state = state;
+    target.bodyRadius = state==='leap' || state==='dead' ? 0 : .28;
+    motion.age = 0;
+  }
+  function chooseMeal(from) {
+    // Choose a pile near the den. Prefer a free place, and the
+    // uphill scent on a close choice so a group spreads across the trail.
+    let best = Infinity, choice = null;
+    for (const pile of carrion) {
+      if (distance(pile,home)>9) continue;
+      const taken = targets.some(o=>o!==target && o.hp && o.meal===pile);
+      const score = distance(pile,from) + .36*max(0,from.z-pile.z) + (taken ? 5 : 0);
+      if (score<best) {
+        choice = pile;
+        best = score;
+      }
+    }
+    return choice;
+  }
+  function forage(to=chooseMeal(target)) {
+    target.engaged = false;
+    target.meal = meal = to;
+    enter('forage');
+  }
+  function reset() {
+    flights = vx = vz = slide = 0;
+    flank = sin(seed) < 0 ? -1 : 1;
+    Object.assign(target,{x:home.x,z:home.z,y:height(home.x,home.z)+.24,hp:target.maxHp});
+    forage(firstMeal);
+    Object.assign(motion,{yaw:meal ? bearing(home,meal) : 0, speed:0, turn:0, lift:0,
+      time:Math.abs(seed%5), flinch:0, side:1, phase:0, ground:target.y-.24});
+  }
+
+  function hit({damage,knockback,dx,dz,side,heavy}) {
+    if (!target.hp) return 'miss';
+    const alert=target.engaged;
+    target.hp = max(0,target.hp-damage);
+    target.engaged = target.hp > 0;
+    motion.side = Math.sign(side) || 1;
+    motion.flinch = 1;
+    vx = dx*knockback;
+    vz = dz*knockback;
+    // A cut timed into the spring knocks it down. Light cuts to the
+    // shoulders before takeoff make it flinch but don't cancel the bite.
+    if (!target.hp) enter('dead');
+    else if (heavy || target.state==='leap' || target.state==='charge') enter('reel');
+    else if (!alert) enter('alert');
+    return 'hit';
+  }
+
+  function update(dt) {
+    const t = target;
+    const d = distance(t,player);
+    const ox=t.x, oz=t.z, yaw=motion.yaw;
+    let face=yaw, tx=0, tz=0;
+    motion.age += dt;
+    motion.time += dt;
+    motion.flinch = max(0,motion.flinch-dt*3.8);
+
+    if (t.hp && t.state!=='leap') {
+      if (t.engaged && (!player.hp || d>16 || distance(player,home)>22)) forage();
+      // Scavengers keep feeding below the ridge while the Cinders hunt.
+      // A rat already chasing the player still follows them up the trail.
+      else if (!t.engaged && player.hp && d<notice && distance(player,home)<20 &&
+          !(player.x < -3 && player.z > -52 && player.z < -30 &&
+            targets.some(o=>o.kind==='rival' && o.engaged))) {
+        t.engaged = true;
+        enter('alert');
+      }
+    }
+    if (t.engaged) face = bearing(t,player);
+
+    const age=motion.age;
+    switch (t.state) {
+      case 'forage': {
+        const to = meal || home, gap = distance(t,to) - (meal ? .63 : 0);
+        face = bearing(t,to);
+        const speed = min(6.1,max(0,gap)*9);
+        tx = sin(face)*speed; tz = cos(face)*speed;
+        if (gap < .125) enter(meal ? 'feed' : 'sniff');
+        break;
+      }
+      case 'feed':
+        // Pull at the same old carcass from a new angle between mouthfuls.
+        face = bearing(t,meal);
+        if (age > 2.2 + .55*sin(seed)) {
+          flank *= -1;
+          enter('circle');
+        }
+        break;
+      case 'circle':
+        face = bearing(t,meal);
+        tx = cos(face)*flank*3.2;
+        tz = -sin(face)*flank*3.2;
+        if (age>.36) forage();
+        break;
+      case 'alert':
+        if (age>.17) enter('charge');
+        break;
+      case 'charge': {
+        // Leave the next animal a lane to spring through.
+        const waiting = targets.some(o=>o!==t && o.kind==='rat' && o.hp &&
+          (o.state==='windup' || o.state==='leap') && distance(o,t)<7);
+        const stride = waiting && d<4.2 ? flank*1.35 : .155*sin(seed+motion.time*5);
+        tx = sin(face+stride)*chase;
+        tz = cos(face+stride)*chase;
+        const fleeing = max(0,player.vx*sin(face)+player.vz*cos(face));
+        if (!waiting && d<=max(1.54,4.05-.58*fleeing) && Math.abs(angle(face-yaw))<.32) {
+          enter('windup');
+          tx=tz=0;
+        }
+        break;
+      }
+      case 'windup':
+        // Lead a running target, then commit a full .16 s before takeoff.
+        // There is no tracking after that. A sidestep leaves the strike line.
+        if (age < windup-.16) {
+          const away = player.vx*sin(face)+player.vz*cos(face);
+          const lead = away>0 ? .27 : min(.21,d/10);
+          locked = atan2(player.x-t.x+player.vx*lead,player.z-t.z+player.vz*lead);
+          reach = clamp(d-.63+away*(away>0 ? .58 : .17),.45,5.25);
+          if (away>2) {
+            tx=sin(face)*away*.58;
+            tz=cos(face)*away*.58;
+          }
+        }
+        face = locked;
+        if (age >= windup) {
+          enter('leap');
+          flightTime = .32 + .035*reach;
+          spent = false;
+          motion.phase = 0;
+          vx=sin(face)*reach/flightTime;
+          vz=cos(face)*reach/flightTime;
+        }
+        break;
+      case 'leap':
+        face = locked;
+        motion.phase = min(1,age/flightTime);
+        motion.lift = 4*motion.phase*(1-motion.phase)*(reach<1 ? .84 : 1.09);
+        break;
+      case 'reel':
+      case 'recover':
+        if (age > (t.state==='recover' ? .56 : .41)) {
+          flank *= -1;
+          ++flights;
+          enter('flank');
+        }
+        break;
+      case 'flank': {
+        const away = clamp((3.45-d)*3.1,-3,5);
+        tx = -sin(face)*away + cos(face)*flank*4.2;
+        tz = -cos(face)*away - sin(face)*flank*4.2;
+        if (age > .38 + .07*sin(flights+seed) || d>4.6) enter('charge');
+        break;
+      }
+    }
+
+    if (t.state!=='leap') {
+      motion.lift = max(0,motion.lift-dt*4.9);
+      if (t.hp && t.state!=='windup') {
+        for (const o of targets) {
+          if (o===t || !o.hp || !o.bodyRadius) continue;
+          const gap = distance(o,t);
+          if (gap<1.1) {
+            const force = (1.1-gap)*8/max(gap,.001);
+            tx+=(t.x-o.x)*force;
+            tz+=(t.z-o.z)*force;
+          }
+        }
+      }
+      if (slide>0) {
+        slide-=dt;
+        const x=tx;
+        tx=tx*.25 + tz*flank;
+        tz=tz*.25 - x*flank;
+      }
+      const rate = t.state==='windup' ? 23 : motion.flinch ? 8 : 15;
+      vx=damp(vx,tx,rate,dt);
+      vz=damp(vz,tz,rate,dt);
+    }
+    // A body already in the player's path gives way. Keep even a close
+    // pounce in front of the camera instead of crossing through the eye.
+    let x = ox + vx*dt, z = oz + vz*dt;
+    const gap = hypot(x-player.x,z-player.z), room = t.state==='leap' ? .79 : 1.08;
+    if (t.hp && gap<room) {
+      x=player.x + room*(x-player.x)/(gap||1);
+      z=player.z + room*(z-player.z)/(gap||1);
+    }
+    const p = constrain(x,z,ox,oz);
+    t.x=p.x; t.z=p.z;
+    motion.ground=height(p.x,p.z);
+    const blocked = hypot(x-p.x,z-p.z) > .65*dt*hypot(vx,vz)+.001;
+    if (blocked && t.state!=='leap') slide=.18;
+    motion.turn = clamp(angle(face-yaw),-10*dt,10*dt);
+    motion.yaw += motion.turn;
+    motion.speed = hypot(t.x-ox,t.z-oz)/dt;
+    t.y=motion.ground+motion.lift+.24;
+
+    if (t.state==='leap') {
+      const fx=sin(locked), fz=cos(locked);
+      const dx=player.x-t.x, dz=player.z-t.z;
+      // Judge contact at the snout, not the landing point. Only the
+      // forward half of a leap can bite. Rebound on actual impact.
+      if (blocked && !spent) {
+        vx=vz=0;
+        spent=true;
+      }
+      if (!spent && motion.phase>.12 && motion.phase<.95 && dx*fx+dz*fz>0 &&
+          hypot(dx-.56*fx,dz-.56*fz)<.57 && Math.abs(player.y-t.y-.63)<.91) {
+        spent=true;
+        ctx.hurt({source:t.id, x:t.x, y:t.y, z:t.z, kind:'bite', damage:15, knockback:4.5});
+        vx=-fx*1.95; vz=-fz*1.95;
+      }
+      if (motion.phase===1) {
+        vx*=.3; vz*=.3;
+        enter('recover');
+      }
+    }
+  }
+
+  reset();
+  return motion;
+}

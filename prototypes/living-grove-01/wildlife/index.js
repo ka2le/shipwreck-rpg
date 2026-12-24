@@ -31,7 +31,7 @@ const residents = [
 
 // Keep the PBR materials, the model's alpha masks and the grove's directional mist.
 // The distance fade uses coverage so the opaque parts keep writing depth.
-function inGrove(material, shared, coverage) {
+export function inGrove(material, shared, coverage) {
   const coat = ['Pelage','Guard hairs','Wet underfur','Gold guard hairs','Fibres','Tactile whiskers'].includes(material.name);
   material.customProgramCacheKey = () => coat ? 'grove-fur' : 'grove-animal';
   material.onBeforeCompile = shader => {
@@ -75,7 +75,7 @@ function textures(group) {
 
 // Both snail shells and the flower carry 2K inspection maps. Resize decoded
 // images before uploading them on smaller displays, preserving their aspect.
-async function limitMaps(group, quality) {
+export async function limitMaps(group, quality) {
   if (quality==='high' || !globalThis.createImageBitmap) return;
   const max = quality==='phone' ? 512 : 1024;
   for (const map of textures(group)) {
@@ -93,7 +93,7 @@ async function limitMaps(group, quality) {
   }
 }
 
-function release(group) {
+export function release(group) {
   group.removeFromParent();
   for (const map of textures(group)) {
     map.dispose();
@@ -128,7 +128,8 @@ function place(spec, pad, quality) {
 export function createWildlife(options) {
   const {scene, renderer, quality, shared} = options;
   const habitat = makeHabitats(options);
-  const actors = residents.map(spec => place(spec, habitat.pads[spec.pad || spec.variant], quality));
+  const actors = residents.filter(spec => habitat.pads[spec.pad || spec.variant])
+    .map(spec => place(spec, habitat.pads[spec.pad || spec.variant], quality));
   const loader = new GLTFLoader(), frustum = new T.Frustum(), vp = new T.Matrix4();
   const eye = new T.Vector3(), localEye = new T.Vector3();
   let disposed = false, loading = 0;
@@ -159,7 +160,8 @@ export function createWildlife(options) {
       actor.status = 'ready';
     } catch (error) {
       actor.status = 'failed';
-      console.error('Grove wildlife',variant,error);
+      if(options.onModelError) options.onModelError(error,variant==='bloom'?'pelican bloom':variant+' reef snail');
+      else console.error('Grove wildlife',variant,error);
     } finally {
       loading--;
       if (disposed || actor.status==='failed') release(root);

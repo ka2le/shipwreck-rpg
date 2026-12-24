@@ -20,14 +20,14 @@ export function turn(pose,dx,dy) {
 }
 
 // Short collision steps keep a low frame rate from tunnelling through roots.
-export function advance(p, world, side, forward, dt, bob = true) {
-  const speed = 3.25 / Math.max(1,Math.hypot(side,forward));
+export function advance(p, world, side, forward, dt, bob = true, pace = 3.25, response = 14) {
+  const speed = pace / Math.max(1,Math.hypot(side,forward));
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const targetX = (side*cos - forward*sin)*speed, targetZ = -(side*sin + forward*cos)*speed;
   const before = p.walked;
   const steps = Math.max(1, Math.ceil(dt * 90)), delta = dt/steps;
   for(let i=0; i<steps; i++) {
-    const k = 1 - Math.exp(-14*delta);
+    const k = 1 - Math.exp(-response*delta);
     p.vx += (targetX - p.vx)*k;
     p.vz += (targetZ - p.vz)*k;
     const pos = world.constrain(p.x+p.vx*delta,p.z+p.vz*delta,p.x,p.z);

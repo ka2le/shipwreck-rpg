@@ -1,0 +1,189 @@
+import { MathUtils, Vector3 } from 'three';
+import { animate } from './motion.js';
+
+const { clamp, damp, smoothstep }=MathUtils;
+const { hypot, cos, sin, atan2, abs }=Math;
+const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
+const angle=a=>atan2(sin(a),cos(a));
+// The parent faces local -X. Keep the two patrol stops on the bare side
+// of the clutch so the outer scree trail is always an escape route.
+const facing=(a,b)=>atan2(b.z-a.z,a.x-b.x);
+
+export function createVent(ctx,site) {
+  const {root,gltf,clutch,id,x,z}=site;
+  const {player}=ctx;
+  const eggs=clutch.localToWorld(new Vector3(1.97,0,1.68));
+  eggs.yaw=clutch.rotation.y;
+  const stops=[{x:x-1.6,z:z-1.09},{x:x-1.27,z:z+1.6}];
+  const rig=animate(root,gltf);
+  const target={id,kind:'vent',maxHp:184,bodyRadius:0,hit};
+  const body={target,eggs,y:ctx.height(x,z)};
+  let next,spent,hits,attacks;
+
+  function enter(state) {
+    target.state=state;
+    body.age=0;
+  }
+  function reset() {
+    Object.assign(body,stops[0],{yaw:1.55,turn:0,clock:0,flinch:0,side:1,
+      vx:0,vz:0,strike:0,look:0});
+    target.hp=target.maxHp;
+    target.engaged=spent=false;
+    hits=attacks=0;
+    next=1;
+    enter('patrol');
+    rig.reset(body);
+    present();
+    root.visible=clutch.visible=distance(player,site)<32;
+  }
+  function hit({damage,heavy,side}) {
+    if (!target.hp) return 'miss';
+    target.hp=Math.max(0,target.hp-damage);
+    body.side=Math.sign(side)||1;
+    body.flinch=heavy?1:.64;
+    if (!target.hp) {
+      target.engaged=false;
+      enter('dead');
+    } else if (!target.engaged) {
+      target.engaged=true;
+      enter('guard');
+    }
+    return 'hit';
+  }
+
+  // Offer one sword target even when a cut passes through both the head
+  // and a shoulder. Use the closest part of the animal to place the sparks.
+  function present() {
+    const c=cos(body.yaw),s=sin(body.yaw);
+    const along=clamp(c*(player.x-body.x)-s*(player.z-body.z),-1.2,1.58);
+    target.x=body.x+c*along;
+    target.z=body.z-s*along;
+    target.y=body.y+1.17;
+    target.radius=1.26;
+    if (distance(player,rig.skull)+.4<distance(player,target)) {
+      target.x=rig.skull.x;
+      target.z=rig.skull.z;
+      target.y=rig.skull.y;
+      target.radius=.86;
+    }
+  }
+
+  // Resolve the moving silhouette after the stride, including the stationary
+  // snow lip. A single sphere around the entire animal would block the trail.
+  function separate() {
+    const c=cos(body.yaw),s=sin(body.yaw);
+    const along=clamp(c*(player.x-body.x)-s*(player.z-body.z),-1.14,1.35);
+    const chestX=body.x+c*along,chestZ=body.z-s*along;
+    function clear(px,pz,r) {
+      const dx=player.x-px,dz=player.z-pz;
+      const d=hypot(dx,dz);
+      if (d>=r) return;
+      player.x=px+(d?dx/d:1)*r;
+      player.z=pz+(d?dz/d:0)*r;
+    }
+    clear(eggs.x,eggs.z,1.03);
+    clear(chestX,chestZ,1.76);
+    clear(rig.skull.x,rig.skull.z,1.31);
+  }
+
+  function move(dt,range) {
+    const b=body;
+    const d=distance(b,player), nest=distance(eggs,player);
+    const stop=stops[next];
+    const oldX=b.x, oldZ=b.z;
+    let speed=0, turn=0;
+    const close=range<3.86 || nest<1.6 || d<3.98;
+    if (!target.engaged && target.hp && player.hp && close) {
+      target.engaged=true;
+      enter('guard');
+    }
+    const pastEggs=!close && d>4.22 && distance(b,eggs)<3.19 && b.age>.8;
+    if (target.engaged && !b.strike && (!player.hp || (range>6.1 && d>5.18) || range>7.5 || pastEggs)) {
+      target.engaged=false;
+      enter('patrol');
+    }
+    b.age+=dt;
+    const delta=angle(facing(b,player)-b.yaw);
+    b.look=0;
+    if (target.state==='patrol') {
+      const error=angle(facing(b,stop)-b.yaw);
+      turn=clamp(error*3,-.88,.88);
+      const gap=distance(b,stop);
+      speed=Math.min(.91,gap*1.95)*smoothstep(cos(error),.38,.98);
+      if (gap<.16) enter('watch');
+    } else if (target.state==='watch') {
+      if (b.age>1.82) {
+        next=1-next;
+        enter('patrol');
+      }
+    } else if (target.state==='guard') {
+      b.look=clamp(delta,-.35,.35);
+      turn=clamp(delta*4.8,-1.62,1.62);
+      speed=clamp((d-3.85)*3.2,0,1.83)*smoothstep(cos(delta),.45,.95);
+      if (d<4.22 && abs(delta)<.25 && b.age>.13) {
+        b.strike=.001;
+        spent=false;
+        enter('windup');
+      }
+    } else if (b.strike && target.hp) {
+      const before=b.strike;
+      b.strike+=dt;
+      // The hiss, rising shoulders and opening jaw precede the shove.
+      // No tracking for the last .34 s of the load or any of the thrust.
+      if (b.strike<.38) turn=clamp(delta*5,-1.25,1.25);
+      if (target.state==='windup' && b.strike>=.72) {
+        attacks++;
+        enter('lunge');
+      }
+      if (target.state==='lunge' && b.strike>=1.035) enter('recover');
+      const drive=t=>-.14*smoothstep(t,0,.62)+.72*smoothstep(t,.72,.993)-.46*smoothstep(t,1.24,1.91);
+      speed=(drive(b.strike)-drive(before))/dt;
+      if (b.strike>=1.94) {
+        b.strike=0;
+        enter('guard');
+      }
+    }
+    b.turn=turn;
+    b.yaw+=turn*dt;
+    b.x-=cos(b.yaw)*speed*dt;
+    b.z+=sin(b.yaw)*speed*dt;
+    // The approach is fenced by the egg drift and the level stone, never
+    // by the player. A sidestep leaves the planted animal facing empty air.
+    const outward=Math.max(1,distance(b,site)/2.62);
+    b.x=x+(b.x-x)/outward;
+    b.z=z+(b.z-z)/outward;
+    const room=Math.min(1,distance(b,eggs)/3.18);
+    b.x=eggs.x+(b.x-eggs.x)/room;
+    b.z=eggs.z+(b.z-eggs.z)/room;
+    b.vx=damp(b.vx,(b.x-oldX)/dt,18,dt);
+    b.vz=damp(b.vz,(b.z-oldZ)/dt,18,dt);
+  }
+  function update(dt) {
+    const range=distance(player,site);
+    root.visible=clutch.visible=range<32;
+    if ((!root.visible && !target.engaged) || !dt) return;
+    if (target.hp || body.age<1) {
+      body.clock+=dt;
+      body.flinch=Math.max(0,body.flinch-3.5*dt);
+      move(dt,range);
+      rig.update(dt,body,range);
+      present();
+    }
+    const mouth=rig.tusks;
+    if (!spent && target.state==='lunge' && body.strike>=.828 &&
+        distance(player,mouth)<1.17 && Math.abs(player.y-mouth.y-.62)<1) {
+      spent=true;
+      const result=ctx.hurt({source:id,x:rig.skull.x,y:mouth.y,z:rig.skull.z,
+        kind:'tusks',damage:36,knockback:9});
+      if (result==='hit') hits++;
+    }
+    if (range<7) separate();
+  }
+  function state() {
+    const {x,y,z,yaw,age,strike}=body;
+    return {x,y,z,yaw,age,strike,state:target.state,engaged:target.engaged,hp:target.hp,
+      attacks,hits,visible:root.visible,tusks:rig.tusks.toArray()};
+  }
+
+  return {target,update,reset,state,dispose:rig.dispose};
+}

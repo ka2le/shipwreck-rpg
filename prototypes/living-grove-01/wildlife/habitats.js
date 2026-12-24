@@ -215,13 +215,14 @@ function scatter(key, patch, random, phone, sample) {
   return geometry;
 }
 
-export function makeHabitats({ scene, habitats, noise, shared, tex, seed, quality }) {
+export function makeHabitats({ scene, habitats, noise, shared, tex, seed, quality, residentPads }) {
   const root = new T.Group(), pads = {}, barriers = [];
   root.name = 'Grove wildlife';
   const random = Rand((seed || 1)^0x69ea3);
   const dirt = patchMaterial(tex.earth, shared), stone = patchMaterial(tex.rock, shared);
   const phone = quality==='phone';
   for (const [key, patch] of Object.entries(patches)) {
+    if (residentPads && !residentPads.includes(key)) continue;
     const { x, y, z } = habitats[key], pad = new T.Group();
     pad.name = key;
     pad.position.set(x, y+patch.rise, z);

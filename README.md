@@ -8,6 +8,10 @@ These are the first playable studies for a PC-first melee RPG in The Hollow. Eac
 
 ## Try it
 
+**[Sword in the Grove](https://ka2le.github.io/shipwreck-rpg/prototypes/grove-sword-01/).** Dodge a leaping octo-rat on the way to the spring. Take the wooded ridge for a fight against four. [Controls and route](prototypes/grove-sword-01/README.md)
+
+**[Living Grove](https://ka2le.github.io/shipwreck-rpg/prototypes/living-grove-01/).** Explore the same trail without combat and watch how each animal moves when approached.
+
 **Awakening Grove.** Walk straight through the low leaves, turn to see them recover, then look for the mountains. Use WASD to walk. Look with the mouse, drag or press the arrow keys. Esc pauses, R returns to the start, and M toggles sound. On a phone drag on the left to walk and on the right to look. Use Display and controls for detail, look speed and frame rate.
 
 Compare the [first walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/) and [second walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v2/) with the current grove. Look closely at the hanging shoots, the fern leaflets and the ivy growing over the roots.
