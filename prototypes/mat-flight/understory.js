@@ -3,7 +3,7 @@ import { Geo, Rand, TAU, place, sweep } from '../valley-01/util.js';
 import { kin, melt } from '../valley-sword-01/environment/leaf.js';
 import { plantView, STEP } from '../valley-sword-01/environment/vegetation.js';
 import { LAKE, PLACES } from '../valley-sword-01/environment/valley/geography.js';
-import { at, heading, levels, turns } from './flight.js';
+import { at, heading, turns } from './flight.js';
 
 const { abs, sin, cos }=Math;
 
@@ -109,7 +109,7 @@ export function createUnderstory({scene, terrain, shared, mats, seed, touch, cle
   const reserved=(s,d)=>clearings.some(([along,side,r])=>(s-along)**2+(d-side)**2<(r+1)**2);
   const falls=(s,d)=>s>57 && s<94 && d>0;
   const elder=(s,d)=>s>118 && s<142 && abs(d)<10;
-  const banks=levels.flatMap(level=>level.turns.filter(g=>g.kind==='tree' && g.x));
+  const banks=turns.filter(g=>g.kind==='tree' && g.x);
 
   function plant(name,s,d,size,lean=.3) {
     const {x,z}=beside(s,d), y=terrain.height(x,z);
@@ -118,8 +118,7 @@ export function createUnderstory({scene, terrain, shared, mats, seed, touch, cle
     if(n.y<.64) return;
     const height=R.range(.86,1.14), a=R()*TAU;
     if(name==='moss' && clearings.some(([along,side,r])=>(s-along)**2+(d-side)**2<r*r)) return;
-    // Keep every course clear so a restart or level change can reuse
-    // the same wood, including bends taken in the opposite direction.
+    // Keep the side of each bank clear for the camera.
     const bank=banks.some(g=>g.x*d>0 && abs(g.s-s)<11 && abs(d)<5.9);
     if(bank && ['beech','spruce','shrub'].includes(name)) return;
     if(bank && ['fern','bracken','moonbell'].includes(name)) size*=.6;
@@ -196,6 +195,23 @@ export function createUnderstory({scene, terrain, shared, mats, seed, touch, cle
     for(let i=0;i<3;i++) plant('moonbell',s+i*.38,d+R.gauss()*.28,R.range(1.15,1.68));
   }
 
+  const view=plantBatches(group,batches);
+  return {
+    update(s,time,dt,camera){
+      if(s<100) thaw.update();
+      group.visible=s<290;
+      if(group.visible) view(camera);
+    },
+    dispose(){
+      scene.remove(group);
+      thaw.dispose();
+      for(const b of batches){ b.mesh.dispose(); b.material.dispose(); }
+      lightWood.dispose();
+    }
+  };
+}
+
+export function plantBatches(group,batches) {
   // Pack each species into one moving buffer. The shader has already faded
   // the last leaves before a plant leaves the buffer. Keep the shadow
   // casters on both sides of the viewer, including behind the camera.
@@ -210,37 +226,27 @@ export function createUnderstory({scene, terrain, shared, mats, seed, touch, cle
     group.add(m);
   }
   const view=plantView();
-  return {
-    update(s,time,dt,camera){
-      if(s<100) thaw.update();
-      group.visible=s<290;
-      if(!group.visible || !view.update(camera.position,camera)) return;
-      const {x,z}=camera.position;
-      for(const b of batches){
-        const mesh=b.mesh;
-        mesh.count=0;
-        for(const m of b.matrices){
-          const dx=m.elements[12]-x, dz=m.elements[14]-z;
-          if(dx*dx+dz*dz>(b.reach+STEP)**2) continue;
-          // A bole extends high above its anchor, even when the forest
-          // floor is out of frame. Keep the whole tree in the test.
-          if(!b.cast && !view.includes(m.elements[12],m.elements[13],m.elements[14],b.radius*m.getMaxScaleOnAxis()+.5)) continue;
-          mesh.setMatrixAt(mesh.count++,m);
-        }
-        mesh.visible=mesh.count>0;
-        if(mesh.count){
-          const buffer=mesh.instanceMatrix;
-          buffer.clearUpdateRanges();
-          buffer.addUpdateRange(0,mesh.count*16);
-          buffer.needsUpdate=true;
-        }
+  return camera=>{
+    if(!view.update(camera.position,camera)) return;
+    const {x,z}=camera.position;
+    for(const b of batches){
+      const mesh=b.mesh;
+      mesh.count=0;
+      for(const m of b.matrices){
+        const dx=m.elements[12]-x, dz=m.elements[14]-z;
+        if(dx*dx+dz*dz>(b.reach+STEP)**2) continue;
+        // A bole extends high above its anchor, even when the forest
+        // floor is out of frame. Keep the whole tree in the test.
+        if(!b.cast && !view.includes(m.elements[12],m.elements[13],m.elements[14],b.radius*m.getMaxScaleOnAxis()+.5)) continue;
+        mesh.setMatrixAt(mesh.count++,m);
       }
-    },
-    dispose(){
-      scene.remove(group);
-      thaw.dispose();
-      for(const b of batches){ b.mesh.dispose(); b.material.dispose(); }
-      lightWood.dispose();
+      mesh.visible=mesh.count>0;
+      if(mesh.count){
+        const buffer=mesh.instanceMatrix;
+        buffer.clearUpdateRanges();
+        buffer.addUpdateRange(0,mesh.count*16);
+        buffer.needsUpdate=true;
+      }
     }
   };
 }

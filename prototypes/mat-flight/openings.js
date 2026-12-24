@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Geo, Rand, TAU, place, sweep } from '../valley-01/util.js';
-import { at, heading, ease } from './flight.js';
+import { ease } from './flight.js';
 
 const V=THREE.Vector3;
 const unlit=color=>new THREE.MeshBasicMaterial({color,toneMapped:false,side:THREE.DoubleSide});
@@ -108,16 +108,14 @@ function starShape() {
   return g;
 }
 
-export function createOpenings(scene,bark) {
+export function createOpenings(scene,bark,{at,heading},obstacle) {
   const bough=scene.getObjectByName('canopy'), shape=starShape();
-  const built=new Map();
   function build(gate) {
-    const key=gate.s+gate.kind+gate.dir;
-    if(built.has(key)) return built.get(key);
     const group=new THREE.Group(), target=new THREE.Group();
     group.position.copy(at(gate.s));
     group.rotation.y=heading(gate.s);
     scene.add(group);
+    if(obstacle) obstacle(group,gate);
     if(gate.kind==='tree') growTree(group,gate,bark,bough);
     if(gate.kind==='mast') bunting(group,[[-.55,3.1],[1.2,1.7],[4.4,2.45]]);
     if(gate.kind==='kites') {
@@ -140,22 +138,15 @@ export function createOpenings(scene,bark) {
     const star=mesh(target,shape,new THREE.MeshStandardMaterial({color:0xffb523,emissive:0xffa500,emissiveIntensity:.8}));
     mesh(star,shape,orange,0,0,-.08).scale.setScalar(1.13);
     mesh(star,shape,light,0,0,.095).scale.setScalar(.78);
-    const opening={gate,group,target,star,rim};
-    built.set(key,opening);
-    return opening;
+    return {gate,group,target,star,rim};
   }
-  let course, gates=[];
+  let gates;
   return function update({distance,turns,hidden},t) {
-    // Keep common trees and the ship rigging when switching levels.
-    if(course!==turns) {
-      for(const {group} of gates) group.visible=false;
-      course=turns;
-      gates=turns.map(build);
-    }
+    gates??=turns.map(build);
     const reveal=hidden ? 28 : 35;
     for(const {gate,group,target,star,rim} of gates) {
       const gap=gate.s-distance;
-      group.visible=gap>-10 && gap<120;
+      group.visible=gap>-10 && (gate.kind==='ice' || gap<120);
       target.visible=gap>0 && gap<reveal;
       if(!target.visible) continue;
       target.scale.setScalar(ease((reveal-gap)/5));

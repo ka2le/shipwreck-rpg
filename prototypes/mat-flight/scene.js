@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { resolution, clamp } from '../../shared/walk.js';
 import { createGrove } from '../valley-sword-01/environment/grove.js';
 import { Rand, lerp } from '../valley-01/util.js';
-import { at, heading, offset, ease, length, impactTime } from './flight.js';
+import { offset, ease, length, impactTime } from './flight.js';
+import { routes } from './routes.js';
+import { monsterGrove } from './monster-grove.js';
+import { snowPeaks } from './snow-peaks.js';
 import { createMat } from './mat.js';
 import { createOpenings } from './openings.js';
 import { createMatWildlife, wildlifeClearings } from './wildlife.js';
@@ -51,6 +54,7 @@ export async function createScene(canvas) {
   resize();
   addEventListener('resize',resize);
 
+  const {at,heading}=routes.forest;
   const clearings=wildlifeClearings.map(([s,side,r])=>{
     const yaw=heading(s), p=at(s);
     return {x:p.x+side*Math.cos(yaw),z:p.z-side*Math.sin(yaw),r,shade:0};
@@ -67,16 +71,38 @@ export async function createScene(canvas) {
   const wildlife=await createMatWildlife(env,camera);
   const understory=createUnderstory(env);
   const landmarks=createLandmarks(env);
-  const openings=createOpenings(scene,env.mats.bark);
   const mat=createMat(), sparkle=sparkles(mat.root);
-  scene.add(mat.root);
+  const forest={
+    scene,
+    update(s,time,dt,camera) {
+      world.update(time,dt,camera,at(s+20));
+      understory.update(s,time,dt,camera);
+      landmarks(camera);
+    }
+  };
+  // Build each landscape once, on first selection. The two riders, animated
+  // creatures, textures and renderer travel with us between landscapes.
+  const worlds={}, make={forest:()=>forest,weave:monsterGrove,rush:snowPeaks};
+  let active;
+  function select(level) {
+    if(!worlds[level]) {
+      const land=make[level](env);
+      land.openings=createOpenings(land.scene,env.mats.bark,routes[level],land.obstacle);
+      worlds[level]=land;
+    }
+    active=worlds[level];
+    active.scene.add(mat.root,wildlife.group);
+    renderer.shadowMap.needsUpdate=true;
+  }
 
   function draw(flight,time,dt,burst) {
-    const {distance:s,turns}=flight;
+    const {distance:s,turns,level}=flight;
+    if(!active || active!==worlds[level]) select(level);
+    const {at,heading}=routes[level], valley=level==='forest';
     const portrait=clamp((1.22-camera.aspect)/.75,0,1);
     const launch=1-ease(s/10), finish=ease((s-length+16)/16);
     const cover=launch+finish;
-    const deck=ease((s-210)/12)*(1-ease((s-266)/15));
+    const deck=valley?ease((s-210)/12)*(1-ease((s-266)/15)):0;
     const {x,y,lean,pitch}=offset(flight);
     const yaw=heading(s);
     const arc=heading(s+6)-heading(s-4);
@@ -97,7 +123,7 @@ export async function createScene(canvas) {
     mat.root.rotation.set(pitch+kick*.22+(reduced?0:.035*Math.sin(3*time)),yaw+cover*2.88+lean*.57,bank+.03*Math.cos(time*2.4),'YXZ');
     mat.update(time,dt,bank);
     sparkle(time,reduced?1:burst);
-    openings(flight,time);
+    active.openings(flight,time);
 
     // Independent chase camera. Let the mat lead a turn, then follow it
     // through the opening. The camera, too, ducks under the ship's beams.
@@ -105,16 +131,22 @@ export async function createScene(canvas) {
     const down=gate?.dir==='Down' ? ease((30-(gate.s-s))/12) * ease((gate.s-s)/12) : 0;
     let lift=0;
     for(const g of turns) if(g.dir==='Up') lift+=ease((s-g.s+33)/10)*ease((g.s+8-s)/14);
-    const duck=ease((s-114)/10)*(1-ease((s-153)/9));
+    let duck=valley?ease((s-114)/10)*(1-ease((s-153)/9)):0;
+    if(!valley) for(const g of turns) if(g.dir==='Down') duck+=ease((s-g.s+10)/9)*ease((g.s+10-s)/6);
     let arch=0;
-    for(const g of turns) if(g.x && g.kind==='tree') arch+=ease((s-g.s+6)/7)*(1-ease((s-g.s-5)/6));
-    const spring=ease((s-65)/12)*(1-ease((s-78)/10));
+    for(const g of turns) if(g.x && (!valley || g.kind==='tree')) arch+=ease((s-g.s+6)/7)*(1-ease((s-g.s-5)/6));
+    const spring=valley?ease((s-65)/12)*(1-ease((s-78)/10)):0;
     const d=lerp(4.5+.7*portrait,4.68+.4*portrait,cover);
-    const h=lerp(2.83+.18*portrait-.86*deck-1.38*lift-1.75*duck-.86*arch+.48*duck*down,1.53,cover);
+    // At altitude the trail can climb right out of frame. Drop behind
+    // the mat on ascents and look down over it on a plunge.
+    const climb=valley?0:(at(s+14).y-at(s-4).y)/18;
+    const h=valley?lerp(2.83+.18*portrait-.86*deck-1.38*lift-1.75*duck-.86*arch+.48*duck*down,1.53,cover):
+      lerp(clamp(2.25+.14*portrait-climb*4.4-.92*lift-1.26*duck-.38*arch,.91,4),level==='rush'?.79:1.53,cover);
     // On a narrow screen, look around the riders at nearby animals while
     // keeping the centre of the mat in view. Ease back for each opening.
     const glance=(s0,span)=>ease((s-s0+span)/span)*ease((s0+span-s)/span);
-    const pan=.39*glance(8,9)-.36*glance(43,7)-.32*glance(158,9)-.28*glance(279,10);
+    const pan=valley?.39*glance(8,9)-.36*glance(43,7)-.32*glance(158,9)-.28*glance(279,10):
+      level==='weave'?.24*glance(6,7)-.24*glance(49,7)+.21*glance(209,8):0;
     let aim=yaw+arc*.36-spring*(.23+.26*portrait)+portrait*pan*(reduced?.5:1);
     // Sight along the bend to the middle of the trail. The opening stays
     // on the correct side even where the lake curves the other way.
@@ -133,11 +165,9 @@ export async function createScene(canvas) {
     camera.rotation.set(-tilt,aim,0,'YXZ');
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    world.update(time,dt,camera,at(s+20));
-    understory.update(s,time,dt,camera);
-    wildlife.update(s,time,dt,camera);
-    landmarks(camera);
-    renderer.render(scene,camera);
+    active.update(s,time,dt,camera);
+    wildlife.update(level,s,time,dt,camera);
+    renderer.render(active.scene,camera);
   }
   return draw;
 }

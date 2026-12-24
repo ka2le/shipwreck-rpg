@@ -11,19 +11,20 @@ export function lane(dir, kind) {
 }
 
 const gate=(s,dir,kind='tree')=>({s,dir,kind,...lane(dir,kind)});
-const ship=[gate(225,'Down','deck'),gate(257,'Left','mast')];
+const root=(s,dir)=>gate(s,dir,'root');
+const ice=(s,dir)=>gate(s,dir,'ice');
 
 export const levels=[
   {id:'forest', name:'Forest Trail', turns:[
     gate(34,'Right'),gate(72,'Up'),gate(110,'Left'),gate(148,'Down'),
-    ...ship,gate(304,'Up','kites'),gate(349,'Right','kites'),
+    gate(225,'Down','deck'),gate(257,'Left','mast'),gate(304,'Up','kites'),gate(349,'Right','kites'),
   ]},
-  {id:'weave', name:'Tree Weave', turns:[
-    gate(34,'Left'),gate(67,'Right'),gate(110,'Left'),gate(148,'Down'),gate(190,'Right'),
-    ...ship,gate(306,'Right','kites'),gate(348,'Left','kites'),
+  {id:'weave', name:'Monster Grove', turns:[
+    root(34,'Left'),root(68,'Right'),root(102,'Left'),root(152,'Up'),
+    root(196,'Down'),root(251,'Right'),root(290,'Left'),root(322,'Right'),root(355,'Down'),
   ]},
-  {id:'rush', name:'Sky Rush', turns:[
-    gate(34,'Up'),gate(72,'Left'),gate(110,'Up'),gate(148,'Down'),gate(190,'Up'),
-    ...ship,gate(300,'Left','kites'),gate(330,'Up','kites'),gate(361,'Right','kites'),
+  {id:'rush', name:'Snow Peaks', turns:[
+    ice(34,'Up'),ice(70,'Left'),ice(106,'Up'),ice(148,'Right'),ice(185,'Down'),
+    ice(222,'Down'),ice(259,'Left'),ice(298,'Up'),ice(331,'Right'),ice(362,'Up'),
   ]},
 ];
