@@ -285,6 +285,7 @@ try{
   assert.equal(manifest.id,new URL('/shipwreck-rpg/prototypes/mat-flight/',base).href);
   assert.equal(manifest.scope,scope);
   assert.equal(manifest.startUrl,scope);
+  assert.equal(manifest.display,'kFullscreen');
   await mat.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',null,{timeout:85000});
   assert.equal(await mat.evaluate(async()=>(await navigator.serviceWorker.ready).scope),scope);
   await device.send('Network.clearBrowserCache');
@@ -294,6 +295,7 @@ try{
   assert.equal(await mat.isVisible('#error'),false,await mat.locator('#error').textContent());
   await mat.tap('#play');
   await mat.waitForSelector('#arrow:visible',{timeout:65000});
+  assert.equal(await mat.evaluate(()=>document.fullscreenElement===null),true);
   await mat.tap('#arrow');
   await mat.waitForFunction(()=>document.querySelector('#stars span').textContent==='1 / 8',null,{timeout:65000});
   await mat.close();

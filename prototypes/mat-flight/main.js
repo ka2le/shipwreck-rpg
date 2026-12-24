@@ -31,13 +31,20 @@ function chime(notes) {
 // Keep the dialog, HUD and canvas together. The browser can also exit
 // fullscreen on its own, so read its state every time the dialog opens.
 const full=byId('fullscreen'), screenStatus=byId('screen-status');
+const fullscreenDisplay=matchMedia('(display-mode: fullscreen)');
+// Some installed apps fall back to standalone. Try once on the first
+// user-initiated flight, leaving browser tabs and later exits alone.
+let expandOnLaunch=matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
 function syncScreen() {
   const active=!!document.fullscreenElement;
+  // The app window itself can't be exited with document.exitFullscreen().
+  full.hidden=fullscreenDisplay.matches && !active;
   full.textContent=active?'Exit fullscreen':'Fullscreen';
   full.disabled=!active && !document.fullscreenEnabled;
-  screenStatus.textContent=full.disabled?'Fullscreen is unavailable in this browser.':'';
+  screenStatus.textContent=!full.hidden && full.disabled?'Fullscreen is unavailable in this browser.':'';
 }
 async function toggleScreen() {
+  expandOnLaunch=false;
   try {
     if(document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
@@ -51,6 +58,7 @@ async function toggleScreen() {
 }
 full.onclick=toggleScreen;
 document.addEventListener('fullscreenchange',syncScreen);
+fullscreenDisplay.addEventListener('change',syncScreen);
 addEventListener('resize',()=>{
   // The animation is paused. Redraw once after the renderer resizes.
   if(settings.open) requestAnimationFrame(()=>{
@@ -110,6 +118,10 @@ function scores() {
 function begin() {
   if(!draw || settings.open) return;
   wind.start();
+  if(expandOnLaunch) {
+    expandOnLaunch=false;
+    if(!fullscreenDisplay.matches && !document.fullscreenElement && document.fullscreenEnabled) toggleScreen();
+  }
   chime([392,523,659]);
   last=0;
   arrowStart=null;

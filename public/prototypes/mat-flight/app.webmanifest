@@ -5,7 +5,7 @@
   "id": "/shipwreck-rpg/prototypes/mat-flight/",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#70cddc",
   "theme_color": "#4a225e",
   "icons": [
