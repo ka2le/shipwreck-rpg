@@ -43,12 +43,43 @@ for(const input of ranges) input.oninput=()=>{ config[input.id]=input.valueAsNum
 sound.oninput=()=>adjust();
 adjust(false);
 
+// Keep the dialog, HUD and canvas together. The browser can also exit
+// fullscreen on its own, so read its state every time the dialog opens.
+const full=byId('fullscreen'), screenStatus=byId('screen-status');
+function syncScreen() {
+  const active=!!document.fullscreenElement;
+  full.textContent=active?'Exit fullscreen':'Fullscreen';
+  full.disabled=!active && !document.fullscreenEnabled;
+  screenStatus.textContent=full.disabled?'Fullscreen is unavailable in this browser.':'';
+}
+async function toggleScreen() {
+  try {
+    if(document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+    syncScreen();
+  } catch(error) {
+    console.warn('Fullscreen',error);
+    syncScreen();
+    screenStatus.textContent=document.fullscreenElement
+      ? 'Try Esc to exit fullscreen.' : 'Fullscreen was blocked. Try again or keep flying here.';
+  }
+}
+full.onclick=toggleScreen;
+document.addEventListener('fullscreenchange',syncScreen);
+addEventListener('resize',()=>{
+  // The animation is paused. Redraw once after the renderer resizes.
+  if(settings.open) requestAnimationFrame(()=>{
+    if(draw && settings.open) draw(flight,time,0,burst);
+  });
+});
+
 function showSettings() {
   if(settings.open || byId('error').open) return;
   wind.pause();
   byId('heading').textContent=flying?'Flight paused':'Flight settings';
   byId('resume').textContent=flying?'Resume':'Done';
   byId('restart').hidden=!flying;
+  syncScreen();
   settings.showModal();
 }
 function resume() {
@@ -137,7 +168,14 @@ function turn(direction) {
 }
 arrow.onclick=()=>turn(arrow.dataset.dir);
 addEventListener('keydown',e=>{
-  if(e.repeat || settings.open || byId('error').open) return;
+  if(e.repeat) return;
+  if(e.key==='Escape' && document.fullscreenElement) {
+    // Some browsers pass Esc to the dialog instead of leaving fullscreen.
+    e.preventDefault();
+    toggleScreen();
+    return;
+  }
+  if(settings.open || byId('error').open) return;
   if(e.key==='Escape') showSettings();
   else if(flying && e.key.startsWith('Arrow')) { e.preventDefault(); turn(e.key.slice(5)); }
   else if(!flying && !play.hidden && (e.key===' ' || e.key==='Enter') && document.activeElement!==options) {

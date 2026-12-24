@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#4a225e">
-  <meta name="description" content="Fly with Ellie the elephant and Lumi the unicorn. Follow the arrows through the branches, under the ship and across the lake.">
+  <meta name="description" content="Fly with Ellie the elephant and Lumi the unicorn. Meet the creatures of the forest, pass the waterfall and fly through a giant hollow tree.">
   <link rel="icon" href="../../assets/mark.svg">
   <title>Ellie &amp; Lumi’s Flying Mat</title>
   <link rel="stylesheet" href="./flight.css">
@@ -49,7 +49,11 @@
     <label for="grace">Extra time <output for="grace"></output></label>
     <input id="grace" type="range" min="0" max="4" step=".25" aria-describedby="help">
     <p id="help"></p>
-    <label for="sound">Wind &amp; chimes <input type="checkbox" id="sound"></label>
+    <div id="extras">
+      <label for="sound">Wind &amp; chimes <input type="checkbox" id="sound"></label>
+      <button id="fullscreen" aria-describedby="screen-status">Fullscreen</button>
+      <p id="screen-status" role="status"></p>
+    </div>
     <footer>
       <button id="restart" hidden>Start over</button>
       <button id="resume" class="primary" autofocus>Done</button>

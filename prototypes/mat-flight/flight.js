@@ -2,15 +2,15 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 import { PLACES, LAKE, TRAILS } from '../valley-sword-01/environment/valley/geography.js';
 import { clamp } from '../../shared/walk.js';
 
-// Follow the winter trail back towards the crossroads, round the bend to
-// shore, drop under the wreck's deck and climb out over the open lake.
+// Skim the winter trail past the spring and through the Elder. Keep the
+// ship's original approach, so the mat still fits under its broken beams.
 const winter = TRAILS.find(t => t.id === 'winter-way').pts;
 const hull = PLACES.hull;
 const leg = (i,y) => new Vector3(winter[i][0],y,winter[i][1]);
 const beam = (s,y) => new Vector3(hull.x + hull.dx*s,LAKE+y,hull.z + hull.dz*s);
 const path = new CatmullRomCurve3([
-  new Vector3(178,-86.5,-321), leg(5,-86.6), leg(4,-86.15), leg(3,-84.4),
-  leg(2,-85.35), leg(1,-86.2), new Vector3(19,-86.2,-350), new Vector3(17,-87,-365),
+  new Vector3(178,-87.95,-321), leg(5,-88.2), leg(4,-87.75), leg(3,-86.25),
+  leg(2,-87.3), leg(1,-87.75), new Vector3(19,-86.65,-350), new Vector3(17,-87.45,-365),
   new Vector3(30,-89.1,-383), beam(-26,3.8), beam(-18,3.8), beam(-8,1.55),
   beam(16,1.55), beam(24,1.85), new Vector3(87,-89,-442),
   new Vector3(89,-88.25,-463), new Vector3(77,-88.8,-486),
@@ -31,7 +31,7 @@ export const turns = [
   { s:34, dir:'Right', x:2.9, y:0, kind:'tree' },
   { s:72, dir:'Up', x:0, y:2.35, kind:'tree' },
   { s:110, dir:'Left', x:-2.9, y:0, kind:'tree' },
-  { s:148, dir:'Down', x:0, y:-2.05, kind:'tree' },
+  { s:148, dir:'Down', x:0, y:-1.55, kind:'tree' },
   { s:225, dir:'Down', x:0, y:-2.25, kind:'deck' },
   { s:257, dir:'Left', x:-2.05, y:0, kind:'mast' },
   { s:304, dir:'Up', x:0, y:2.35, kind:'kites' },

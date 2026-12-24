@@ -80,7 +80,8 @@ dialog { border:0; padding:22px 28px 30px; border-radius:30px; margin:auto; widt
 dialog::backdrop { background:#1b093789; backdrop-filter:blur(4px) }
 dialog h2 { margin:0 0 18px; font-size:30px; font-weight:700; text-align:center }
 #presets { display:flex; margin-bottom:18px; gap:5px }
-#presets button { flex:1; background:#ecdfef; padding:0 4px }
+#presets button { flex:1; padding:0 4px }
+#presets button,#fullscreen { background:#ecdfef }
 #presets [aria-pressed=true] { color:white; background:#752d83 }
 label,footer { display:flex; justify-content:space-between; align-items:center; gap:8px }
 input { margin:0; accent-color:#813789; cursor:pointer }
@@ -88,6 +89,11 @@ input[type=range] { width:100%; height:40px; margin-bottom:8px }
 input[type=checkbox] { width:26px; height:26px }
 #help { margin:-5px 0 12px; font-size:16px; font-weight:600; color:#66446b }
 label[for=sound] { min-height:44px; cursor:pointer }
+#extras { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px }
+#fullscreen { padding:0 14px }
+#fullscreen:disabled { opacity:.65; cursor:default }
+#screen-status { flex:1 0 100%; margin:0; font-size:16px }
+#screen-status:empty { display:none }
 footer { justify-content:center; margin-top:16px }
 #restart { padding:0 9px; text-decoration:underline }
 details { margin-bottom:16px }
@@ -108,10 +114,10 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; font-size:
   #arrow[data-dir=Down] { --size:64px }
   dialog { padding:14px 20px 24px }
   #settings[open] { width:min(690px,94%); display:grid; grid-template-columns:1fr 1fr; gap:0 24px }
-  #heading,#presets,label[for=sound],footer { grid-column:1; align-self:center }
+  #heading,#presets,#extras,footer { grid-column:1; align-self:center }
   #heading { grid-row:1; margin:0; font-size:25px }
   #presets { grid-row:2; margin:12px 0 }
-  label[for=sound] { grid-row:3/5 }
+  #extras { grid-row:3/5 }
   footer { grid-row:5/8; margin:0 }
   label:not([for=sound]),input[type=range],#help { grid-column:2 }
 }
@@ -121,6 +127,8 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; font-size:
   #stars { height:42px; font-size:19px; padding:0 10px; gap:4px }
   #settings[open] { display:block; padding:18px 16px 27px }
   #presets { margin:10px 0 16px }
+  #extras { font-size:16px }
+  #fullscreen { padding:0 10px }
   footer { margin-top:12px }
   #resume { padding:0 21px }
 }

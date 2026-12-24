@@ -5,6 +5,9 @@ import { Rand, lerp } from '../valley-01/util.js';
 import { at, heading, offset, ease, length, turns } from './flight.js';
 import { createMat } from './mat.js';
 import { createOpenings } from './openings.js';
+import { createMatWildlife, wildlifeClearings } from './wildlife.js';
+import { createLandmarks } from './landmarks.js';
+import { createUnderstory } from './understory.js';
 
 function sparkles(mat) {
   const count=140, r=Rand(4), dummy=new THREE.Object3D();
@@ -48,16 +51,23 @@ export async function createScene(canvas) {
   resize();
   addEventListener('resize',resize);
 
-  let bark;
+  const clearings=wildlifeClearings.map(([s,side,r])=>{
+    const yaw=heading(s), p=at(s);
+    return {x:p.x+side*Math.cos(yaw),z:p.z-side*Math.sin(yaw),r,shade:0};
+  });
+  let env;
   const world=await createGrove({
-    scene,renderer,quality:'phone',seed:17653,
-    populate({mats}) {
-      bark=mats.bark;
+    scene,renderer,quality:'phone',seed:17653,clearings,
+    populate(resources) {
+      env={...resources,touch,clearings:wildlifeClearings};
       return {update(){},dispose(){}};
     }
   });
   world.look({sky:3.6,sun:6,exposure:1.08});
-  const openings=createOpenings(scene,bark);
+  const wildlife=await createMatWildlife(env);
+  const understory=createUnderstory(env);
+  const landmarks=createLandmarks(env);
+  const openings=createOpenings(scene,env.mats.bark);
   const mat=createMat(), sparkle=sparkles(mat.root);
   scene.add(mat.root);
 
@@ -87,11 +97,18 @@ export async function createScene(canvas) {
     const down=gate?.dir==='Down' ? ease((30-(gate.s-s))/12) * ease((gate.s-s)/12) : 0;
     let lift=0;
     for(const g of turns) if(g.dir==='Up') lift+=ease((s-g.s+33)/10)*ease((g.s+8-s)/14);
-    const duck=ease((s-135)/12)*(1-ease((s-153)/9));
+    const duck=ease((s-114)/10)*(1-ease((s-153)/9));
+    let arch=0;
+    for(const g of turns) if(g.x && g.kind==='tree') arch+=ease((s-g.s+6)/7)*(1-ease((s-g.s-5)/6));
+    const spring=ease((s-65)/12)*(1-ease((s-78)/10));
     const d=lerp(4.5+.7*portrait,4.35+.55*portrait,cover);
-    const h=lerp(2.83+.18*portrait-.86*deck-1.38*lift-1.75*duck,1.53,cover);
-    const aim=yaw+arc*.36;
-    const lag=.48*(1-portrait*.27) * (1-deck*.5);
+    const h=lerp(2.83+.18*portrait-.86*deck-1.38*lift-1.75*duck-.86*arch,1.53,cover);
+    // On a narrow screen, look around the riders at nearby animals while
+    // keeping the centre of the mat in view. Ease back for each opening.
+    const glance=(s0,span)=>ease((s-s0+span)/span)*ease((s0+span-s)/span);
+    const pan=.39*glance(8,9)-.36*glance(43,7)-.32*glance(158,9)-.28*glance(279,10);
+    const aim=yaw+arc*.36-spring*(.23+.26*portrait)+portrait*pan*(reduced?.5:1);
+    const lag=.48*(1-portrait*.68) * (1-deck*.5);
     camera.position.copy(center).addScaledVector(right,x*(1-lag)+down*.75*(1-portrait));
     camera.position.x+=Math.sin(aim)*d;
     camera.position.z+=Math.cos(aim)*d;
@@ -103,6 +120,9 @@ export async function createScene(canvas) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     world.update(time,dt,camera);
+    understory.update(s,time,dt,camera);
+    wildlife.update(s,time,dt,camera);
+    landmarks(camera);
     renderer.render(scene,camera);
   }
   return draw;

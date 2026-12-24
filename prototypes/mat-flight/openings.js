@@ -41,17 +41,19 @@ function growTree(group, gate, bark, bough) {
     tree(-.35*sign,0);
     tree(sign*5.9,-1);
     limb([[0,-.8],[-1.3*sign,.28],[-3.4*sign,.52],[-5.3*sign,2]],.49);
-    limb([[0,2],[1.3*sign,3],[3.6*sign,3.55],[5.6*sign,4.1,-.8]],.35);
+    limb([[0,2.85],[1.3*sign,3.8],[3.6*sign,4.45],[5.6*sign,4.6,-.8]],.35);
     crown(-3*sign,.7,.1,1.28);
-    crown(2*sign,3.9,.05,1.4);
+    crown(2*sign,4.8,.05,1.4);
   } else {
-    tree(-5,.6); tree(5,-.4);
-    limb([[-5,1.1,.6],[-3,.42],[.4,.48],[3,.87],[5,.32,-.4]],.5,.28);
+    // Let the falls show through above the low branch on the climb.
+    const far=gate.dir==='Up'?9:5, h=gate.dir==='Down'?.66:0;
+    tree(-5,.6); tree(far,-.4);
+    limb([[-5,1.1+h,.6],[-3,.42+h],[.4,.48+h],[3,.87+h],[far,.32+h,-.4]],.5,.28);
     for(const side of [-1,1]) {
-      limb([[4*side,.6],[3.2*side,1.4],[2.5*side,1.75]],.28);
-      crown(3.2*side,1.7,.1,1.15);
+      limb([[4*side,.6+h],[3.2*side,1.4+h],[2.5*side,1.75+h]],.28);
+      crown(3.2*side,1.7+h,.1,1.15);
     }
-    crown(0,.65,.1,.78);
+    crown(0,.65+h,.1,.78);
   }
   const trunk=mesh(group,wood.build(),bark);
   trunk.castShadow=trunk.receiveShadow=true;
