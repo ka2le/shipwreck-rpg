@@ -2,6 +2,8 @@
 
 [Fly with Ellie and Lumi](https://ka2le.github.io/shipwreck-rpg/prototypes/mat-flight/). Can you read the next opening at full speed?
 
+To install on a phone, open the game online and let it load. Use **Add to Home Screen** in the browser’s Share menu or **Install app** in the browser menu.
+
 Choose a level and press **Fly!**. Tap anywhere on the half of the screen with the arrow, or press its matching arrow key.
 
 - **Forest Trail** has eight stars. Turn right around a tree, climb over a branch by the falls and turn left before the hollow Elder.

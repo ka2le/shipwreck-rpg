@@ -1,0 +1,16 @@
+{
+  "name": "Ellie & Lumi’s Flying Mat",
+  "short_name": "Flying Mat",
+  "description": "Steer Ellie and Lumi through the forest and over snowy peaks to catch the stars.",
+  "id": "/shipwreck-rpg/prototypes/mat-flight/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#70cddc",
+  "theme_color": "#4a225e",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

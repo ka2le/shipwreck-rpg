@@ -2,6 +2,11 @@ import { Forest } from '../../site/sound.js';
 import { advance, newFlight, length, steer, waitsForPilot } from './flight.js';
 import { setupSettings } from './settings.js';
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
+    .catch(error=>console.warn('Offline play unavailable',error));
+}
+
 const byId=id=>document.getElementById(id);
 const play=byId('play'), options=byId('options'), settings=byId('settings');
 const cover=byId('cover'), hud=byId('hud'), guide=byId('guide'), arrow=byId('arrow');

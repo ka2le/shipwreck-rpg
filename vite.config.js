@@ -1,8 +1,10 @@
 import {defineConfig} from 'vite';
 import {resolve} from 'node:path';
+import {matFlightPwa} from './scripts/mat-flight-pwa.js';
 
 export default defineConfig({
   base: './',
+  plugins: [matFlightPwa],
   server: {watch: {ignored:['**/artifacts/**']}},
   build: {
     target: 'es2022',

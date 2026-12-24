@@ -274,6 +274,30 @@ try{
   assert.ok(await clearing.isVisible('#play'));
   await clearing.close();
   console.log('Early Enter in the clearing and focused controls passed');
+
+  const mat=await open(true);
+  const scope=base+'prototypes/mat-flight/';
+  await mat.goto(scope,{waitUntil:'domcontentloaded'});
+  const device=await mat.context().newCDPSession(mat);
+  // Chromium resolves a relative manifest ID against the origin, which
+  // could accidentally give several games the same home screen identity.
+  const {manifest}=await device.send('Page.getAppManifest');
+  assert.equal(manifest.id,new URL('/shipwreck-rpg/prototypes/mat-flight/',base).href);
+  assert.equal(manifest.scope,scope);
+  assert.equal(manifest.startUrl,scope);
+  await mat.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',null,{timeout:85000});
+  assert.equal(await mat.evaluate(async()=>(await navigator.serviceWorker.ready).scope),scope);
+  await device.send('Network.clearBrowserCache');
+  await mat.context().setOffline(true);
+  await mat.reload({waitUntil:'domcontentloaded'});
+  await mat.waitForSelector('#play:visible,#error:visible',{timeout:110000});
+  assert.equal(await mat.isVisible('#error'),false,await mat.locator('#error').textContent());
+  await mat.tap('#play');
+  await mat.waitForSelector('#arrow:visible',{timeout:65000});
+  await mat.tap('#arrow');
+  await mat.waitForFunction(()=>document.querySelector('#stars span').textContent==='1 / 8',null,{timeout:65000});
+  await mat.close();
+  console.log('Flying Mat install identity, scope and offline first star passed');
   assert.deepEqual(errors,[]);
   console.log('Phone walking, turning, rotation, pause and archive passed at '+base);
 } finally {
