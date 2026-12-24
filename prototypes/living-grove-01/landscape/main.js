@@ -1,6 +1,6 @@
 // Independent start based on site/main.js. Keep this walk's saved position and settings local.
 import * as THREE from 'three';
-import reviews from '../../../site/reviews.json';
+import {setupStudies} from '../../../site/studies.js';
 import { advance, startPose, resolution, defaultQuality, qualities } from '../../../shared/walk.js';
 import { Forest } from '../../../site/sound.js';
 import { walkingControls } from '../../../site/input.js';
@@ -94,15 +94,8 @@ function closeStudies(){
   history.replaceState(null,'',location.pathname+location.search);
   showStudies(); byId('open-studies').focus();
 }
-byId('close').onclick=closeStudies;
-byId('grove-link').onclick=e=>{e.preventDefault();closeStudies();};
-studies.addEventListener('cancel',e=>{e.preventDefault();closeStudies();});
-studies.addEventListener('click',e=>{if(e.target===studies)closeStudies();});
+setupStudies(studies,'living-grove-01',closeStudies);
 addEventListener('hashchange',showStudies);
-for (const {slug,title} of reviews) {
-  const link=document.createElement('a'); link.href='../../reviews/'+slug+'/';
-  link.textContent=title; byId('reviews').append(link);
-}
 
 function detailChanged(next){
   if(pose && ready) {

@@ -1,0 +1,65 @@
+#hostility {
+  z-index: 1;
+  position: fixed;
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 16px;
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 500;
+  gap: 7px;
+  background: #0a1c1bed;
+}
+.walking #hostility { left: var(--side); transform: none }
+#hostility strong { font-weight: 650; color: var(--gold) }
+#hostility kbd {
+  margin-left: 5px;
+  padding: 0 5px;
+  border: 1px solid #fff4d477;
+  border-radius: 5px;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+#hostility i {
+  width: 31px;
+  height: 18px;
+  padding: 3px;
+  margin-right: 2px;
+  border-radius: 1em;
+  background: #a4b9b8;
+}
+#hostility i::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform .12s;
+}
+#hostility[aria-checked=true] { border-color: #efb16f; background: #482014f0 }
+#hostility[aria-checked=true] i { background: #ffb066 }
+#hostility[aria-checked=true] i::before { transform: translateX(13px) }
+#hostility:hover { border-color: var(--gold) }
+#species {
+  position: fixed;
+  bottom: max(6vh, 30px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff9e6;
+  text-shadow: 0 2px 6px black, 0 0 4px #071a0b;
+  font: 500 clamp(26px,3vw,38px)/1.2 'Cormorant Garamond', Georgia, serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+body:not(.walking) #species, body:not(.hostile) #sword-hud { display: none }
+@media (max-width: 610px) {
+  body:not(.walking) #hostility { top: calc(var(--top) + 60px); left: var(--side); transform: none }
+}
+@media (any-pointer: coarse) {
+  .walking #sword-hud #health { top: calc(var(--top) + 56px) }
+}
+@media(max-height: 420px) {
+  .wordmark { display: none }
+  #controls { display: none }
+}

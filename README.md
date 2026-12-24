@@ -1,6 +1,6 @@
 # Shipwreck RPG
 
-[Walk through Awakening Grove](https://ka2le.github.io/shipwreck-rpg/) · [Valley creatures](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/) · [Ventback](https://ka2le.github.io/shipwreck-rpg/prototypes/creatures-01/) · [Octo-rat concepts](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/#octo-rat)
+[Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) · [All creatures – Hostility test](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) · [Pelican plant eats player – Test 1](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/) · [All studies](https://ka2le.github.io/shipwreck-rpg/#studies)
 
 An ordinary fisherman disappears into a whirlpool. When he wakes, a whale lies in the grass beneath a spiral in the clouds. Something inside it is still moving.
 
@@ -8,19 +8,25 @@ These are the first playable studies for a PC-first melee RPG in The Hollow. Eac
 
 ## Try it
 
-**[Sword in the Valley](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/).** Look up at the first gust, then watch the trail as the storm drops fish and broken timbers. Skirt the nest, walk through a hollow tree and follow the lake shore to a broken ship. [Controls and routes](prototypes/valley-sword-01/README.md) · [First valley walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v1/)
+**[Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/)** brings the trails, sword fights, wildlife and storms together. Look up at the first gust, then watch the trail as fish and broken timbers fall. Skirt the nest, walk through a hollow tree and follow the lake shore to a broken ship. [Controls and routes](prototypes/valley-sword-01/README.md) · [First valley walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v1/)
 
-**[Sword in the Grove](https://ka2le.github.io/shipwreck-rpg/prototypes/grove-sword-01/).** Dodge a leaping octo-rat on the way to the spring. Take the wooded ridge for a fight against four. [Controls and route](prototypes/grove-sword-01/README.md)
+**[All creatures – Hostility test](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/)** starts peacefully. Approach the feeding rats, press H or tap Hostility and switch it off again during a leap. [Where to find each creature](prototypes/all-creatures-01/README.md)
 
-**[Living Grove](https://ka2le.github.io/shipwreck-rpg/prototypes/living-grove-01/).** Explore the same trail without combat and watch how each animal moves when approached.
+**[Pelican plant eats player – Test 1](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/)** starts facing the plant. Walk straight at it and let it swallow you. Press R or pause and choose Start over. This time step back when the bill turns. [What to watch for](prototypes/pelican-plant-eats-player-01/README.md)
 
-**Awakening Grove.** Walk straight through the low leaves, turn to see them recover, then look for the mountains. Use WASD to walk. Look with the mouse, drag or press the arrow keys. Esc pauses, R returns to the start, and M toggles sound. On a phone drag on the left to walk and on the right to look. Use Display and controls for detail, look speed and frame rate.
+## Earlier studies
+
+**[Forest sword fights](https://ka2le.github.io/shipwreck-rpg/prototypes/grove-sword-01/).** Dodge a leaping octo-rat on the way to the spring. Take the wooded ridge for a fight against four. [Controls and route](prototypes/grove-sword-01/README.md)
+
+**[Wildlife walk without combat](https://ka2le.github.io/shipwreck-rpg/prototypes/living-grove-01/).** Explore the same trail and watch how each animal moves when approached.
+
+**[Forest walk – Branch contact](https://ka2le.github.io/shipwreck-rpg/).** Walk straight through the low leaves, turn to see them recover, then look for the mountains. Use WASD to walk. Look with the mouse, drag or press the arrow keys. Esc pauses, R returns to the start, and M toggles sound. On a phone drag on the left to walk and on the right to look. Use Display and controls for detail, look speed and frame rate.
 
 Compare the [first walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v1/) and [second walk](https://ka2le.github.io/shipwreck-rpg/reviews/grove-v2/) with the current grove. Look closely at the hanging shoots, the fern leaflets and the ivy growing over the roots.
 
-**Valley creatures.** Watch the [wreck mole](https://ka2le.github.io/shipwreck-rpg/prototypes/wreck-mole-01/) retreat, follow the [pelican bloom](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-bloom-01/) from feeding to bracing and find the [Ventback’s eggs](https://ka2le.github.io/shipwreck-rpg/prototypes/ventback-02/) on the snow shelf. [Concepts and prompts](prototypes/meadow-01/README.md)
+**[Compare creature concepts](https://ka2le.github.io/shipwreck-rpg/prototypes/meadow-01/).** Watch the [wreck mole](https://ka2le.github.io/shipwreck-rpg/prototypes/wreck-mole-01/) retreat, follow the [pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-bloom-01/) from feeding to bracing and find the [Ventback’s eggs](https://ka2le.github.io/shipwreck-rpg/prototypes/ventback-02/) on the snow shelf. [Concepts and prompts](prototypes/meadow-01/README.md)
 
-**Ventback.** Switch between the two animals. Rotate, zoom and scrub through a warning. Watch the feet and the vents as it guards the clutch. [Study notes and asset credits](prototypes/creatures-01/README.md)
+**[Compare two Ventback models](https://ka2le.github.io/shipwreck-rpg/prototypes/creatures-01/).** Switch between the two animals. Rotate, zoom and scrub through a warning. Watch the feet and the vents as it guards the clutch. [Study notes and asset credits](prototypes/creatures-01/README.md)
 
 **Octo-rat.** Rotate the [whale-side sculpt](https://ka2le.github.io/shipwreck-rpg/prototypes/octo-rat-02/) underneath to see the four grips. Compare its lighter game mesh from the same angle. The [earlier model](https://ka2le.github.io/shipwreck-rpg/prototypes/octo-rat-01/) remains available for motion review and download.
 

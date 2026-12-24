@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {addReviews} from './reviews.js';
+import {setupStudies} from './studies.js';
 import { advance, startPose, resolution, defaultQuality, qualities } from '../shared/walk.js';
 import { Forest } from './sound.js';
 import { walkingControls } from './input.js';
@@ -93,12 +93,8 @@ function closeStudies(){
   history.replaceState(null,'',location.pathname+location.search);
   showStudies(); byId('open-studies').focus();
 }
-byId('close').onclick=closeStudies;
-byId('grove-link').onclick=e=>{e.preventDefault();closeStudies();};
-studies.addEventListener('cancel',e=>{e.preventDefault();closeStudies();});
-studies.addEventListener('click',e=>{if(e.target===studies)closeStudies();});
+setupStudies(studies,'',closeStudies);
 addEventListener('hashchange',showStudies);
-addReviews(byId('reviews'));
 
 function detailChanged(next){
   if(pose && ready) {

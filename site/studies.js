@@ -1,0 +1,66 @@
+import versions from './reviews.json';
+import './studies.css';
+
+const current = [
+  ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
+  ['all-creatures-01', 'All creatures – Hostility test', 'Switch attacks on or off in one clearing.'],
+  ['pelican-plant-eats-player-01', 'Pelican plant eats player – Test 1', 'Step into the petals, then try backing away.']
+];
+const walks = [
+  ['', 'Forest walk – Branch contact'],
+  ['living-grove-01', 'Wildlife walk without combat'],
+  ['grove-sword-01', 'Forest sword fights'],
+  ['combat-01', 'Sword contact – Sparring test']
+];
+const models = [
+  ['meadow-01', 'Compare creature concepts'],
+  ['pelican-bloom-01', 'Pelican plant folds shut'],
+  ['reef-snail-01', 'Compare grazing snails'],
+  ['wreck-mole-01', 'Wreck mole reaches for a coin'],
+  ['octo-rat-02', 'Octo-rat grip on a whale'],
+  ['octo-rat-01', 'Octo-rat movement – Test 1'],
+  ['ventback-02', 'Ventback guards its eggs'],
+  ['creatures-01', 'Compare two Ventback models']
+];
+
+export function setupStudies(dialog, scene, close) {
+  const root = scene ? '../../' : './';
+  const published = location.pathname.includes('/reviews/') ? root+'../../' : root;
+  const nav = dialog.querySelector('nav');
+  const add = (parent,tag,text) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    parent.append(node);
+    return node;
+  };
+  const section = (column,title,items) => {
+    const group = add(column,'section');
+    if (title) add(group,'h3',title);
+    for (const [slug,label,hint] of items) {
+      const link = add(group,'a',label);
+      link.href = slug ? root+'prototypes/'+slug+'/' : root;
+      if (hint) add(link,'small',hint);
+      // Re-selecting a paused walk must keep the player's position and query.
+      if (scene === slug) {
+        link.id = 'grove-link';
+        link.setAttribute('aria-current','page');
+        link.onclick = event => {event.preventDefault(); close();};
+      }
+    }
+    return group;
+  };
+  const left = add(nav,'div'), right = add(nav,'div');
+  section(left,null,current).className = 'playtests';
+  section(left,'Earlier walks and combat',walks);
+  section(right,'Creature models',models);
+  if (versions.length) {
+    const archive = add(right,'section');
+    archive.id = 'reviews';
+    add(archive,'h3','Earlier versions');
+    if (published !== root) add(archive,'a','Current studies').href = published+'#studies';
+    for (const {slug,title} of versions) add(archive,'a',title).href = published+'reviews/'+slug+'/';
+  }
+  dialog.querySelector('#close').onclick = close;
+  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+  dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
+}

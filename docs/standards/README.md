@@ -2,6 +2,12 @@
 
 Start each assignment in fresh context. Pass only the question, player action, relevant lore, accepted examples and technical boundaries. Keep one named owner per working directory. Reuse an approved forest in a later fight if that costs little. A plain floor is equally valid when we are testing the arc of a cut.
 
+## Study names and links
+
+Use plain names that tell the player what changed and what to try. Keep **Full world** as the stable link to the current game. Use **All creatures – Hostility test** for switching attacks on and off in one clearing. For one action, name the subject and the action, then number comparable versions, as in **Pelican plant eats player – Test 1**.
+
+Start a focused test close to the action and make it easy to repeat. Give it its own URL and settings. Add the page to `vite.config.js` and the shared list in `site/studies.js`. Match its browser title, brief and link label. Keep earlier links, builds and saved preferences usable when renaming a study.
+
 ## Review
 
 Get the change into the player's hands quickly. A short play session can answer questions about feel, pacing and art direction that automated checks cannot. Keep the route to that decision short.

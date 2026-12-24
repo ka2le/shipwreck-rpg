@@ -1,4 +1,4 @@
-# Living Grove
+# Wildlife walk without combat
 
 Can you tell what each creature was doing before you arrived, and when it feels safe enough to resume?
 

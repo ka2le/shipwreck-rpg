@@ -71,7 +71,7 @@ try{
   assert.equal(await page.getAttribute('#arc','aria-pressed'),'true');
   await page.click('#repeat');
   await page.click('a[href$="#studies"]');
-  await page.click('#studies a[href*="creatures-01"]');
+  await page.click('#studies a[href$="/creatures-01/"]');
   await page.waitForSelector('#animal[data-model=solo]',{timeout:100000});
   await page.click('#play');
   await shot(page,'ventback');

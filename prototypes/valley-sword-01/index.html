@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#101e1c">
   <meta name="description" content="Explore the valley, sidestep a pack of octo-rats and skirt the Ventback’s nest.">
   <link rel="icon" href="../../assets/mark.svg">
-  <title>Sword in the Valley · Shipwreck RPG</title>
+  <title>Full world · Shipwreck RPG</title>
   <link rel="stylesheet" href="../../site/grove.css">
 </head>
 <body>
-  <canvas id="world" aria-label="Explore the valley" tabindex="-1"></canvas>
+  <canvas id="world" aria-label="Explore the full valley" tabindex="-1"></canvas>
   <div id="shade"></div>
   <header>
     <a id="open-studies" href="#studies" class="glass" aria-haspopup="dialog">
@@ -39,7 +39,7 @@
   </header>
   <main>
     <div class="wordmark"><img width="34" height="34" src="../../assets/mark.svg" alt=""> Shipwreck RPG</div>
-    <h1>Sword in the Valley</h1>
+    <h1>Full world</h1>
     <div id="actions">
       <div role="status" id="loading">Growing the forest<span></span></div>
       <button id="play" hidden><span>Enter</span><svg viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7"/></svg></button>
@@ -53,20 +53,12 @@
   </main>
   <button id="pause" class="glass" aria-label="Pause walk" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg></button>
   <div id="stick" hidden><span></span></div><output id="meter" hidden></output>
-  <dialog id="studies" aria-label="Studies">
-    <nav>
+  <dialog id="studies" class="study-menu" aria-labelledby="study-title">
+    <div class="study-heading">
+      <h2 id="study-title">Studies</h2>
       <button id="close" aria-label="Close studies"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button>
-      <h2>Studies</h2>
-      <a href="./" id="grove-link">Sword in the Valley<small>Cross the grove to the wreck and snowfields</small></a>
-      <a href="../grove-sword-01/">Sword in the Grove<small>Fight through the woods to the spring</small></a>
-      <a href="../living-grove-01/">Living Grove<small>Follow the trail to the spring and its wildlife</small></a>
-      <a href="../../">Awakening Grove<small>Walk through the mountain forest</small></a>
-      <a href="../../prototypes/meadow-01/">Valley creatures<small>Compare the concepts and 3D models</small></a>
-      <a href="../../prototypes/creatures-01/">Ventback<small>Inspect two guardians of the snow shelf</small></a>
-      <a href="../../prototypes/octo-rat-02/">Octo-rat<small>Inspect the grip on the whale</small></a>
-      <a href="../../prototypes/combat-01/">Sword contact<small>Earlier sparring test</small></a>
-      <div id="reviews"></div>
-    </nav>
+    </div>
+    <nav aria-labelledby="study-title"></nav>
   </dialog>
   <noscript>Enable JavaScript to walk through the grove.</noscript>
   <script type="module" src="./main.js"></script>

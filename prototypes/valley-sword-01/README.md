@@ -1,6 +1,6 @@
-# Sword in the Valley
+# Full world
 
-Can you spot when the pelican bloom is about to strike and get clear in time?
+Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
 [Enter the valley](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail downhill past the first pack. Take the right fork toward the waterfall. Turn right again to face the giant golden bloom and walk up to its outer petals. Stay there for a second and the bill will scoop you up. The bloom swallows you, deals 25 damage once and spits you back onto the ground. On the next approach, back out as the bill turns toward you.
 
@@ -30,7 +30,7 @@ Walk off the paths to explore the woods, shallows and hillsides. Deep water, ste
 
 Move with WASD. Look with the mouse or arrow keys. Click or press Space to cut. Hold to chain two crossing cuts and a heavy third. Sidestep with A or D. Esc pauses. R starts a fresh walk. M toggles sound. On touch screens drag on the left to move and the right to look. Hold Swing and drag to aim.
 
-Try again returns you to the approach, keeping cleared encounters and collected trinkets. The display settings are separate from [Sword in the Grove](../grove-sword-01/README.md) at `995bd8c`. Changing detail reloads the scene at your current position and resets the encounters. The walk has no permanent progression.
+Try again returns you to the approach, keeping cleared encounters and collected trinkets. The display settings are separate from [Forest sword fights](../grove-sword-01/README.md) at `995bd8c`. Changing detail reloads the scene at your current position and resets the encounters. The walk has no permanent progression.
 
 ## Third walk · In review
 
