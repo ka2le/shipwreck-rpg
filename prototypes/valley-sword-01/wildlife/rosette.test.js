@@ -12,8 +12,8 @@ test('the giant bloom rests on the bank and leaves the waterfall trail open',()=
   for (const quality of ['phone','low','high']) {
     const bed=plantBloom({scene,quality,terrain,habitats,noise,seed,tex:{},shared:{}});
     const {x,y,z}=bed.pad.position;
-    assert.ok(scale>3*1.18);
-    assert.ok(terrain.pathDist(x,z)>clearance+.15);
+    assert.ok(scale>1.4*4.05);
+    assert.ok(terrain.pathDist(x,z)>clearance+.8);
     assert.ok(Math.abs(y-terrain.height(x,z))<.03);
     // Approach from every direction. Even the longest feeding leaf
     // leaves space for the walker's shoulders at the contact ring.
@@ -26,10 +26,11 @@ test('the giant bloom rests on the bank and leaves the waterfall trail open',()=
     const soil=bed.pad.getObjectByName('bloom ground');
     const positions=soil.geometry.attributes.position, v=new Vector3();
     for (let i=0; i<positions.count; i++) {
-      v.fromBufferAttribute(positions,i).applyMatrix4(soil.matrixWorld);
-      const radius=Math.hypot(v.x-x,v.z-z);
-      if (radius<.49*scale) assert.ok(Math.abs(v.y-y)<.005);
-      if (radius>3) assert.ok(v.y<terrain.height(v.x,v.z));
+      v.fromBufferAttribute(positions,i);
+      const radius=Math.hypot(v.x,v.z);
+      if (radius<.47*scale) assert.ok(Math.abs(v.y)<.005);
+      v.applyMatrix4(soil.matrixWorld);
+      if (radius>clearance+.2) assert.ok(v.y<terrain.height(v.x,v.z));
     }
     bed.dispose();
     assert.equal(scene.children.length,0);

@@ -139,7 +139,7 @@ export function createSkyEvent(ctx,seed=521) {
     opening=true;
   }
   function clear(x,z) {
-    return hypot(x-7.1,z+31.85)>3.8 && !drops.some(d=>gap(d.site,x,z)<d.radius+.61);
+    return hypot(x-8.9,z+31.55)>4.4 && !drops.some(d=>gap(d.site,x,z)<d.radius+.61);
   }
   function approach(intro=false) {
     if(elapsed-start<(showers===1 && course.intro ? 10.3 : 43)) return false;

@@ -74,14 +74,15 @@ test('packs share two distant meals, take turns springing and let a retreating p
     assert.ok(pack.length>=3 && pack.length<=6);
     Object.assign(player,{x:meal.x,z:meal.z+4.5});
     const warnings=[];
-    for(let i=0;i<360;i++) {
+    for(let i=0;i<245;i++) {
       tick();
       assert.deepEqual(targets.filter(t=>t.engaged),pack);
       if(hunts.some(h=>h.target.state==='windup' && h.age===0)) warnings.push(i);
     }
     assert.ok(warnings.length>=3);
-    for(let i=1;i<warnings.length;i++) assert.ok(warnings[i]-warnings[i-1]>=80);
-    assert.ok(player.hp<100 && player.hp>=25);
+    for(let i=1;i<warnings.length;i++) assert.ok(warnings[i]-warnings[i-1]>=63);
+    assert.ok(warnings[1]-warnings[0]<75);
+    assert.ok(player.hp<=56 && player.hp>0);
     Object.assign(player,{x:meal.x,z:meal.z+12});
     for(let i=0;i<360;i++) tick();
     assert.ok(targets.every(t=>!t.engaged));
@@ -114,7 +115,7 @@ test('the rat leaves its den, grips the slope at the carrion and springs when ap
   until('recover');
   assert.equal(hits.length,1);
   assert.equal(hits[0].kind,'bite');
-  assert.equal(hits[0].damage,15);
+  assert.equal(hits[0].damage,22);
   until('flank');
   until('leap');
   assert.equal(hits.length,1);

@@ -26,7 +26,7 @@ function inPlane(p, target, distance) {
     Math.abs(tilt - p.pitch) < .78 + Math.atan2(target.radius, Math.max(1, distance));
 }
 
-export function combat({ player: p, targets, clearPath = () => true }, effects = {}) {
+export function combat({ player: p, targets, bites, clearPath = () => true }, effects = {}) {
   let swing, combo, comboTime, buffer, grace, calm, stop, stats;
 
   function reset() {
@@ -126,6 +126,11 @@ export function combat({ player: p, targets, clearPath = () => true }, effects =
   function update(dt, attack) {
     if (p.hp <= 0) return;
     grace = Math.max(0, grace - dt);
+    if (bites?.captured) {
+      swing=null;
+      combo=comboTime=buffer=calm=0;
+      return;
+    }
     calm = targets.some(hunting) ? 0 : calm + dt;
     if (calm > 2.2 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 26 * dt);
     buffer = attack ? .22 : Math.max(0, buffer - dt);

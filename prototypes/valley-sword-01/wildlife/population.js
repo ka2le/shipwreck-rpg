@@ -5,6 +5,7 @@ import { createVent } from '../vent/index.js';
 import { createCarrion } from '../carrion/index.js';
 import { ranges, settle } from './ranges.js';
 import { residents } from './residents.js';
+import { stoneGrazers } from './stone-grazers.js';
 
 function cinders(ctx,site) {
   const camp={...site};
@@ -76,11 +77,12 @@ async function guardian(ctx,site,nestAt) {
   };
 }
 
-// Reserve just one set of rigs per species. When a new site comes into range,
-// restore its own survivors. No distant AI, targets or collisions stay active.
+// Reuse the combat rigs and restore each site's own survivors. Small grazers
+// share a separate pool so several stones can be inhabited at the same time.
 export function population(ctx,{load,ratAt,nestAt}) {
   const {scene,targets,player,obstacles}=ctx;
   const sites=ranges(), memory=new Map(), slots=new Map();
+  const snails=stoneGrazers(ctx,load);
   let ox=Infinity,oz=Infinity,disposed=false;
   const distance=site=>Math.hypot(site.x-player.x,site.z-player.z);
   async function prepare(site,slot) {
@@ -90,7 +92,8 @@ export function population(ctx,{load,ratAt,nestAt}) {
     if(disposed) return;
     const rig=kind==='rats'?scavengers(ctx,ratAt):
       kind==='cinder'?cinders(ctx,site):
-      kind==='vent'?await guardian(ctx,site,nestAt):await residents(ctx,kind,load);
+      kind==='vent'?await guardian(ctx,site,nestAt):
+      kind==='snails'?await snails.ledge():await residents(ctx,kind,load);
     if(disposed) return rig.dispose();
     slot.rig=rig;
     rig.root.visible=false;
@@ -132,6 +135,7 @@ export function population(ctx,{load,ratAt,nestAt}) {
     }
   }
   function update(dt) {
+    snails.update(dt);
     if((ox-player.x)**2+(oz-player.z)**2>2.25) nearby();
     for(const slot of slots.values()) {
       const {rig,next}=slot;
@@ -150,6 +154,7 @@ export function population(ctx,{load,ratAt,nestAt}) {
   }
   return {
     update,
+    snails:snails.state,
     reset(retry) {
       for(const slot of slots.values()) leave(slot,retry);
       if(!retry) memory.clear();
@@ -167,6 +172,7 @@ export function population(ctx,{load,ratAt,nestAt}) {
     },
     dispose() {
       disposed=true;
+      snails.dispose();
       for(const slot of slots.values()) {
         leave(slot);
         slot.rig?.dispose();

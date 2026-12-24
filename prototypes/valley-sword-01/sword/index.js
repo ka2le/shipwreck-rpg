@@ -119,6 +119,14 @@ export function createSword(ctx) {
     arm.scene.environmentRotation.setFromQuaternion(inverse);
     const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0};
     arm.update(pose, dt, look, sun, speed, side * intensity);
+    if (ctx.bites) {
+      const lower=ctx.bites.lowerArm;
+      arm.arm.position.y-=lower*.52;
+      arm.arm.rotation.x-=lower*.54;
+      arm.arm.rotation.z-=lower*.2;
+      arm.trail.visible=!ctx.bites.captured;
+      hud.button.hidden=ctx.bites.captured;
+    }
     hud.update(dt, rules.calm, !!rules.swing);
 
     // Keep Sword Island's independent depth pass so the blade never sinks

@@ -18,12 +18,15 @@ test('the branches, lake, woods and snow routes all have separated dry encounter
     assert.ok(predators.some(s=>s.region===name),name);
   }
   assert.equal(spots.filter(s=>s.fish).length,3);
-  assert.ok(spots.some(s=>s.kind==='bloom') && spots.some(s=>s.kind==='snails'));
+  assert.ok(predators.filter(s=>terrain.pathDist(s.x,s.z)<10).length>=75);
+  assert.ok(spots.filter(s=>s.kind==='snails').length>=25);
+  assert.ok(spots.some(s=>s.kind==='bloom'));
   for(const s of spots) {
     assert.ok(s.z<-85 && terrain.pond(s.x,s.z)>1, s.id);
     if(s.kind==='rats') assert.ok(s.homes.length>=3 && s.homes.length<=6);
     if(s.kind==='cinder') assert.equal(s.homes.length,3);
-    if(s.kind==='bloom' || s.kind==='snails') assert.ok(terrain.pathDist(s.x,s.z)>2.4);
+    if(s.kind==='bloom') assert.ok(terrain.pathDist(s.x,s.z)>=4.4);
+    if(s.kind==='snails') assert.ok(terrain.pathDist(s.x,s.z)>2.4);
   }
   for(const s of predators) for(const t of predators) {
     if(s===t) continue;

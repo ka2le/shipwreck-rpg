@@ -25,7 +25,7 @@ export async function encounters(options) {
   const ctx={...options,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
     clearPath:(...p)=>clearPath(world,...p),
     hurt(hit) {
-      if(!options.active() || !clearPath(world,player.x,player.z,hit.x,hit.z)) return 'miss';
+      if(!options.active() || ctx.bites?.captured || !clearPath(world,player.x,player.z,hit.x,hit.z)) return 'miss';
       return sword.hurt(hit);
     }
   };
@@ -108,12 +108,16 @@ export async function encounters(options) {
   return {
     step(realDt,input,bob) {
       const dt=sword.timeStep(realDt);
-      const [side,forward]=input.move(realDt);
-      move(player,side,forward,dt,sword.attacking,bob);
+      if(ctx.bites?.captured) player.vx=player.vz=0;
+      else {
+        const [side,forward]=input.move(realDt);
+        move(player,side,forward,dt,sword.attacking,bob);
+      }
       sword.update(dt);
       for (const actor of actors) actor.update(dt);
       approachNest();
       valley.update(dt);
+      ctx.bites?.step(dt,ctx,sword);
       return dt;
     },
     before(dt){ sword.camera(dt); },
@@ -134,6 +138,7 @@ export async function encounters(options) {
       return {
         sword:sword.state(), rats:rats.map(a=>a.state()), vent:vent?.state(),
         rivals:rivals.state(),loot:loot?.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
+        snails:valley.snails(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };
     },

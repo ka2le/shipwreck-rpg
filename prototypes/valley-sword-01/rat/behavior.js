@@ -2,7 +2,7 @@ import { MathUtils } from 'three';
 
 const { clamp, damp } = MathUtils;
 const { sin, cos, atan2, hypot, min, max } = Math;
-const notice = 9, chase = 7.1, windup = .46;
+const notice = 10.2, chase = 7.85, windup = .46, relay = 1.07;
 const distance = (a,b) => hypot(a.x-b.x,a.z-b.z);
 const bearing = (a,b) => atan2(b.x-a.x,b.z-a.z);
 const angle = a => atan2(sin(a),cos(a));
@@ -84,8 +84,8 @@ export function createHunt(ctx, home) {
       // a fresh approach to the meal to wake the pack again.
       if (!t.engaged && meal && !carrion.includes(meal)) forage();
       const range = distance(player,home.camp || firstMeal || home);
-      if (t.engaged && (!player.hp || d>16 || range>11.5)) forage();
-      else if (!t.engaged && player.hp && d<notice && range<(meal ? 7.6 : notice) &&
+      if (t.engaged && (!player.hp || d>17 || range>(home.camp ? 13 : 11.5))) forage();
+      else if (!t.engaged && player.hp && d<notice && range<(meal ? 8.9 : notice) &&
           (!home.camp || ctx.clearPath(t.x,t.z,player.x,player.z)) &&
           !targets.some(o=>(o.kind==='rival' || o.kind==='vent') && o.engaged)) {
         t.engaged = true;
@@ -143,9 +143,10 @@ export function createHunt(ctx, home) {
         // A single spring and a beat for the countercut. The others stalk
         // just outside the sword arc instead of crowding the landing.
         if (t.rest>0 && d<4.6) {
-          const pace = clamp((d-3.65)*4,-4,4);
-          tx = sin(face)*pace + cos(face)*flank*1.9;
-          tz = cos(face)*pace - sin(face)*flank*1.9;
+          // Spread along both flanks, closing back in as the first rat lands.
+          const pace = clamp((d-3.12-min(.77,t.rest))*5,-4,5);
+          tx = sin(face)*pace + cos(face)*flank*2.7;
+          tz = cos(face)*pace - sin(face)*flank*2.7;
           break;
         }
         const stride = .155*sin(seed+motion.time*5);
@@ -155,7 +156,7 @@ export function createHunt(ctx, home) {
         if (!t.rest && d<=max(1.54,4.05-.58*fleeing) && Math.abs(angle(face-yaw))<.32) {
           // Keep the gap even if the player cuts this attacker down mid-leap.
           for (const other of targets) {
-            if(other.kind==='rat' && other.denMeal===t.denMeal && other.hp) other.rest=1.4;
+            if(other.kind==='rat' && other.denMeal===t.denMeal && other.hp) other.rest=relay;
           }
           enter('windup');
           tx=tz=0;
@@ -261,7 +262,7 @@ export function createHunt(ctx, home) {
       if (!spent && motion.phase>.12 && motion.phase<.95 && dx*fx+dz*fz>0 &&
           hypot(dx-.56*fx,dz-.56*fz)<.57 && Math.abs(player.y-t.y-.63)<.91) {
         spent=true;
-        ctx.hurt({source:t.id, x:t.x, y:t.y, z:t.z, kind:'bite', damage:15, knockback:4.5});
+        ctx.hurt({source:t.id, x:t.x, y:t.y, z:t.z, kind:'bite', damage:22, knockback:4.5});
         vx=-fx*1.95; vz=-fz*1.95;
       }
       if (motion.phase===1) {

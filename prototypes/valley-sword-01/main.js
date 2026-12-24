@@ -6,6 +6,7 @@ import { startPose, resolution, defaultQuality, qualities } from '../../shared/w
 import { Forest } from '../../site/sound.js';
 import { walkingControls } from '../../site/input.js';
 import { retreat } from './trail.js';
+import { createBites } from './wildlife/bites.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
@@ -19,6 +20,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch=matchMedia('(pointer:coarse)').matches;
 let renderer,world,scene,camera,input,combat,route,active=false,ready=false,starting=false;
 const pose={};
+const bites=createBites(forest,()=>input?.clear());
 const heading=document.querySelector('h1'),title=heading.textContent;
 const frames=[];
 let started,firstFrame,elapsed=0,displayFrames=0,displayTime=0,silence;
@@ -132,6 +134,7 @@ function resize(){
 addEventListener('resize',resize);
 
 function reset(start,retry=false){
+  bites.reset();
   route.reset(pose,start);
   input?.clear(); combat?.reset(retry); forest.nextStep=.5; elapsed=0;
   heading.textContent=title;
@@ -221,6 +224,7 @@ function draw(now){
   camera.rotation.set(pose.pitch,pose.yaw,0,'YXZ');
   const viewDt=pose.hp>0?dt:frameTime;
   combat.before(viewDt);
+  bites.view(camera);
   camera.updateMatrixWorld();
   world.update(elapsed,active?dt:frameTime,camera);
   renderer.render(scene,camera);
@@ -247,7 +251,7 @@ function report(){
     loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions.trailCount,trailContact:world.interactions.trailContact(),frames:sorted.length,
     p50:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
-    wildlife:world.interactions.wildlife(),combat:combat.state(),gpu:gpu(),errors};
+    wildlife:world.interactions.wildlife(),bloom:bites.state(),combat:combat.state(),gpu:gpu(),errors};
 }
 function gpu(){
   const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
@@ -270,7 +274,7 @@ async function boot(){
     world=await createGrove({scene,renderer,quality:quality.value,seed:17653,
       populate(options) {
         ({terrain,shared,tex}=options);
-        return createWildlife({...options,onModelError:fail});
+        return createWildlife({...options,bites,reduced,onModelError:fail});
       }
     });
     route=retreat(world);
@@ -281,7 +285,7 @@ async function boot(){
     }catch{/* Start normally if preferences are unavailable. */}
     reset(start);
     combat=await encounters({scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
-      player:pose,world,shared,terrain,tex,active:()=>active,muted:()=>forest.muted,reset,fail});
+      player:pose,world,shared,terrain,tex,bites,active:()=>active,muted:()=>forest.muted,reset,fail});
     input=walkingControls({canvas,stick:byId('stick'),pose:()=>pose,active:()=>active,begin,pause,reset,mute,speed:()=>Number(speed.value)});
     draw(performance.now());
     if(renderer.info.programs?.some(p=>p.diagnostics?.runnable===false))throw new Error('Forest shader compilation failed.');

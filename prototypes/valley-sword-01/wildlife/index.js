@@ -1,9 +1,9 @@
 import { Frustum, MathUtils, Matrix4, Sphere, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createWildlife as grazers, inGrove, limitMaps, release } from '../../living-grove-01/wildlife/index.js';
-import { createMotion } from '../../living-grove-01/motion-bloom/index.js';
+import { bloomRig } from './bloom-rig.js';
 import bloomUrl from '../../pelican-bloom-01/model/pelican-bloom.glb?url';
-import { clearance, plantBloom, scale } from './rosette.js';
+import { plantBloom, scale } from './rosette.js';
 
 export function createWildlife(options) {
   const {quality, renderer, scene, shared} = options;
@@ -30,8 +30,9 @@ export function createWildlife(options) {
       inGrove(mesh.material,shared,coverage);
       if (mesh.material.name==='Dew') dew.add(mesh.material);
     });
-    motion=createMotion({gltf});
     bed.pad.add(flower);
+    motion=bloomRig(gltf,bed.pad,options);
+    motion.place('waterfall-bloom');
     renderer.compile(flower,camera,scene);
     status='ready';
   }
@@ -51,9 +52,7 @@ export function createWildlife(options) {
     if (!flower.visible && distance>10) return;
     coverage.value=1-MathUtils.smoothstep(distance,.76*far,far);
     for (const material of dew) material.visible=distance<(quality==='phone' ? 7 : 12);
-    // Keep the original step-in and step-back distances measured from
-    // the leaf tips, not from the centre of the larger dome.
-    motion.update(dt,distance-clearance+.88);
+    motion.update(dt);
     seconds+=dt;
   }
 
@@ -69,6 +68,7 @@ export function createWildlife(options) {
     },
     dispose() {
       disposed=true;
+      motion?.leave();
       if (flower) release(flower);
       bed.dispose();
       snails.dispose();
