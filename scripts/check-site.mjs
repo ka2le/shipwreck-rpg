@@ -243,7 +243,10 @@ try{
   assert.equal(valleyStart.position.hp,100);
   await valley.locator('#play').press('Enter');
   await valley.keyboard.down('w');
-  await valley.waitForFunction(()=>window.groveReport().combat.rats.some(t=>t.engaged));
+  // The walk takes about 27 simulated frames. Software WebGL on a busy
+  // runner can take several seconds per frame even at the CI resolution.
+  await valley.waitForFunction(()=>window.groveReport().combat.rats.some(t=>t.engaged),null,
+    {timeout:process.env.CI?240000:90000});
   await valley.keyboard.up('w');
   await valley.waitForFunction(()=>window.groveReport().combat.rats.some(t=>t.state==='windup'));
   const firstPack=await report(valley);
