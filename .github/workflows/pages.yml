@@ -11,7 +11,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -19,16 +19,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium --only-shell
-      - run: npm run test:browser
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playtest
-          path: artifacts/build
-          if-no-files-found: ignore
+      - run: npm run test:smoke
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

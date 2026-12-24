@@ -4,15 +4,19 @@ Start each assignment in fresh context. Pass only the question, player action, r
 
 ## Review
 
-Artists create, inspect and revise their own work. The release worker integrates it, checks the rendered build, runs all project tests, fixes failures, commits and publishes the tested revision, then verifies the public pages and downloads. Keep detailed evidence with the workers. Send the manager one concise completion report with the verified play link, selected screenshots and any limitations that affect the review.
-
-The manager assigns work and coordinates handoffs from completion reports without repeating inspections or checks. Use interruptible waits. Skip routine updates and partial previews. Before the final review, only answer explicit status requests or raise a material blocker that needs the user's input.
+Get the change into the player's hands quickly. A short play session can answer questions about feel, pacing and art direction that automated checks cannot. Keep the route to that decision short.
 
 1. Give the experiment a stable link, a reproducible start and a way to repeat it. State the single thing to try.
-2. Workers check the actual rendered result, timings, controls and smallest supported layout. Capture screenshots that illustrate the question. Distinguish device tests from emulation.
-3. The manager sends one final review in chat. Lead with the verified public play link, show a few actual screenshots inline and ask one short question about the next step. Offer concrete, numbered clickable choices and room for comments. Route feedback to the relevant artist. Keep private conversation out of the public tree.
+2. Artists inspect their changes. The release worker integrates them, builds promptly and tries the changed action with ordinary controls. Capture the result during that brief check. Fix issues that block play or invalidate the experiment. Commit only the intended changes, publish and open the direct public link to confirm the revised scene loads and responds.
+3. Send the manager the verified link, shortest route, selected captures and limitations that affect play. The manager shares one review immediately, without repeating checks or waiting on unrelated changes or an optional model pass. Lead with the play link, give one action to try and show actual gameplay inline. Ask one short question with clickable choices and room for comments. Route feedback to the relevant artist. Keep private conversation out of the public tree.
 4. Save the decision, version and remaining uncertainty in the local brief. Preserve the prior build when proposing a significant change. Present the same viewpoint or fight again.
 5. Promote a pattern only after explicit creative acceptance. A polished study may still be discarded. Mark declined alternatives so they do not return accidentally.
+
+## Choosing checks
+
+Use the smallest check that can catch the likely failure. For a changed dodge window, approach one enemy and sidestep once. For a new asset, look at it in the scene. When a result depends on a precise duration or threshold, use a focused repeatable test. A changed touch control merits a short touch check.
+
+Expand coverage only on request or for a specific need, risk or observed failure. Reserve long scripted walks, full project and browser suites, device comparisons and performance runs for those cases. Recheck the affected path after a fix. Keep detailed evidence with workers and distinguish emulation from physical devices.
 
 ## Asset review
 
@@ -26,6 +30,6 @@ Use original art by default. Existing assets earn reuse through comparison. Pref
 
 ## Gaming PC and local validation
 
-Target 60 fps at 1920 × 1080 on a gaming GPU and 30 fps at 1280 × 720 on the local Intel UHD 630 in Balanced mode. Light mode is for phone inspection. Report measured frame times, memory, draw calls, resolution, device and time to first frame. Record after startup and separate real GPU timings from software browser tests.
+Target 60 fps at 1920 × 1080 on a gaming GPU and 30 fps at 1280 × 720 on the local Intel UHD 630 in Balanced mode. Light mode is for phone inspection. For a performance investigation, report measured frame times, memory, draw calls, resolution, device and time to first frame. Record after startup and separate real GPU timings from software browser tests.
 
 When the forest has an accepted direction, compare it to a Godot 4 build. Match camera, walk, light, models and contact. Check native quality, low-tier performance, shader reuse, changes per revision and ability to run scripted tests. Record results here before selecting the production engine. The browser studies stay accessible independently.

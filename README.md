@@ -39,18 +39,26 @@ npm run dev
 
 Open http://127.0.0.1:5181/. The root is the grove. Use Studies to switch scenes. Force a preset with `?quality=low`, `?quality=high` or `?quality=phone`. With `?debug` the grove exposes `window.groveReport()` for local measurements.
 
+For a playable review, run `npm run build` and briefly try the changed action with ordinary controls. Use `npm run preview` on port 5182 to inspect the built site. Capture what the player should look for during that check.
+
+### Optional checks
+
+Choose a broader check only when requested or when a particular risk, failure or measurement needs it. Run the relevant test file with `node --test path/to/file.test.js` or use `npm test` for the whole unit suite. For a full browser check of the built site, install Chromium once and run the following after building.
+
 ```sh
 npx playwright install chromium --only-shell
-npm test
-npm run build
 npm run test:browser
 ```
 
-On Windows, run `npx playwright install chromium` and `npm run measure -- low` to record the first eight metres on the local GPU. Replace `low` with `high` for a 1080p run. The browser check exercises the built site under the GitHub project path, including a simulated phone rotation. It writes captures and measurements to ignored `artifacts/`. For a live check use `npm run test:browser -- https://ka2le.github.io/shipwreck-rpg/`.
+The browser suite exercises the built site under the GitHub project path, including a simulated phone rotation. It writes captures and measurements to ignored `artifacts/`. To investigate a deployment-specific failure against the public site, use `npm run test:browser -- https://ka2le.github.io/shipwreck-rpg/`. For a GPU investigation on Windows, run `npx playwright install chromium` and `npm run measure -- low` to record the first eight metres. Replace `low` with `high` for a 1080p run.
 
 ## Reviews and publishing
 
-Main publishes a tested build to GitHub Pages. Before a significant revision, check out the last reviewed commit and run `npm run preserve -- grove-v1 "First grove walk"` with a unique name. This builds a self-contained snapshot under `public/reviews/`, records the commit and adds a Studies link. Commit the snapshot alongside the next revision. Keep meaningful comparisons within the Pages size budget. Older versions can also be rebuilt from their Git commits.
+Main publishes to GitHub Pages after `npm run build` and `npm run test:smoke`. The smoke check covers the valley storm and wildlife. Keep it focused on the current playtest. Run **Full Shipwreck RPG checks** manually from GitHub Actions when needed. That workflow runs the unit and browser suites independently of publishing.
+
+Open the direct public link and confirm the revised scene loads and responds. Share that link immediately with the shortest thing to try and one easy feedback question. Leave optional refinements for the next round.
+
+Before a significant revision, check out the last reviewed commit and run `npm run preserve -- grove-v1 "First grove walk"` with a unique name. This builds a self-contained snapshot under `public/reviews/`, records the commit and adds a Studies link. Commit the snapshot alongside the next revision. Keep meaningful comparisons within the Pages size budget. Older versions can also be rebuilt from their Git commits.
 
 [Working agreement](AGENTS.md) · [Roadmap](docs/vision/README.md) · [Ecology](docs/lore/README.md) · [Decisions](docs/decisions/README.md) · [Review process](docs/standards/README.md)
 
