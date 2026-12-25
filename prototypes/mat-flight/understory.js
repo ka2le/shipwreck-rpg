@@ -197,9 +197,9 @@ export function createUnderstory({scene, terrain, mats, seed, touch, thaw, clear
   }
 
   // The first thing the friends fly over is a flower bed, in the light between the crowns.
-  for(const [name,s,d,n] of [['pink',-2.5,-2.5,9],['anemone',-1,2.6,9],['gold',.6,-3.1,8],['violet',1.4,3.4,8],['anemone',3.4,-2.2,9],['pink',4,2.3,9],
-    ['gold',6.4,2.8,8],['violet',7,-2.7,8],['pink',9.5,-2.3,8],['anemone',10.5,2.4,9]]) {
-    for(let i=0;i<n;i++) plant(name,s+.8*R.gauss(),d+.5*R.gauss(),R.range(1.9,3),.6);
+  for(const [name,s,d] of [['pink',-2.5,-2.4],['anemone',-1,2.5],['gold',.6,-2.9],['violet',1.4,2.9],['anemone',2.6,-1.9],['pink',3.2,2],['gold',4.6,-2.4],
+    ['pink',5.6,-1.6],['anemone',6,1.7],['gold',6.6,2.6],['violet',7.4,-2.3],['pink',9,2.2],['gold',10,-2],['anemone',11.5,2.1],['pink',13,-2.2]]) {
+    for(let i=0;i<13;i++) plant(name,s+.75*R.gauss(),d+.42*R.gauss(),R.range(2.3,3.5),.6);
   }
   const over=(s,d,h=0)=>{ const p=beside(s,d); p.y=Math.max(p.y,terrain.height(p.x,p.z)+.5)+h; return p; };
   const wings=butterflies(group,[[4,-1.9,.6],[7,2.1,.9],[11,-2.5,1.2],[18,2.1,.9],[31,2.6,1],[44,-2.6,.8],[59,2.4,1],[98,2.5,.8],[121,-2.6,1],[158,2.5,.9],[176,-2.6,1]]

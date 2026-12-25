@@ -1,7 +1,6 @@
 // Small things in the air: butterflies and shafts of warm light.
 import * as THREE from 'three';
 import { Rand, TAU } from '../valley-01/util.js';
-import { airy, sparkle, view } from './shine.js';
 
 const display='\n#include <colorspace_fragment>\n'; // an include needs a line of its own
 export function butterflies(parent,homes,{colors=['#ff9b2f','#ff6fae','#5cc8ff','#ffe14a','#b78bff'],size=1}={}) {
@@ -79,67 +78,5 @@ export function sunbeams(parent,list,{color='#fff2b8',strength=.2,slant=.42}={})
   mesh.renderOrder=20;
   mesh.name='sunbeams';
   parent.add(mesh);
-  return time=>{ uTime.value=time; };
-}
-
-// Leaves, petals or snow that sail past, always around the camera but never stuck to it.
-export function drift(parent,{count=130,colors=['#ff9a2e','#ffc93a','#f0503a'],size=.12,fall=.8,shape='leaf',box=[30,13,36]}={}) {
-  const R=Rand(21), g=new THREE.InstancedBufferGeometry(), n=shape==='leaf' ? [[0,-1],[.55,-.35],[.6,.2],[0,1],[-.6,.2],[-.55,-.35]] : Array.from({length:8},(_,i)=>[Math.cos(i/8*TAU),Math.sin(i/8*TAU)]);
-  g.setAttribute('position',new THREE.Float32BufferAttribute(n.flatMap(([x,y])=>[x,y,0]),3));
-  g.setIndex(n.slice(2).flatMap((_,i)=>[0,i+1,i+2]));
-  g.setAttribute('aSeed',new THREE.InstancedBufferAttribute(new Float32Array(Array.from({length:count*4},()=>R())),4));
-  g.setAttribute('aTint',new THREE.InstancedBufferAttribute(new Float32Array(Array.from({length:count},(_,i)=>new THREE.Color(colors[i%colors.length]).toArray()).flat()),3));
-  g.instanceCount=count;
-  const uTime={value:0}, uEye={value:new THREE.Vector3()};
-  const mesh=new THREE.Mesh(g,new THREE.ShaderMaterial({name:'drift',side:THREE.DoubleSide,toneMapped:false,transparent:shape!=='leaf',depthWrite:shape==='leaf',
-    defines:shape==='leaf' ? {} : {ROUND:''},
-    uniforms:{uTime,uEye,uBox:{value:new THREE.Vector3(...box)},uSize:{value:size},uFall:{value:fall}},
-    vertexShader:`attribute vec4 aSeed; attribute vec3 aTint; uniform float uTime,uSize,uFall; uniform vec3 uEye,uBox; varying vec3 vC; varying vec2 vP;
-      void main(){
-        float q=uTime*(.8+aSeed.w)+aSeed.x*30.;
-        vec3 from=uEye-uBox*vec3(.5,.42,.86), p=aSeed.xyz*uBox*vec3(3.,2.,5.)+vec3(sin(q*.7)*.7+uTime*.5,-uTime*uFall*(.7+.6*aSeed.w),cos(q*.5)*.6);
-        p=from+mod(p-from,uBox);
-        vec3 k=(p-from)/uBox, edge=smoothstep(vec3(0.),vec3(.12),k)*smoothstep(vec3(1.),vec3(.88),k);
-        float show=edge.x*edge.y*edge.z*smoothstep(1.,3.,distance(p,cameraPosition));
-        vec3 s=position*uSize*(.7+.6*aSeed.y)*show; vP=position.xy;
-        #ifdef ROUND
-          vec4 mv=viewMatrix*vec4(p,1.)+vec4(s.xy,0.,0.); vC=aTint;
-        #else
-          float a=q*1.6, c=cos(a), n=sin(a), c2=cos(q), n2=sin(q);
-          s=vec3(s.x*c2-s.y*n2,(s.x*n2+s.y*c2)*c,(s.x*n2+s.y*c2)*n);
-          vec4 mv=viewMatrix*vec4(p+s,1.); vC=aTint*(.82+.22*abs(c));
-        #endif
-        gl_Position=projectionMatrix*mv;
-      }`,
-    fragmentShader:`varying vec3 vC; varying vec2 vP; void main(){ gl_FragColor=vec4(vC,1.);${display}
-      #ifdef ROUND
-        gl_FragColor.a=.92*smoothstep(1.,.35,length(vP));
-      #endif
-      }`
-  }));
-  mesh.frustumCulled=false;
-  mesh.renderOrder=18;
-  mesh.name='drift';
-  parent.add(mesh);
-  return (time,camera)=>{ uTime.value=time; uEye.value.copy(camera.position); };
-}
-
-// Points of light that wink on snow, all in one drawing. places: x, y, z after one another.
-export function glitter(parent,places,{size=.2,reach=60}={}) {
-  const R=Rand(6), g=new THREE.BufferGeometry(), n=places.length/3, uTime={value:0};
-  g.setAttribute('position',new THREE.Float32BufferAttribute(places,3));
-  g.setAttribute('aHow',new THREE.Float32BufferAttribute(Array.from({length:n*4},()=>R()),4));
-  const points=new THREE.Points(g,new THREE.ShaderMaterial({...airy,name:'glitter',uniforms:{uTime,uPx:view,uSize:{value:size},uReach:{value:reach}},
-    vertexShader:`attribute vec4 aHow; uniform float uTime,uPx,uSize,uReach; varying float vK,vHue;
-      void main(){
-        vec4 mv=modelViewMatrix*vec4(position,1.);
-        vK=pow(max(0.,sin(uTime*(1.1+aHow.y*1.7)+aHow.x*60.)),6.)*smoothstep(uReach,uReach*.5,-mv.z); vHue=.2+.7*step(.8,aHow.z)*aHow.w;
-        gl_Position=projectionMatrix*mv; gl_PointSize=uPx*uSize*(.7+.6*aHow.w)*step(.02,vK)/max(.5,-mv.z);
-      }`,
-    fragmentShader:sparkle}));
-  points.frustumCulled=false;
-  points.renderOrder=16;
-  points.name='glitter';
-  parent.add(points);
   return time=>{ uTime.value=time; };
 }

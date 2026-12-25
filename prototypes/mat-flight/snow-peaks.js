@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Geo, Rand, TAU, smooth, sweep } from '../valley-01/util.js';
 import { routes } from './routes.js';
 
@@ -40,7 +41,8 @@ function sky(scene,noise){
 }
 
 // Snow settles on the sheltered ledges. Break its edge with bands of
-// exposed slate and use the same surface on the nearby needles of ice.
+// exposed slate and use the same surface on the nearby needles of ice. Up close
+// a finer grain from three sides keeps the snow line crisp and the walls sharp.
 function frost(texture,ice=false){
   const m=new T.MeshStandardMaterial({roughness:ice?.38:.93,side:T.DoubleSide});
   m.customProgramCacheKey=()=>ice?'blue-ice':'snow-line';
@@ -55,22 +57,36 @@ function frost(texture,ice=false){
       float rock=texture2D(rime,p*.024).r;
       float grain=texture2D(rime,p*.084).b;
       float seam=texture2D(rime,vec2(p.x*.041,(peak.y+p.y*.23)*.056)).g;
-      float h=normalize(slope).y+.76*(rock-.5)+.31*(grain-.5)+.44*(seam-.5);
-      float cover=smoothstep(.34,.64,h+.29*smoothstep(105.,148.,peak.y));
+      vec3 side=slope*slope/dot(slope,slope);
+      float close=1.-smoothstep(16.,75.,distance(peak,cameraPosition));
+      vec4 fine=texture2D(rime,peak.zy*.19)*side.x+texture2D(rime,peak.xz*.19)*side.y+texture2D(rime,peak.xy*.19)*side.z;
+      float chip=close*((fine.r-.5)*.8+(fine.a-.5)*.7);
+      float h=normalize(slope).y+.76*(rock-.5)+.31*(grain-.5)+.44*(seam-.5)+.5*chip;
+      float cover=smoothstep(.34+.11*close,.64-.11*close,h+.29*smoothstep(105.,148.,peak.y));
       vec3 stone=mix(vec3(.039,.071,.15),vec3(.24,.38,.53),rock*seam*1.9);
       vec3 ice=mix(vec3(.016,.14,.26),vec3(.23,.74,.9),rock*.6+seam*.4);
       vec3 snow=vec3(.62,.81,1.)*(.75+.23*grain+.17*rock);
-      diffuseColor.rgb=mix(${ice?'ice':'stone'},snow,cover);`);
+      stone*=1.+1.5*chip;
+      snow*=1.+.2*chip;
+      diffuseColor.rgb=mix(${ice?'ice':'stone'},snow,cover);`)
+      .replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      float relief=mix(chip,.35*close*fine.g,cover)*${ice?'.08':'.2'};
+      vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);
+      float det=dot(sx,r1);
+      normal=normalize(max(abs(det),1e-9)*normal-sign(det)*(dFdx(relief)*r1+dFdy(relief)*r2));`);
   };
   return m;
 }
 
-function mountains(scene,noise,mat){
+async function mountains(scene,noise,mat,breathe){
   // Broad distant peaks, reaching in from alternating sides. A lower
   // winding gorge opens out below the mat as it crosses the divide.
   const geometry=new T.PlaneGeometry(1250,1060,248,255).rotateX(-Math.PI/2).translate(0,0,-410);
   const position=geometry.attributes.position;
+  await breathe();
   for(let i=0;i<position.count;i++){
+    if(i%14000===13999) await breathe();
     const x=position.getX(i),z=position.getZ(i);
     const d=abs(x-courseX(-z));
     const belt=smooth(24,163,d), far=smooth(399,602,-z);
@@ -138,6 +154,36 @@ function glaciers(scene,rock,ice){
   scene.add(new T.Mesh(geo.build(),rock),new T.Mesh(glass.build(),ice));
 }
 
+// The snowman from the course picture. He stands on a small rock of his own beside the start and looks at the friends.
+function snowman(scene,rock) {
+  const parts=[], {PI}=Math;
+  const add=(geometry,color,x,y,z)=>{
+    const {r,g,b}=new T.Color(color), n=geometry.attributes.position.count;
+    geometry.setAttribute('color',new T.Float32BufferAttribute(Array.from({length:n*3},(_,i)=>[r,g,b][i%3]),3));
+    parts.push(geometry.translate(x,y,z));
+  };
+  add(new T.SphereGeometry(.62,28,20).scale(1,.93,1),'#eaf3ff',0,.5,0);
+  add(new T.SphereGeometry(.45,28,20),'#f2f8ff',0,1.3,0);
+  add(new T.TorusGeometry(.37,.12,10,28).rotateX(PI/2),'#e2203c',0,.96,0);
+  add(new T.CapsuleGeometry(.11,.4,6,12).rotateZ(.12),'#e2203c',.27,.7,.5);
+  add(new T.ConeGeometry(.09,.46,12).rotateX(PI/2+.12),'#ff7a10',0,1.27,.62);
+  add(new T.TorusGeometry(.2,.028,8,16,PI*.7).rotateZ(PI*1.15).rotateX(-.12),'#2a1a20',0,1.25,.4);
+  for(const u of [-1,1]) {
+    add(new T.SphereGeometry(.075,14,10),'#2c1712',.17*u,1.42,.385);
+    add(new T.SphereGeometry(.026,8,6),'#ffffff',.17*u+.025,1.45,.45);
+    add(new T.CylinderGeometry(.026,.038,.75,7).rotateZ(-u*.95),'#6a4128',.82*u,.98,.05);
+  }
+  add(new T.CylinderGeometry(.52,.52,.07,28),'#4b1d74',0,1.68,-.02);
+  add(new T.CylinderGeometry(.33,.33,.5,28),'#5a2488',0,1.95,-.02);
+  add(new T.TorusGeometry(.335,.045,8,28).rotateX(PI/2),'#ffc21c',0,1.77,-.02);
+  const man=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.78}));
+  const s=11, side=-4.1, a=heading(s), p=at(s), geo=new Geo();
+  man.position.set(p.x+side*cos(a),p.y-.95,p.z-side*sin(a));
+  man.rotation.y=a+.42;
+  crag(geo,Rand(19),man.position.x,man.position.y+.05,man.position.z,1.75,1.6,-.12);
+  scene.add(man,new T.Mesh(geo.build(),rock));
+}
+
 function iceGate(group,{x,dir,s},rock,ice){
   const R=Rand(s), pillar=new Geo(), glass=new Geo();
   const side=Math.sign(x)||R.sign();
@@ -199,9 +245,10 @@ export async function snowPeaks({noise,tex,shared,touch,breathe}){
   glow.position.set(-.37,.11,1);
   scene.add(sun,glow,new T.HemisphereLight('#cfebff','#6689db',1.91));
   const rock=frost(tex.noise),ice=frost(tex.noise,true);
-  mountains(scene,noise,rock);
+  await mountains(scene,noise,rock,breathe);
   await breathe();
   glaciers(scene,rock,ice);
+  snowman(scene,rock);
   await breathe();
   const dome=sky(scene,tex.noise), mist=cloudSea(scene,noise);
   const snow=snowfall(scene,touch);

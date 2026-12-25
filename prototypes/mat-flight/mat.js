@@ -37,11 +37,11 @@ function velvet() {
   const gold=(x0,y0,x1,y1)=>{ const g=c.createLinearGradient(x0,y0,x1,y1); g.addColorStop(0,'#fff2ab'); g.addColorStop(.4,'#ffcb3c'); g.addColorStop(1,'#d98a16'); return g; };
   const diamond=(x,y,a,b,fill)=>{ c.fillStyle=fill; c.beginPath(); c.moveTo(x,y-b); c.lineTo(x+a,y); c.lineTo(x,y+b); c.lineTo(x-a,y); c.closePath(); c.fill(); };
   const field=c.createRadialGradient(w/2,h/2,60,w/2,h/2,w*.56);
-  field.addColorStop(0,'#a03aa6'); field.addColorStop(.6,'#852c90'); field.addColorStop(1,'#661f74');
+  field.addColorStop(0,'#8736b0'); field.addColorStop(.6,'#6d289b'); field.addColorStop(1,'#521c7c');
   c.fillStyle=field; c.fillRect(0,0,w,h);
   // Large, quiet diamonds pressed into the pile.
   c.lineWidth=9;
-  for(let i=-8;i<18;i++) for(const s of [1,-1]) { c.strokeStyle=s>0 ? '#5a176a55' : '#c45fc93a'; c.beginPath(); c.moveTo(i*96,0); c.lineTo(i*96+s*h*.75,h); c.stroke(); }
+  for(let i=-8;i<18;i++) for(const s of [1,-1]) { c.strokeStyle=s>0 ? '#43145f55' : '#ab6ee03a'; c.beginPath(); c.moveTo(i*96,0); c.lineTo(i*96+s*h*.75,h); c.stroke(); }
   // Border: a dark band between golden cords, with turquoise stones.
   const B=106;
   c.fillStyle='#4a1457';
@@ -85,7 +85,7 @@ function velvet() {
   return map;
 }
 
-const honey=['#c9780f','#ffc42e','#fff0a3'].map(rgb), blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const honey=['#a9570a','#f3a51a','#ffd049'].map(rgb), blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const golden=t=>[...(t<.5 ? blend(honey[0],honey[1],t*2) : blend(honey[1],honey[2],t*2-1)),1];
 
 // Three strands twisted around the edge of the cloth.

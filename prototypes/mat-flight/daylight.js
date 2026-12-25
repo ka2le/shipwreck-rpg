@@ -14,6 +14,8 @@ const colours=[
   // The haze over the far shore and the mountains, and the shore's reflection.
   ['vec3(.50,.615,.70)','vec3(.42,.67,.92)'],
   ['vec3(.15,.22,.23), vec3(.60,.68,.78)','vec3(.15,.31,.25), vec3(.56,.75,.94)'],
+  // Fresher moss and grass on the ground.
+  ['mix(vec3(.088,.132,.026), vec3(.142,.136,.032)','mix(vec3(.088,.172,.026), vec3(.150,.186,.034)'],
   // Deeper water glows a little from below.
   ['mix(vec3(.060,.080,.052), vT.rgb, smoothstep(.05, 1.5, depth))','(mix(vec3(.060,.080,.052), vT.rgb, smoothstep(.05, 1.5, depth))+vec3(.0,.075,.105)*smoothstep(.1,2.,depth))']
 ];

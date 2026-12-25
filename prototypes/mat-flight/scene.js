@@ -16,7 +16,6 @@ import { createMatWildlife, wildlifeClearings } from './wildlife.js';
 import { createLandmarks } from './landmarks.js';
 import { createUnderstory, spring } from './understory.js';
 import { clearDay } from './daylight.js';
-import { clayTime } from './clay.js';
 import { beat, view } from './shine.js';
 import { sharpness } from './pixels.js';
 
@@ -128,8 +127,8 @@ export async function createScene(canvas) {
 
   // Build each landscape once, on first selection. The two riders and the
   // renderer travel with us between landscapes.
-  const worlds={}, pending={}, known=new WeakSet();
-  const untouched=m=>!m.fog && !m.lights && !m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !(m.transparent && m.side===THREE.DoubleSide);
+  const worlds={}, pending={}, known=new Set();
+  const untouched=m=>!m.fog && !m.lights && !m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !(m.transparent && m.side===THREE.DoubleSide && !m.forceSinglePass);
   const make={forest:valleyForest,weave:monsterGrove,rush:snowPeaks,reef:coralReef,candy:candyLand};
   const usual={tone:renderer.toneMapping,exposure:renderer.toneMappingExposure};
   // A course may bring its own way of turning light into colours: look:{tone, exposure}.
@@ -152,9 +151,9 @@ export async function createScene(canvas) {
         const m=o.material, key=[m.uuid,!!o.isInstancedMesh,!!o.instanceColor,o.receiveShadow].join();
         // What neither light nor fog touches keeps the program it has. If it got another one here, the course
         // on the screen would use that at once and stand still until it was ready.
-        if(seen.has(key) || known.has(m) && untouched(m) && (tone===now || !m.toneMapped)) continue;
+        if(seen.has(key) || known.has(key) && untouched(m) && (tone===now || !m.toneMapped)) continue;
         seen.add(key);
-        known.add(m);
+        known.add(key);
         as(()=>renderer.compile(o,camera,land.scene));
         await rest();
       }
@@ -218,7 +217,6 @@ export async function createScene(canvas) {
     Object.assign(mood,{index:flight.index,clock:time,trouble});
     mat.update(time,dt,bank,{look:mood.look*(1-cover),up:mood.up*(1-cover),wind:1-.65*cover,cheer:time-mood.cheered,oops:time-mood.missed,party,star:flight.index});
     ribbon.update(routes[level],s,time,{x,y,bob,stars:flight.index,total:turns.length,calm:reduced,fade:1-Math.min(1,cover*1.6)});
-    clayTime(time);
     beat.value=time;
     const goal=active.openings(flight,time);
 

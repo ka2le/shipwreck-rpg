@@ -35,10 +35,10 @@ function silverBark() {
   return new T.MeshLambertMaterial({map});
 }
 
-function limb(geo,line,r,end) {
-  const points=new T.CatmullRomCurve3(line.map(([x,y,z=0])=>new V(x,y,z))).getPoints(10);
+function limb(geo,line,r,end,sides=9,steps=10) {
+  const points=new T.CatmullRomCurve3(line.map(([x,y,z=0])=>new V(x,y,z))).getPoints(steps);
   sweep(geo,points,(t,a)=>(r+(end-r)*t)*(1+.054*Math.sin(a*5+t*4)+.32*Math.exp(-t*18)),
-    9,(t,u,l)=>[u,l/Math.max(1.3,6*r)],()=>[]);
+    sides,(t,u,l)=>[u,l/Math.max(1.3,6*r)],()=>[]);
 }
 
 function birch(R) {
@@ -47,8 +47,8 @@ function birch(R) {
   for(let i=0;i<8;i++){
     const a=2.4*i,r=R.range(1.3,2.7),x=r*Math.sin(a),z=r*Math.cos(a);
     const y=4.4+i*.59;
-    limb(geo,[[lean,y],[lean+x*.55,y+.7,z*.54],[x,y+2,z]],.15,.032);
-    if(i<5) limb(geo,[[0,.55],[x*.36,.1,z*.36],[x*.73,-.22,z*.73]],.2,.043);
+    limb(geo,[[lean,y],[lean+x*.55,y+.7,z*.54],[x,y+2,z]],.15,.032,5,6);
+    if(i<5) limb(geo,[[0,.55],[x*.36,.1,z*.36],[x*.73,-.22,z*.73]],.2,.043,5,6);
   }
   return geo.build();
 }
@@ -106,10 +106,23 @@ function floorMesh(material){
   return floor;
 }
 
+// The valley paints its leaves green, and a red tint on green is brown. Keep their light and shade only, and
+// lift the darkest strokes, so that an autumn colour comes out clean.
+function autumn(material) {
+  const compile=material.onBeforeCompile, key=material.customProgramCacheKey(), from='diffuseColor.rgb *= mix(uTintA, uTintB, vFx.x)';
+  material.onBeforeCompile=(shader,renderer)=>{
+    compile(shader,renderer);
+    if(!shader.fragmentShader.includes(from)) console.warn('[grove] leaf tint not found');
+    shader.fragmentShader=shader.fragmentShader.replace(from,'diffuseColor.rgb = mix(uTintA, uTintB, vFx.x)*(.17+1.8*min(dot(diffuseColor.rgb,vec3(.3,.6,.1)),.3))');
+  };
+  material.customProgramCacheKey=()=>key+'-autumn';
+  return material;
+}
+
 export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) {
   const scene=new T.Scene(), R=Rand(1516);
-  scene.background=new T.Color('#ffdfa5');
-  scene.fog=new T.FogExp2('#ffdda2',.028);
+  scene.background=new T.Color('#ffe6b4');
+  scene.fog=new T.FogExp2('#ffe3b0',.022);
   const sun=new T.DirectionalLight('#ffdfaa',5.6);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
@@ -117,23 +130,23 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
   sun.shadow.bias=-.0007;
   fitSun(sun);
   const travel=shadowTravel(sun,renderer,shared);
-  scene.add(sun,sun.target,new T.HemisphereLight('#fff4e8','#d49892',2.24),floorMesh(mats.ground));
+  scene.add(sun,sun.target,new T.HemisphereLight('#fff4e8','#d8a58c',2.7),floorMesh(mats.ground));
 
   await breathe();
   const batches=[];
-  function batch(name,reach,source,{cast=false,...look}={}){
+  function batch(name,reach,source,{cast=false,dry=false,...look}={}){
     const {geometry,material}=source||valley.getObjectByName(name);
     if(!geometry.boundingSphere) geometry.computeBoundingSphere();
     const {radius,center}=geometry.boundingSphere, matrices=[];
     batches.push({name,reach,cast,geometry,matrices,radius:radius+center.length(),
-      material:source?material:kin(material,{fade:[reach*.67,reach,3],...look})});
+      material:source?material:(dry?autumn:m=>m)(kin(material,{fade:[reach*(cast?.8:.67),reach,3],...look}))});
     return (x,z,r,y=height(x,z),sy=r,angle=R()*TAU)=>matrices.push(place(x,y,z,angle,r,null,0,sy));
   }
   const bark=silverBark();
-  const trunks=Array.from({length:3},()=>batch('birch',75,{geometry:birch(R),material:bark},{cast:true}));
-  const amber=batch('canopy',66,null,{cast:true,tintA:[6.5,.9,.09],tintB:[4.9,1.57,.14],amb:1.75});
-  const scarlet=batch('canopy',66,null,{cast:true,tintA:[7,.06,.24],tintB:[5,.35,.19],amb:1.6});
-  const bush=batch('shrub',42,null,{tintA:[2.3,.51,.23],tintB:[5,.94,.18]});
+  const trunks=Array.from({length:3},()=>batch('birch',60,{geometry:birch(R),material:bark},{cast:true}));
+  const amber=batch('canopy',66,null,{cast:true,dry:true,tintA:[1,.30,.012],tintB:[1,.50,.02],amb:1.75});
+  const scarlet=batch('canopy',66,null,{cast:true,dry:true,tintA:[1,.035,.02],tintB:[1,.16,.025],amb:1.6});
+  const bush=batch('shrub',42,null,{dry:true,tintA:[.80,.17,.015],tintB:[.95,.40,.02],amb:1.5});
   const fern=batch('fern-far',35,null,{tintA:[.84,1.41,1.63],tintB:[1.38,1.57,1.13]});
   const blades=batch('grass',30);
   const leaves=batch('raked-leaves',29,null,{tintA:[3.8,.96,.28],tintB:[2.2,1.36,.41]});
@@ -212,8 +225,8 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
   return {
     scene,obstacle,
     update(s,time,dt,camera){
-      shared.uFogP.value.set(.017,.018,0,.33);
-      shared.uFogCool.value.setRGB(.86,.43,.27);
+      shared.uFogP.value.set(.012,.018,0,.6);
+      shared.uFogCool.value.setRGB(1,.72,.42);
       shared.uTime.value=time;
       travel.update(camera.position,dt);
       view??=plantBatches(scene,batches);
