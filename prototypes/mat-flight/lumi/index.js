@@ -101,6 +101,16 @@ function face() {
     color.setXYZ(i, tint.r, tint.g, tint.b);
   }
   const muzzle = oval(0xffabaa, 0, -9, -18.6, 12, 9.6, 7.5, 30);
+  const parts = [head, muzzle];
+  for (const s of [-1, 1]) {
+    parts.push(oval(0xb95262, 3.8 * s, -6.2, -25.45, .74, 1.04, .35));
+    parts.push(curl(0x734741, [[s*8.6, 9, -17.9], [s*10.4, 10.1, -16.7], [s*13, 9.2, -15.7], [s*14.1, 8, -15.75]], .53, 8));
+  }
+  return parts;
+}
+
+// A part of its own, so that the smile can open to a laugh.
+function mouth() {
   const smile = oval(0x812438, 0, -11.2, -25.6, 5.2, 3.16, .86, 28);
   const pos = smile.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -111,13 +121,10 @@ function face() {
   }
   smile.computeVertexNormals();
   const tongue = oval(0xff6578, 0, 0, 0, 2.6, 1.27, .45).rotateX(-.38).translate(0, -13.1, -25.72);
-  const parts = [head, muzzle, smile, tongue];
-  for (const s of [-1, 1]) {
-    parts.push(oval(0xb95262, 3.8 * s, -6.2, -25.45, .74, 1.04, .35));
-    parts.push(curl(0x734741, [[s*8.6, 9, -17.9], [s*10.4, 10.1, -16.7], [s*13, 9.2, -15.7], [s*14.1, 8, -15.75]], .53, 8));
-  }
-  return parts;
+  return [smile, tongue].map(g => g.translate(0, 9.6, 25));
 }
+
+const grin = () => [curl(ink, [[-5.2, -1.6, -.6], [-3.4, 2.2, -1.6], [0, 3.7, -2.1], [3.4, 2.2, -1.6], [5.2, -1.6, -.6]], 1.25, 9)];
 
 function eye(side) {
   const parts = [
@@ -183,20 +190,39 @@ export function createLumi() {
     parent.add(mesh);
     return mesh;
   }
-  const body = part(root, [
-    torso(),
-    leg(-1, false), leg(1, false), leg(-1, true), leg(1, true)
-  ]);
-  body.scale.setScalar(.01);
+  // She rears up on her hind legs to wave, so everything in front turns around the hips.
+  const rig = new THREE.Group(), hips = new THREE.Group();
+  rig.scale.setScalar(.01);
+  hips.position.set(0, 8, 18);
+  root.add(rig);
+  rig.add(hips);
+  part(rig, [leg(-1, true), leg(1, true)]);
+  const body = part(hips, [torso()], 0, -8, -18);
+  const arms = [-1, 1].map(side => part(body, [leg(side, false).translate(-side * 9, -34, 18)], side * 9, 34, -18));
+  const hair = skin.clone(), gust = { value: 0 }, force = { value: 1 };
+  // Mane and tail stream in the wind, more the farther they reach.
+  hair.customProgramCacheKey = () => 'mane';
+  hair.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { uGust: gust, uForce: force });
+    shader.vertexShader = 'uniform float uGust, uForce;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float free = clamp((position.z - 2.) / 24., 0., 1.3); free *= free * uForce;
+      transformed.x += free * (3.4 * sin(uGust * 7. - position.y * .19 - position.z * .1) + 1.2 * sin(uGust * 12.1 + position.y * .3));
+      transformed.y += free * (4.6 + 2.6 * sin(uGust * 5.7 - position.z * .13));
+      transformed.z += free * 5.;`);
+  };
   const head = part(body, face(), 0, 68, -21);
-  const locks = part(head, mane());
-  const plume = part(body, tail(), 0, 40, 23);
+  const lips = part(head, mouth(), 0, -9.6, -25);
+  const locks = part(head, mane(), 0, 0, 0, hair);
+  const plume = part(body, tail(), 0, 40, 23, hair);
   part(head, [horn()], 0, 0, 0, gloss);
-  const eyes = [], ears = [];
+  const eyes = [], ears = [], grins = [];
   for (const side of [-1, 1]) {
     const pupil = part(head, eye(side), side * 11.6, .9, -18.57, gloss);
     pupil.rotation.y = -side * .46;
     eyes.push(pupil);
+    const happy = part(head, grin(), side * 11.6, .9, -18.57);
+    happy.rotation.y = -side * .46;
+    grins.push(happy);
     const ear = part(head, [
       oval(coat, 0, 6.7, 0, 6, 11.2, 3.4),
       oval(blush, 0, 7.7, -1.3, 4.16, 7.53, 2.54)
@@ -205,20 +231,32 @@ export function createLumi() {
     ears.push(ear);
   }
 
-  function update(t, deltaSeconds, bank = 0) {
-    const breeze = sin(t * 3.7);
-    const glance = Math.max(0, sin(t * .93 - 1.7)) ** 4;
+  // act: what she is up to, see choreography in ../mat.js
+  function update(t, deltaSeconds, bank = 0, { look = 0, up = 0, wind = 1, rear = 0, wave = 0, laugh = 0, joy = false, shake = 0, droop = 0 } = {}) {
+    const busy = Math.max(rear, Math.min(1, Math.abs(look) * 2), Math.abs(shake));
+    const glance = Math.max(0, sin(t * .93 - 1.7)) ** 4 * (1 - busy);
+    gust.value = t;
+    force.value = .3 + .7 * wind + .4 * laugh;
+    hips.rotation.x = rear * .62;
     head.position.y = 68 + .78 * sin(t * 3);
-    head.rotation.set(.068 + .056 * sin(t * 2.5), .7 * glance + .09 * sin(t * 1.36) + .75 * bank,
-      -.14 * glance + .045 * sin(t * 2.18) - .45 * bank, 'YXZ');
-    locks.rotation.x = breeze * .035;
-    plume.rotation.y = .22 * sin(t * 2.67) - .85 * bank;
-    plume.rotation.x = -.12 + .12 * breeze;
+    head.rotation.set(.068 + .056 * sin(t * 2.5) - rear * .5 + up * .34 - droop * .16,
+      .7 * glance + .09 * sin(t * 1.36) * (1 - busy) + .75 * bank - look * .66 + shake,
+      -.14 * glance + .045 * sin(t * 2.18) - .45 * bank - look * .1, 'YXZ');
+    locks.rotation.x = .035 * sin(t * 3.7);
+    plume.rotation.y = .22 * sin(t * (2.67 + 4 * laugh)) - .85 * bank;
+    plume.rotation.x = -.12 + .12 * sin(t * 3.7);
+    lips.scale.set(1 + .45 * laugh, 1 + .95 * laugh, 1 + .1 * laugh);
+    lips.position.y = -9.6 + .8 * laugh;
     const blink = Math.max(0, 1 - Math.abs(t % 4.4 - 2.25) * 10);
     for (let i = 0; i < ears.length; i++) {
-      ears[i].rotation.z = (i ? -1 : 1) * (.66 + .061 * sin(t * 4 + i));
-      ears[i].rotation.x = .18 * sin(t * 3 + i);
+      const side = i ? 1 : -1;
+      ears[i].rotation.z = -side * (.66 + .061 * sin(t * 4 + i) + droop * .4 - laugh * .2);
+      ears[i].rotation.x = .18 * sin(t * (3 + 2 * wind) + i) + .2 * wind;
       eyes[i].scale.y = 1 - .95 * blink;
+      eyes[i].visible = !joy;
+      grins[i].visible = joy;
+      const own = Math.min(1, wave * (i ? .55 + .45 * rear : 1));
+      arms[i].rotation.set(rear * .5 + own * (1.62 + .16 * sin(t * 11 + i * 2)), 0, side * own * (.46 + .32 * sin(t * 11 + i * 2)));
     }
   }
   update(0, 0, 0);

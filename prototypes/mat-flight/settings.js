@@ -1,7 +1,12 @@
 import { levels, presets, turnTime, waitsForPilot } from './flight.js';
+import { pacePictures } from './art/index.js';
+import { picture } from './ui/drawings.js';
 
 const byId=id=>document.getElementById(id);
 const storage='shipwreck.mat-flight.controls';
+
+// Which preset the three numbers add up to, if any.
+export const paceOf=config=>Object.keys(presets).find(id=>Object.entries(presets[id]).every(([key,n])=>config[key]===n));
 
 export function setupSettings(onChange) {
   const settings=byId('settings'), sound=byId('sound');
@@ -23,41 +28,34 @@ export function setupSettings(onChange) {
   sound.checked=config.sound;
   sound.oninput=()=>{ config.sound=sound.checked; adjust(); };
 
-  const picker=byId('levels');
-  for(const level of levels) {
-    const button=document.createElement('button'), count=document.createElement('span');
-    count.append(level.turns.length,byId('stars').querySelector('svg').cloneNode(true));
-    button.append(level.name,count);
-    button.setAttribute('aria-label',level.name+', '+level.turns.length+' stars');
-    button.value=level.id;
-    button.onclick=()=>{
-      if(config.level===level.id) return;
-      config.level=level.id;
-      adjust(true);
-    };
-    picker.append(button);
+  // The same animals as on the choose screen, so a grown-up can tell which
+  // of these numbers the child has picked.
+  for(const choice of choices) {
+    if(pacePictures[choice.value]) choice.prepend(picture(pacePictures[choice.value]));
+    choice.onclick=()=>change('pace',choice.value);
   }
-  for(const choice of choices) choice.onclick=()=>{ Object.assign(config,presets[choice.value]); adjust(); };
   const modes=[['steering','hidden'],['miss','crashes']];
   for(const [id,key] of modes) {
     for(const choice of byId(id).children) choice.onclick=()=>{ config[key]=choice.value===key; adjust(); };
   }
 
-  function adjust(changedLevel=false,save=true) {
-    const waits=waitsForPilot(config);
+  function change(key,value) {
+    if(key==='pace') Object.assign(config,presets[value]);
+    else config[key]=value;
+    adjust();
+  }
+  function adjust(save=true) {
+    const waits=waitsForPilot(config), pace=paceOf(config);
     for(const input of ranges) {
       const n=config[input.id];
       input.value=n;
       const value=input.id==='speed' ? n+' m/s' : input.id==='fails' ? String(n) :
         input.id==='grace' && waits ? 'Wait for me' : n+' s';
       input.setAttribute('aria-valuetext',value);
+      input.style.setProperty('--at',(n-input.min)/(input.max-input.min));
       settings.querySelector('output[for="'+input.id+'"]').value=value;
     }
-    for(const choice of choices) {
-      const preset=presets[choice.value];
-      choice.setAttribute('aria-pressed',String(Object.keys(preset).every(key=>preset[key]===config[key])));
-    }
-    for(const button of picker.children) button.setAttribute('aria-pressed',String(config.level===button.value));
+    for(const choice of choices) choice.setAttribute('aria-pressed',String(choice.value===pace));
     for(const [id,key] of modes) {
       for(const choice of byId(id).children) choice.setAttribute('aria-pressed',String(config[key]===(choice.value===key)));
     }
@@ -73,9 +71,9 @@ export function setupSettings(onChange) {
       turnTime(config)+' s '+(config.hidden ? 'or more to steer into each ring.' : 'to follow each arrow.');
     if(save) {
       try { localStorage.setItem(storage,JSON.stringify(config)); } catch {}
-      onChange(changedLevel);
+      onChange();
     }
   }
-  adjust(false,false);
-  return config;
+  adjust(false);
+  return {config,change};
 }

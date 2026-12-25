@@ -116,13 +116,7 @@ function face() {
     const blush = Math.exp(-((Math.abs(x) - .645) ** 2 + (y + .305) ** 2) * 28);
     return blend(hide, 0xfd7976, z < 0 ? blush : 0);
   }, 56);
-  const smile = loft(14, 24, (i, u) => {
-    const t = i / 13, w = .063 * Math.sqrt(1 - (2 * t - 1) ** 2) * (.58 + t);
-    const x = w * cos(2 * PI * u), y = -.202 + .097 * t + 5 * x * x;
-    const z = -.247 * Math.sqrt(1 - (x / .269) ** 2 - (y / .255) ** 2);
-    return [x, y, z - .006 * sin(2 * PI * u), t < .38 ? 0xff6863 : 0x882e30];
-  });
-  const pieces = [head, smile];
+  const pieces = [head];
   for (const s of [-1, 1]) {
     pieces.push(strand([
       [.077 * s, .122, -.207, 0], [.109 * s, .136, -.187, .009],
@@ -141,6 +135,16 @@ function face() {
   return pieces;
 }
 
+// The mouth opens from a smile to a laugh, so it is a part of its own.
+function mouth() {
+  return loft(14, 24, (i, u) => {
+    const t = i / 13, w = .063 * Math.sqrt(1 - (2 * t - 1) ** 2) * (.58 + t);
+    const x = w * cos(2 * PI * u), y = -.202 + .097 * t + 5 * x * x;
+    const z = -.247 * Math.sqrt(1 - (x / .269) ** 2 - (y / .255) ** 2);
+    return [x, y, z - .006 * sin(2 * PI * u), t < .38 ? 0xff6863 : 0x882e30];
+  }).translate(0, .14, .2);
+}
+
 export function createEllie() {
   const root = new Group();
   root.name = 'Ellie';
@@ -152,18 +156,24 @@ export function createEllie() {
     parent.add(mesh);
     return mesh;
   }
-  const body = part(root, [
+  // She sits up on her hind feet to wave, so everything in front turns around the hips.
+  const hips = new Group();
+  hips.position.set(0, .08, .2);
+  root.add(hips);
+  part(root, [...foot(1, 1), ...foot(-1, 1)], 0, 0, 0);
+  const body = part(hips, [
     oval(0, .341, .039, .239, .218, .326, (x, y, z) => blend(hide, 0xfad5b9,
-      Math.max(-y, 0) * Math.max(.32 - .5 * z, 0)), 32),
-    ...foot(1, 1), ...foot(-1, 1), ...foot(1, -1), ...foot(-1, -1)
-  ], 0, 0, 0);
+      Math.max(-y, 0) * Math.max(.32 - .5 * z, 0)), 32)
+  ], 0, -.08, -.2);
+  const arms = [-1, 1].map(side => part(body, foot(side, -1).map(g => g.translate(-side * .132, -.27, .14)), side * .132, .27, -.14));
   const tail = part(body, [
     strand([[0, 0, 0, .018], [0, -.048, .079, .013], [0, -.15, .137, .01], [0, -.181, .168, .009]], hide),
     strand([[0, -.164, .148, .004], [0, -.201, .183, .031], [0, -.222, .239, 0]], tuft, 14, 12)
   ], 0, .415, .307);
   const head = part(body, face(), 0, .675, -.161);
   const nose = part(head, trunk(), 0, -.036, -.213);
-  const ears = [], eyes = [];
+  const lips = part(head, [mouth()], 0, -.14, -.2);
+  const ears = [], eyes = [], grins = [];
   for (const side of [-1, 1]) {
     const flap = part(head, [ear()], side * .176, 0, .018);
     flap.scale.x = side;
@@ -177,22 +187,35 @@ export function createEllie() {
     ], side * .126, .012, -.213);
     eye.rotation.y = -side * .46;
     eyes.push(eye);
+    const grin = part(head, [strand([[-.056, -.018, -.012, .005], [-.036, .022, -.024, .013], [0, .038, -.029, .0145],
+      [.036, .022, -.024, .013], [.056, -.018, -.012, .005]], cocoa, 14)], side * .126, .012, -.213);
+    grin.rotation.y = -side * .46;
+    grins.push(grin);
   }
-  function update(t, dt, bank = 0) {
-    const bounce = sin(t * 3.2);
-    const glance = Math.max(0, sin(t * .81 - 1.15)) ** 4;
+  // act: what she is up to, see choreography in ../mat.js
+  function update(t, dt, bank = 0, { look = 0, up = 0, wind = 1, rear = 0, wave = 0, laugh = 0, joy = false, trunk = 0, shake = 0, droop = 0 } = {}) {
+    const bounce = sin(t * 3.2), busy = Math.max(rear, Math.min(1, Math.abs(look) * 2), Math.abs(shake));
+    const glance = Math.max(0, sin(t * .81 - 1.15)) ** 4 * (1 - busy);
+    hips.rotation.x = rear * .62;
     head.position.y = .675 + .009 * bounce;
-    head.rotation.set(.05 * bounce + .065, -.62 * glance + .1 * sin(t * 1.5) + bank * .46,
-      .105 * glance + .042 * sin(t * 2.4) - bank * .44, 'YXZ');
-    nose.rotation.set(.16 * sin(t * 3.2 - .8) + .05, .13 * sin(t * 2.3) - bank * .5, 0);
-    tail.rotation.set(.15 * sin(t * 3) + .1, .49 * sin(t * 3.3) - bank, 0);
+    head.rotation.set(.05 * bounce + .065 - rear * .5 + up * .34 - droop * .16,
+      -.62 * glance + .1 * sin(t * 1.5) * (1 - busy) + bank * .46 - look * .62 + shake,
+      .105 * glance + .042 * sin(t * 2.4) - bank * .44 - look * .1, 'YXZ');
+    nose.rotation.set(.16 * sin(t * 3.2 - .8) + .05 + trunk * (1.02 + .16 * sin(t * 8)) - droop * .3, .13 * sin(t * 2.3) * (1 + trunk) - bank * .5 - look * .25, 0);
+    tail.rotation.set(.15 * sin(t * 3) + .1, .49 * sin(t * (3.3 + 5 * laugh)) - bank, 0);
+    lips.scale.set(1 + .42 * laugh, 1 + .75 * laugh, 1 + .16 * laugh);
     const blink = 1 - .94 * Math.max(0, cos(t * 1.65 + 1.34)) ** 175;
     for (let i = 0; i < 2; i++) {
       const side = i * 2 - 1;
-      const flutter = sin(t * 5 + side * .22);
-      ears[i].rotation.y = -side * (.28 + .2 * flutter) - bank * .28;
-      ears[i].rotation.z = side * (.09 * bounce + .07 * flutter);
+      // The wind folds her ears back and ripples them. In a cheer they flap.
+      const flutter = sin(t * (5 + 3 * wind) + side * .22), flap = laugh * sin(t * 13 + side * .3);
+      ears[i].rotation.y = -side * (.22 + .22 * wind + .13 * flutter + .3 * flap) - bank * .28 - look * .12;
+      ears[i].rotation.z = side * (.09 * bounce + .06 * flutter * wind - droop * .3 + .12 * laugh);
       eyes[i].scale.y = blink;
+      eyes[i].visible = !joy;
+      grins[i].visible = joy;
+      const own = Math.min(1, wave * (i ? 1 : .55 + .45 * rear));
+      arms[i].rotation.set(rear * .5 + own * (1.62 + .16 * sin(t * 11 + i * 2)), 0, side * own * (.5 + .34 * sin(t * 11 + i * 2)));
     }
   }
   update(0, 0);

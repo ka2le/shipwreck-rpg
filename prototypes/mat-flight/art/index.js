@@ -17,3 +17,5 @@ export const pacePictures={
 export const star=file(new URL('./star.webp',import.meta.url));
 export const starAgain=file(new URL('./star-again.webp',import.meta.url));
 export const hand=file(new URL('./hand.webp',import.meta.url));
+// Ellie and Lumi on their mat, for the loading screen.
+export const riders=file(new URL('./riders.webp',import.meta.url));

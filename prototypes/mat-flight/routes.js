@@ -43,16 +43,42 @@ const skyline=curve([[-30,4],[0,0],[42,8],[82,31],[117,35],[169,8],
 const summit=curve([[-30,110],[0,119],[41,127],[85,139],[120,146],[152,144],
   [203,126],[234,123],[275,130],[305,140],[347,154],[385,157]]);
 
-// The reef. Glide a couple of metres above a sandy channel between the corals.
-const channel=curve([[-20,0],[0,0],[42,9],[88,-5],[138,-16],[188,1],[238,17],[288,9],[338,-8],[412,2]]);
-const sand=z=>1.6*Math.sin(z*.031)+.8*Math.sin(z*.071+1.2);
-const reef=course(channel,z=>sand(z)+2.3);
-reef.height=(x,z)=>sand(-z)+smooth(5,20,Math.abs(x-channel(-z)))*3.2;
+// Somewhere to duck. A hollow under each low arch, in metres north.
+const hollows=(id,route)=>{
+  const dips=levels.find(l=>l.id===id).turns.filter(g=>g.dir==='Down').map(g=>-route.at(g.s).z);
+  return north=>dips.reduce((depth,dip)=>depth+1-smooth(5,15,Math.abs(north-dip)),0);
+};
 
-// The candy hills roll gently, with room below the mat for a wafer bridge.
-const ribbon=curve([[-20,0],[0,0],[40,-9],[86,6],[134,17],[182,2],[232,-15],[282,-6],[332,10],[412,0]]);
-const hills=z=>2.1*Math.sin(z*.027+.8)+.9*Math.sin(z*.066);
-const candy=course(ribbon,z=>hills(z)+2.3);
-candy.height=(x,z)=>hills(-z)+smooth(5,22,Math.abs(x-ribbon(-z)))*2.6;
+// The reef. A sandy channel winds between the corals, out along a wall above
+// the deep where the whale lives, past a wreck and home across the shallows.
+const channel=curve([[-40,0],[0,0],[36,8],[73,-4],[108,-12],[144,-4],[182,9],[218,12],[254,2],[290,-9],[326,-5],[362,3],[420,7]]);
+const bed=curve([[-40,.4],[0,0],[36,.7],[73,-.9],[108,.5],[144,-3.4],[182,-4.7],[218,-4.2],[254,-3],[290,-.8],[326,.4],[362,1.4],[420,2.2]]);
+const reef=course(channel,z=>bed(z)+2.5+.22*Math.sin(z*.12));
+const arches=hollows('reef',reef);
+reef.deep=north=>smooth(108,130,north)*(1-smooth(163,184,north));
+reef.height=(x,z)=>{
+  const north=-z, d=x-channel(north), side=Math.abs(d), deep=reef.deep(north);
+  const bank=smooth(4.6,17,side)*(2.6+.8*Math.sin(x*.29+z*.17)+.5*Math.sin(z*.43-x*.21))+smooth(20,60,side)*3;
+  const wall=smooth(6,12,-d)*3.6, drop=smooth(-8.6,-4.9,d)*4.2+smooth(-2,12,d)*9;
+  return bed(north)-1.05*arches(north)+bank*(1-deep*smooth(0,9,d))+deep*(wall-drop);
+};
+
+// The candy hills. Up over the ice cream, down a long slope to the gingerbread
+// village, with a chocolate river winding from side to side under the mat.
+const ribbon=curve([[-40,0],[0,0],[34,-8],[70,5],[106,14],[142,5],[178,-10],[214,-16],[250,-5],[286,8],[322,3],[362,-5],[420,-7]]);
+const hills=curve([[-40,.8],[0,0],[34,1],[64,-.6],[92,2],[110,4.8],[132,4.4],[172,-.2],[210,-1.6],[236,.4],[254,1.4],[286,-1],[322,.5],[362,1.7],[420,2.4]]);
+const candy=course(ribbon,z=>hills(z)+2.5);
+const bridges=hollows('candy',candy);
+const stream=curve([[-40,5],[-12,4.4],[8,1.5],[24,5.5],[38,7.4],[52,0],[68,-7.6],[88,-9],[112,-10.5],[130,-5],[142,0],[154,3],[178,-7.6],[196,-3],[214,7.6],[232,3],[252,-9],[272,-4],[284,0],[296,3],[322,-8],[344,-3],[362,2],[392,0],[420,0]]);
+candy.stream=north=>ribbon(north)+stream(north);
+const icing=(x,north)=>{
+  const side=Math.abs(x-ribbon(north));
+  return hills(north)+smooth(5,19,side)*(1.7+.7*Math.sin(x*.21+north*.13))+smooth(17,62,side)*(6.5+3*Math.sin(x*.07-north*.045));
+};
+candy.river=north=>icing(candy.stream(north),north)-.95*bridges(north)-.42;
+candy.height=(x,z)=>{
+  const north=-z;
+  return icing(x,north)-.95*bridges(north)-1.25*(1-smooth(2,3.5,Math.abs(x-candy.stream(north))));
+};
 
 export const routes={forest:{at,heading},weave:low,rush:course(skyline,summit),reef,candy};

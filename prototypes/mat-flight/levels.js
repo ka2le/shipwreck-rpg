@@ -30,11 +30,11 @@ export const levels=[
     ice(222,'Down'),ice(259,'Left'),ice(298,'Up'),ice(331,'Right'),ice(362,'Up'),
   ]},
   {id:'reef', name:'Coral Reef', turns:[
-    coral(36,'Down'),coral(76,'Right'),coral(118,'Up'),coral(160,'Left'),
-    coral(204,'Right'),coral(250,'Down'),coral(296,'Left'),coral(344,'Up'),
+    coral(38,'Right'),coral(76,'Down'),coral(114,'Up'),coral(152,'Left'),coral(192,'Down'),
+    coral(230,'Right'),coral(268,'Left'),coral(306,'Up'),coral(346,'Down'),
   ]},
   {id:'candy', name:'Candy Land', turns:[
-    candy(34,'Right'),candy(72,'Left'),candy(110,'Up'),candy(148,'Left'),candy(188,'Down'),
-    candy(228,'Right'),candy(268,'Up'),candy(308,'Down'),candy(350,'Left'),
+    candy(36,'Left'),candy(74,'Right'),candy(112,'Up'),candy(150,'Down'),candy(188,'Right'),
+    candy(226,'Left'),candy(264,'Up'),candy(302,'Down'),candy(340,'Right'),
   ]},
 ];
