@@ -32,8 +32,8 @@ const result=createResult(views.result,{sounds,onReady:()=>byId('again').focus({
 dressButtons(document);
 for(const el of document.querySelectorAll('.gear')) el.innerHTML=gear;
 
-let stage, screen='choose', flight=newFlight(config), party=null, time=0, last=0, burst=1;
-const draw=(dt=0)=>stage.draw(flight,time,dt,{burst,party});
+let stage, screen='choose', flight=newFlight(config), party=null, time=0, last=0;
+const draw=(dt=0)=>stage.draw(flight,time,dt,{party});
 const dissolve=createDissolve(canvas,draw);
 const announce=text=>{ if(guide.textContent!==text) guide.textContent=text; };
 const talking=()=>paused.open || settings.open || broken.open;
@@ -166,7 +166,6 @@ function begin() {
 function takeOff() {
   last=0;
   arrowStart=null;
-  burst=1;
   party=null;
   flight=newFlight(config);
   tally.reset(flight.turns.length);
@@ -186,7 +185,6 @@ function chooseCourse() {
   sounds.play('tap');
   dissolve(()=>{
     party=null;
-    burst=1;
     flight=newFlight(config);
     show('choose');
   });
@@ -202,10 +200,9 @@ function finish() {
     show('result');
   };
   // Everyone is fine after the last bump: back to the start, all smiles.
-  if(over) dissolve(()=>{ flight=newFlight(config); burst=1; celebrate(); });
+  if(over) dissolve(()=>{ flight=newFlight(config); celebrate(); });
   else {
     flight.distance=length;
-    burst=0;
     celebrate();
   }
   announce(over ? caught.length+' of '+turns.length+' stars. Ellie and Lumi are fine.' :
@@ -369,19 +366,16 @@ function frame(now) {
   const dt=last ? Math.min(.12,(now-last)/1000) : 0;
   last=now;
   time+=dt;
-  burst+=dt*1.25;
   try {
     if(screen==='flight') {
       const {index,retry}=flight, wasCrashing=flight.crash>0;
       advance(flight,config,dt,arrowAge());
       wind.update(0,0,false);
       if(flight.index!==index) {
-        burst=0;
         sounds.play('star',index);
         tally.add(index,flight.caught[index],{...stage.star});
       }
       if(flight.crash && !wasCrashing) {
-        burst=0;
         hearts();
         sounds.play('bump');
       }

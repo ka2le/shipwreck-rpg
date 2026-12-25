@@ -4,6 +4,7 @@ import { kin, melt } from '../valley-sword-01/environment/leaf.js';
 import { plantView, STEP } from '../valley-sword-01/environment/vegetation.js';
 import { LAKE, PLACES } from '../valley-sword-01/environment/valley/geography.js';
 import { at, heading, turns } from './flight.js';
+import { butterflies, sunbeams } from './air.js';
 
 const { abs, sin, cos }=Math;
 
@@ -195,12 +196,26 @@ export function createUnderstory({scene, terrain, mats, seed, touch, thaw, clear
     for(let i=0;i<3;i++) plant('moonbell',s+i*.38,d+R.gauss()*.28,R.range(1.15,1.68));
   }
 
+  // The first thing the friends fly over is a flower bed, in the light between the crowns.
+  for(const [name,s,d,n] of [['pink',-2.5,-2.5,9],['anemone',-1,2.6,9],['gold',.6,-3.1,8],['violet',1.4,3.4,8],['anemone',3.4,-2.2,9],['pink',4,2.3,9],
+    ['gold',6.4,2.8,8],['violet',7,-2.7,8],['pink',9.5,-2.3,8],['anemone',10.5,2.4,9]]) {
+    for(let i=0;i<n;i++) plant(name,s+.8*R.gauss(),d+.5*R.gauss(),R.range(1.9,3),.6);
+  }
+  const over=(s,d,h=0)=>{ const p=beside(s,d); p.y=Math.max(p.y,terrain.height(p.x,p.z)+.5)+h; return p; };
+  const wings=butterflies(group,[[4,-1.9,.6],[7,2.1,.9],[11,-2.5,1.2],[18,2.1,.9],[31,2.6,1],[44,-2.6,.8],[59,2.4,1],[98,2.5,.8],[121,-2.6,1],[158,2.5,.9],[176,-2.6,1]]
+    .map(p=>over(...p)),{colors:['#ffc21f','#fff3cf','#6fc3ff','#ff8a2b'],size:.8});
+  const beams=sunbeams(group,[[7,3],[13,-3.4],[23,3.6],[34,-4],[47,2.6],[59,-3.2],[98,-3],[112,3.4],[148,-3.2],[161,3.2],[174,-3.4]]
+    .map(([s,d])=>({p:over(s,d,-.5),yaw:heading(s)})),{strength:.16});
+
   const view=plantBatches(group,batches);
   return {
     update(s,time,dt,camera){
       if(s<100) thaw.update();
       group.visible=s<290;
-      if(group.visible) view(camera);
+      if(!group.visible) return;
+      view(camera);
+      wings(time);
+      beams(time);
     },
     dispose(){
       scene.remove(group);

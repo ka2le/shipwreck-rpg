@@ -136,13 +136,13 @@ export function clayWorld({tex={},sun,light,sky,bounce,glow,high,horizon,low,fog
     }
     ${glsl}`;
   // The skin of a surface: which tile, how many to the metre, how rough, how
-  // dark and light, how deep its hollows, how much of it shows on the painted
-  // part. What moves carries its own along.
+  // dark and light, how deep its hollows, how much of it shows on the bare and
+  // on the painted part. What moves carries its own along.
   // Numbers go in as uniforms, so that many surfaces share one program.
   const grain=({map,own=false})=>`
-        { vec3 n=N; vec2 k=skin(${map},${own?'vO':'vP'}*uSkin.x,uSkin.y,n); float on=mix(1.,uHollow.y,cap);
+        { vec3 n=N; vec2 k=skin(${map},${own?'vO':'vP'}*uSkin.x,uSkin.y,n); float on=mix(uHollow.y,uHollow.z,cap);
           N=normalize(mix(N,n,on)); base*=mix(1.,mix(uSkin.z,uSkin.w,k.x),on); shade*=1.-uHollow.x*on*(1.-k.y); }`;
-  const grit=({size=1,bump=1.4,dark=.7,light=1.25,hollow=.4,cover=1}={})=>({uSkin:{value:new T.Vector4(size,bump,dark,light)},uHollow:{value:new T.Vector2(hollow,cover)}});
+  const grit=({size=1,bump=1.4,dark=.7,light=1.25,hollow=.4,cover=[1,1]}={})=>({uSkin:{value:new T.Vector4(size,bump,dark,light)},uHollow:{value:new T.Vector3(hollow,...cover)}});
   // gloss of the clay, gloss of the painted part, tightness of the highlight, how far light sinks in
   // Thin leaves let the sun through. What has a reach shrinks away at the end of it.
   const clay=({gloss=.3,paint=gloss,shine=40,jelly=0,skin,thin=0,reach=0,sway=0,bend='',surface='',finish='',extra={},...look}={})=>new T.ShaderMaterial({
@@ -184,7 +184,7 @@ export function clayWorld({tex={},sun,light,sky,bounce,glow,high,horizon,low,fog
       varying vec2 vU;
       uniform vec4 uLive,uSkin;
       uniform vec3 uLeafSize,uStem;
-      uniform vec2 uHollow;
+      uniform vec3 uHollow;
       uniform sampler2D uLeaf;
       ${head}
       float daylight(vec3 p,vec3 n){
@@ -246,7 +246,7 @@ export function clayWorld({tex={},sun,light,sky,bounce,glow,high,horizon,low,fog
       alpha=clamp((t.a-.42)/max(fwidth(t.a),1e-3)+.5,0.,1.);
       if(alpha<.03) discard;
       ${stem?'base=mix(base*.6,uStem,smoothstep(0.,.05,t.g-max(t.r,t.b)));':''}
-      base*=clamp(dot(t.rgb,vec3(.35,.55,.1))*uLeafSize.z,.25,2.1);`:''});
+      base*=clamp(dot(t.rgb,vec3(.35,.55,.1))*uLeafSize.z,.45,2.);`:''});
   // Drawn after everything solid, and only where nothing solid is.
   function dome(paint) {
     const m=new T.Mesh(new T.SphereGeometry(900,32,20),new T.ShaderMaterial({

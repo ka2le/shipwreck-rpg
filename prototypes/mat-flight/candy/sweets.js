@@ -3,8 +3,8 @@ import { Rand, TAU, smooth } from '../../valley-01/util.js';
 import { ball, block, dress, dye, eye, fast, join, loft, tone, tube, turned } from '../reef/clay.js';
 
 const {sin,cos,abs,floor,min,max,sqrt,PI}=Math;
-export const confetti=['#ff3d7f','#ffd23a','#3fbcff','#7bdc4b','#ffffff','#a35cff','#ff8a2b'];
-const cream='#fff6ea';
+export const confetti=['#e62a68','#f0b51e','#2b93e0','#5fb62f','#f6ead8','#8a44d8','#ea6a16'];
+const cream='#f6e8d6';
 // One inside a stripe, minus one between two stripes.
 const stripe=x=>1-4*abs(x-floor(x)-.5);
 const wrap=a=>a-TAU*floor(a/TAU+.5);
@@ -34,7 +34,7 @@ export function doughnut({hole=.62,tube:t=.38,around=72,sides=22,sprinkles=70,se
   const at=(a,b,r)=>[(big+r*cos(b))*cos(a),(big+r*cos(b))*sin(a),-r*sin(b)];
   const ring=loft(around,sides,(u,v)=>{
     const a=u*TAU, b=v*TAU, bare=abs(wrap(b+PI/2))-edge(a), r=t*(1+.075*smooth(.1,-.12,bare));
-    return [...at(a,b,r),dye(.94+.08*cos(b+PI/2)),tone('#c97b34','#f0b56a',.5+.5*cos(b)),bare*t];
+    return [...at(a,b,r),dye(.94+.08*cos(b+PI/2)),tone('#8f4a18','#d08a3c',.5+.5*cos(b)),bare*t];
   },{loop:true});
   const parts=[ring], d=new V(), x=new V(1,0,0);
   for(let i=0;i<sprinkles;i++) {
@@ -56,13 +56,17 @@ export const crumb=()=>dress(new CapsuleGeometry(.035,.14,2,6).rotateZ(PI/2),dye
 // Whipped cream, piped in a dot.
 export const dollop=(sides=14)=>formed(turned([[.4,-.25],[.54,-.06],[.57,.14],[.5,.34],[.34,.5],[.16,.6],[0,.63]],'#fff',{sides,shape:(r,y,a)=>[r*(1+(sides>12?.045*cos(a*6+y*5):0)),y]}),.7,1.04,.3);
 // A hill of layer cake. Its icing lies on top like snow and has run over the
-// edge here and there.
-export const hill=(noise,seed,sides=84)=>{
-  const flank=a=>1+.13*sin(a*2+seed)+.08*sin(a*3+seed*2.3)+.09*noise.n2(cos(a)*2.6+seed*5,sin(a)*2.6);
-  return turned([[1.05,-.2],[1,.02],[.96,.15],[.95,.24],[.9,.33],[.8,.42],[.6,.51],[.36,.57],[.15,.595],[0,.6]],(x,y,z)=>dye(.8+.3*y+.12*noise.n2(x*4+seed,z*4+y*6)),
-    {sides,steps:26,shape:(r,y,a)=>[r*(1+(flank(a)-1)*smooth(0,.6,r)),y*(1+.16*sin(a+seed)*smooth(.9,.2,r)+.1*noise.n2(r*cos(a)*3+seed,r*sin(a)*3))],
-      cap:(x,y,z,u,a)=>['#fff',y-.33+.06*sin(a*9+seed)+.055*sin(a*16+seed*3)+.05*noise.n2(cos(a)*7,sin(a)*7+seed)]});
-};
+// edge here and there. Gives the distance and the height for a direction and
+// a place between the middle and the rim, so that things can stand on it.
+export const hilltop=(noise,seed)=>(a,r,y)=>[
+  r*(1+smooth(0,.6,r)*(.13*sin(a*2+seed)+.08*sin(a*3+seed*2.3)+.09*noise.n2(cos(a)*2.6+seed*5,sin(a)*2.6))),
+  y*(1+.16*sin(a+seed)*smooth(.9,.2,r)+.1*noise.n2(r*cos(a)*3+seed,r*sin(a)*3))];
+export const hillside=[[1.05,-.2],[1,.02],[.96,.15],[.95,.24],[.9,.33],[.8,.42],[.6,.51],[.36,.57],[.15,.595],[0,.6]];
+export function hill(noise,seed,sides=84) {
+  const top=hilltop(noise,seed);
+  return turned(hillside,(x,y,z)=>dye(.8+.3*y+.12*noise.n2(x*4+seed,z*4+y*6)),{sides,steps:26,shape:(r,y,a)=>top(a,r,y),
+    cap:(x,y,z,u,a)=>['#fff',y-.33+.06*sin(a*9+seed)+.055*sin(a*16+seed*3)+.05*noise.n2(cos(a)*7,sin(a)*7+seed)]});
+}
 
 // A ball of ice cream with a ruffled skirt. Sauce runs down from the top.
 export function scoop(noise,{sides=44,rings=26,sauce=null,seed=1,rough=.05}={}) {
@@ -84,12 +88,6 @@ export function peak({turns=4,steps=92,sides=12,tall=1.75}={}) {
   return formed(join([tube(knots,'#fff',{steps,sides,ends:3}),tube([[0,0,0,.62],[0,tall*.55,0,.2]],'#fff',{steps:2,sides:8,ends:1})]),.6,1.05,.2);
 }
 
-export function cloudlet(seed,steps=16) {
-  const R=Rand(seed), parts=[ball([0,.05,0],[1.1,.62,.8],'#fff',steps)];
-  for(let i=0;i<6;i++) { const a=i/6*TAU+R(), r=R.range(.5,.72); parts.push(ball([1.05*cos(a)*R.range(.7,1),R.range(-.02,.22),.62*sin(a)],[r,r*.8,r*.86],'#fff',steps)); }
-  parts.push(ball([.1,.46,0],[.66,.52,.6],'#fff',steps));
-  return formed(join(parts),.72,1,.5);
-}
 // A tree of candy floss: a trunk and limbs of cinnamon bark, with a soft cloud
 // caught at the end of each. The clouds shade each other where they meet.
 export function floss(noise,seed,steps=13) {
@@ -159,11 +157,11 @@ export const paw=()=>formed(tube([[0,0,0,.21],[.3,.42,-.1,.2],[.36,.78,-.16,.2]]
 export function house(icing='#ff7fb6',seed=1) {
   const R=Rand(seed), wall=new Shape(), parts=[], w=1.75, h=2.1, top=3.75;
   wall.moveTo(-w,0); wall.lineTo(w,0); wall.lineTo(w,h); wall.lineTo(0,top); wall.lineTo(-w,h); wall.closePath();
-  const ginger=(x,y,z,nx,ny)=>tone('#a75f27','#dd9a4e',.45+.16*y+.2*ny);
+  const ginger=(x,y,z,nx,ny)=>tone('#74390f','#b56c2b',.45+.16*y+.2*ny);
   parts.push(dress(new ExtrudeGeometry(wall,{depth:3,bevelSize:.12,bevelThickness:.12,bevelSegments:3}).translate(0,0,-1.5),ginger));
   const slope=Math.atan2(top-h,w), side=Math.hypot(w,top-h)+.62;
   for(const s of [-1,1]) {
-    const roof=dress(block(side,.3,4,.14,'#fff',null,3),(x,y)=>tone('#7b4222','#8f5129',.5),(x,y,z)=>[icing,y>-.02?.42+x*s*-1+side/2-.75+.13*sin(z*4.4+s)+.08*sin(z*7+1):-1]);
+    const roof=dress(block(side,.3,4,.14,'#fff',null,3),(x,y)=>tone('#5c2c12','#7a4220',.5),(x,y,z)=>[icing,y>-.02?.42+x*s*-1+side/2-.75+.13*sin(z*4.4+s)+.08*sin(z*7+1):-1]);
     parts.push(roof.translate(s*side/2,0,0).rotateZ(-s*slope).translate(0,top+.24,0));
     const n=8;
     for(let i=0;i<n;i++) parts.push(ball([s*(w+.42),h-.36,-1.75+i*3.5/(n-1)],[.15,.2,.15],'#ffffff',10));

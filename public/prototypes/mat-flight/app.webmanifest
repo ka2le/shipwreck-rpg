@@ -1,7 +1,7 @@
 {
   "name": "Ellie & Lumi’s Flying Mat",
   "short_name": "Flying Mat",
-  "description": "Steer Ellie and Lumi through the forest and over snowy peaks to catch the stars.",
+  "description": "Pick a picture and help Ellie and Lumi catch the stars in the forest, the snow, the coral reef and Candy Land.",
   "id": "/shipwreck-rpg/prototypes/mat-flight/",
   "start_url": "./",
   "scope": "./",

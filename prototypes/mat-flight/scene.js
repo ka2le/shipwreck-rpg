@@ -15,6 +15,7 @@ import { createCelebration } from './celebration.js';
 import { createMatWildlife, wildlifeClearings } from './wildlife.js';
 import { createLandmarks } from './landmarks.js';
 import { createUnderstory, spring } from './understory.js';
+import { clearDay } from './daylight.js';
 import { clayTime } from './clay.js';
 import { beat, view } from './shine.js';
 import { sharpness } from './pixels.js';
@@ -93,13 +94,15 @@ export async function createScene(canvas) {
       return {update(){},dispose(){}};
     }
   });
-  world.look({sky:3.6,sun:6,exposure:1.08});
+  world.look({sky:5.2,sun:7,exposure:1.08});
+  clearDay(scene);
   let since=0;
   env.breathe=()=>new Promise(done=>setTimeout(()=>{ since=performance.now(); done(); },0));
   const rest=()=>performance.now()-since>12 && env.breathe(); // a pause, if the last one was long ago
   env.bough=scene.getObjectByName('canopy');
   env.thaw=spring(scene,env.shared);
   const wildlife=await createMatWildlife(env,camera);
+  wildlife.group.removeFromParent(); // the animals travel from course to course with the riders
   Object.assign(renderer,{compile,render});
   async function valleyForest() {
     const understory=createUnderstory(env);

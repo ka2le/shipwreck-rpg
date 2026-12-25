@@ -291,7 +291,7 @@ try{
   await device.send('Network.clearBrowserCache');
   await mat.context().setOffline(true);
   await mat.reload({waitUntil:'domcontentloaded'});
-  await mat.waitForSelector('#play:visible,#error:visible',{timeout:110000});
+  await mat.waitForSelector('#play[aria-busy=false],#error:visible',{timeout:110000});
   assert.equal(await mat.isVisible('#error'),false,await mat.locator('#error').textContent());
   await mat.tap('#play');
   await mat.waitForSelector('#arrow:visible',{timeout:65000});

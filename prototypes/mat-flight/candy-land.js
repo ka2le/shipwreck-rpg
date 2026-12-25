@@ -3,15 +3,18 @@ import { Rand, TAU, clamp, curve, place, smooth } from '../valley-01/util.js';
 import { length } from './flight.js';
 import { levels } from './levels.js';
 import { routes } from './routes.js';
-import { clayWorld, dyed, garden, groundStrips, hue, join, loft, tone, tube, workshop } from './reef/clay.js';
-import { bean, bear, belts, cane, castle, cherry, cloudlet, confetti, crumb, cupcake, dollop, doughnut, floss, gumdrop, hill, house, lolly, macaron, marshmallow, paw, peak, scoop, sours, stick, swirl } from './candy/sweets.js';
+import { clayWorld, dyed, garden, groundStrips, hue, join, loft, tone, tube, wild, workshop } from './reef/clay.js';
+import { bean, bear, belts, cane, castle, cherry, confetti, crumb, cupcake, dollop, doughnut, floss, gumdrop, hill, hillside, hilltop, house, lolly, macaron, marshmallow, paw, peak, scoop, sours, stick, swirl } from './candy/sweets.js';
 
 const route=routes.candy, {at,heading,height,stream,river}=route;
 const V=T.Vector3, {sin,cos,abs,floor,hypot,max,min,PI}=Math;
 const turns=levels.find(l=>l.id==='candy').turns;
-const pink='#ff4f9c', cherryRed='#ff3048', lemon='#ffcf2e', mint='#2fd3a4', sky='#3fb2ff', grape='#a45cff', tangerine='#ff8b2b', lime='#83d93d';
+const pink='#e8367f', cherryRed='#d8202f', lemon='#eeb01c', mint='#1fae86', sky='#2b8fe0', grape='#8a44d8', tangerine='#ea6a16', lime='#6fb02a';
 const bright=[pink,cherryRed,lemon,mint,sky,grape,tangerine,lime];
-const pastel=['#ff9cc8','#ffd98a','#9ff0cf','#a8d8ff','#cdb0ff','#ffb9a0'];
+const pastel=['#f08fb4','#f0c26a','#86d8b4','#8fc2ea','#b79be0','#f0a284'];
+// Grass in mint and pistachio, leaves in raspberry, lilac and peach.
+const greens=['#7fb23a','#57a85a','#a0be44','#46a884'], leaves=['#e8558c','#a878dc','#ee9a5a','#52b48e','#ec76ac'], blooms=['#ffffff','#ffd75a','#ff9cc4','#c9a4ff'];
+const chocolates=['#4a2210','#6b3518','#8a4a20','#c98a45','#e8cfa8'];
 
 // Icing spread with a knife: red is the height of the strokes, green and
 // blue their slope. The tile repeats every fourteen metres.
@@ -35,100 +38,169 @@ async function icingTile(breathe) {
 export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe}) {
   const scene=new T.Scene(), R=Rand(611), {spot,frame,shape,yaw}=workshop(scene,route,length);
   scene.background=new T.Color('#ffd9cf');
-  // The riders and the ring have three's own lights. All else is clay.
-  const key=new T.DirectionalLight('#fffaf2',2.6);
-  key.position.set(-.5,.74,.5);
-  scene.add(key,new T.HemisphereLight('#ffffff','#ffe3ea',2.4));
-  const {shared,clay,dome,bake}=clayWorld({
-    sun:[-.5,.74,.5],light:['#fff0dc',.96],sky:['#ffdcf3',.6],bounce:['#ffb4d4',.5],glow:['#ffffff',.3],
-    high:['#ff9ad0'],horizon:['#ffe4c9'],low:['#ffcfe2'],fog:[.0062,24],
-    uniforms:{uIcing:{value:await icingTile(breathe)},uBands:{value:belts.map(hue)},uBow:{value:.46}},
+  // The riders and the ring have three's own lights. All else has clay.js.
+  const key=new T.DirectionalLight('#fff1dc',2.7);
+  key.position.set(-.66,.62,.42);
+  scene.add(key,new T.HemisphereLight('#fff0fb','#ffb6d3',2.3));
+  const {shared,clay,leaf,dome,bake}=clayWorld({
+    tex,sun:[-.66,.62,.42],light:['#ffe6bd',1.9],sky:['#b9b8ff',.6],bounce:['#f2a48e',.45],glow:['#ffffff',.2],
+    high:['#6f9cec'],horizon:['#ffd2b0'],low:['#f0b6c4'],fog:[.0066,18],
+    uniforms:{uIcing:{value:await icingTile(breathe)},uBands:{value:belts.map(hue)},uBow:{value:.46},uBlush:{value:new T.Color('#f79fc2')}},
     glsl:`
       uniform sampler2D uIcing;
-      uniform vec3 uBands[6];
+      uniform vec3 uBands[6],uBlush;
       uniform float uBow;
-      vec3 air(vec3 r){ return mix(mix(uHorizon,uHigh,smoothstep(.01,.3,r.y)),uLow,smoothstep(0.,-.25,r.y)); }
-      float glimmer(vec3 p,vec3 n){ return 0.; }`
+      vec3 air(vec3 r){ return mix(mix(mix(uHorizon,uBlush,smoothstep(0.,.17,r.y)),uHigh,smoothstep(.1,.52,r.y)),uLow,smoothstep(0.,-.25,r.y)); }
+      // The shade of the clouds wanders over the hills.
+      float glimmer(vec3 p,vec3 n){ return -.42*smoothstep(.5,.62,texture2D(uNoise,p.xz*.0062+uTime*.0016).r); }`
   });
   await breathe();
 
-  const sweet=clay({gloss:.5,shine:50}), dough=clay({gloss:.6,paint:.12,shine:55}), soft=clay({gloss:.16});
-  const jelly=clay({gloss:.85,jelly:.4,shine:70});
-  // Mountains show through more air than small things do.
-  const grand=clay({gloss:.16,surface:'far*=.62;'}), sauced=clay({gloss:.45,shine:40,surface:'far*=.62;'});
-  const turning=clay({gloss:.75,shine:60,bend:`
+  // Sugar glitters on whatever has been rolled in it.
+  const glitter=`
+    float grain=fract(sin(dot(floor(vO*46.),vec3(12.99,78.23,37.72)))*43758.5);
+    c+=uSun*open*smoothstep(.9,1.,grain)*step(.4,fract(grain*7.+dot(V,vec3(3.1,2.3,4.7))))*.55*(1.-smoothstep(12.,40.,far));`;
+  const crumbs={map:'uEarth',size:1.5,bump:1.2,dark:.66,light:1.28,hollow:.4,own:true}, clumps={map:'uMoss',size:1.1,bump:1.3,dark:.7,light:1.2,hollow:.42,own:true};
+  const sweet=clay({gloss:.5,shine:60,skin:{map:'uRock',size:.8,bump:.3,dark:.86,light:1.1,hollow:.16}});
+  const dough=clay({gloss:.55,paint:.06,shine:55,skin:{...crumbs,size:1.1,cover:[.1,1]}});
+  const cream=clay({gloss:.14,skin:{map:'uMoss',size:.7,bump:.4,dark:.88,light:1.08,hollow:.2,own:true}}), crust=clay({gloss:.1,skin:{...crumbs,size:.9,bump:.7,dark:.8,light:1.15}});
+  const jelly=clay({gloss:.75,jelly:.3,shine:70,skin:{map:'uMoss',size:.9,bump:.16,dark:.92,light:1.05,hollow:.1,own:true}});
+  const sugared=clay({gloss:.16,jelly:.2,skin:{...crumbs,size:1.9,bump:1.5,dark:.74,light:1.35,hollow:.22},finish:glitter});
+  const baked=clay({gloss:.06,paint:.35,shine:40,skin:{map:'uEarth',size:.9,bump:1.1,dark:.62,light:1.3,hollow:.45,cover:[1,.22]}});
+  const nougat=clay({gloss:.22,shine:30,skin:{map:'uRock',size:.8,bump:1.5,dark:.6,light:1.35,hollow:.4}});
+  // Ice cream is rough where the spoon has torn it. Mountains of it show
+  // through more air than small things do.
+  const gelato=clay({gloss:.12,paint:.6,skin:{...clumps,cover:[1,.1]}}), grand=clay({gloss:.1,paint:.4,skin:{...clumps,size:1.7,bump:1.5,cover:[1,.25]},surface:`
+    far*=.62;
+    vec2 k=skin(uRock,vP*.13,1.1*(1.-cap),N); base*=mix(.76,1.18,k.x);`});
+  // Spun sugar: threads and clumps, a soft edge, and light that sinks in. The
+  // painted part is the bark of the tree.
+  const spun=clay({gloss:.03,jelly:.26,thin:.4,alphaToCoverage:true,surface:`
+    if(vCap.a>0.){ vec2 k=skin(uBark,vP*vec3(1.1,.55,1.1),1.8,N); base*=mix(.5,1.5,k.x); shade*=.5+.5*k.y; }
+    else {
+      float round=max(dot(N,V),0.);
+      vec2 k=skin(uMoss,vP*.62,1.5,N), t=skin(uMoss,vP*1.9,.8,N);
+      base*=mix(.78,1.2,k.x)*mix(.8,1.18,t.x); shade*=.6+.4*k.y;
+      alpha=smoothstep(.06,.34,round+(t.y-.5)*.85);
+      if(alpha<.1) discard;
+    }`});
+  // Layers of sponge and cream, icing on top.
+  const layered=clay({gloss:.03,paint:.2,surface:`
+    far*=.8;
+    float layer=fract(vP.y*.36+.5*texture2D(uNoise,vP.xz*.011).a), filling=smoothstep(.74,.78,layer)*smoothstep(1.,.96,layer);
+    vec2 k=skin(uEarth,vP*.33,mix(1.8,.3,cap),N), m=skin(uMoss,vP*.12,.7,N);
+    base=mix(mix(mix(vec3(.60,.30,.095),vC,.16),vec3(.86,.74,.66),filling)*mix(.6,1.3,k.x),mix(vC,vec3(.86,.74,.74),.5)*mix(.94,1.04,k.x),cap)*mix(.84,1.12,m.x);
+    shade*=mix(.62+.38*k.y,1.,cap);`});
+  const turning=clay({gloss:.62,shine:70,skin:{map:'uRock',size:.7,bump:.2,dark:.88,light:1.07,hollow:.1,own:true},bend:`
     float a=uTime*(.32+.2*fract(id*.37))*(mod(id,2.)<1.?1.:-1.), c=cos(a), s=sin(a);
     p.xy=mat2(c,s,-s,c)*p.xy;
     n.xy=mat2(c,s,-s,c)*n.xy;`});
   // Wafers are pressed in a grid. The surface turns with the shape it is on.
-  const grid=(u,v)=>`
+  const grid=(u,v)=>({gloss:.08,skin:{...crumbs,size:1.3,bump:.8},surface:`
     vec2 q=abs(fract(vec2(${u},${v}))-.5);
     float line=smoothstep(.36,.46,max(q.x,q.y));
-    base*=mix(.8,1.16,line)*(.94+.06*sin(vO.y*9.));`;
-  const wafer=clay({gloss:.2,surface:grid('vO.x*1.1+vO.y*1.1','vO.x*1.1-vO.y*1.1')}), cone=clay({gloss:.2,surface:grid('atan(vO.z,vO.x)*2.86+vO.y*.8','atan(vO.z,vO.x)*2.86-vO.y*.8')});
-  const icing=clay({gloss:.22,shine:24,surface:`
-    float near=1.-smoothstep(14.,60.,far);
-    vec4 t=texture2D(uIcing,vP.xz*.071);
-    N=normalize(N-vec3(t.g-.5,0.,t.b-.5)*1.15*near);
-    base*=.82+.14*t.r;
+    base*=mix(.62,1.2,line)*(.94+.06*sin(vO.y*9.)); shade*=.6+.4*line;`});
+  const wafer=clay(grid('vO.x*1.1+vO.y*1.1','vO.x*1.1-vO.y*1.1')), cone=clay(grid('atan(vO.z,vO.x)*2.86+vO.y*.8','atan(vO.z,vO.x)*2.86-vO.y*.8'));
+  // The land: biscuit crumbs, with icing spread over them like thawing snow.
+  // It ends in a thick round rim and has been dusted with sugar.
+  const icing=clay({gloss:.2,shine:24,surface:`
+    float near=1.-smoothstep(16.,70.,far);
+    vec4 q=texture2D(uNoise,vP.xz*.083), t=texture2D(uIcing,vP.xz*.071), e=texture2D(uEarth,vP.xz*.46), m=texture2D(uMoss,vP.xz*.33);
+    float rim=vCap.a+(q.a-.5)*1.5+(q.g-.5)*.7, bare=smoothstep(-.03,.05,rim+(e.a-.5)*.16);
+    // Lean the normal over the rounded edge of the icing.
+    float lump=.24*sqrt(clamp(.06-rim/.5,0.,1.))*(1.-smoothstep(20.,46.,far));
+    vec3 px=dFdx(vP), py=dFdy(vP), rx=cross(py,N), ry=cross(N,px);
+    float det=dot(px,rx);
+    vec3 thick=normalize(abs(det)*N-sign(det)*(dFdx(lump)*rx+dFdy(lump)*ry));
+    vec3 ice=normalize(thick+(vec3(m.g-.5,0.,m.b-.5)*.6-vec3(t.g-.5,0.,t.b-.5)*1.)*near), dry=normalize(N+vec3(e.g-.5,0.,e.b-.5)*2.1*near);
+    float ripple=1.-smoothstep(.0,.055,abs(texture2D(uNoise,vP.xz*.043+.12*(q.rb-.5)).r-.5));
+    base=mix(mix(vC,vC*mix(vec3(1.),uBlush*uBlush*1.3,.75),ripple*.6)*(.78+.24*t.r+.2*(m.r-.5)),vCap.rgb*mix(.5,1.45,e.r)*(.8+.4*q.b),bare);
+    N=normalize(mix(ice,dry,bare));
+    gloss=mix(.2,.02,bare);
+    shade*=mix(.8+.2*m.a,(.5+.5*e.a)*(1.-.6*smoothstep(.3,0.,rim)),bare);
     // Grains of sugar catch the sun close by.
     vec2 g=vP.xz*13., cell=floor(g);
-    base+=.3*step(.978,fract(sin(dot(cell,vec2(12.99,78.23)))*43758.5))*smoothstep(.4,.24,length(g-cell-.5))*(1.-smoothstep(5.,16.,far));`});
-  // Warm chocolate. It glows like caramel at a low angle and glints toward
-  // the light ahead, with a few lazy swirls of milk sliding along.
+    base+=.4*(1.-bare)*step(.978,fract(sin(dot(cell,vec2(12.99,78.23)))*43758.5))*smoothstep(.4,.24,length(g-cell-.5))*(1.-smoothstep(5.,16.,far));`});
+  // Melted chocolate: dark and smooth, with lazy swirls of milk, foam along the
+  // banks and the sky in every slow wave.
   const chocolate=clay({gloss:0,surface:`
-    vec2 q=vP.zx*vec2(.017,.08);
-    vec4 t=texture2D(uIcing,q+vec2(uTime*.02,0.)), k=texture2D(uIcing,q*vec2(1.7,1.3)+vec2(uTime*.031,.37));
-    float calm=1.-smoothstep(10.,44.,far);
-    N=normalize(vec3((t.b+k.b-1.)*-.5*calm,1.,(t.g+k.g-1.)*-.3*calm));
-    float vein=1.-smoothstep(.02,.16,abs(t.r-.5));
-    base=mix(base,vec3(.5,.22,.09),vein*.5*(1.-smoothstep(8.,34.,far)));`,finish:`
-    float rise=pow(1.-max(dot(N,V),0.),3.), shine=max(dot(R,normalize(vec3(-.3,.5,-.85))),0.);
-    c+=vec3(.62,.3,.2)*rise;
-    c+=vec3(1.,.86,.74)*(smoothstep(.972,.985,shine)*.34+pow(shine,18.)*.1);`});
+    float calm=1.-smoothstep(14.,70.,far);
+    vec2 flow=vec2(0.,uTime*.22), p=vP.xz+flow;
+    vec4 t=texture2D(uIcing,p*vec2(.05,.028)), k=texture2D(uIcing,p.yx*vec2(.061,.09)+.37), q=texture2D(uNoise,p*.045);
+    N=normalize(vec3((t.g+k.b-1.)*-.46*calm,1.,(t.b+k.g-1.)*-.46*calm));
+    float swirl=texture2D(uNoise,p*.05+.3*(q.rg-.5)).b, vein=1.-smoothstep(.0,.045,abs(swirl-.5));
+    float foam=smoothstep(-.5,-.16,vCap.a+.34*(k.r-.5)+.07*sin(uTime*.7+vP.z*.8));
+    base=mix(vC*(.8+.5*t.r),vec3(.34,.15,.06),vein*.7*(1.-smoothstep(10.,36.,far)));
+    base=mix(base,vec3(.60,.38,.22)*(.75+.5*texture2D(uMoss,p*.8).r),foam*.85);`,finish:`
+    float graze=1.-max(dot(N,V),0.), wet=1.-.8*foam;
+    vec3 up=normalize(vec3(R.x,abs(R.y)+.02,R.z));
+    c=mix(c,air(up)*vec3(1.,.86,.78),(.035+.62*pow(graze,4.5))*wet);
+    c+=vec3(1.,.84,.68)*(smoothstep(.955,.995,dot(up,normalize(vec3(-.42,.3,-.86))))*.26+smoothstep(.9965,.999,max(dot(R,uL),0.))*2.)*wet;`});
 
   const {bed,plant,view}=garden(scene,34);
-  const kinds={}, far={reach:240}, small={reach:60}, huge={reach:300};
+  const kinds={}, far={reach:240}, small={reach:60}, huge={reach:300}, scoops={sides:56,rings:32};
   for(const [name,make,material,look={},lite] of [
     ['swirl',()=>swirl(),turning,{},()=>swirl(24,8)],['stick',stick,sweet],['cane',()=>cane(),sweet,{},()=>cane(8,20)],
-    ['gumdrop',()=>gumdrop(),jelly,{},()=>gumdrop(12)],['marsh',()=>marshmallow(),soft,{reach:80}],['bean',bean,jelly,{...small}],
+    ['gumdrop',()=>gumdrop(),sugared,{},()=>gumdrop(12)],['marsh',()=>marshmallow(),cream,{reach:80}],['bean',bean,jelly,{...small}],
     ['ring',()=>doughnut({around:44,sides:16,sprinkles:34}),dough,{},()=>doughnut({around:24,sides:9,sprinkles:0})],
-    ['floss',()=>floss(3),soft,{...far},()=>floss(3,8)],['lolly',lolly,sweet],['macaron',()=>macaron(),soft,{},()=>macaron(16)],['cupcake',()=>cupcake(noise),sweet],
-    ['dollop',()=>dollop(20),soft,{reach:80,cast:false},()=>dollop(9)],['crumb',crumb,sweet,{reach:34,cast:false}],
-    ['scoop',()=>scoop(noise),soft,{...far},()=>scoop(noise,{sides:22,rings:13})],['fudge',()=>scoop(noise,{sauce:'#6b3216',seed:3}),sweet,{...far},()=>scoop(noise,{sauce:'#6b3216',seed:3,sides:26,rings:14})],
-    ['berry',()=>scoop(noise,{sauce:'#e8285c',seed:5}),sweet,{...far},()=>scoop(noise,{sauce:'#e8285c',seed:5,sides:26,rings:14})],
-    ['peak',()=>peak(),soft,{...far,close:70},()=>peak({steps:64,sides:10})],['scoopBig',()=>scoop(noise,{sides:56,rings:32}),grand,huge],['fudgeBig',()=>scoop(noise,{sauce:'#6b3216',seed:3,sides:64,rings:36}),sauced,huge],['berryBig',()=>scoop(noise,{sauce:'#e8285c',seed:5,sides:64,rings:36}),sauced,huge],
-    ['peakBig',()=>peak({steps:220,sides:16}),grand,huge],['hillA',()=>hill(1),soft,far],['hillB',()=>hill(4),soft,far],
+    ['flossA',()=>floss(noise,3),spun,far,()=>floss(noise,3,8)],['flossB',()=>floss(noise,8),spun,far,()=>floss(noise,8,8)],
+    ['lolly',lolly,sweet],['macaron',()=>macaron(),crust,{},()=>macaron(16)],['cupcake',()=>cupcake(noise),cream],
+    ['dollop',()=>dollop(20),cream,{reach:80,cast:false},()=>dollop(9)],['crumb',crumb,sweet,{reach:34,cast:false}],
+    ['scoop',()=>scoop(noise),gelato,far,()=>scoop(noise,{sides:22,rings:13})],['fudge',()=>scoop(noise,{sauce:'#4a200e',seed:3}),gelato,far,()=>scoop(noise,{sauce:'#4a200e',seed:3,sides:26,rings:14})],
+    ['berry',()=>scoop(noise,{sauce:'#b8163c',seed:5}),gelato,far,()=>scoop(noise,{sauce:'#b8163c',seed:5,sides:26,rings:14})],
+    ['peak',()=>peak(),cream,{...far,close:70},()=>peak({steps:64,sides:10})],['scoopBig',()=>scoop(noise,scoops),grand,huge],['fudgeBig',()=>scoop(noise,{sauce:'#4a200e',seed:3,...scoops}),grand,huge],['berryBig',()=>scoop(noise,{sauce:'#b8163c',seed:5,...scoops}),grand,huge],
+    ['peakBig',()=>peak({steps:220,sides:16}),grand,huge],['hillA',()=>hill(noise,1),layered,far],['hillB',()=>hill(noise,4),layered,far],
   ]) {
     const shape=make();
     shape.name=name;
     kinds[name]=bed(shape,material,{...look,lite:lite?.()});
     await breathe();
   }
+  // Grass, ferns, bushes, flowers and trees of the valley in the colours of a
+  // sweet shop, and its stones as chocolate, nougat and caramel.
+  for(const [name,from,reach,sway,stem] of [['lawn','grass',38,.08],['meadow','sedge',64,.1],['fern','fern-far',84,.05],['plume','shuttlecock',72,.05],['bush','shrub',130,.03],['bilberry','bilberry',60,.05],
+    ['daisy','anemone',44,.08,greens[0]],['violet','violet',40,.05,greens[1]],['cup','kingcup',44,.06,greens[0]],['sapling','beech',170,.02],['crown','valley-crowns',320,.001]]) {
+    const source=valley.getObjectByName(from), shape=wild(source);
+    shape.name=name;
+    kinds[name]=bed(shape,leaf({map:source.material.map,mean:.13,reach,sway,stem}),{reach,cast:false});
+  }
+  for(const [name,from,reach,material] of [['pebble','gravel',40,nougat],['boulder','stone',110,nougat],['trunk','valley-trunks',320,nougat]]) {
+    const shape=wild(valley.getObjectByName(from));
+    shape.name=name;
+    kinds[name]=bed(shape,material,{reach,cast:name!=='pebble'});
+  }
+  await breathe();
   const dry=(x,z,room)=>abs(x-stream(-z))>room;
-  const put=(name,x,z,size,color,{turn=R()*TAU,y=height(x,z)-.04*size,tall=size,normal=null}={})=>
-    kinds[name](place(x,y,z,turn,size,normal,normal?1:0,tall),color);
+  // Nothing in nature stands quite straight.
+  const askew=k=>new V(R.gauss()*k,1,R.gauss()*k).normalize();
+  const put=(name,x,z,size,color,{turn=R()*TAU,y=height(x,z)-.04*size,tall=size,lean=0}={})=>
+    kinds[name](place(x,y,z,turn,size,lean?askew(lean):null,lean?1:0,tall),color);
   // A lolly stands on its stick with its face to the riders.
   const lollipop=(p,h,r,color,turn)=>{
-    const y=height(p.x,p.z);
-    kinds.stick(place(p.x,y+h,p.z,turn,.075*r+.03,null,0,h));
-    kinds.swirl(place(p.x,y+h,p.z,turn,r),color);
+    const foot=()=>place(p.x,height(p.x,p.z),p.z,turn,1,up,1).multiply(new T.Matrix4().makeTranslation(0,h,0)), up=askew(.07), k=.075*r+.03;
+    kinds.stick(foot().scale(new V(k,h+.4,k)));
+    kinds.swirl(foot().scale(new V(r,r,r)),color);
   };
+  const tree=(p,size)=>put(R()<.5?'flossA':'flossB',p.x,p.z,size,R.pick(['#e8508f','#e8508f','#5fa6e0','#a078d8','#f08a9c']),{tall:size*R.range(.9,1.15)});
+  // Firs of whipped cream.
+  const whip=(p,size,y=height(p.x,p.z)-.1)=>put('peak',p.x,p.z,size,R.pick(['#8fd0a4','#a6d48a','#f0a4c4','#f3e2c8']),{y,tall:size*R.range(1.2,1.7),lean:.05});
+  // The old trees of the forest, in blossom.
+  const elder=(p,size,color=R.pick(['#e0568f','#d8467f','#ea8f6a','#b06fd0']))=>{ const m=place(p.x,height(p.x,p.z)-.1,p.z,R()*TAU,size); kinds.trunk(m,'#7a4526'); kinds.crown(m,color); };
 
   function treat(s,x,back,size,kind,color=R.pick(bright)) {
     const p=spot(s,x,back), face=yaw(s)+(x>0?-.35:.35)+R.gauss()*.25;
     if(!dry(p.x,p.z,3.5+size*.4)) return;
     if(kind==='lollies') for(const [dx,dz,h,r] of [[0,0,2.7,1],[1.15,-.7,1.9,.7],[-1.05,-.5,1.55,.6]])
       lollipop(spot(s,x+dx*size,back+dz*size),h*size,r*size,dx?R.pick(bright.filter(c=>c!==color)):color,face);
-    else if(kind==='gumdrops') for(const [dx,dz,k] of [[0,0,1.25],[1.05,.3,.85],[-.95,.4,.95],[.25,1.05,.65]]) { const q=spot(s,x+dx*size,back+dz*size); put('gumdrop',q.x,q.z,size*k,dx||dz?R.pick(bright):color); }
-    else if(kind==='canes') for(const [dx,k,turn] of [[-.15,1,0],[.4,.82,PI]]) { const q=spot(s,x+dx*size,back); put('cane',q.x,q.z,size*k,dx>0?R.pick([mint,pink,cherryRed]):cherryRed,{turn:face+turn}); }
+    else if(kind==='gumdrops') for(const [dx,dz,k] of [[0,0,1.25],[1.05,.3,.85],[-.95,.4,.95],[.25,1.05,.65]]) { const q=spot(s,x+dx*size,back+dz*size); put('gumdrop',q.x,q.z,size*k,dx||dz?R.pick(bright):color,{lean:.12}); }
+    else if(kind==='canes') for(const [dx,k,turn] of [[-.15,1,0],[.4,.82,PI]]) { const q=spot(s,x+dx*size,back); put('cane',q.x,q.z,size*k,dx>0?R.pick([mint,pink,cherryRed]):cherryRed,{turn:face+turn,lean:.08}); }
     else if(kind==='macarons') { let y=height(p.x,p.z)-.1; for(let i=0;i<3+(size>1.1);i++) { put('macaron',p.x+R.gauss()*.12*size,p.z+R.gauss()*.12*size,size*(1-.08*i),R.pick(pastel),{y}); y+=1.02*size*(1-.08*i); } }
-    else if(kind==='doughnut') { const k=size*1.05; put('ring',p.x,p.z,k,R.pick([pink,'#ff86bd',sky,mint,'#7a3d1d']),{turn:face,y:height(p.x,p.z)+.82*k}); }
-    else if(kind==='marshes') for(const [dx,dz,k,y] of [[0,0,1.2,0],[1,.35,1,0],[-.9,.5,.95,0],[.15,.1,.95,.8]]) { const q=spot(s,x+dx*size,back+dz*size); put('marsh',q.x,q.z,size*k,R.pick(['#ffffff','#ffc6df','#ffe9b8','#cdeeff']),{y:height(q.x,q.z)-.06+y*size}); }
-    else if(kind==='lolly') for(const [dx,k,turn] of [[0,1,0],[1.5,.8,-.3]]) { const q=spot(s,x+dx*size,back-dx*.4); put('lolly',q.x,q.z,size*k,dx?R.pick(bright):color,{turn:face+turn}); }
-    else if(kind==='floss') for(const [dx,dz,k] of [[0,0,1.3],[1.6,-.9,1]]) { const q=spot(s,x+dx*size,back+dz*size); put('floss',q.x,q.z,size*k,R.pick(['#ff93cb','#9fd4ff','#ffc4e4','#c9b3ff'])); }
-    else if(kind==='cupcake') put('cupcake',p.x,p.z,size,R.pick(['#ff8fc0','#fff0d6','#9fe8d0','#cdb0ff']));
-    else if(kind==='scoops') for(const [dx,dz,k] of [[0,0,1.5],[1.7,.3,1.1],[-1.5,.5,1.2]]) { const q=spot(s,x+dx*size,back+dz*size); put(R.pick(['scoop','fudge','berry']),q.x,q.z,size*k,R.pick(['#ff9ac2','#fff0cf','#9bedcd','#ffe08a']),{y:height(q.x,q.z)}); }
+    else if(kind==='doughnut') { const k=size*1.05; put('ring',p.x,p.z,k,R.pick([pink,'#e8609c',sky,mint,'#5a2a12']),{turn:face,y:height(p.x,p.z)+.82*k}); }
+    else if(kind==='marshes') for(const [dx,dz,k,y] of [[0,0,1.2,0],[1,.35,1,0],[-.9,.5,.95,0],[.15,.1,.95,.8]]) { const q=spot(s,x+dx*size,back+dz*size); put('marsh',q.x,q.z,size*k,R.pick(['#f4ebe2','#f0a4c4','#f0d08a','#a4d4ea']),{y:height(q.x,q.z)-.06+y*size,lean:.14}); }
+    else if(kind==='lolly') for(const [dx,k,turn] of [[0,1,0],[1.5,.8,-.3]]) { const q=spot(s,x+dx*size,back-dx*.4); put('lolly',q.x,q.z,size*k,dx?R.pick(bright):color,{turn:face+turn,lean:.07}); }
+    else if(kind==='floss') { tree(p,size*1.1); if(R()<.6) tree(spot(s,x+2.6*size,back-1.6*size),size*.8); }
+    else if(kind==='cupcake') put('cupcake',p.x,p.z,size,R.pick(pastel));
+    else if(kind==='scoops') for(const [dx,dz,k] of [[0,0,1.5],[1.7,.3,1.1],[-1.5,.5,1.2]]) { const q=spot(s,x+dx*size,back+dz*size); put(R.pick(['scoop','fudge','berry']),q.x,q.z,size*k,R.pick(['#f08fb4','#f0dcb4','#86d8b4','#f0c26a']),{y:height(q.x,q.z)}); }
   }
   const clearOf=(s,room)=>turns.every(g=>abs(g.s-s)>room);
 
@@ -150,30 +222,59 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
     if(R()<.9) treat(s+2.4,side*R.range(12,18),0,R.range(1.3,2),R.pick(['lollies','floss','scoops','doughnut','canes','lolly','cupcake','floss']));
   }
   await breathe();
-  // Sprinkles and jelly beans lie in the icing.
-  for(let s=-9;s<length+26;s+=.32) {
-    const p=spot(s,R.range(-9,9));
-    if(dry(p.x,p.z,3.1)) put('crumb',p.x,p.z,R.range(.9,1.6),R.pick(confetti),{y:height(p.x,p.z)+.03});
-    if(R()<.13) { const q=spot(s,R.sign()*R.range(2.2,6)); if(dry(q.x,q.z,3.6)) put('bean',q.x,q.z,R.range(.4,.75),R.pick(bright),{y:height(q.x,q.z)+.08}); }
-  }
-  // Cream is piped along both banks of the river.
-  for(let north=-26,i=0;north<430;north+=.66,i++) for(const side of [-1,1]) {
-    const lean=(stream(north+1)-stream(north-1))/2, k=side*3.25*Math.sqrt(1+lean*lean), x=stream(north)+k;
-    const pearl=i%2?.56:.92;
-    put('dollop',x,-north,pearl,i%2?'#ff8fc0':'#ffe6f0',{y:height(x,-north)-.02,tall:pearl});
+  // Meadows and crumbs by turns, with ferns, bushes and flowers along the edge.
+  for(let s=-9;s<length+30;s+=.6) for(const side of [-1,1]) {
+    const x=side*R.range(2.5,11), p=spot(s+R.gauss()*.4,x), k=R(), edge=abs(x)>4.7;
+    if(!dry(p.x,p.z,3.3)) continue;
+    const near=r=>{ const a=R()*TAU, d=R.range(.15,1)*r; return [p.x+d*cos(a),p.z+d*sin(a)]; }, lush=noise.n2(p.x*.09+7,p.z*.09);
+    if(lush>-.16) for(let i=0;i<5;i++) put(edge && i<3?'meadow':'lawn',...near(.9),R.range(1.1,edge?2.1:1.7),R.pick(greens),{lean:.1});
+    else for(let i=0;i<2;i++) put('pebble',...near(.9),R.range(.05,.2),R.pick(chocolates));
+    if(k<.2) { const c=R.pick(blooms), kind=R.pick(['daisy','violet','cup']); for(let i=0;i<4;i++) put(kind,...near(.7),R.range(1.4,2.3),c,{lean:.12}); }
+    if(edge && k>.55) put(k>.8?'plume':'fern',...near(.6),R.range(.9,1.7),R.pick(leaves),{lean:.1});
+    if(abs(x)>6.4 && k>.3 && k<.55) put(k<.42?'bush':'bilberry',p.x,p.z,k<.42?R.range(.8,1.5):R.range(2,3.4),R.pick(leaves));
+    if(abs(x)>5.6 && k>.94) put('boulder',...near(1),R.range(.3,.8),R.pick(chocolates),{lean:.3});
+    if(R()<.4) put('crumb',...near(1.4),R.range(.8,1.4),R.pick(confetti),{y:height(p.x,p.z)+.05});
   }
   await breathe();
-  // Glazed hills roll away on both sides, mountains of ice cream behind them.
+  // Farther out it grows taller, and turns into a wood of floss and blossom.
+  for(let s=-14;s<length+60;s+=1.5) for(const side of [-1,1]) {
+    const x=side*R.range(10.5,30), p=spot(s,x), k=R();
+    if(!dry(p.x,p.z,4)) continue;
+    if(k<.42) put('bush',p.x,p.z,R.range(1.2,2.4),R.pick(leaves));
+    else if(k<.6) put('sapling',p.x,p.z,R.range(1.2,2.6),R.pick(leaves),{lean:.06});
+    else if(k<.74) whip(p,R.range(1.1,2.1));
+    else if(k<.92) for(let i=0;i<4;i++) put('meadow',p.x+R.gauss()*1.6,p.z+R.gauss()*1.6,R.range(1.6,2.8),R.pick(greens));
+    else put('boulder',p.x,p.z,R.range(.6,1.6),R.pick(chocolates),{lean:.3});
+  }
+  for(const side of [-1,1]) for(let s=26;s<length+50;s+=R.range(8,13)) { const p=spot(s,side*R.range(22,40)); if(dry(p.x,p.z,6)) elder(p,R.range(.42,.66)); }
+  await breathe();
+  // Pebbles, reeds and a little whipped cream along both banks of the river.
+  for(let north=-26;north<430;north+=.5) for(const side of [-1,1]) {
+    const lean=(stream(north+1)-stream(north-1))/2, k=R(), x=stream(north)+side*R.range(2.8,3.9)*Math.sqrt(1+lean*lean), q=[x+R.gauss()*.3,-north+R.gauss()*.3];
+    put('pebble',...q,R.range(.07,.3),R.pick(chocolates),{y:height(...q)});
+    if(k<.34) put('meadow',x,-north,R.range(1,1.9),R.pick(greens),{lean:.12});
+    else if(k<.42) put('dollop',x,-north,R.range(.45,.85),R.pick(['#f6e8dc','#f0a4c4']),{y:height(x,-north)-.02,lean:.1});
+    else if(k<.47) put('boulder',x,-north,R.range(.3,.6),R.pick(chocolates),{lean:.4});
+  }
+  await breathe();
+  // Hills of layer cake on both sides with a wood on top, mountains of ice
+  // cream behind them.
+  const over=curve([...hillside].reverse().slice(0,6));
   for(const side of [-1,1]) for(let s=-22,i=side>0?1:0;s<length+120;s+=R.range(17,25),i++) {
-    const p=spot(s,side*R.range(38,58)), w=R.range(13,20);
+    const p=spot(s,side*R.range(40,60)), w=R.range(13,20), seed=i%2?1:4;
     if(side>0 && s>112 && s<178) continue;
-    put(i%2?'hillA':'hillB',p.x,p.z,w,pastel[(i*2+(side>0))%pastel.length],{y:height(p.x,p.z)-w*.16,tall:w*R.range(.85,1.25)});
-    for(let j=0;j<3;j++) { const a=R()*TAU, r=w*R.range(.2,.55), h=height(p.x,p.z)-w*.16+w*.6*Math.sqrt(1-(r/w)**2)*.92; if(j) put('floss',p.x+r*cos(a),p.z+r*sin(a),R.range(2,3.2),R.pick(pastel),{y:h}); }
+    const m=place(p.x,height(p.x,p.z)-w*.12,p.z,R()*TAU,w,null,0,w*R.range(.85,1.25)), top=hilltop(noise,seed);
+    kinds[i%2?'hillA':'hillB'](m,pastel[(i*2+(side>0))%pastel.length]);
+    for(let j=0;j<7;j++) {
+      const a=R()*TAU, k=R.range(.1,.74), [r,y]=top(a,k,over(k)), q=new V(r*cos(a),y,-r*sin(a)).applyMatrix4(m);
+      if(j>4) { whip(q,R.range(1.6,2.6),q.y-.25); continue; }
+      put(j<3?R.pick(['flossA','flossB']):'bush',q.x,q.z,j<3?R.range(1.3,2.1):R.range(2.4,4),j<3?R.pick(['#e8508f','#5fa6e0','#a078d8','#f08a9c']):R.pick(leaves),{y:q.y-.25});
+    }
   }
   const mountain=(x,z,w,kind,first)=>{
     const y=height(clamp(x,-80,80),z)-w*.2;
-    if(kind==='whip') { put('peakBig',x,z,w,R.pick(['#ffb4d6','#fff2dc']),{y,tall:w*1.05}); put('gumdrop',x+.02*w,z,w*.2,cherryRed,{y:y+w*1.9}); return; }
-    const flavours=[['fudge','#fff0cf'],['berry','#ffb0d0'],['scoop','#7fe8c4'],['scoop','#ff9ac2'],['fudge','#ffd98a']], f=first??floor(R()*5);
+    if(kind==='whip') { put('peakBig',x,z,w,R.pick(['#f0a4c4','#f3e2c8']),{y,tall:w*1.05}); put('gumdrop',x+.02*w,z,w*.2,cherryRed,{y:y+w*1.9}); return; }
+    const flavours=[['fudge','#f0dcb4'],['berry','#f0a0c0'],['scoop','#74d0ac'],['scoop','#ee86ae'],['fudge','#f0c26a']], f=first??floor(R()*5);
     for(const [dx,dy,dz,k,i] of [[-.72,.2,.1,.92,0],[.74,.12,.2,.84,1],[.02,.2,-.5,.95,2],[0,1.12,0,.82,3]]) { const [n,c]=flavours[(f+i)%5]; put(n+'Big',x+dx*w,z+dz*w,w*k,c,{y:y+dy*w}); }
     put('gumdrop',x,z,w*.26,cherryRed,{y:y+w*2.12});
   };
@@ -195,10 +296,10 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
       lollyAt(g,-9.6,.2,-.9,1.3,mint);
       for(const [x,z,k,c] of [[.4,.9,.8,cherryRed],[2.1,1,1,mint],[-6.2,.9,.9,grape],[-7.8,.8,1.1,tangerine]]) plants(g,'gumdrop',x,-2.55,z,k,c);
     },
-    74(g) { shape(dyed(doughnut({hole:2.62,tube:1.14,around:96,sides:30,sprinkles:120,seed:9}),'#ff6fb2'),glazed,g,2.9,.57); },
+    74(g) { shape(dyed(doughnut({hole:2.62,tube:1.14,around:96,sides:30,sprinkles:120,seed:9}),'#e2447f'),glazed,g,2.9,.57); },
     112(g) {
-      for(const [name,x,y,z,k,c] of [['scoop',0,-1.8,0,2,'#ff9ac2'],['fudge',-3,-1.8,-.2,2.05,'#fff0cf'],['berry',3,-1.88,-.2,2.1,'#a9f0d5'],['scoop',-1.6,-2.5,1.7,1.4,'#fff0cf'],['scoop',1.7,-2.52,1.8,1.45,'#9bdcff'],
-        ['berry',-6.3,-1.1,-.4,2.7,'#ff9ac2'],['fudge',6.4,-1,-.4,2.75,'#ffe08a'],['scoop',-9.6,-2,-1,2.6,'#9bedcd'],['scoop',9.8,-1.9,-1,2.6,'#ff9ac2']]) plants(g,name,x,y,z,k,c,x);
+      for(const [name,x,y,z,k,c] of [['scoop',0,-1.8,0,2,'#ee86ae'],['fudge',-3,-1.8,-.2,2.05,'#f0dcb4'],['berry',3,-1.88,-.2,2.1,'#86d8b4'],['scoop',-1.6,-2.5,1.7,1.4,'#f0dcb4'],['scoop',1.7,-2.52,1.8,1.45,'#86bfe8'],
+        ['berry',-6.3,-1.1,-.4,2.7,'#ee86ae'],['fudge',6.4,-1,-.4,2.75,'#f0c26a'],['scoop',-9.6,-2,-1,2.6,'#74d0ac'],['scoop',9.8,-1.9,-1,2.6,'#ee86ae']]) plants(g,name,x,y,z,k,c,x);
       shape(cherry(),sweet,g,-6.3,2,-.4,0,.62);
       shape(cherry(),sweet,g,6.4,2.2,-.4,1,.62);
     },
@@ -206,13 +307,13 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
       // A wafer bridge crosses the river here, low over the chocolate.
       const deck=loft(41,20,(u,v)=>{
         const a=v*TAU, x=-7.6+15.2*u, y=1.62-2.05*(abs(x)/7.6)**2.2, c=cos(a), s=sin(a), k=(abs(c)**5+abs(s)**5)**-.2;
-        return [x,y+.36*c*k,-1.5*s*k,tone('#c07a35','#e9ad5c',.55+.45*c)];
+        return [x,y+.36*c*k,-1.5*s*k,tone('#9a5520','#d08f45',.55+.45*c)];
       });
       shape(deck,wafer,g);
-      shape(join([-1,1].flatMap(z=>[tube(Array.from({length:13},(_,i)=>{ const x=-7.4+14.8*i/12; return [x,2.08-2.05*(abs(x)/7.6)**2.2,z*1.38,.2]; }),'#fff8f2',{steps:44,sides:10}),
-        ...Array.from({length:19},(_,i)=>{ const x=-5.4+i*.6, y=1.95-2.05*(abs(x)/7.6)**2.2; return tube([[x,y,z*1.5,.15],[x,y-.32-.16*sin(i*2.1),z*1.56,.13]],'#fff8f2',{steps:2,sides:8,ends:3}); })])),soft,g);
+      shape(join([-1,1].flatMap(z=>[tube(Array.from({length:13},(_,i)=>{ const x=-7.4+14.8*i/12; return [x,2.08-2.05*(abs(x)/7.6)**2.2,z*1.38,.2]; }),'#f6ebe0',{steps:44,sides:10}),
+        ...Array.from({length:19},(_,i)=>{ const x=-5.4+i*.6, y=1.95-2.05*(abs(x)/7.6)**2.2; return tube([[x,y,z*1.5,.15],[x,y-.32-.16*sin(i*2.1),z*1.56,.13]],'#f6ebe0',{steps:2,sides:8,ends:3}); })])),cream,g);
       for(const s of [-1,1]) {
-        for(const [y,k] of [[-3.7,1.9],[-2.35,1.75],[-1.1,1.6]]) plants(g,'macaron',s*6.3,y,0,k,s>0?(y>-2?'#ff9cc8':y>-3?'#9ff0cf':'#ffd98a'):(y>-2?'#a8d8ff':y>-3?'#ff9cc8':'#cdb0ff'),0,k*.8);
+        for(const [y,k] of [[-3.7,1.9],[-2.35,1.75],[-1.1,1.6]]) plants(g,'macaron',s*6.3,y,0,k,s>0?(y>-2?'#ee86ae':y>-3?'#7fd0ac':'#eebc62'):(y>-2?'#86bce6':y>-3?'#ee86ae':'#b094dc'),0,k*.8);
         for(const [x,y] of [[2.2,2],[4.4,1.55]]) plants(g,'gumdrop',s*x,y-.05,.95,.52,x<3?cherryRed:lime);
         plants(g,'cane',s*7.2,-.4,1.2,.85,cherryRed,s>0?PI:0);
       }
@@ -222,7 +323,7 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
       // Two canes lean together into a heart.
       for(const s of [-1,1]) {
         const c=tube([[2.72,-3.4,0,.34],[2.72,-1,0,.34],[2.74,1.2,0,.34],[2.6,2.7,0,.34],[2.05,3.75,0,.34],[1.15,4.2,0,.34],[.36,3.82,0,.34],[.06,3.1,0,.32]].map(([x,y,z,r])=>[s*x,y,z,r]),'#fff',
-          {steps:64,sides:20,ends:4,twist:s*6.5,cap:(u,v)=>{ const k=1-4*abs(v*2-floor(v*2)-.5); return [k>0?'#fff8f0':s>0?cherryRed:pink,1]; }});
+          {steps:64,sides:20,ends:4,twist:s*6.5,cap:(u,v)=>{ const k=1-4*abs(v*2-floor(v*2)-.5); return [k>0?'#f6e8d6':s>0?cherryRed:pink,1]; }});
         shape(c,sweet,g,2.92,0,.02*s);
       }
       for(const [x,z,k,c] of [[-1.05,.3,1.15,mint],[-2.3,-.2,1.5,lemon],[-1.6,1.1,.75,cherryRed],[6.9,.2,1.3,sky],[8.1,-.3,1.6,tangerine]]) plants(g,'gumdrop',x,-2.6,z,k,c);
@@ -231,21 +332,22 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
       for(const [x,z,k,c] of [[2.8,.6,.95,lemon],[4,-.2,1.35,pink],[-6,.6,.9,sky],[-7.3,-.1,1.4,lime]]) plants(g,'gumdrop',x,-2.6,z,k,c);
     },
     264(g) {
-      for(const [x,z,k,c] of [[0,0,1.52,'#ff8fc0'],[-3.35,-.2,1.52,'#fff0d6'],[3.35,-.2,1.52,'#9fe8d0'],[-6.9,-.6,2.2,'#cdb0ff'],[6.9,-.6,2.2,'#ffb0c8']]) plants(g,'cupcake',x,-2.62,z,k,c,x);
+      for(const [x,z,k,c] of [[0,0,1.52,'#e8679c'],[-3.35,-.2,1.52,'#f0d9ac'],[3.35,-.2,1.52,'#74cba8'],[-6.9,-.6,2.2,'#a98ada'],[6.9,-.6,2.2,'#ee8fae']]) plants(g,'cupcake',x,-2.62,z,k,c,x);
     },
     302(g) {
-      shape(sours(),sweet,g,0,.06);
+      shape(sours(),sour,g,0,.06);
       for(const s of [-1,1]) for(const [x,z,k,c] of [[7.2,1,1.2,s>0?pink:mint],[5.6,1.5,.8,lemon],[8.6,.2,1.5,s>0?sky:grape]]) plants(g,'gumdrop',s*x,-2.7,z,k,c);
     },
     340(g) {
       let y=-2.7;
-      ['#ff9cc8','#ffd98a','#9ff0cf','#cdb0ff','#ff9cc8','#a8d8ff'].forEach((c,i)=>{ const k=1.22-.03*i; plants(g,'macaron',-.72+.1*sin(i*2.2),y,.08*cos(i*1.7),k,c,i,k*.95); y+=1.04*k*.95-.03; });
+      ['#ee86ae','#eebc62','#7fd0ac','#b094dc','#ee86ae','#86bce6'].forEach((c,i)=>{ const k=1.22-.03*i; plants(g,'macaron',-.72+.1*sin(i*2.2),y,.08*cos(i*1.7),k,c,i,k*.95); y+=1.04*k*.95-.03; });
       lollyAt(g,7.1,1,0,1.8,grape);
       lollyAt(g,9.7,.2,-.8,1.3,cherryRed);
       for(const [x,z,k,c] of [[-2.6,.2,1.2,tangerine],[-3.7,-.4,1.5,sky],[6.3,1,.9,mint]]) plants(g,'gumdrop',x,-2.6,z,k,c);
     }
   };
-  const glazed=clay({gloss:.75,paint:.12,shine:60});
+  const glazed=clay({gloss:.6,paint:.06,shine:60,skin:{map:'uEarth',size:1.1,bump:1.2,dark:.66,light:1.28,hollow:.4,cover:[.08,1]}});
+  const sour=clay({gloss:.14,jelly:.14,skin:{map:'uEarth',size:2.4,bump:1.5,dark:.72,light:1.35,hollow:.25},finish:glitter});
   for(const gate of turns) {
     const g=frame(gate.s);
     g.rotation.order='YXZ';
@@ -256,14 +358,14 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
 
   // Gingerbread houses along the way, most of them in the village.
   const homes=[];
-  for(const c of ['#ff7fb6','#fff3ea','#8fe3ff']) { homes.push(house(c,homes.length+1)); await breathe(); }
+  for(const c of ['#ea5c94','#f3e6d8','#74c4e0']) { homes.push(house(c,homes.length+1)); await breathe(); }
   for(const [s,x,i,k=1] of [[25,-15.5,0,1.25],[57,14,1,1.1],[172,-14,2,1.15],[181,12.5,0,1.1],[196,-12,1,1.2],[204,13.5,2,1.2],[213,-15,0,1.3],[279,14.5,1,1.15],[322,13,0,1.1]]) {
     const p=spot(s,x), turn=yaw(s)+(x<0?.85:-.85);
-    shape(homes[i],sweet,scene,p.x,height(p.x,p.z)-.12,p.z,turn,k);
+    shape(homes[i],baked,scene,p.x,height(p.x,p.z)-.12,p.z,turn,k);
   }
   const [walls,hats]=await castle(breathe), fort=frame(length+57);
   fort.position.y=height(fort.position.x,fort.position.z)+.4;
-  shape(walls,sweet,fort,0,0,0,0,1.14);
+  shape(walls,baked,fort,0,0,0,0,1.14);
   shape(hats,cone,fort,0,0,0,0,1.14);
   await breathe();
 
@@ -280,35 +382,50 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   for(const [x,back,w,kind] of [[-39,-92,11,'scoops'],[41,-96,11.5,'whip'],[-76,-120,15,'whip'],[80,-118,15,'scoops']]) { const p=spot(length,x,back); mountain(p.x,p.z,w,kind); }
 
   plant();
-  // Each stretch has its own flavour of icing.
-  const flavours=[[-40,'#ffb8da'],[30,'#ffb8da'],[66,'#ffdf9e'],[100,'#d3f5e4'],[126,'#d3f5e4'],[168,'#ffcba4'],[206,'#ffcba4'],[238,'#aeeed3'],[262,'#d8c2ff'],[290,'#ffb5d8'],[330,'#ffd9a6'],[366,'#ffb8da'],[480,'#ffb8da']];
-  const flavour=n=>{ let i=0; while(i<flavours.length-2 && n>flavours[i+1][0]) i++; const [a,c]=flavours[i],[b,d]=flavours[i+1]; return tone(c,d,smooth(a,b,n)); };
-  scene.add(...await groundStrips(route,[-88,-66,-50,-39,-31,-25,-21,-17.5,-15,-13,-11.4,-10,-8.8,-7.7,-6.6,-5.5,-4.4,-3.3,-2.2,-1.1,0,1.1,2.2,3.3,4.4,5.5,6.6,7.7,8.8,10,11.4,13,15,17.5,21,25,31,39,50,66,88],[34,-540],1.1,icing,
-    (x,y,z,d)=>tone(tone(flavour(-z),'#fff6f2',.2*(1-smooth(3,14,abs(d)))+.16*noise.n2(x*.09,z*.09)),'#c86a9c',.34*(1-smooth(1.6,3.5,abs(x-stream(-z))))),breathe));
+  // Each stretch has its own flavour of icing, over crumbs of biscuit, ginger
+  // or chocolate. The icing is gone by the river, on steep ground and in spots.
+  const along=list=>n=>{ let i=0; while(i<list.length-2 && n>list[i+1][0]) i++; const [a,c]=list[i],[b,d]=list[i+1]; return tone(c,d,smooth(a,b,n)); };
+  const flavour=along([[-40,'#e07ea6'],[40,'#e07ea6'],[74,'#e8b0b8'],[102,'#7cc8a2'],[126,'#7cc8a2'],[168,'#e8a07c'],[206,'#e8a07c'],[238,'#74c49c'],[262,'#a98ad6'],[290,'#e07ea6'],[330,'#e6a08a'],[366,'#e07ea6'],[480,'#e07ea6']]);
+  const biscuit=along([[-40,'#b9793a'],[80,'#b9793a'],[104,'#5e3219'],[130,'#5e3219'],[166,'#8a4c1e'],[210,'#8a4c1e'],[246,'#5e3219'],[272,'#5e3219'],[300,'#b9793a'],[480,'#b9793a']]);
+  scene.add(...await groundStrips(route,[-88,-66,-50,-39,-31,-25,-21,-17.5,-15,-13,-11.4,-10,-8.8,-7.7,-6.6,-5.5,-4.4,-3.3,-2.2,-1.1,0,1.1,2.2,3.3,4.4,5.5,6.6,7.7,8.8,10,11.4,13,15,17.5,21,25,31,39,50,66,88],[34,-540],1.1,icing,(x,y,z,d)=>{
+    const shore=abs(x-stream(-z)), steep=hypot(height(x+.5,z)-height(x-.5,z),height(x,z+.5)-height(x,z-.5));
+    return [tone(flavour(-z),'#f2e0d6',.16*(1-smooth(3,14,abs(d)))+.2*noise.n2(x*.09,z*.09)),biscuit(-z),max(4.3-shore,-1.15+2.2*noise.n2(x*.062+3,z*.062)+3*smooth(.32,.62,steep)*smooth(5,9,shore))];
+  },breathe));
   await breathe();
   for(let a=-30;a<530;a+=80) {
-    const strip=loft(41,9,(u,v)=>{ const n=a+80*u; return [stream(n)+(v-.5)*7.4,river(n),-n,tone('#54240e','#602b13',v)]; },{open:true});
+    const strip=loft(41,25,(u,v)=>{ const n=a+80*u, x=stream(n)+(v-.5)*7.4, y=river(n); return [x,y,-n,'#4e2410','#fff',min(height(x,-n)-y,0)-.001]; },{open:true});
     const m=new T.Mesh(strip,chocolate);
     m.renderOrder=1;
     scene.add(m);
   }
 
   const back=dome(`
-    vec3 s=normalize(vec3(-.5,.3,-.6));
-    c+=vec3(1.,.86,.7)*pow(max(dot(r,s),0.),9.)*.22;
+    // Heaped clouds, white where the light falls and lilac below. They thin out
+    // toward the top of the sky.
+    float az=atan(r.x,-r.z);
+    vec2 q=vec2(az*2.1+uTime*.0016,r.y*3.1);
+    #define heap(p) (.62*texture2D(uNoise,(p)*.17).a+.27*texture2D(uNoise,(p)*.41+.3).a+.13*texture2D(uNoise,(p)*1.07+.7).a)
+    float d0=heap(q), lit=clamp(.62+(d0-heap(q+vec2(-.12,.16)))*4.5,0.,1.);
+    float puff=smoothstep(.555,.62,d0+.05*exp(-pow((r.y-.2)*5.,2.))-.1*smoothstep(.35,.8,r.y));
+    c=mix(c,mix(vec3(.74,.60,.86),vec3(1.2,1.08,1.02),lit),puff*smoothstep(0.,.07,r.y)*.94);
+    c+=vec3(1.,.8,.6)*pow(max(dot(r,normalize(vec3(uL.x,.18,-.5))),0.),8.)*.14;
     // A rainbow over the end of the trail. It grows as the friends come closer.
     float d=acos(dot(r,normalize(vec3(-.13+.4*(uBow-.46),-.25,-1.)))), k=(uBow-d)/(.17*uBow);
     if(k>-.1 && k<1.1){
       float i=clamp(k,0.,.9999)*6., f=fract(i);
-      vec3 a=uBands[int(i)], b=uBands[min(int(i)+1,5)];
-      vec3 bow=mix(a,b,smoothstep(.8,1.,f));
-      c=mix(c,mix(bow,vec3(1.),.12),smoothstep(-.03,.05,k)*smoothstep(1.03,.95,k)*smoothstep(-.03,.07,r.y)*.94);
+      vec3 bow=mix(uBands[int(i)],uBands[min(int(i)+1,5)],smoothstep(.45,1.,f));
+      c=mix(c,bow*1.1+.06,smoothstep(-.08,.12,k)*smoothstep(1.08,.88,k)*smoothstep(-.03,.07,r.y)*.86);
+    }
+    // Two far ranges of cream, the nearer one darker, with icing on the tops.
+    for(int i=0;i<2;i++){
+      float n=float(i), a=az*(1.+.35*n)+n*.41;
+      float top=mix(.115,.062,n)*(.35+1.5*texture2D(uNoise,vec2(a*.33,.13+.4*n)).r)+.028*(texture2D(uNoise,vec2(a*1.1,.31+.3*n)).a-.5)+.012*(texture2D(uNoise,vec2(a*3.1,.6)).a-.5);
+      float flank=texture2D(uNoise,vec2(a*1.9+r.y*3.,r.y*2.2+n*.3)).a, cap=smoothstep(.0,.014,r.y-top*(.62+.5*(flank-.5)));
+      vec3 body=mix(mix(vec3(.62,.42,.60),vec3(.86,.62,.66),flank),mix(vec3(.86,.72,.86),vec3(1.05,.95,.9),smoothstep(.35,.6,flank)),cap);
+      c=mix(c,mix(body,air(vec3(r.x,.03,r.z)),mix(.62,.4,n)),smoothstep(.0025,-.0025,r.y-top)*smoothstep(-.06,-.01,r.y));
     }`);
   scene.add(back);
 
-  // Marshmallow clouds drift behind the hills.
-  const puffs=[cloudlet(2,18),cloudlet(5,18)].map(g=>{ const m=new T.InstancedMesh(g,clay({gloss:.05}),17); m.name='cloud'; m.frustumCulled=false; for(let i=0;i<17;i++) m.setColorAt(i,hue(i%3?'#ffffff':'#ffe0f0')); scene.add(m); return m; });
-  const banks=Array.from({length:34},(_,i)=>({a:-1.5+3*((i*.618)%1)+R.gauss()*.05,d:R.range(105,190),y:R.range(9,40),w:R.range(5,13),t:R.gauss()*.4,p:R()*TAU}));
   // Sprinkles float down around the riders.
   const rain=new T.InstancedMesh(crumb(),clay({gloss:.4,bend:`
     vec3 seed=fract(vec3(id*.6180,id*.7549,id*.5698)), box=vec3(26.,15.,34.), low=cameraPosition-vec3(13.,6.,33.);
@@ -361,12 +478,6 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
       shared.uBow.value=.46+.1*smooth(200,length,s);
       back.position.copy(camera.position);
       view(camera.position);
-      banks.forEach((b,i)=>{
-        const a=b.a+.02*sin(time*.05+b.p), m=puffs[i%2];
-        M.compose(world.set(camera.position.x*.9+b.d*sin(a),b.y+.5*sin(time*.2+b.p),camera.position.z-b.d*cos(a)),tilt.setFromAxisAngle(axis,b.t-a),size.set(b.w,b.w*.8,b.w*.8));
-        m.setMatrixAt(floor(i/2),M);
-      });
-      for(const m of puffs) m.instanceMatrix.needsUpdate=true;
       const joy=smooth(length-14,length-2,s);
       for(const b of crowd) if(b.s-s>-9 && b.s-s<80) pose(b,time,b.s>length?joy:0);
       bodies.instanceMatrix.needsUpdate=paws.instanceMatrix.needsUpdate=true;

@@ -1,30 +1,32 @@
-// A high sun behind the pilot's shoulder, so the friends fly towards the lit side of everything, with soft
-// shadows that travel along. Sky and bounced light fill the shade until nothing in it looks murky.
-import * as THREE from 'three';
-import { shadowTravel } from '../valley-sword-01/environment/grove.js';
+// A clear morning for the valley: blue sky, soft white clouds, sunlit haze and a brighter lake. Other games
+// share the valley, so the colours change in its finished shaders, on this page only.
+import { Material } from 'three';
 
-const V=THREE.Vector3;
-export function daylight(scene,{renderer,shared},{from,color='#fff1d2',sun=3.3,sky='#d6efff',ground='#b9d98a',fill=2.5,shade=.55,size=1024}) {
-  const light=new THREE.DirectionalLight(color,sun), dir=new V(...from).normalize();
-  const middle=new V(0,0,-1), right=new V(0,1,0).cross(dir).normalize(), up=dir.clone().cross(right), p=new V(), c=light.shadow.camera;
-  light.position.copy(middle).addScaledVector(dir,70);
-  light.target.position.copy(middle);
-  // One map, fitted to the same block of land as the valley's own.
-  let l=1e9, r=-1e9, b=1e9, t=-1e9;
-  for(const x of [-17,17]) for(const y of [-1,9]) for(const z of [-23,21]) {
-    p.set(x,y,z).sub(light.position);
-    l=Math.min(l,p.dot(right)); r=Math.max(r,p.dot(right)); b=Math.min(b,p.dot(up)); t=Math.max(t,p.dot(up));
-  }
-  Object.assign(c,{left:l,right:r,bottom:b,top:t,near:4,far:125});
-  c.updateProjectionMatrix();
-  light.castShadow=true;
-  light.shadow.mapSize.set(size,size);
-  light.shadow.bias=-.0008;
-  light.shadow.normalBias=.06;
-  light.shadow.radius=2.2;
-  light.shadow.intensity=shade;
-  const air=new THREE.HemisphereLight(sky,ground,fill);
-  scene.add(light,light.target,air);
-  const travel=shadowTravel(light,renderer,shared);
-  return {light,air,dir,update:(eye,dt)=>travel.update(eye,dt)};
+const colours=[
+  // The sky from the horizon upwards, also where the lake mirrors it.
+  ['vec3(.80,.835,.81)','vec3(.60,.83,1.)'],
+  ['vec3(.35,.53,.76)','vec3(.17,.47,.95)'],
+  ['vec3(.12,.27,.53)','vec3(.05,.23,.72)'],
+  // Fewer clouds with a white crown and a pale blue belly.
+  ['smoothstep(.47, .74, n)','smoothstep(.53, .76, n)'],
+  ['vec3(.60,.655,.71)','vec3(.80,.89,1.)'],
+  ['vec3(1.12,1.03,.90)','vec3(1.25,1.22,1.17)'],
+  // The haze over the far shore and the mountains, and the shore's reflection.
+  ['vec3(.50,.615,.70)','vec3(.42,.67,.92)'],
+  ['vec3(.15,.22,.23), vec3(.60,.68,.78)','vec3(.15,.31,.25), vec3(.56,.75,.94)'],
+  // Deeper water glows a little from below.
+  ['mix(vec3(.060,.080,.052), vT.rgb, smoothstep(.05, 1.5, depth))','(mix(vec3(.060,.080,.052), vT.rgb, smoothstep(.05, 1.5, depth))+vec3(.0,.075,.105)*smoothstep(.1,2.,depth))']
+];
+
+export function clearDay(scene) {
+  const day=text=>colours.reduce((t,[from,to])=>t.replaceAll(from,to),text), seen=new Set();
+  scene.traverse(({material:m})=>{
+    if(!m || seen.has(m)) return;
+    seen.add(m);
+    if(m.isShaderMaterial) { m.fragmentShader=day(m.fragmentShader); return; }
+    if(m.onBeforeCompile===Material.prototype.onBeforeCompile) return;
+    const compile=m.onBeforeCompile, key=m.customProgramCacheKey();
+    m.onBeforeCompile=(shader,renderer)=>{ compile.call(m,shader,renderer); shader.fragmentShader=day(shader.fragmentShader); };
+    m.customProgramCacheKey=()=>key+'-clear-day';
+  });
 }
