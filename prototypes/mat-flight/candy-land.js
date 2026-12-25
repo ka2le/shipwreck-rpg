@@ -173,8 +173,11 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   const dry=(x,z,room)=>abs(x-stream(-z))>room;
   // Nothing in nature stands quite straight.
   const askew=k=>new V(R.gauss()*k,1,R.gauss()*k).normalize();
-  const put=(name,x,z,size,color,{turn=R()*TAU,y=height(x,z)-.04*size,tall=size,lean=0}={})=>
+  // Tall grass stays short near the path, where the mat dives low.
+  const put=(name,x,z,size,color,{turn=R()*TAU,y=height(x,z)-.04*size,tall=size,lean=0}={})=>{
+    if(name==='meadow' && abs(x-route.courseX(-z))<5.2) size=tall=min(size,.95);
     kinds[name](place(x,y,z,turn,size,lean?askew(lean):null,lean?1:0,tall),color);
+  };
   // A lolly stands on its stick with its face to the riders.
   const lollipop=(p,h,r,color,turn)=>{
     const foot=()=>place(p.x,height(p.x,p.z),p.z,turn,1,up,1).multiply(new T.Matrix4().makeTranslation(0,h,0)), up=askew(.07), k=.075*r+.03;

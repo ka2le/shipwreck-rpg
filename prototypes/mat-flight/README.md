@@ -7,8 +7,8 @@ Tap a picture to choose where to fly. Tap an animal to choose how fast. Press th
 - **Forest Trail** has eight stars. Turn right around a tree, climb over a branch by the falls and turn left before the hollow Elder.
 - **Monster Grove** has nine stars. Skim the ground among the creatures, weaving left, right and left through the roots.
 - **Snow Peaks** has ten stars. Climb through the first ice arch, bank left above the snow and dive twice on the way to the summit.
-- **Coral Reef** has nine stars, under water among corals and fish.
-- **Candy Land** has nine stars, between lollipops and cakes.
+- **Coral Reef** has nine stars. Dive under a coral arch and the mast of a sunken ship, then turn right past the treasure chest.
+- **Candy Land** has nine stars. Fly through a giant doughnut, climb over the ice cream and finish by the castle.
 
 The **turtle** waits at each star until you tap. The **rabbit** flies faster, the **cheetah** fastest, and both give less time for each turn.
 

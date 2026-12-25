@@ -35,11 +35,12 @@ function rehearsal(renderer,rest) {
   const corner=new THREE.WebGLRenderTarget(8,8), eye=new THREE.PerspectiveCamera(60,1,.08,4200);
   corner.isXRRenderTarget=true;
   corner.texture.colorSpace=THREE.SRGBColorSpace;
-  eye.layers.set(1);
+  const stage=31; // a layer of its own: the reef and the candy keep what stands still on layer 1
+  eye.layers.set(stage);
   function show(scene,parts) {
     const undo=[], set=(o,k,v)=>{ if(o[k]!==v) { undo.push([o,k,o[k]]); o[k]=v; } };
     for(const o of parts) {
-      o.layers.enable(1);
+      o.layers.enable(stage);
       set(o,'frustumCulled',false);
       if(o.isInstancedMesh && !o.count) set(o,'count',1);
       for(let p=o;p;p=p.parent) set(p,'visible',true);
@@ -49,24 +50,28 @@ function rehearsal(renderer,rest) {
     renderer.render(scene,eye);
     renderer.setRenderTarget(null);
     for(const [o,k,v] of undo.reverse()) o[k]=v;
-    for(const o of parts) o.layers.disable(1);
+    for(const o of parts) o.layers.disable(stage);
   }
   // The riders and the animals are guests: they come over for a moment while another landscape is on the screen.
   return async (scene,guests,at,dressed)=>{
-    const own=drawn(scene), extra=guests.flatMap(g=>drawn(g));
-    scene.traverse(o=>{ if(o.isLight) o.layers.enable(1); });
+    scene.traverse(o=>{ if(o.isLight) o.layers.enable(stage); });
     eye.position.copy(at);
     eye.position.y+=2;
-    for(let i=0;i<own.length;i+=6) {
-      dressed(()=>show(scene,own.slice(i,i+6)));
-      await rest();
-    }
-    for(let i=0;i<extra.length;i+=6) {
-      const homes=guests.map(g=>g.parent);
-      scene.add(...guests);
-      dressed(()=>show(scene,extra.slice(i,i+6)));
-      guests.forEach((g,k)=>homes[k] ? homes[k].add(g) : g.removeFromParent());
-      await rest();
+    const gl=renderer.getContext(), seen=new Set();
+    for(const group of [null,...guests]) {
+      const parts=drawn(group ?? scene);
+      for(let i=0,n;i<parts.length;i+=n) {
+        // A new material may cost the graphics card 50 ms, so it comes alone.
+        for(n=0;n<6 && i+n<parts.length && seen.has(parts[i+n].material);) n++;
+        n||=1;
+        seen.add(parts[i].material);
+        const home=group?.parent;
+        if(group) scene.add(group);
+        dressed(()=>show(scene,parts.slice(i,i+n)));
+        if(group) home ? home.add(group) : group.removeFromParent();
+        gl.getError(); // answers when everything so far has been carried out
+        await rest();
+      }
     }
   };
 }
@@ -96,8 +101,12 @@ export async function createScene(canvas) {
   });
   world.look({sky:5.2,sun:7,exposure:1.08});
   clearDay(scene);
-  let since=0;
-  env.breathe=()=>new Promise(done=>setTimeout(()=>{ since=performance.now(); done(); },0));
+  let since=0, active;
+  // Lets the course on the screen draw a picture before the work goes on.
+  env.breathe=()=>new Promise(done=>{
+    const on=()=>setTimeout(()=>{ since=performance.now(); done(); },0);
+    active && !document.hidden ? requestAnimationFrame(on) : on();
+  });
   const rest=()=>performance.now()-since>12 && env.breathe(); // a pause, if the last one was long ago
   env.bough=scene.getObjectByName('canopy');
   env.thaw=spring(scene,env.shared);
@@ -119,17 +128,17 @@ export async function createScene(canvas) {
 
   // Build each landscape once, on first selection. The two riders and the
   // renderer travel with us between landscapes.
-  const worlds={}, pending={};
+  const worlds={}, pending={}, known=new WeakSet();
+  const untouched=m=>!m.fog && !m.lights && !m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !(m.transparent && m.side===THREE.DoubleSide);
   const make={forest:valleyForest,weave:monsterGrove,rush:snowPeaks,reef:coralReef,candy:candyLand};
   const usual={tone:renderer.toneMapping,exposure:renderer.toneMappingExposure};
-  let active;
   // A course may bring its own way of turning light into colours: look:{tone, exposure}.
   const dress=land=>{ const {tone,exposure}=land?.look ?? usual; renderer.toneMapping=tone; renderer.toneMappingExposure=exposure; };
   const dressed=land=>work=>{ dress(land); try { return work(); } finally { dress(active); } };
   // Build in steps while the current landscape keeps flying. Safe to call again.
   function prepare(level) {
     return pending[level]??=(async()=>{
-      const land=await make[level](env), route=routes[level], as=dressed(land), jobs=[];
+      const land=await make[level](env), route=routes[level], as=dressed(land);
       await env.breathe();
       land.openings=await createOpenings(land.scene,env,route,levels.find(l=>l.id===level).turns,land.obstacle);
       await wildlife.prepare?.(level);
@@ -138,15 +147,21 @@ export async function createScene(canvas) {
       eye.rotation.set(0,route.heading(0),0);
       eye.updateMatrixWorld();
       land.update(0,0,0,eye);
-      const seen=new Set();
+      const seen=new Set(), {tone=usual.tone}=land.look ?? {}, now=active?.look?.tone ?? usual.tone;
       for(const o of [land.scene,...troupe].flatMap(root=>drawn(root))) {
-        const key=[o.material.uuid,!!o.isInstancedMesh,!!o.instanceColor,o.receiveShadow].join();
-        if(seen.has(key)) continue;
+        const m=o.material, key=[m.uuid,!!o.isInstancedMesh,!!o.instanceColor,o.receiveShadow].join();
+        // What neither light nor fog touches keeps the program it has. If it got another one here, the course
+        // on the screen would use that at once and stand still until it was ready.
+        if(seen.has(key) || known.has(m) && untouched(m) && (tone===now || !m.toneMapped)) continue;
         seen.add(key);
-        jobs.push(as(()=>renderer.compileAsync(o,camera,land.scene)));
+        known.add(m);
+        as(()=>renderer.compile(o,camera,land.scene));
         await rest();
       }
-      await Promise.all(jobs);
+      // Ask every program itself. compileAsync asks for the one a material used last, and for the riders and
+      // the animals that is soon the one of the course on the screen again.
+      while(renderer.info.programs.some(p=>!p.isReady())) await new Promise(done=>setTimeout(done,16));
+      await env.breathe();
       await rehearse(land.scene,troupe,route.at(0),as);
       worlds[level]=land;
     })();
