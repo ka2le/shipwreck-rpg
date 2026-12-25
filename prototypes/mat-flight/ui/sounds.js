@@ -133,8 +133,9 @@ export function createSounds(muted) {
     if(ctx.state!=='running') ctx.resume().catch(()=>{});
     return true;
   }
-  // Keep the very first sound for that moment.
-  for(const type of ['pointerup','keydown']) {
+  // Keep the very first sound for that moment. Which event counts as lifted
+  // differs between phones.
+  for(const type of ['pointerup','touchend','click','keydown']) {
     addEventListener(type,()=>{
       const [name,i]=waiting ?? [];
       waiting=null;

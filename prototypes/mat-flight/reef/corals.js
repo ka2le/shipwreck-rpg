@@ -144,7 +144,7 @@ export function conch() {
 }
 
 // Press lumps into a shape and paint it like sunlit coral rock.
-export function stone(g,noise,amp=.18,freq=.8,[deep,mid,top]=['#8159b4','#c886cc','#ffc0c6']) {
+export function stone(g,noise,amp=.18,freq=.8,[deep,mid,top]=['#4b3f52','#8a767f','#bfa98f']) {
   const p=g.attributes.position, n=g.attributes.normal, push=[];
   for(let i=0;i<p.count;i++) {
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);

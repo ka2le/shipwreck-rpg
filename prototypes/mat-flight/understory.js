@@ -1,142 +1,252 @@
-// The friendly wood around the valley's trail: round trees, blossom, bushes, flowers and butterflies.
 import * as THREE from 'three';
-import { Rand, TAU, place } from '../valley-01/util.js';
-import { LAKE } from '../valley-sword-01/environment/valley/geography.js';
-import { at, heading, length, turns } from './flight.js';
-import { bush, daisies, fan, pebble, toadstool, tree, tuft } from './clay.js';
-import { garden } from './garden.js';
-import { butterflies, sunbeams } from './air.js';
-import { crab, crowd, duck, toy } from './friends.js';
-import { castle, parasol, ball } from './props.js';
+import { Geo, Rand, TAU, place, sweep } from '../valley-01/util.js';
+import { kin, melt } from '../valley-sword-01/environment/leaf.js';
+import { plantView, STEP } from '../valley-sword-01/environment/vegetation.js';
+import { LAKE, PLACES } from '../valley-sword-01/environment/valley/geography.js';
+import { at, heading, turns } from './flight.js';
 
-const { abs, sin, cos, hypot }=Math;
-const fresh=['#23853f','#54b93c','#b2e34e'], lime=['#4f9a2c','#8ccb3a','#dcf069'], cool=['#157a5c','#37ad70','#97e594'], rosy=['#d65a8c','#ff96bd','#ffdfe9'];
+const { abs, sin, cos }=Math;
 
-// A point beside the trail. Before the start and beyond the end the trail runs straight on.
-export function beside(route,s,d,end=length) {
-  const a=route.heading(s), over=s<0 ? s : Math.max(0,s-end), p=route.at(s);
-  p.x+=d*cos(a)-over*sin(a);
-  p.z-=d*sin(a)+over*cos(a);
+// Thaw just the winter pocket on this flight. Ground tiles are recycled as
+// the camera travels, so check the snow channel once per new tile version.
+export function spring(scene, shared) {
+  const {x,z}=PLACES.hollow, tiles=scene.getObjectByName('valley-ground');
+  const ice=scene.getObjectByName('sun-blades'), pond=scene.getObjectByName('frozen-tarn');
+  ice.visible=pond.visible=false;
+  const seasons=shared.uWoods.value, rect=shared.uWoodsR.value;
+  const {width,height,data}=seasons.image, snow=[];
+  const inside=(a,b)=>(a-x)**2+(b-z)**2<52**2;
+  for(let i=0;i<width*height;i++) {
+    if(inside(rect.x+(i%width+.5)/(rect.z*width),rect.y+(Math.floor(i/width)+.5)/(rect.w*height))){
+      snow.push([i*4,data[i*4]]);
+      data[i*4]=0; // the crowns and drifting pollen read the same map
+    }
+  }
+  seasons.needsUpdate=true;
+  const seen=new Map();
+  function update(){
+    for(const tile of tiles.children) {
+      if(!tile.visible) continue;
+      const {aLand,position}=tile.geometry.attributes;
+      if(seen.get(tile)?.version===aLand.version) continue;
+      const tx=tile.matrix.elements[12], tz=tile.matrix.elements[14], cover=[];
+      for(let i=0;i<aLand.count;i++) {
+        if(aLand.getX(i) && inside(tx+position.getX(i),tz+position.getZ(i))) {
+          cover.push([i,aLand.getX(i)]);
+          aLand.setX(i,0);
+        }
+      }
+      if(cover.length) aLand.needsUpdate=true;
+      seen.set(tile,{version:aLand.version,cover});
+    }
+  }
+  function dispose() {
+    for(const [tile,{version,cover}] of seen){
+      const {aLand}=tile.geometry.attributes;
+      if(aLand.version!==version || !cover.length) continue;
+      for(const [i,s] of cover) aLand.setX(i,s);
+      aLand.needsUpdate=true;
+    }
+    for(const [i,s] of snow) data[i]=s;
+    seasons.needsUpdate=true;
+    ice.visible=pond.visible=true;
+  }
+  return {update,dispose};
+}
+
+// The second row stands behind the grove's fully modelled trees. A lighter
+// fluted bole carries the same crown there and lets the wood go on in depth.
+function sapwood() {
+  const g=new Geo({aBark:4});
+  const spine=[[-.12,-.7],[0,.3],[.08,1.3],[.25,4],[.18,7],[.7,10],[.8,14]];
+  sweep(g,spine.map(([x,y])=>new THREE.Vector3(x,y,.23*sin(y))),
+    (t,a)=>.46*(1-.83*t)*(1+.13*sin(4*a+t*3)+.8*Math.exp(-12*t)),8,
+    (t,u,l)=>[u*2,l/2.5],(t,a)=>[[.32,.68+.23*t,.44-.31*t+.15*sin(a),.44]]);
+  return g.build();
+}
+
+function beside(s,d) {
+  const a=heading(s), back=Math.min(0,s), p=at(s);
+  p.x+=d*cos(a)-back*sin(a);
+  p.z-=d*sin(a)+back*cos(a);
   return p;
 }
 
-export async function createUnderstory({scene,terrain,touch,breathe},hillY) {
-  const group=new THREE.Group(), R=Rand(47), route={at,heading};
-  group.name='friendly-wood';
+export function createUnderstory({scene, terrain, mats, seed, touch, thaw, clearings=[]}) {
+  const group=new THREE.Group(), batches=[], R=Rand(seed+47);
+  group.name='mat-understory';
   scene.add(group);
-  const plot=garden(group,{thin:touch ? .85 : 1});
-  const oaks=[['round',1,fresh],['wide',2,lime],['tall',3,cool],['round',4,rosy]].map(([kind,seed,crown],i)=>
-    plot.kind('tree-'+i,[[tree(seed,{kind,crown,n:4}),44],[tree(seed,{kind,crown,n:2}),250]],{cast:true}));
-  await breathe();
-  const bushes=[bush(5,{crown:fresh,n:3}),bush(6,{crown:lime,n:3,berries:'#ff4d5e'}),bush(7,{crown:rosy,n:3})].map((g,i)=>plot.kind('bush-'+i,[[g,72]],{cast:true}));
-  const side=THREE.DoubleSide, sway=.05;
-  const flowers=[daisies(8),daisies(9,{cup:true,count:4,size:.34})].map((g,i)=>plot.kind('flower-'+i,[[g,40]],{side,sway}));
-  const grass=plot.kind('grass',[[tuft(10),34]],{side,sway:.12}), fern=plot.kind('fern',[[fan(11),46]],{side,sway});
-  const stool=plot.kind('toadstool',[[toadstool(12),60]],{cast:true}), stone=plot.kind('stone',[[pebble(13,{n:3}),60]],{cast:true});
-  await breathe();
+  // Borrow the grove's painted geometry and living materials. Only the
+  // distance at which a family thins out changes with the scale of flight.
+  function batch(name,reach,{cast=false,base,geometry,...look}={}) {
+    const source=scene.getObjectByName(name);
+    if(touch && !cast) reach*=.84;
+    const material=base===mats.bark ? melt(base,[reach*.78,reach,reach*.08]) :
+      kin(base||source.material,{fade:[reach*.58,reach,reach*.12],...look});
+    const matrices=[];
+    geometry ||= source.geometry;
+    if(!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const {radius,center}=geometry.boundingSphere;
+    batches.push({name,reach,cast,geometry,material,matrices,radius:radius+center.length()});
+    return matrix=>matrices.push(matrix);
+  }
+  const lightWood=sapwood();
+  const trunk=batch('forest-trunks',78,{base:mats.bark});
+  const rear=batch('light-trunk',78,{base:mats.bark,geometry:lightWood});
+  const crown=batch('valley-crowns',72,{cast:true,base:mats.canopy});
+  const bough=batch('canopy',56,{cast:true}), vines=batch('hanging',45);
+  const plants={
+    shrub:batch('shrub',46,{cast:true}), beech:batch('beech',48), spruce:batch('spruce',48),
+    bracken:batch('bracken',39), fern:batch('fern-far',40), butterbur:batch('butterbur',36),
+    grass:batch('grass',34), sorrel:batch('sorrel',30), sedge:batch('sedge',36),
+    anemone:batch('anemone',32), violet:batch('violet',29), moonbell:batch('moonbell',34),
+    litter:batch('raked-leaves',26), moss:batch('hummock',39,{base:mats.bark}),
+    pink:batch('anemone',32,{tintA:[1.8,.22,.46],tintB:[1.4,.51,.73],amb:1.75}),
+    gold:batch('kingcup',32),
+  };
+  const path=Array.from({length:202},(_,i)=>at(i));
+  const close=(x,z,r)=>path.some(p=>(p.x-x)**2+(p.z-z)**2<r*r);
+  const reserved=(s,d)=>clearings.some(([along,side,r])=>(s-along)**2+(d-side)**2<(r+1)**2);
+  const falls=(s,d)=>s>57 && s<94 && d>0;
+  const elder=(s,d)=>s>118 && s<142 && abs(d)<10;
+  const banks=turns.filter(g=>g.kind==='tree' && g.x);
 
-  const path=Array.from({length:Math.ceil(length/3)+1},(_,i)=>at(i*3));
-  const clear=(x,z)=>{ let d=1e9; for(const p of path) d=Math.min(d,(p.x-x)**2+(p.z-z)**2); return Math.sqrt(d); };
-  const falls=(s,d)=>s>66 && s<106 && d>0 && d<34;
-  const elder=(s,d)=>s>116 && s<146 && abs(d)<13;
-  const gate=(s,d,r)=>turns.some(g=>g.kind==='tree' && abs(g.s-s)<r && abs(d)<10);
-  const petals=['#ffffff','#ffe14d','#ff8fc0','#ffffff','#c9a2ff','#ffb347'];
-
-  function put(kind,x,z,size,{lean=0,tint,sink=.03,tall=1}={}) {
-    const y=hillY(x,terrain.height(x,z),z);
-    if(y<LAKE+.12 || terrain.pond(x,z)<.94) return false;
+  function plant(name,s,d,size,lean=.3) {
+    const {x,z}=beside(s,d), y=terrain.height(x,z);
+    if(y<LAKE+.06 || terrain.pond(x,z)<.94) return;
     const n=terrain.normal(x,z);
-    if(n.y<.6) return false;
-    kind(place(x,y-sink*size,z,R()*TAU,size,n,lean,size*tall),tint);
-    return true;
-  }
-  const near=(kind,s,d,size,o)=>{ const {x,z}=beside(route,s,d); return put(kind,x,z,size,o); };
-  function oak(s,d,size,kind=R.pick([0,0,1,2,2])) {
-    const {x,z}=beside(route,s,d);
-    if(falls(s,d) || elder(s,d) || gate(s,d,7) || clear(x,z)<6.4+size) return;
-    put(oaks[kind],x,z,size*.86,{sink:.12,tall:R.range(.92,1.14)});
-  }
-
-  for(const sign of [-1,1]) {
-    // Blossom welcomes the riders, then come the great trees. The rows stand open enough to see the sky.
-    oak(9,sign*10.5,1.1,3); oak(27,sign*-11.5,1,3);
-    for(let s=-16+4*sign;s<206;s+=R.range(9,14)) oak(s,sign*R.range(8,10.6),R.range(.86,1.2));
-    for(let s=-20;s<212;s+=R.range(7,11)) oak(s,sign*R.range(14.5,22),R.range(.95,1.35),R.pick([0,0,1,2,2,3]));
-    for(let s=-24;s<214;s+=R.range(7,11)) oak(s,sign*R.range(25,40),R.range(1,1.5));
-    for(let s=-6;s<206;s+=R.range(3.4,6.2)) {
-      const d=sign*R.range(4.4,7.4);
-      if(!elder(s,d) && !(falls(s,d) && abs(d)>5) && !gate(s,d,2.5)) near(R.pick([bushes[0],bushes[0],bushes[1],bushes[2]]),s,d,R.range(.9,1.5),{lean:.2});
-    }
-    for(let s=-6;s<206;s+=R.range(1.7,3.1)) {
-      const d=sign*R.range(3.3,6), wet=falls(s,d);
-      if(!elder(s,d)) near(fern,s,d,R.range(.7,wet ? 1.6 : 1.15),{lean:.6});
-    }
-    // Drifts of one colour read from the mat, single blooms do not.
-    for(let s=-5;s<208;s+=R.range(2.2,4)) {
-      const d=sign*R.range(2.3,4), kind=R.pick([flowers[0],flowers[0],flowers[1]]), tint=R.pick(petals), size=R.range(.85,1.2);
-      if(turns.some(g=>abs(g.s-s)<10 && abs(d-g.x)<1.8)) continue; // the mat flies low through here
-      for(let j=0;j<4;j++) near(kind,s+R.gauss()*.8,d+R.gauss()*.42,size*R.range(.85,1.15),{lean:.5,tint});
-    }
-    for(let s=-6;s<210;s+=.62) near(grass,s+R(),sign*R.range(1.5,6.4),R.range(.8,1.5),{lean:.8});
-    for(let s=5;s<206;s+=R.range(13,22)) {
-      const d=sign*R.range(3.1,4.6);
-      if(elder(s,d)) continue;
-      near(stool,s,d,R.range(.6,.95),{lean:.4});
-      near(stool,s+.9,d+sign*.75,R.range(.32,.5),{lean:.4});
-    }
-    for(let s=0;s<210;s+=R.range(5,9)) near(stone,s,sign*R.range(2.6,5.4),R.range(.3,.75),{lean:.7,sink:.2});
-    // The shore where the journey ends.
-    for(let s=350;s<430;s+=R.range(1.6,3)) {
-      const d=sign*R.range(2.4,9), tint=R.pick(petals);
-      for(let j=0;j<4;j++) near(flowers[j%2 && abs(d)>5 ? 1 : 0],s+R.gauss(),d+R.gauss()*.6,R.range(.95,1.4),{lean:.5,tint});
-      near(R.pick(bushes),s,sign*R.range(6,12),R.range(.9,1.5),{lean:.2});
-      for(let j=0;j<4;j++) near(grass,s+R()*2,sign*R.range(1.8,9),R.range(.9,1.6),{lean:.8});
-    }
-  }
-  await breathe();
-
-  // Woods on every shore and hill in sight, a few trees at a time.
-  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9, n=0;
-  for(const p of path) { x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); }
-  for(let x=x0-190;x<x1+190;x+=11) {
-    for(let z=z0-190;z<z1+190;z+=11) {
-      const X=x+R.range(-5,5), Z=z+R.range(-5,5), away=clear(X,Z);
-      if(away<(hypot(X-178,Z+321)<60 ? 38 : 21) || R()<.32) continue;
-      const y=terrain.height(X,Z);
-      if(y<LAKE+.7 || y>LAKE+90) continue;
-      put(oaks[R.pick([0,0,1,2,2,2])],X,Z,R.range(.95,1.7),{sink:.12});
-    }
-    if(++n%4===0) await breathe();
+    if(n.y<.64) return;
+    const height=R.range(.86,1.14), a=R()*TAU;
+    if(name==='moss' && clearings.some(([along,side,r])=>(s-along)**2+(d-side)**2<r*r)) return;
+    // Keep the side of each bank clear for the camera.
+    const bank=banks.some(g=>g.x*d>0 && abs(g.s-s)<11 && abs(d)<5.9);
+    if(bank && ['beech','spruce','shrub'].includes(name)) return;
+    if(bank && ['fern','bracken','moonbell'].includes(name)) size*=.6;
+    plants[name](place(x,y-.025*size,z,a,size,n,lean,size*height));
   }
 
-  await breathe();
-  // Neighbours by the trail, ducks on the lake.
-  const bunny=toy({fur:'#fff3e2',belly:'#ffffff',inner:'#ffb0c0',ear:'bunny',tail:'#ffffff',snout:'#ffffff',nose:'#ff7f9a'}), brown=toy({fur:'#d79a62',belly:'#ffe9cd',inner:'#ffc2b0',ear:'bunny',hat:'flowers',tail:'#fff3e2',snout:'#fff0dc',nose:'#b5563f'});
-  const cub=toy({fur:'#c98548',belly:'#ffe2b8',inner:'#ffcf9e',ear:'bear',snout:'#ffe9c9',nose:'#5a2f26'}), fox=toy({fur:'#ff8b3a',belly:'#fff4e4',inner:'#ffd9b8',ear:'cat',snout:'#fff8ee',nose:'#4a2a2a',tail:'#fff4e4'});
-  await breathe();
-  const yellow=duck(), rosyDuck=duck('#ff9fc2'), red=crab(), wet=LAKE+.02;
-  const folk=crowd(group,route,[
-    [15,-4.3,bunny,{size:.9}],[26,4.6,cub,{size:1.1}],[44,-4.2,brown,{size:.9}],[54,4.4,fox,{size:1}],[64,-4.4,bunny,{size:.85}],[95,-4.3,cub,{size:1.05}],[103,4.4,brown,{size:.9}],
-    [122,-3.4,fox,{size:.95}],[158,4.2,bunny,{size:.9}],[163,-4.4,cub,{size:1.1}],[176,4.3,fox,{size:1}],[187,-4,brown,{size:.9}],[204,3.9,red,{size:.95}],[215,-4.2,red,{size:.8}],
-    ...[[282,-5,yellow],[285,-7.4,yellow],[288,-5.6,rosyDuck],[297,6.4,yellow],[326,-6,yellow],[330,-4.6,rosyDuck],[334,6.4,yellow],[362,6.2,yellow],[367,-5.8,rosyDuck],[length+9,-5.6,yellow],[length+12,5.4,rosyDuck],[length+13,-3,yellow]]
-      .map(([s,d,who],i)=>[s,d,who,{size:1.5+.3*(i%3),y:wet}])
-  ],terrain.height);
-  for(const [make,s,d,size,yaw] of [[castle,199,-5.4,1.25,.5],[parasol,207,6,1.35,0],[ball,211,4.6,.62,0],[ball,196,5.2,.5,2]]) {
-    const {x,z}=beside(route,s,d), m=make();
-    m.position.set(x,terrain.height(x,z)-.03,z);
-    m.scale.setScalar(size);
-    m.rotation.y=heading(s)+yaw;
+  function tree(s,d,near) {
+    const {x,z}=beside(s,d), y=terrain.height(x,z);
+    if(y<LAKE+.65 || falls(s,d) || elder(s,d) || reserved(s,d) || close(x,z,6)) return;
+    const girth=near ? R.range(1.16,1.65) : R.range(.78,1.26);
+    const tall=near ? R.range(1.23,1.6) : R.range(.8,1.52);
+    const matrix=place(x,y-.18,z,R()*TAU,girth,null,0,tall);
+    (near?trunk:rear)(matrix);
+    crown(matrix);
+    if(!near) return;
+    // Low sprays and curtains of trailing leaves around the forks,
+    // stopping short of the mat and the camera even on the inside bend.
+    for(let i=0;i<10;i++){
+      const a=i*2.4, r=R.range(.8,2.4);
+      const X=x+r*sin(a), Y=y+R.range(4.4,7.8), Z=z+r*cos(a);
+      if(close(X,Z,5.4)) continue;
+      bough(place(X,Y,Z,a,R.range(1.5,2.3)));
+      for(let j=0;j<2;j++) vines(place(X+.42*R.gauss(),Y-.52,Z+.42*R.gauss(),a+j,1.35,null,0,R.range(1.1,3.1)));
+    }
+  }
+
+  for(const sign of [-1,1]){
+    for(let s=R.range(.5,4);s<190;s+=R.range(6.7,10.6)) tree(s,sign*R.range(6.4,8.7),true);
+    for(let s=-4;s<190;s+=R.range(3.2,5.6)) tree(s,sign*R.range(11,21),false);
+    for(let s=-4;s<191;s+=R.range(.7,1.3)){
+      const d=sign*R.range(4.9,10.8);
+      if(falls(s,d)||elder(s,d)||reserved(s,d)) continue;
+      const {x,z}=beside(s,d);
+      if(!close(x,z,4.8)){
+        plant(R.pick(['beech','spruce','shrub']),s,d,R.range(1.12,1.8),.08);
+      }
+    }
+    // Overlapping banks. Shadier stands have fern and sorrel, the spray
+    // garden at the waterfall has broad butterbur leaves and sedges.
+    for(let s=-4;s<195;s+=R.range(.75,1.25)){
+      const d=sign*R.range(2.1,5.5), wet=falls(s,d);
+      if(!reserved(s,d) && !elder(s,d) && abs(d)>3.4 && !wet) {
+        plant('shrub',s,d+sign*1.1,R.range(.9,1.56),.12);
+      }
+      if(!reserved(s,d) && !(s>118 && s<142 && abs(d)<4)){
+        plant(wet?'butterbur':R.pick(['fern','fern','bracken']),s,d,R.range(1.05,1.64));
+      }
+      plant('moss',s,d,R.range(1.35,2.8),1);
+      for(let i=0;i<3;i++) {
+        const edge=sign*R.range(1.4,4.5);
+        plant(wet?'sedge':R.pick(['grass','grass','sorrel']),s+R.gauss(),edge,R.range(.9,1.9),.7);
+      }
+      plant('litter',s,sign*R.range(.35,2),R.range(.85,1.9),1);
+    }
+    // White drifts, violet clumps and tall luminous bells at the clearings.
+    for(let s=R.range(0,3);s<191;s+=R.range(3.3,6.6)){
+      const name=R.pick(['anemone','pink','violet']), d=sign*R.range(1.7,3.2);
+      for(let j=0;j<8;j++) plant(name,s+R.gauss()*1.7,d+R.gauss()*.62,R.range(1.8,2.9),.7);
+      if(!reserved(s,d) && R()<.5) plant('moonbell',s,d,R.range(1.25,1.8));
+    }
+  }
+  for(const [s,d] of [[1,-2.1],[2,2.5],[5,3],[11,-2.4],[24,3],[63,2.3],[73,-3],[88,3],[116,1.9],[143,-2.7],[158,2.9],[180,-3]]) {
+    for(let i=0;i<6;i++) plant('gold',s+R.gauss(),d+.45*R.gauss(),R.range(1.6,2.55),.45);
+  }
+  for(const gate of turns.filter(g=>g.kind==='tree')) {
+    const trunks=gate.x ? [-.35*Math.sign(gate.x),5.9*Math.sign(gate.x)] : [-5,5];
+    for(const d of trunks) for(let j=0;j<8;j++) {
+      const a=j*TAU/8, s=gate.s+sin(a), side=d+cos(a);
+      plant(j%2?'moss':'fern',s,side,j%2?2.45:1.26);
+    }
+  }
+  // The silvery moonbells that mark the Elder's approach in the valley.
+  for(const [s,d] of [[119,2.4],[124,-2.1],[130,1.8],[137,-2.2],[141,2.3]]) {
+    for(let i=0;i<3;i++) plant('moonbell',s+i*.38,d+R.gauss()*.28,R.range(1.15,1.68));
+  }
+
+  const view=plantBatches(group,batches);
+  return {
+    update(s,time,dt,camera){
+      if(s<100) thaw.update();
+      group.visible=s<290;
+      if(group.visible) view(camera);
+    },
+    dispose(){
+      scene.remove(group);
+      thaw.dispose();
+      for(const b of batches){ b.mesh.dispose(); b.material.dispose(); }
+      lightWood.dispose();
+    }
+  };
+}
+
+export function plantBatches(group,batches) {
+  // Pack each species into one moving buffer. The shader has already faded
+  // the last leaves before a plant leaves the buffer. Keep the shadow
+  // casters on both sides of the viewer, including behind the camera.
+  for(const b of batches) {
+    const m=b.mesh=new THREE.InstancedMesh(b.geometry,b.material,b.matrices.length);
+    m.name='flight-'+b.name;
+    m.castShadow=b.cast;
+    m.receiveShadow=true;
+    m.matrixAutoUpdate=false;
+    m.frustumCulled=false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     group.add(m);
   }
-  await breathe();
-  const view=plot.finish();
-  const wings=butterflies(group,[[5,-1.7,.5],[7,1.9,.9],[10,-2.4,1.3],[13,2.6,.4],[17,1.6,1.6],[22,-2.2,.7],[30,2.8,1.2],[41,-2.5,.8],[56,2.3,1.1],[63,-2.8,1.5],
-    [84,-2.4,1],[98,2.4,.8],[121,-2.7,1.2],[142,2.5,1],[160,-2.3,.7],[178,2.6,1.3],[372,2.6,1.2],[377,-2.4,.9],[390,2.1,1.4],[393,-1.8,.8]].map(([s,d,h])=>{
-    const p=beside(route,s,d); p.y=Math.max(p.y,terrain.height(p.x,p.z)+.4)+h; return p;
-  }));
-  const beams=sunbeams(group,[[8,2.5],[15,-3],[24,3.5],[33,-4],[48,2],[60,-3],[97,-3],[112,3],[160,3],[172,-3]].map(([s,d])=>({p:beside(route,s,d),yaw:heading(s)})));
-  return {
-    group,
-    update(s,time,camera) { view(camera); wings(time); beams(time); folk(s,time); }
+  const view=plantView();
+  return camera=>{
+    if(!view.update(camera.position,camera)) return;
+    const {x,z}=camera.position;
+    for(const b of batches){
+      const mesh=b.mesh;
+      mesh.count=0;
+      for(const m of b.matrices){
+        const dx=m.elements[12]-x, dz=m.elements[14]-z;
+        if(dx*dx+dz*dz>(b.reach+STEP)**2) continue;
+        // A bole extends high above its anchor, even when the forest
+        // floor is out of frame. Keep the whole tree in the test.
+        if(!b.cast && !view.includes(m.elements[12],m.elements[13],m.elements[14],b.radius*m.getMaxScaleOnAxis()+.5)) continue;
+        mesh.setMatrixAt(mesh.count++,m);
+      }
+      mesh.visible=mesh.count>0;
+      if(mesh.count){
+        const buffer=mesh.instanceMatrix;
+        buffer.clearUpdateRanges();
+        buffer.addUpdateRange(0,mesh.count*16);
+        buffer.needsUpdate=true;
+      }
+    }
   };
 }

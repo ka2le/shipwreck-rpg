@@ -57,38 +57,3 @@ export function garden(parent,{thin=1}={}) {
     }
   };
 }
-
-export function plantBatches(group,batches) {
-  for(const b of batches) {
-    const m=b.mesh=new THREE.InstancedMesh(b.geometry,b.material,b.matrices.length);
-    m.name='flight-'+b.name;
-    m.castShadow=b.cast;
-    m.receiveShadow=true;
-    m.matrixAutoUpdate=false;
-    m.frustumCulled=false;
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    group.add(m);
-  }
-  const view=plantView();
-  return camera=>{
-    if(!view.update(camera.position,camera)) return;
-    const {x,z}=camera.position;
-    for(const b of batches){
-      const mesh=b.mesh;
-      mesh.count=0;
-      for(const m of b.matrices){
-        const dx=m.elements[12]-x, dz=m.elements[14]-z;
-        if(dx*dx+dz*dz>(b.reach+STEP)**2) continue;
-        if(!b.cast && !view.includes(m.elements[12],m.elements[13],m.elements[14],b.radius*m.getMaxScaleOnAxis()+.5)) continue;
-        mesh.setMatrixAt(mesh.count++,m);
-      }
-      mesh.visible=mesh.count>0;
-      if(mesh.count){
-        const buffer=mesh.instanceMatrix;
-        buffer.clearUpdateRanges();
-        buffer.addUpdateRange(0,mesh.count*16);
-        buffer.needsUpdate=true;
-      }
-    }
-  };
-}

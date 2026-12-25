@@ -54,10 +54,15 @@ export const bean=()=>formed(tube([[-.3,0,0,.2],[0,.07,0,.22],[.3,0,0,.2]],'#fff
 export const crumb=()=>dress(new CapsuleGeometry(.035,.14,2,6).rotateZ(PI/2),dye(1));
 
 // Whipped cream, piped in a dot.
-export const dollop=(sides=14)=>formed(turned([[.44,-.2],[.56,0],[.55,.18],[.42,.38],[.2,.53],[.05,.63],[0,.66]],'#fff',{sides,shape:(r,y,a)=>[r*(1+(sides>12?.05*cos(a*6+y*5):0)),y]}),.84,1.02,.4);
-// A hill under a white glaze that has run down its sides.
-export const hill=(seed,sides=64)=>turned([[1.06,-.12],[1,.02],[.93,.16],[.8,.32],[.62,.45],[.4,.54],[.18,.585],[0,.6]],(x,y)=>dye(.74+.42*y),
-  {sides,steps:22,cap:(x,y,z,u,a)=>['#fffaf6',y-.36+.075*sin(a*7+seed)+.05*sin(a*12+seed*3)]});
+export const dollop=(sides=14)=>formed(turned([[.4,-.25],[.54,-.06],[.57,.14],[.5,.34],[.34,.5],[.16,.6],[0,.63]],'#fff',{sides,shape:(r,y,a)=>[r*(1+(sides>12?.045*cos(a*6+y*5):0)),y]}),.7,1.04,.3);
+// A hill of layer cake. Its icing lies on top like snow and has run over the
+// edge here and there.
+export const hill=(noise,seed,sides=84)=>{
+  const flank=a=>1+.13*sin(a*2+seed)+.08*sin(a*3+seed*2.3)+.09*noise.n2(cos(a)*2.6+seed*5,sin(a)*2.6);
+  return turned([[1.05,-.2],[1,.02],[.96,.15],[.95,.24],[.9,.33],[.8,.42],[.6,.51],[.36,.57],[.15,.595],[0,.6]],(x,y,z)=>dye(.8+.3*y+.12*noise.n2(x*4+seed,z*4+y*6)),
+    {sides,steps:26,shape:(r,y,a)=>[r*(1+(flank(a)-1)*smooth(0,.6,r)),y*(1+.16*sin(a+seed)*smooth(.9,.2,r)+.1*noise.n2(r*cos(a)*3+seed,r*sin(a)*3))],
+      cap:(x,y,z,u,a)=>['#fff',y-.33+.06*sin(a*9+seed)+.055*sin(a*16+seed*3)+.05*noise.n2(cos(a)*7,sin(a)*7+seed)]});
+};
 
 // A ball of ice cream with a ruffled skirt. Sauce runs down from the top.
 export function scoop(noise,{sides=44,rings=26,sauce=null,seed=1,rough=.05}={}) {
@@ -85,11 +90,30 @@ export function cloudlet(seed,steps=16) {
   parts.push(ball([.1,.46,0],[.66,.52,.6],'#fff',steps));
   return formed(join(parts),.72,1,.5);
 }
-// Candy floss on a paper stick.
-export function floss(seed,steps=14) {
-  const R=Rand(seed), parts=[];
-  for(let i=0;i<8;i++) { const a=i*2.4, k=i/7, r=R.range(.5,.66)*(1-.28*k); parts.push(ball([.52*(1-k)*cos(a),1.55+1.15*k,.52*(1-k)*sin(a)],[r,r*.92,r],'#fff',steps)); }
-  return join([formed(join(parts),.66,1.04,.3),fast(tube([[0,-.4,0,.09],[0,1.5,0,.14]],(u,v)=>v*8%2<1?'#fff':'#ffd3e6',{steps:2,sides:8,ends:1}))]);
+// A tree of candy floss: a trunk and limbs of cinnamon bark, with a soft cloud
+// caught at the end of each. The clouds shade each other where they meet.
+export function floss(noise,seed,steps=13) {
+  const R=Rand(seed), wood=(u,v)=>tone('#4a2413','#8f5230',.35+.4*u+.25*sin(v*TAU)), limbs=[], clouds=[];
+  const dx=R.range(-.35,.35), dz=R.range(-.35,.35), at=y=>[dx*(y/2.6)**1.6+.08*sin(y*2.2+seed),y,dz*(y/2.6)**1.6];
+  limbs.push(tube([[.12,-.5,0,.46],[.03,.05,0,.3],[...at(.8),.21],[...at(1.7),.17],[...at(2.7),.11]],wood,{steps:steps>9?9:4,sides:steps>9?10:6,ends:1}));
+  for(let i=0;i<6;i++) {
+    const a=i*2.4+R()*.7, y=1.25+i*.27, out=R.range(.95,1.35)*(1-.09*i), [x0,,z0]=at(y), tip=[x0+out*cos(a),y+R.range(.5,.85),z0+out*sin(a)], r=R.range(.6,.82);
+    limbs.push(tube([[x0,y,z0,.1],[x0+out*.5*cos(a+.2),y+.18,z0+out*.5*sin(a+.2),.075],[...tip,.04]],wood,{steps:3,sides:5,ends:1}));
+    clouds.push([...tip,r],[tip[0]+.5*cos(a+1.3),tip[1]-.12,tip[2]+.5*sin(a+1.3),r*.68],[tip[0]*.6,tip[1]+.36,tip[2]*.6,r*.74]);
+  }
+  clouds.push([...at(3.25),.86],[at(3.1)[0]+.5,3.02,at(3.1)[2]-.3,.6]);
+  const puffs=join(clouds.map(([x,y,z,r])=>ball([x,y,z],[r,r*.86,r],'#fff',steps)));
+  const p=puffs.attributes.position, n=puffs.attributes.normal;
+  for(let i=0;i<p.count;i++) {
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i), k=.17*noise.n3(x*2.1+seed,y*2.1,z*2.1)+.07*noise.n3(x*5,y*5+seed,z*5);
+    p.setXYZ(i,x+k*n.getX(i),y+k*n.getY(i),z+k*n.getZ(i));
+  }
+  const soft=dress(puffs,(x,y,z,nx,ny)=>{
+    let open=1;
+    for(const [a,b,c,r] of clouds) { const d=Math.hypot(x-a,(y-b)/.86,z-c)/r; if(d<.93) open*=.72+.28*max(0,d); }
+    return dye((.6+.24*ny+.13*(y-1.7))*max(.5,open),.12*max(0,ny));
+  });
+  return join([soft,...limbs.map(fast)]);
 }
 export function lolly() {
   const ice=dress(block(1.3,2.3,.56,.27,dye(1),null,5).translate(0,2.1,0),(x,y,z,nx,ny)=>dye(.8+.22*(.5+.5*ny)-.12*(abs(abs(x)-.32)<.1?1:0)),
@@ -124,8 +148,8 @@ export function bear() {
   const parts=[ball([0,.98,0],[.72,.86,.6],'#fff',28),ball([0,.9,-.17],[.52,.6,.5],'#fff',24),ball([0,2.02,-.04],[.62,.56,.53],'#fff',28),ball([0,1.88,-.46],[.31,.24,.2],'#fff',20)];
   for(const s of [-1,1]) parts.push(ball([s*.45,2.48,0],[.22,.22,.15],'#fff',16),ball([s*.42,.24,-.34],[.32,.32,.5],'#fff',18));
   parts.push(tube([[-.55,1.42,-.08,.21],[-.88,1.12,-.24,.2],[-.84,.86,-.46,.19]],'#fff',{steps:6,sides:14,ends:4}));
-  const face=[fast(ball([0,1.99,-.64],[.1,.075,.06],'#4a1730',12)),fast(tube([[-.13,1.84,-.63,.018],[0,1.765,-.655,.022],[.13,1.84,-.63,.018]],'#4a1730',{steps:6,sides:6,ends:2}))];
-  for(const s of [-1,1]) face.push(fast(eye([s*.245,2.14,-.46],.135,-s*.38)));
+  const face=[fast(ball([0,1.99,-.64],[.1,.075,.06],'#4a1730',12)),fast(tube([[-.17,1.86,-.632,.02],[-.09,1.785,-.655,.027],[0,1.76,-.662,.029],[.09,1.785,-.655,.027],[.17,1.86,-.632,.02]],'#4a1730',{steps:12,sides:8,ends:2}))];
+  for(const s of [-1,1]) face.push(fast(eye([s*.245,2.14,-.46],.135,-s*.38)),fast(ball([s*.4,1.95,-.385],[.1,.07,.06],'#ffa3bd',12)));
   return join([formed(join(parts),.78,1.05,.12),...face]);
 }
 // Hinged at the shoulder, so a bear can wave.
@@ -161,7 +185,7 @@ export function house(icing='#ff7fb6',seed=1) {
 }
 
 // Towers of sugar with wafer hats. The gate faces +z, sixteen metres wide.
-export function castle() {
+export async function castle(breathe) {
   const walls=[], hats=[], white='#ffffff';
   const tower=(x,z,r,h,c,hat)=>{
     const f=x*3+z;
@@ -178,6 +202,7 @@ export function castle() {
   tower(0,-3.4,2.5,8.2,['#ff8fbf','#ffd1e4'],'cone');
   tower(-4.4,-1.2,1.7,6,['#ffcf8f','#fff0d0'],'#ff8fc0'); tower(4.4,-1.2,1.7,6,['#ffcf8f','#fff0d0'],'#8fd9ff');
   tower(-7.6,.4,1.35,4.3,['#a9e8d4','#e2fff4'],'cone'); tower(7.6,.4,1.35,4.3,['#a9e8d4','#e2fff4'],'cone');
+  await breathe();
   walls.push(block(8.6,3.7,1.6,.3,'#fff',null,3).translate(0,1.5,.6));
   dress(walls.at(-1),(x,y)=>tone('#f79ac4','#ffc9df',y/3),(x,y,z)=>[white,(y-2.8+.2*sin(x*3.1)+.12*sin(x*5.3+1))*.9]);
   for(let i=0;i<7;i++) walls.push(formedPlain(marshmallow(18).scale(1.05,1,1.05),i%2?'#ffb8d8':white).translate(-3.6+i*1.2,3.28,.6));
@@ -188,6 +213,7 @@ export function castle() {
     const col=c.attributes.color; for(let i=0;i<col.count;i++) col.setXYZ(i,.86,.03,.1);
     walls.push(c);
   }
+  await breathe();
   return [join(walls),join(hats)];
 }
 const formedPlain=(g,c)=>dress(g,(x,y,z,nx,ny)=>tone(tone(c,'#c06a9a',.3),c,.6+.5*ny));

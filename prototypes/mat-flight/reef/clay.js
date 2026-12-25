@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TAU, clamp, lerp } from '../../valley-01/util.js';
 
-// Modelling clay for the coral reef and the candy hills. Every point has a
-// colour, plus a second colour with its distance inside a painted edge, so
-// icing, stripes and scales stay crisp on just a few triangles.
+// Surfaces, light and plants for the coral reef and the candy hills. Every
+// point has a colour, plus a second colour with its distance inside a painted
+// edge, so icing, stripes and scales stay crisp on just a few triangles. Close
+// up, the rock, moss, earth and bark of the valley give every surface a grain.
 const V=T.Vector3, {sin,cos,floor,ceil,min,max,PI}=Math;
 const pot=new Map();
 export const hue=c=>{
@@ -110,29 +111,50 @@ const color=([c,k=1])=>({value:new T.Color(c).multiplyScalar(k)});
 
 // Light, haze and one static shadow map for a whole world. The haze is the
 // colour of the sky behind it, so distant shapes melt into the picture.
-export function clayWorld({sun,light,sky,bounce,glow,high,horizon,low,fog,glsl,uniforms}) {
+export function clayWorld({tex={},sun,light,sky,bounce,glow,high,horizon,low,fog,glsl,uniforms}) {
   const shared={
     uTime:{value:0}, uL:{value:new V(...sun).normalize()}, uFog:{value:new T.Vector2(...fog)},
     uSun:color(light), uSky:color(sky), uFloor:color(bounce), uGlow:color(glow),
     uHigh:color(high), uHorizon:color(horizon), uLow:color(low),
     uShade:{value:null}, uShadeM:{value:new T.Matrix4()}, uShadeStep:{value:new T.Vector2()},
-    uRide:{value:new T.Vector4(0,-1e3,0,0)}, ...uniforms
+    uRide:{value:new T.Vector4(0,-1e3,0,0)},
+    uNoise:{value:tex.noise}, uRock:{value:tex.rock}, uMoss:{value:tex.moss}, uEarth:{value:tex.earth}, uBark:{value:tex.bark}, ...uniforms
   };
   const head=`
     uniform float uTime;
     uniform vec2 uFog,uShadeStep;
     uniform vec3 uL,uSun,uSky,uFloor,uGlow,uHigh,uHorizon,uLow;
     uniform vec4 uRide,uClay;
+    uniform sampler2D uNoise,uRock,uMoss,uEarth,uBark;
+    // A tile seen from three sides, so that no slope smears it. Gives its shade
+    // and its height, and leans the normal along its relief.
+    vec2 skin(sampler2D t,vec3 p,float bump,inout vec3 n){
+      vec3 w=n*n; w*=w; w/=w.x+w.y+w.z;
+      vec4 a=texture2D(t,p.zy), b=texture2D(t,p.xz+.31), c=texture2D(t,p.xy+.67);
+      n=normalize(n+bump*(vec3(0.,a.b-.5,a.g-.5)*w.x+vec3(b.g-.5,0.,b.b-.5)*w.y+vec3(c.g-.5,c.b-.5,0.)*w.z));
+      return a.ra*w.x+b.ra*w.y+c.ra*w.z;
+    }
     ${glsl}`;
+  // The skin of a surface: which tile, how many to the metre, how rough, how
+  // dark and light, how deep its hollows, how much of it shows on the painted
+  // part. What moves carries its own along.
+  // Numbers go in as uniforms, so that many surfaces share one program.
+  const grain=({map,own=false})=>`
+        { vec3 n=N; vec2 k=skin(${map},${own?'vO':'vP'}*uSkin.x,uSkin.y,n); float on=mix(1.,uHollow.y,cap);
+          N=normalize(mix(N,n,on)); base*=mix(1.,mix(uSkin.z,uSkin.w,k.x),on); shade*=1.-uHollow.x*on*(1.-k.y); }`;
+  const grit=({size=1,bump=1.4,dark=.7,light=1.25,hollow=.4,cover=1}={})=>({uSkin:{value:new T.Vector4(size,bump,dark,light)},uHollow:{value:new T.Vector2(hollow,cover)}});
   // gloss of the clay, gloss of the painted part, tightness of the highlight, how far light sinks in
-  const clay=({gloss=.3,paint=gloss,shine=40,jelly=0,bend='',surface='',finish='',extra={},...look}={})=>new T.ShaderMaterial({
+  // Thin leaves let the sun through. What has a reach shrinks away at the end of it.
+  const clay=({gloss=.3,paint=gloss,shine=40,jelly=0,skin,thin=0,reach=0,sway=0,bend='',surface='',finish='',extra={},...look}={})=>new T.ShaderMaterial({
     vertexColors:true, ...look,
-    uniforms:{...shared,uClay:{value:new T.Vector4(gloss,paint,shine,jelly)},...extra},
+    uniforms:{...shared,uClay:{value:new T.Vector4(gloss,paint,shine,jelly)},uLive:{value:new T.Vector4(reach,sway,thin,0)},...grit(skin),...extra},
     vertexShader:`
       attribute vec4 cap;
       uniform float uTime;
+      uniform vec4 uLive;
       varying vec3 vP,vN,vC,vO;
       varying vec4 vCap;
+      varying vec2 vU;
       void main(){
         vec3 p=position,n=normal;
         mat4 m=modelMatrix;
@@ -144,7 +166,8 @@ export function clayWorld({sun,light,sky,bounce,glow,high,horizon,low,fog,glsl,u
         #ifdef USE_INSTANCING_COLOR
           vC=mix(instanceColor*color.r,vec3(1.,.94,.84),color.g);
         #endif
-        vCap=cap; vO=p;
+        vCap=cap; vO=p; vU=uv;
+        ${reach?'p*=1.-smoothstep(uLive.x*.7,uLive.x,distance(m[3].xz,cameraPosition.xz));':''}
         ${bend}
         vec4 w=m*vec4(p,1.);
         mat3 r=mat3(m);
@@ -158,6 +181,11 @@ export function clayWorld({sun,light,sky,bounce,glow,high,horizon,low,fog,glsl,u
       uniform mat4 uShadeM;
       varying vec3 vP,vN,vC,vO;
       varying vec4 vCap;
+      varying vec2 vU;
+      uniform vec4 uLive,uSkin;
+      uniform vec3 uLeafSize,uStem;
+      uniform vec2 uHollow;
+      uniform sampler2D uLeaf;
       ${head}
       float daylight(vec3 p,vec3 n){
         vec3 q=(uShadeM*vec4(p+n*.13,1.)).xyz;
@@ -182,25 +210,43 @@ export function clayWorld({sun,light,sky,bounce,glow,high,horizon,low,fog,glsl,u
         V/=far;
         float w=max(fwidth(vCap.a),1e-4), cap=smoothstep(-w,w,vCap.a);
         vec3 base=mix(vC,vCap.rgb,cap);
-        float gloss=mix(uClay.x,uClay.y,cap), alpha=1.;
+        float gloss=mix(uClay.x,uClay.y,cap), alpha=1., shade=1.;
+        ${skin?grain(skin):''}
         ${surface}
-        float open=daylight(vP,N), key=smoothstep(-.3,1.,dot(N,uL))*open;
-        vec3 c=base*(uSun*key*(1.+glimmer(vP,N))+mix(uFloor,uSky,N.y*.5+.5)*(.78+.22*open));
-        // Light that sinks in comes back richer, so shaded clay never turns grey.
-        c+=base*base*uGlow*(1.-key);
+        float open=daylight(vP,N), facing=dot(N,uL), key=clamp((facing+.14)/1.14,0.,1.)*open;
+        vec3 c=base*(uSun*key*(1.+glimmer(vP,N))+mix(uFloor,uSky,N.y*.5+.5)*(.6+.4*open)*shade);
+        // Light that sinks in comes back richer, so a shaded side never turns grey.
+        c+=base*base*uGlow*(1.-key)*shade;
+        ${thin?'c+=base*uSun*open*uLive.z*max(-facing,0.);':''}
         float edge=pow(1.-max(dot(N,V),0.),3.);
         c+=base*uClay.w*(.3+.7*edge);
         vec3 R=reflect(-V,N);
         float spot=max(dot(R,uL),0.);
-        c+=mix(uFloor,uSky,smoothstep(-.3,.6,R.y))*(.05+.6*edge)*gloss;
+        c+=mix(uFloor,uSky,smoothstep(-.3,.6,R.y))*(.05+.6*edge)*gloss*shade;
         c+=uSun*(pow(spot,uClay.z)+.12*pow(spot,6.))*gloss*open;
         ${finish}
-        c=mix(c,1.-.35*exp(-(c-.65)/.35),step(.65,c));
         c=mix(c,air(-V),1.-exp(-pow(max(far-uFog.y,0.)*uFog.x,2.)));
         gl_FragColor=vec4(c,alpha);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   });
+  // Leaves and grass of the valley in new colours. The drawing on a leaf only
+  // tells light from dark, and its edge is as sharp as the pixels allow.
+  // Flowers have a stem: whatever is drawn in green keeps that colour.
+  const leaf=({map,mean=.2,thin=.6,reach,sway=.07,stem,...look}={})=>clay({side:T.DoubleSide,gloss:.1,thin,reach,sway,alphaToCoverage:!!map,
+    ...(map?{extra:{uLeaf:{value:map},uLeafSize:{value:new T.Vector3(map.image.width,map.image.height,1/mean)},uStem:{value:hue(stem??'#fff')}}}:{}), ...look,
+    bend:`
+      float lift=p.y*m[1].y, gust=uTime*1.4+m[3].x*.7+m[3].z*.5;
+      p.x+=sin(gust+lift)*uLive.y*p.y*(.4+p.y); p.z+=cos(gust*.83+lift)*.7*uLive.y*p.y*(.4+p.y);`,
+    surface:map?`
+      vec4 t=texture2D(uLeaf,vU);
+      vec2 dx=dFdx(vU*uLeafSize.xy), dy=dFdy(vU*uLeafSize.xy);
+      t.a*=1.+.25*max(0.,.5*log2(max(max(dot(dx,dx),dot(dy,dy)),1e-6)));
+      alpha=clamp((t.a-.42)/max(fwidth(t.a),1e-3)+.5,0.,1.);
+      if(alpha<.03) discard;
+      ${stem?'base=mix(base*.6,uStem,smoothstep(0.,.05,t.g-max(t.r,t.b)));':''}
+      base*=clamp(dot(t.rgb,vec3(.35,.55,.1))*uLeafSize.z,.25,2.1);`:''});
   // Drawn after everything solid, and only where nothing solid is.
   function dome(paint) {
     const m=new T.Mesh(new T.SphereGeometry(900,32,20),new T.ShaderMaterial({
@@ -211,6 +257,7 @@ export function clayWorld({sun,light,sky,bounce,glow,high,horizon,low,fog,glsl,u
           vec3 r=normalize(ray), c=air(r);
           ${paint}
           gl_FragColor=vec4(c,1.);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`
     }));
@@ -243,7 +290,24 @@ export function clayWorld({sun,light,sky,bounce,glow,high,horizon,low,fog,glsl,u
     shared.uShadeStep.value.set(1.5/width,1.5/height);
     shared.uShadeM.value.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.4993, 0,0,0,1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
   }
-  return {shared,clay,dome,bake};
+  return {shared,clay,leaf,dome,bake};
+}
+
+// A plant of the valley, ready for a dye. Of its own colours only light and
+// dark are kept, and it is a little darker down by the root.
+export function wild(source) {
+  const g=new T.BufferGeometry(), {position,normal,uv,aCol}=source.geometry.attributes, count=position.count;
+  const light=i=>aCol?.35*aCol.getX(i)+.55*aCol.getY(i)+.1*aCol.getZ(i):1, color=[], cap=[];
+  let most=1e-4, tall=1e-4;
+  for(let i=0;i<count;i++) { most=max(most,light(i)); tall=max(tall,position.getY(i)); }
+  for(let i=0;i<count;i++) { color.push((.5+.5*clamp(position.getY(i)/tall*1.6,0,1))*(.45+.55*light(i)/most),0,0); cap.push(0,0,0,-1); }
+  g.setAttribute('position',position);
+  g.setAttribute('normal',normal);
+  g.setAttribute('uv',uv??new T.Float32BufferAttribute(count*2,2));
+  g.setAttribute('color',new T.Float32BufferAttribute(color,3));
+  g.setAttribute('cap',new T.Float32BufferAttribute(cap,4));
+  g.setIndex(source.geometry.index);
+  return g;
 }
 
 // Marks a shape that keeps its own colours when the rest of it takes a dye.
@@ -336,13 +400,14 @@ export function workshop(scene,{at,heading},length) {
   return {spot,frame,shape,yaw:s=>heading(near(s))};
 }
 
-// The ground follows the route, with its finest squares under the mat.
-export function groundStrips(route,columns,[from,to],step,material,tint) {
+// The ground follows the route, with its finest squares under the mat. A tint
+// is one colour, or two with the distance inside the edge of the second.
+export async function groundStrips(route,columns,[from,to],step,material,tint,breathe) {
   const strips=[], per=48, h=route.height;
   for(let a=from;a>to;a-=per*step) {
     const rows=per+1, g=loft(rows,columns.length,(u,v,i,j)=>{
       const z=a-i*step, x=route.courseX(-z)+columns[j], y=h(x,z);
-      return [x,y,z,tint(x,y,z,columns[j])];
+      return [x,y,z,...[tint(x,y,z,columns[j])].flat()];
     },{open:true});
     // Take the slope from the height itself, so two strips meet without a crease.
     const p=g.attributes.position, n=g.attributes.normal, v=new V();
@@ -355,6 +420,7 @@ export function groundStrips(route,columns,[from,to],step,material,tint) {
     const m=new T.Mesh(g,material);
     m.renderOrder=1;
     strips.push(m);
+    if(strips.length%3===0) await breathe();
   }
   return strips;
 }

@@ -18,7 +18,7 @@ export function createTally(root) {
     reset(total) {
       for(const img of flying) img.remove();
       flying=[];
-      row.style.setProperty('--n',total);
+      row.parentNode.style.setProperty('--n',total);
       row.innerHTML=('<span class="slot">'+place+'</span>').repeat(total);
       text.textContent='0 / '+total;
     },

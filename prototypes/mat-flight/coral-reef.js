@@ -3,7 +3,7 @@ import { Rand, TAU, clamp, curve, lerp, place, smooth } from '../valley-01/util.
 import { length } from './flight.js';
 import { levels } from './levels.js';
 import { routes } from './routes.js';
-import { clayWorld, garden, groundStrips, tone, tube, workshop } from './reef/clay.js';
+import { clayWorld, garden, groundStrips, tone, tube, wild, workshop } from './reef/clay.js';
 import { anemone, antlers, boulder, brain, cockle, conch, fan, kelp, pipes, shelves, starfish, stone, weed } from './reef/corals.js';
 import { bluefish, clownfish, octopus, rosefish, sunfish, turtle, whale } from './reef/animals.js';
 import { anchor, boat, chest, clam, flags, mast } from './reef/wreck.js';
@@ -11,25 +11,19 @@ import { anchor, boat, chest, clam, flags, mast } from './reef/wreck.js';
 const route=routes.reef, {at,heading,height,courseX,deep}=route;
 const V=T.Vector3, {sin,cos,abs,floor,max,min,PI}=Math;
 const turns=levels.find(l=>l.id==='reef').turns;
-const rose='#ff3f88', orange='#ff7d22', sun='#ffc420', violet='#8f4ff2', lilac='#c884ff', red='#ff4b40', mint='#1fd0a6', aqua='#2f9fff', lime='#8fdc3a';
+const rose='#dd3f6c', orange='#e2661f', sun='#e3a222', violet='#7447c4', lilac='#ae7cd8', red='#cf3a2a', mint='#1f9d80', aqua='#2a7fcc', lime='#93b535';
 
-// Red is the net of light on the sea floor, green and blue the slope of the
-// ripples in the sand, alpha its grain. The tile repeats every six metres.
-function seaTile() {
-  const n=256, cells=6, R=Rand(8), data=new Uint8Array(n*n*4);
-  const seeds=Array.from({length:cells*cells},()=>[R.range(.12,.88),R.range(.12,.88)]);
+// Ripples in the sand: green and blue hold their slope, alpha the grain. The
+// tile repeats every six metres.
+async function seaTile(breathe) {
+  const n=256, R=Rand(8), data=new Uint8Array(n*n*4);
   const wave=(u,v)=>sin(TAU*(12*v+.55*sin(TAU*u)+.28*sin(TAU*(2*u+v))+.18*sin(TAU*(3*u-2*v))));
-  for(let i=0;i<n;i++) for(let j=0;j<n;j++) {
-    const u=j/n, v=i/n, x=u*cells+.3*sin(TAU*(v*2+.2)), y=v*cells+.3*sin(TAU*u*2);
-    const cx=floor(x), cy=floor(y);
-    let one=9, two=9;
-    for(let a=-1;a<2;a++) for(let b=-1;b<2;b++) {
-      const [sx,sy]=seeds[(cy+a+cells)%cells*cells+(cx+b+cells)%cells];
-      const d=Math.hypot(cx+b+sx-x,cy+a+sy-y);
-      if(d<one) { two=one; one=d; } else if(d<two) two=d;
+  for(let i=0;i<n;i++) {
+    if(i%64===0) await breathe();
+    for(let j=0;j<n;j++) {
+      const u=j/n, v=i/n;
+      data.set([0,128+90*(wave(u+.004,v)-wave(u-.004,v)),128+90*(wave(u,v+.004)-wave(u,v-.004)),R.range(80,190)],(i*n+j)*4);
     }
-    data.set([255*(1-smooth(0,.34,two-one))**1.5,128+90*(wave(u+.004,v)-wave(u-.004,v)),
-      128+90*(wave(u,v+.004)-wave(u,v-.004)),R.range(80,190)],(i*n+j)*4);
   }
   const map=new T.DataTexture(data,n,n);
   map.wrapS=map.wrapT=T.RepeatWrapping;
@@ -71,7 +65,7 @@ function shafts(scene,shared,spot) {
       varying float vK;
       void main(){
         float side=1.-vU.x*vU.x, a=side*side*(.8+.2*sin(vU.x*8.))*smoothstep(.03,.6,vU.y)*smoothstep(1.,.72,vU.y);
-        gl_FragColor=vec4(uBeam*a*vK*.14,1.);
+        gl_FragColor=vec4(uBeam*a*vK*.075,1.);
         #include <colorspace_fragment>
       }`
   }),list.length);
@@ -151,52 +145,62 @@ function shoals(scene,material,kinds,groups,spot) {
   };
 }
 
-export async function coralReef({renderer,noise,touch,breathe}) {
+export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe}) {
   const scene=new T.Scene(), R=Rand(2024), {spot,frame,shape,yaw}=workshop(scene,route,length);
   scene.background=new T.Color('#4fd2e2');
-  // The riders and the ring have three's own lights. All else is clay.
+  // The riders and the ring have three's own lights. All else has clay.js.
   const key=new T.DirectionalLight('#fff3d6',2.7);
   key.position.set(-.42,.86,.4);
   scene.add(key,new T.HemisphereLight('#c9f7ff','#ffe2b4',2.25));
   const world=clayWorld({
-    sun:[-.42,.86,.4],light:['#fff0cc',.94],sky:['#8feaff',.62],bounce:['#ffd9a0',.5],glow:['#ffffff',.3],
-    high:['#b2f7f0'],horizon:['#4fd6e4'],low:['#22a4d2'],fog:[.0165,9],
-    uniforms:{uNet:{value:seaTile()},uBeam:{value:new T.Color('#d9fff2')},uSize:{value:1}},
+    tex,sun:[-.5,.8,.36],light:['#ffefc6',1.75],sky:['#86def0',.68],bounce:['#ecc892',.52],glow:['#ffffff',.2],
+    high:['#86e6e8'],horizon:['#25b4cd'],low:['#0f7bb0'],fog:[.0165,8],
+    uniforms:{uNet:{value:await seaTile(breathe)},uWater:{value:tex.water},uBeam:{value:new T.Color('#d9fff2')},uSize:{value:1}},
     glsl:`
-      uniform sampler2D uNet;
+      uniform sampler2D uNet,uWater;
       uniform vec3 uBeam;
       vec3 air(vec3 r){ return mix(mix(uHorizon,uHigh,smoothstep(0.,.42,r.y)),uLow,smoothstep(.02,-.5,r.y)); }
       float glimmer(vec3 p,vec3 n){
         vec2 q=p.xz+p.y*vec2(.31,-.22);
-        float a=texture2D(uNet,q*.092+vec2(.012,.017)*uTime).r, b=texture2D(uNet,q*.121-vec2(.016,.009)*uTime+.37).r;
-        return 1.7*min(a,b)*clamp(n.y+.3,0.,1.);
+        float a=texture2D(uWater,q*.112+vec2(.014,.02)*uTime).a, b=texture2D(uWater,q*.157-vec2(.019,.011)*uTime+.37).a;
+        return 2.3*min(a,b)*clamp(n.y+.3,0.,1.);
       }`
   });
-  const {shared,clay,dome,bake}=world;
+  const {shared,clay,leaf,dome,bake}=world;
   await breathe();
 
-  const coral=clay({gloss:.34}), rock=clay({gloss:.14,surface:`
-    // Little round polyps in bright colours dot the stone.
-    vec3 q=vP*1.35, i=floor(q), k=fract(sin(vec3(dot(i,vec3(12.7,31.1,74.7)),dot(i,vec3(26.9,18.3,24.6)),dot(i,vec3(11.3,27.1,12.4))))*4375.85);
-    float d=length(fract(q)-.5-(k-.5)*.42), size=.12+.2*k.z, dot1=smoothstep(size,size-.05,d)*step(.6,k.x)*(1.-smoothstep(24.,48.,far));
-    vec3 paint=k.y<.3?vec3(1.,.28,.5):k.y<.55?vec3(1.,.55,.16):k.y<.8?vec3(.98,.86,.6):vec3(.2,.78,.72);
-    base=mix(base,paint*(.82+.3*smoothstep(size,0.,d)),dot1*.8);`}), wood=clay({gloss:.2,paint:.95,shine:70});
-  const waving=clay({side:T.DoubleSide,gloss:.25,bend:`
+  // Polyps on the corals. Limestone under crusts of pink and ochre algae, with
+  // turf where the light falls.
+  const coral=clay({gloss:.16,skin:{map:'uMoss',size:1.9,bump:1.5,dark:.5,light:1.3,hollow:.55}});
+  const rock=clay({gloss:.05,surface:`
+    vec4 q=texture2D(uNoise,vP.xz*.083+vP.y*vec2(.061,-.047));
+    float crust=smoothstep(.46,.6,q.g), turf=smoothstep(.25,.85,N.y)*smoothstep(.45,.58,q.r);
+    base=mix(base,mix(vec3(.5,.11,.27),vec3(.62,.25,.06),smoothstep(.42,.58,q.b))*(.6+.9*base.r),crust*.75);
+    base=mix(base,vec3(.16,.21,.05),turf*.7);
+    vec2 k=skin(uRock,vP*.42,1.7,N), m=skin(uMoss,vP*1.15,1.2,N);
+    base*=mix(.62,1.45,k.x)*mix(.75,1.3,m.x); shade*=.62+.38*k.y;`});
+  const wood=clay({gloss:.12,paint:.8,shine:60,skin:{map:'uBark',size:.8,bump:1.1,dark:.62,light:1.35,hollow:.4}});
+  const shell=clay({gloss:.5,shine:50});
+  const waving=clay({side:T.DoubleSide,gloss:.14,thin:.5,skin:{map:'uRock',size:1.6,bump:.7,dark:.65,light:1.3,hollow:.2},bend:`
     float k=p.y*p.y;
     p.x+=sin(uTime*1.25+m[3].x*.6+m[3].z*.4+p.y*1.4)*.07*k;
     p.z+=cos(uTime*1.05+m[3].z*.5+p.y*1.1)*.05*k;`});
-  const tall=clay({side:T.DoubleSide,gloss:.25,bend:`
+  const tall=clay({side:T.DoubleSide,gloss:.14,thin:.5,skin:{map:'uRock',size:1.6,bump:.7,dark:.65,light:1.3,hollow:.2},bend:`
     p.x+=sin(uTime*.8+m[3].x+p.y*.45)*.07*p.y;
     p.z+=cos(uTime*.67+m[3].z+p.y*.4)*.05*p.y;`});
-  const fingers=clay({gloss:.4,bend:`
+  const fingers=clay({gloss:.24,skin:{map:'uMoss',size:2.4,bump:.7,dark:.7,light:1.2,hollow:.35},bend:`
     float k=max(p.y-.35,0.);
     p.x+=sin(uTime*1.6+p.x*3.+m[3].x)*.2*k;
     p.z+=cos(uTime*1.3+p.z*3.+m[3].z)*.2*k;`});
-  const sand=clay({gloss:.05,surface:`
-    vec4 t=texture2D(uNet,vP.xz*.166);
-    float near=1.-smoothstep(9.,42.,far);
-    N=normalize(N+vec3(t.g-.5,0.,t.b-.5)*1.1*near);
-    base*=.9+.2*t.a;`});
+  const sand=clay({gloss:.04,surface:`
+    vec4 t=texture2D(uNet,vP.xz*.166), e=texture2D(uEarth,vP.xz*.57), q=texture2D(uNoise,vP.xz*.041);
+    float close=1.-smoothstep(9.,42.,far), level=smoothstep(.74,.95,N.y);
+    // Broken shell and coral lies in the grain, and dark silt in the hollows.
+    float bits=smoothstep(.6,.76,e.a+.22*(q.r-.5));
+    N=normalize(N+(vec3(t.g-.5,0.,t.b-.5)*1.5*level+vec3(e.g-.5,0.,e.b-.5)*1.3)*close);
+    base*=(.7+.28*t.a+.3*e.r)*(.82+.36*q.b);
+    base=mix(base,mix(vec3(.86,.78,.66),vec3(.62,.3,.25),smoothstep(.45,.62,q.a)),bits*.55);
+    base=mix(base,vec3(.2,.19,.12),smoothstep(.52,.68,q.g)*.42);`});
 
   const {bed,plant,view}=garden(scene);
   const kinds={}, few={sides:5,steps:1,ends:1};
@@ -205,7 +209,7 @@ export async function coralReef({renderer,noise,touch,breathe}) {
     ['pipesA',()=>pipes(4),coral,{},()=>pipes(4,7)],['pipesB',()=>pipes(9),coral,{},()=>pipes(9,7)],['shelvesA',()=>shelves(6),coral,{},()=>shelves(6,15)],['shelvesB',()=>shelves(13),coral,{},()=>shelves(13,15)],
     ['fan',()=>fan(),coral,{},()=>fan(28)],['brain',()=>brain(noise),coral,{},()=>brain(noise,11,20)],['anemone',()=>anemone(),fingers,{},()=>anemone(18,{steps:2,sides:4,ends:1})],
     ['weedA',()=>weed(2),waving,{reach:70}],['weedB',()=>weed(5,6),waving,{reach:70}],['kelpA',()=>kelp(2),tall],['kelpB',()=>kelp(7),tall],
-    ['star',()=>starfish(false),coral,{reach:45}],['smiler',()=>starfish(true),coral,{reach:45}],['cockle',cockle,coral,{reach:42}],['conch',conch,coral,{reach:42}],
+    ['star',()=>starfish(false),coral,{reach:45}],['smiler',()=>starfish(true),coral,{reach:45}],['cockle',cockle,shell,{reach:42}],['conch',conch,shell,{reach:42}],
     ['rockA',()=>boulder(noise,1,.32,26,40),rock,{},()=>boulder(noise,1,.32,12,18)],['rockB',()=>boulder(noise,3,.42,26,40),rock,{},()=>boulder(noise,3,.42,12,18)],
   ]) {
     const shape=make();
@@ -213,6 +217,16 @@ export async function coralReef({renderer,noise,touch,breathe}) {
     kinds[name]=bed(shape,material,{...look,lite:lite?.()});
     await breathe();
   }
+  // Undergrowth of the valley, grown under water: meadows of eelgrass, ribbon
+  // weed, feathery sea ferns and whips.
+  for(const [name,from,reach,sway] of [['eelgrass','sedge',46,.16],['turf','grass',34,.12],['ribbon','tongue',42,.13],['plume','shuttlecock',60,.07],['frill','bracken',52,.07],['whip','horsetail',40,.1]]) {
+    const source=valley.getObjectByName(from), shape=wild(source);
+    shape.name=name;
+    kinds[name]=bed(shape,leaf({map:source.material.map,reach,sway}),{reach,cast:false});
+  }
+  const rubble=wild(valley.getObjectByName('gravel'));
+  rubble.name='rubble';
+  kinds.rubble=bed(rubble,rock,{reach:36,cast:false});
   const put=(name,x,z,size,color,{yaw:turn=R()*TAU,y=height(x,z)-.05*size,tall=size,normal=null}={})=>
     kinds[name](place(x,y,z,turn,size,normal,normal?1:0,tall),color);
   const any=name=>name==='antlers'?R.pick(['antlersA','antlersB','antlersC']):name==='pipes'?R.pick(['pipesA','pipesB']):name==='shelves'?R.pick(['shelvesA','shelvesB']):name;
@@ -261,6 +275,20 @@ export async function coralReef({renderer,noise,touch,breathe}) {
     const q=spot(s,R.sign()*R.range(4.6,6.2));
     if(clear(s,3)) put(R.pick(['weedA','weedB']),q.x,q.z,R.range(.6,1.1),R.pick(['#3fc65a','#8bd43c','#22b893','#e85fa8']));
   }
+  // Meadows and rubble by turns, thickest at the foot of the corals.
+  const greens=['#4f9a3a','#2f8a4c','#7fa838','#3f8f5e'], feathers=[orange,violet,rose,sun,'#c86ad0'];
+  for(let s=-6;s<length+26;s+=.62) for(const side of [-1,1]) {
+    const x=side*R.range(2.7,10.5), p=spot(s+R.gauss()*.4,x), wet=deep(-p.z);
+    if(side>0 && wet>.15) continue;
+    const lush=noise.n2(p.x*.11+5,p.z*.11), k=R(), edge=abs(x)>4.6;
+    if(lush>.04 && edge) for(let i=0;i<3;i++) { const a=R()*TAU, r=R.range(.1,.7); put('eelgrass',p.x+r*cos(a),p.z+r*sin(a),R.range(1.3,2.6),R.pick(greens)); }
+    else if(lush>.04) { put('turf',p.x,p.z,R.range(1,1.8),R.pick(greens)); if(k<.4) put('eelgrass',p.x+.3,p.z,R.range(.8,1.4),R.pick(greens)); }
+    else if(k<.5) for(let i=0;i<3;i++) put('rubble',p.x+R.gauss()*.6,p.z+R.gauss()*.6,R.range(.05,.2),tone('#cbb594','#a98a86',R()),{y:height(p.x,p.z)});
+    if(edge && k>.62) put(k>.8?'plume':'frill',p.x+.5,p.z,R.range(.8,1.7),R.pick(feathers));
+    if(edge && k<.16) put('ribbon',p.x-.4,p.z,R.range(1.8,3.6),R.pick(['#5a8f2e','#8a3f6a','#3d8a63']));
+    if(edge && k>.3 && k<.4) put('whip',p.x,p.z+.4,R.range(1.6,2.8),R.pick([sun,rose,'#e8d6b0']));
+  }
+  await breathe();
   // Pinnacles stand in the blue on both sides and give the water its depth.
   for(let s=-10;s<length+95;s+=R.range(9,15)) for(const side of [-1,1]) {
     const p=spot(s,side*R.range(25,50)), w=R.range(4,8), h=R.range(8,19), c=palette(clamp(s,0,length));
@@ -372,8 +400,8 @@ export async function coralReef({renderer,noise,touch,breathe}) {
   for(let i=0;i<9;i++) { const a=-1.15+i*.29, r=R.range(27,34), p=spot(length,r*sin(a),-r*cos(a)-4); if(abs(a)>.3) put(R.pick(['rockA','rockB']),p.x,p.z,R.range(4,6),null,{y:height(p.x,p.z)-2,tall:R.range(7,12)}); }
 
   plant();
-  const strips=groundStrips(route,[-85,-60,-44,-34,-27,-22,-18,-15,-12.5,-10.5,-9,-7.5,-6.2,-5,-3.8,-2.6,-1.3,0,1.3,2.6,3.8,5,6.2,7.5,9,10.5,12.5,15,18,22,27,34,44,60,85],[34,-486],1.25,sand,
-    (x,y,z,d)=>tone(tone('#f6c493','#ffdcb2',.5+.9*noise.n2(x*.13,z*.13)),'#dda9a6',smooth(6,22,abs(d))*(.55+.4*noise.n2(x*.05+3,z*.05))));
+  const strips=await groundStrips(route,[-85,-60,-44,-34,-27,-22,-18,-15,-12.5,-10.5,-9,-7.5,-6.2,-5,-3.8,-2.6,-1.3,0,1.3,2.6,3.8,5,6.2,7.5,9,10.5,12.5,15,18,22,27,34,44,60,85],[34,-486],1.25,sand,
+    (x,y,z,d)=>tone(tone('#cfa673','#ecd2a2',.5+.9*noise.n2(x*.13,z*.13)),'#a98f86',smooth(6,22,abs(d))*(.55+.4*noise.n2(x*.05+3,z*.05))),breathe);
   scene.add(...strips);
   await breathe();
   shafts(scene,shared,spot);
@@ -399,7 +427,8 @@ export async function coralReef({renderer,noise,touch,breathe}) {
 
   const flap=clay({gloss:.5,shine:55,bend:'float k=max(abs(p.x)-.5,0.); p.y+=sin(uTime*2.3+.9*p.z)*k*.62; p.z+=cos(uTime*2.3)*k*.16;'});
   const friend=new T.Mesh(turtle(),flap);
-  const glide=clay({gloss:.5,shine:50,bend:`
+  // So big that it shows through more water than anything else.
+  const glide=clay({gloss:.5,shine:50,surface:'far*=.55;',bend:`
     float k=smoothstep(.2,6.8,p.z), q=max(abs(p.x)-2.1,0.)*(1.-k);
     p.y+=sin(uTime*1.15)*k*k*1.3+sin(uTime*1.15+1.2)*q*.24;
     p.x+=sin(uTime*.5)*k*.4;`});
@@ -414,18 +443,19 @@ export async function coralReef({renderer,noise,touch,breathe}) {
 
   bake(renderer,scene,[-46,46],[-17,15],[30,-440],touch?[1024,4096]:[1536,4096]);
 
-  // Where the turtle swims: right of the trail, above it and ahead of the mat.
-  const turtleX=curve([[0,3.5],[13,3.1],[26,-1.2],[38,-2.6],[52,-3.7],[64,-3.9],[78,-8],[94,-17],[330,15],[350,4.8],[length,3.9]]);
-  const turtleY=curve([[0,1.75],[13,1.6],[26,3.5],[38,4.7],[52,1.5],[64,1.5],[78,4],[94,7],[330,6],[350,2.6],[length,2.3]]);
+  // Where the turtle swims: beside the trail, above it and ahead of the mat.
+  // It rounds the first tower on the far side and rises over the first arch.
+  const turtleX=curve([[0,-2.9],[10,-2.2],[20,-3.3],[31,-5.2],[42,-5],[54,-3.8],[64,-4.1],[78,-8],[94,-17],[330,15],[350,4.8],[length,3.9]]);
+  const turtleY=curve([[0,1.15],[10,1.6],[20,1.9],[31,2.5],[42,1.7],[54,1.7],[62,3],[70,4.4],[78,5],[94,7],[330,6],[350,2.6],[length,2.3]]);
   const turtleZ=curve([[0,7],[30,6.8],[64,6.4],[94,13],[330,15],[350,9.5],[length,8.2]]);
   function swim(o,s,ahead,x,y) {
     const p=spot(s+ahead,x);
     o.position.set(p.x,p.y+y,p.z);
     return yaw(s+ahead);
   }
-  globalThis.probe?.({scene,renderer});
+  globalThis.probe?.({scene,renderer,tex,valley});
   return {
-    scene,
+    scene, eye:1.15,
     obstacle(group,gate) {
       const g=stands.get(gate.s);
       if(g.children.length) group.add(...g.children);
@@ -440,9 +470,9 @@ export async function coralReef({renderer,noise,touch,breathe}) {
       back.position.copy(camera.position);
       // The water turns a deeper blue along the wall and clears toward the end.
       const blue=smooth(112,140,s)*(1-smooth(176,214,s)), green=smooth(236,258,s)*(1-smooth(280,304,s));
-      shared.uHorizon.value.copy(tone(tone('#4fd6e4','#2fa8e6',blue),'#58dcc0',green*.7));
-      shared.uHigh.value.copy(tone(tone('#b2f7f0','#86e0fa',blue),'#d2f9c4',green*.6));
-      shared.uLow.value.copy(tone('#22a4d2','#125fb4',blue));
+      shared.uHorizon.value.copy(tone(tone('#25b4cd','#1c8fd6',blue),'#2fbf9f',green*.7));
+      shared.uHigh.value.copy(tone(tone('#86e6e8','#5cc8f0',blue),'#a9ecb4',green*.6));
+      shared.uLow.value.copy(tone('#0f7bb0','#0c4f9c',blue));
       view(camera.position);
       fish(s,time);
 
@@ -457,7 +487,7 @@ export async function coralReef({renderer,noise,touch,breathe}) {
       if(giant.visible) {
         const drift=1.1*sin(time*.21), nod=.35*sin(time*.5);
         let turn;
-        if(s<64) turn=swim(giant,s,50+s*.5+drift,lerp(4.5,-9,s/64),5.2+s*.05+nod)+.95;
+        if(s<64) turn=swim(giant,s,47+s*.55+drift,lerp(10.4,-9,s/64),lerp(3.9,8.6,s/64)+nod)+.95;
         else if(s<206) turn=swim(giant,s,lerp(58,-17,(s-108)/98)+drift,13.5-2.4*sin(pass*PI),lerp(3.4,-1.8,smooth(0,.6,pass))+nod)+.12;
         else turn=swim(giant,s,lerp(46,23,home)+drift*.4,lerp(-30,-6.2,home),lerp(8,2.6,home)+nod)+PI-lerp(1.6,.55,home);
         giant.rotation.set(.05*sin(time*.5+1),turn,.05*sin(time*.37));

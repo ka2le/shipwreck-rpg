@@ -10,7 +10,7 @@ import { setupFullscreen } from './ui/fullscreen.js';
 import { press } from './ui/press.js';
 import { createResult } from './ui/result.js';
 import { createSounds } from './ui/sounds.js';
-import { ripple } from './ui/sparks.js';
+import { ripple, sparks } from './ui/sparks.js';
 import { createTally } from './ui/tally.js';
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -26,7 +26,7 @@ const views={choose:byId('choose'),flight:byId('hud'),result:byId('result')};
 const {config,change}=setupSettings(applySettings);
 const wind=new Forest(!config.sound), sounds=createSounds(!config.sound);
 const screenMode=setupFullscreen(byId('fullscreen'),byId('screen-status'));
-const chooser=createChooser(views.choose,{config,change,sounds,onCourse:()=>{ eager=false; bring(); },onPlay:play});
+const chooser=createChooser(views.choose,{config,change,sounds,onCourse:()=>{ eager=false; wind.pause(); bring(); },onPlay:play});
 const tally=createTally(byId('hud')), cue=createCue(arrow,sounds);
 const result=createResult(views.result,{sounds,onReady:()=>byId('again').focus({preventScroll:true})});
 dressButtons(document);
@@ -114,7 +114,18 @@ async function bring() {
   else sounds.play('ready');
   rest();
 }
+// Ellie, Lumi and the world around them tickle back.
+views.choose.addEventListener('pointerdown',e=>{
+  if(e.button || e.target.closest('button,.toys')) return;
+  ripple(e.clientX,e.clientY,true);
+  sparks(e.clientX,e.clientY,80,9);
+  sounds.play('tap');
+});
 function play() {
+  // Fullscreen and the wind need the tap itself, also when the flight has to
+  // wait for the course.
+  screenMode.launch();
+  wind.start();
   if(shown===config.level) return begin();
   // Not ready yet. Remember the tap and leave as soon as the course is here.
   eager=true;
@@ -148,7 +159,6 @@ const arrowAge=(stamp=performance.now())=>arrowStart===null ? flight.time : (sta
 
 function begin() {
   eager=false;
-  screenMode.launch();
   wind.start();
   sounds.play('start');
   takeOff();
@@ -230,7 +240,8 @@ function turn(direction,event) {
   controls();
 }
 // The whole view listens, underneath Pause. A prompted turn takes the half
-// of the screen its arrow points to. Without arrows, the nearest edge wins
+// of the screen its arrow points to, and the star itself, which can hang
+// just across the middle. Without arrows, the nearest edge wins
 // after normalizing for the screen's aspect ratio. Any finger counts, even
 // while a thumb rests on the glass.
 views.flight.onpointerdown=e=>{
@@ -241,7 +252,8 @@ views.flight.onpointerdown=e=>{
     ripple(e.clientX,e.clientY);
     turn(Math.abs(x)>Math.abs(y) ? (x<0?'Left':'Right') : (y<0?'Up':'Down'),e);
   } else if(!arrow.hidden) {
-    const dir=arrow.dataset.dir, hit=e.target.closest('#arrow') || {Right:x,Left:-x,Up:-y,Down:y}[dir]>0;
+    const dir=arrow.dataset.dir, {star}=stage, reach=Math.min(innerWidth,innerHeight)*.2;
+    const hit=e.target.closest('#arrow') || {Right:x,Left:-x,Up:-y,Down:y}[dir]>0 || Math.hypot(e.clientX-star.x,e.clientY-star.y)<reach;
     ripple(e.clientX,e.clientY,!hit);
     if(hit) turn(dir,e);
     else cue.wrong();

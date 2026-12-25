@@ -15,13 +15,13 @@ const pastel=['#ff9cc8','#ffd98a','#9ff0cf','#a8d8ff','#cdb0ff','#ffb9a0'];
 
 // Icing spread with a knife: red is the height of the strokes, green and
 // blue their slope. The tile repeats every fourteen metres.
-function icingTile() {
+async function icingTile(breathe) {
   const n=256, data=new Uint8Array(n*n*4);
   const wave=(u,v)=>.6*sin(TAU*(5*v+.5*sin(TAU*u)+.32*sin(TAU*(2*u+v))))+.4*sin(TAU*(3*u+4*v+.6*sin(TAU*(u-v))));
-  for(let i=0;i<n;i++) for(let j=0;j<n;j++) {
+  for(let i=0;i<n;i++) { if(i%64===0) await breathe(); for(let j=0;j<n;j++) {
     const u=j/n, v=i/n;
     data.set([128+120*wave(u,v),128+220*(wave(u+.004,v)-wave(u-.004,v)),128+220*(wave(u,v+.004)-wave(u,v-.004)),255],(i*n+j)*4);
-  }
+  } }
   const map=new T.DataTexture(data,n,n);
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.magFilter=T.LinearFilter;
@@ -32,20 +32,21 @@ function icingTile() {
   return map;
 }
 
-export async function candyLand({renderer,noise,touch,breathe}) {
+export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe}) {
   const scene=new T.Scene(), R=Rand(611), {spot,frame,shape,yaw}=workshop(scene,route,length);
   scene.background=new T.Color('#ffd9cf');
   // The riders and the ring have three's own lights. All else is clay.
-  const key=new T.DirectionalLight('#fff1dc',2.7);
+  const key=new T.DirectionalLight('#fffaf2',2.6);
   key.position.set(-.5,.74,.5);
-  scene.add(key,new T.HemisphereLight('#fff0fb','#ffb6d3',2.3));
+  scene.add(key,new T.HemisphereLight('#ffffff','#ffe3ea',2.4));
   const {shared,clay,dome,bake}=clayWorld({
     sun:[-.5,.74,.5],light:['#fff0dc',.96],sky:['#ffdcf3',.6],bounce:['#ffb4d4',.5],glow:['#ffffff',.3],
     high:['#ff9ad0'],horizon:['#ffe4c9'],low:['#ffcfe2'],fog:[.0062,24],
-    uniforms:{uIcing:{value:icingTile()},uBands:{value:belts.map(hue)}},
+    uniforms:{uIcing:{value:await icingTile(breathe)},uBands:{value:belts.map(hue)},uBow:{value:.46}},
     glsl:`
       uniform sampler2D uIcing;
       uniform vec3 uBands[6];
+      uniform float uBow;
       vec3 air(vec3 r){ return mix(mix(uHorizon,uHigh,smoothstep(.01,.3,r.y)),uLow,smoothstep(0.,-.25,r.y)); }
       float glimmer(vec3 p,vec3 n){ return 0.; }`
   });
@@ -53,6 +54,8 @@ export async function candyLand({renderer,noise,touch,breathe}) {
 
   const sweet=clay({gloss:.5,shine:50}), dough=clay({gloss:.6,paint:.12,shine:55}), soft=clay({gloss:.16});
   const jelly=clay({gloss:.85,jelly:.4,shine:70});
+  // Mountains show through more air than small things do.
+  const grand=clay({gloss:.16,surface:'far*=.62;'}), sauced=clay({gloss:.45,shine:40,surface:'far*=.62;'});
   const turning=clay({gloss:.75,shine:60,bend:`
     float a=uTime*(.32+.2*fract(id*.37))*(mod(id,2.)<1.?1.:-1.), c=cos(a), s=sin(a);
     p.xy=mat2(c,s,-s,c)*p.xy;
@@ -69,31 +72,33 @@ export async function candyLand({renderer,noise,touch,breathe}) {
     N=normalize(N-vec3(t.g-.5,0.,t.b-.5)*1.15*near);
     base*=.82+.14*t.r;
     // Grains of sugar catch the sun close by.
-    vec2 cell=floor(vP.xz*17.);
-    base+=.3*step(.982,fract(sin(dot(cell,vec2(12.99,78.23)))*43758.5))*(1.-smoothstep(5.,16.,far));`});
-  // Warm chocolate. It mirrors the sky at a low angle and glints toward the
-  // light ahead, with a few lazy swirls of milk sliding along.
+    vec2 g=vP.xz*13., cell=floor(g);
+    base+=.3*step(.978,fract(sin(dot(cell,vec2(12.99,78.23)))*43758.5))*smoothstep(.4,.24,length(g-cell-.5))*(1.-smoothstep(5.,16.,far));`});
+  // Warm chocolate. It glows like caramel at a low angle and glints toward
+  // the light ahead, with a few lazy swirls of milk sliding along.
   const chocolate=clay({gloss:0,surface:`
     vec2 q=vP.zx*vec2(.017,.08);
     vec4 t=texture2D(uIcing,q+vec2(uTime*.02,0.)), k=texture2D(uIcing,q*vec2(1.7,1.3)+vec2(uTime*.031,.37));
-    N=normalize(vec3((t.b+k.b-1.)*-.5,1.,(t.g+k.g-1.)*-.3));
+    float calm=1.-smoothstep(10.,44.,far);
+    N=normalize(vec3((t.b+k.b-1.)*-.5*calm,1.,(t.g+k.g-1.)*-.3*calm));
     float vein=1.-smoothstep(.02,.16,abs(t.r-.5));
     base=mix(base,vec3(.5,.22,.09),vein*.5*(1.-smoothstep(8.,34.,far)));`,finish:`
-    float rise=.05+.95*pow(1.-max(dot(N,V),0.),4.), shine=max(dot(R,normalize(vec3(-.3,.5,-.85))),0.);
-    c=mix(c,mix(vec3(1.,.86,.8),uHigh,smoothstep(.05,.5,R.y)),rise*.62);
-    c+=vec3(1.,.93,.86)*(smoothstep(.965,.99,shine)*.5+pow(shine,14.)*.13);`});
+    float rise=pow(1.-max(dot(N,V),0.),3.), shine=max(dot(R,normalize(vec3(-.3,.5,-.85))),0.);
+    c+=vec3(.62,.3,.2)*rise;
+    c+=vec3(1.,.86,.74)*(smoothstep(.972,.985,shine)*.34+pow(shine,18.)*.1);`});
 
   const {bed,plant,view}=garden(scene,34);
-  const kinds={}, far={reach:240}, small={reach:60};
+  const kinds={}, far={reach:240}, small={reach:60}, huge={reach:300};
   for(const [name,make,material,look={},lite] of [
     ['swirl',()=>swirl(),turning,{},()=>swirl(24,8)],['stick',stick,sweet],['cane',()=>cane(),sweet,{},()=>cane(8,20)],
     ['gumdrop',()=>gumdrop(),jelly,{},()=>gumdrop(12)],['marsh',()=>marshmallow(),soft,{reach:80}],['bean',bean,jelly,{...small}],
     ['ring',()=>doughnut({around:44,sides:16,sprinkles:34}),dough,{},()=>doughnut({around:24,sides:9,sprinkles:0})],
     ['floss',()=>floss(3),soft,{...far},()=>floss(3,8)],['lolly',lolly,sweet],['macaron',()=>macaron(),soft,{},()=>macaron(16)],['cupcake',()=>cupcake(noise),sweet],
-    ['dollop',()=>dollop(18),soft,{reach:80,cast:false},()=>dollop(9)],['crumb',crumb,sweet,{reach:34,cast:false}],
+    ['dollop',()=>dollop(20),soft,{reach:80,cast:false},()=>dollop(9)],['crumb',crumb,sweet,{reach:34,cast:false}],
     ['scoop',()=>scoop(noise),soft,{...far},()=>scoop(noise,{sides:22,rings:13})],['fudge',()=>scoop(noise,{sauce:'#6b3216',seed:3}),sweet,{...far},()=>scoop(noise,{sauce:'#6b3216',seed:3,sides:26,rings:14})],
     ['berry',()=>scoop(noise,{sauce:'#e8285c',seed:5}),sweet,{...far},()=>scoop(noise,{sauce:'#e8285c',seed:5,sides:26,rings:14})],
-    ['peak',()=>peak(),soft,{...far,close:70},()=>peak({steps:44,sides:7})],['hillA',()=>hill(1),soft,far],['hillB',()=>hill(4),soft,far],
+    ['peak',()=>peak(),soft,{...far,close:70},()=>peak({steps:64,sides:10})],['scoopBig',()=>scoop(noise,{sides:56,rings:32}),grand,huge],['fudgeBig',()=>scoop(noise,{sauce:'#6b3216',seed:3,sides:64,rings:36}),sauced,huge],['berryBig',()=>scoop(noise,{sauce:'#e8285c',seed:5,sides:64,rings:36}),sauced,huge],
+    ['peakBig',()=>peak({steps:220,sides:16}),grand,huge],['hillA',()=>hill(1),soft,far],['hillB',()=>hill(4),soft,far],
   ]) {
     const shape=make();
     shape.name=name;
@@ -152,26 +157,30 @@ export async function candyLand({renderer,noise,touch,breathe}) {
     if(R()<.13) { const q=spot(s,R.sign()*R.range(2.2,6)); if(dry(q.x,q.z,3.6)) put('bean',q.x,q.z,R.range(.4,.75),R.pick(bright),{y:height(q.x,q.z)+.08}); }
   }
   // Cream is piped along both banks of the river.
-  for(let north=-26,i=0;north<430;north+=.72,i++) for(const side of [-1,1]) {
+  for(let north=-26,i=0;north<430;north+=.66,i++) for(const side of [-1,1]) {
     const lean=(stream(north+1)-stream(north-1))/2, k=side*3.25*Math.sqrt(1+lean*lean), x=stream(north)+k;
-    put('dollop',x,-north,.78,i%2?'#ffffff':'#ffd9ea',{y:height(x,-north)-.02,tall:.7});
+    const pearl=i%2?.56:.92;
+    put('dollop',x,-north,pearl,i%2?'#ff8fc0':'#ffe6f0',{y:height(x,-north)-.02,tall:pearl});
   }
   await breathe();
   // Glazed hills roll away on both sides, mountains of ice cream behind them.
   for(const side of [-1,1]) for(let s=-22,i=side>0?1:0;s<length+120;s+=R.range(17,25),i++) {
     const p=spot(s,side*R.range(38,58)), w=R.range(13,20);
+    if(side>0 && s>112 && s<178) continue;
     put(i%2?'hillA':'hillB',p.x,p.z,w,pastel[(i*2+(side>0))%pastel.length],{y:height(p.x,p.z)-w*.16,tall:w*R.range(.85,1.25)});
     for(let j=0;j<3;j++) { const a=R()*TAU, r=w*R.range(.2,.55), h=height(p.x,p.z)-w*.16+w*.6*Math.sqrt(1-(r/w)**2)*.92; if(j) put('floss',p.x+r*cos(a),p.z+r*sin(a),R.range(2,3.2),R.pick(pastel),{y:h}); }
   }
-  const mountain=(x,z,w,kind)=>{
+  const mountain=(x,z,w,kind,first)=>{
     const y=height(clamp(x,-80,80),z)-w*.2;
-    if(kind==='whip') { put('peak',x,z,w,R.pick(['#ffb4d6','#fff2dc','#b6f2dc']),{y,tall:w*1.05}); put('gumdrop',x+.02*w,z,w*.2,cherryRed,{y:y+w*1.9}); return; }
-    const flavours=[['fudge','#fff0cf'],['berry','#ffb0d0'],['scoop','#a9f0d5'],['scoop','#ff9ac2'],['fudge','#ffd98a']], f=floor(R()*5);
-    for(const [dx,dy,dz,k,i] of [[-.72,.2,.1,.92,0],[.74,.12,.2,.84,1],[.02,.2,-.5,.95,2],[0,1.12,0,.82,3]]) { const [n,c]=flavours[(f+i)%5]; put(n,x+dx*w,z+dz*w,w*k,c,{y:y+dy*w}); }
-    put('gumdrop',x,z,w*.26,cherryRed,{y:y+w*1.84});
+    if(kind==='whip') { put('peakBig',x,z,w,R.pick(['#ffb4d6','#fff2dc']),{y,tall:w*1.05}); put('gumdrop',x+.02*w,z,w*.2,cherryRed,{y:y+w*1.9}); return; }
+    const flavours=[['fudge','#fff0cf'],['berry','#ffb0d0'],['scoop','#7fe8c4'],['scoop','#ff9ac2'],['fudge','#ffd98a']], f=first??floor(R()*5);
+    for(const [dx,dy,dz,k,i] of [[-.72,.2,.1,.92,0],[.74,.12,.2,.84,1],[.02,.2,-.5,.95,2],[0,1.12,0,.82,3]]) { const [n,c]=flavours[(f+i)%5]; put(n+'Big',x+dx*w,z+dz*w,w*k,c,{y:y+dy*w}); }
+    put('gumdrop',x,z,w*.26,cherryRed,{y:y+w*2.12});
   };
-  for(const side of [-1,1]) for(let s=30,i=side>0;s<length+60;s+=R.range(52,70),i=!i) { const p=spot(s,side*R.range(74,92)); mountain(p.x,p.z,R.range(13,18),i?'whip':'scoops'); }
-  for(const [s,x,w,kind] of [[112,-46,13,'scoops'],[118,44,12,'whip']]) { const p=spot(s,x); mountain(p.x,p.z,w,kind); }
+  for(const side of [-1,1]) for(let s=30,i=side>0;s<length+60;s+=R.range(52,70),i=!i) { const p=spot(s,side*R.range(74,92)); mountain(p.x,p.z,R.range(9,12.5),i?'whip':'scoops'); }
+  // Three scoops, sauce and a cherry against the sky of the choose screen.
+  const sundae=spot(146,34);
+  mountain(sundae.x,sundae.z,9,'scoops',2);
   await breathe();
 
   // What the riders fly around, in each ring's own frame.
@@ -246,16 +255,16 @@ export async function candyLand({renderer,noise,touch,breathe}) {
   }
 
   // Gingerbread houses along the way, most of them in the village.
-  const homes=[house('#ff7fb6',1),house('#fff3ea',2),house('#8fe3ff',3)];
-  await breathe();
+  const homes=[];
+  for(const c of ['#ff7fb6','#fff3ea','#8fe3ff']) { homes.push(house(c,homes.length+1)); await breathe(); }
   for(const [s,x,i,k=1] of [[25,-15.5,0,1.25],[57,14,1,1.1],[172,-14,2,1.15],[181,12.5,0,1.1],[196,-12,1,1.2],[204,13.5,2,1.2],[213,-15,0,1.3],[279,14.5,1,1.15],[322,13,0,1.1]]) {
     const p=spot(s,x), turn=yaw(s)+(x<0?.85:-.85);
     shape(homes[i],sweet,scene,p.x,height(p.x,p.z)-.12,p.z,turn,k);
   }
-  const [walls,hats]=castle(), fort=frame(length+46);
+  const [walls,hats]=await castle(breathe), fort=frame(length+57);
   fort.position.y=height(fort.position.x,fort.position.z)+.4;
-  shape(walls,sweet,fort,0,0,0,0,1.32);
-  shape(hats,cone,fort,0,0,0,0,1.32);
+  shape(walls,sweet,fort,0,0,0,0,1.14);
+  shape(hats,cone,fort,0,0,0,0,1.14);
   await breathe();
 
   lollipop(spot(length,-5.9,-4),3.8,1.4,cherryRed,yaw(length)+.3);
@@ -266,15 +275,16 @@ export async function candyLand({renderer,noise,touch,breathe}) {
   treat(length,4.8,-1.8,.7,'gumdrops',grape);
   treat(length,-12,-12,1.6,'floss');
   treat(length,12.5,-13,1.6,'floss');
-  for(let i=1;i<6;i++) for(const s of [-1,1]) treat(length+6+i*6.4,s*(5.4+.5*i),0,1.05,i%2?'canes':'gumdrops');
-  for(const [x,back,w,kind] of [[-38,-92,17,'scoops'],[40,-98,18,'whip'],[-72,-120,21,'whip'],[78,-118,21,'scoops'],[-14,-140,19,'whip'],[16,-150,22,'scoops']]) { const p=spot(length,x,back); mountain(p.x,p.z,w,kind); }
+  for(let i=1;i<7;i++) for(const s of [-1,1]) treat(length+6+i*6.6,s*(5.4+.5*i),0,1.05,i%2?'canes':'gumdrops');
+  // Behind the castle the sky is left to the rainbow.
+  for(const [x,back,w,kind] of [[-39,-92,11,'scoops'],[41,-96,11.5,'whip'],[-76,-120,15,'whip'],[80,-118,15,'scoops']]) { const p=spot(length,x,back); mountain(p.x,p.z,w,kind); }
 
   plant();
   // Each stretch has its own flavour of icing.
   const flavours=[[-40,'#ffb8da'],[30,'#ffb8da'],[66,'#ffdf9e'],[100,'#d3f5e4'],[126,'#d3f5e4'],[168,'#ffcba4'],[206,'#ffcba4'],[238,'#aeeed3'],[262,'#d8c2ff'],[290,'#ffb5d8'],[330,'#ffd9a6'],[366,'#ffb8da'],[480,'#ffb8da']];
   const flavour=n=>{ let i=0; while(i<flavours.length-2 && n>flavours[i+1][0]) i++; const [a,c]=flavours[i],[b,d]=flavours[i+1]; return tone(c,d,smooth(a,b,n)); };
-  scene.add(...groundStrips(route,[-88,-66,-50,-39,-31,-25,-21,-17.5,-15,-13,-11.4,-10,-8.8,-7.7,-6.6,-5.5,-4.4,-3.3,-2.2,-1.1,0,1.1,2.2,3.3,4.4,5.5,6.6,7.7,8.8,10,11.4,13,15,17.5,21,25,31,39,50,66,88],[34,-540],1.1,icing,
-    (x,y,z,d)=>tone(tone(flavour(-z),'#fff6f2',.2*(1-smooth(3,14,abs(d)))+.16*noise.n2(x*.09,z*.09)),'#c86a9c',.34*(1-smooth(1.6,3.5,abs(x-stream(-z)))))));
+  scene.add(...await groundStrips(route,[-88,-66,-50,-39,-31,-25,-21,-17.5,-15,-13,-11.4,-10,-8.8,-7.7,-6.6,-5.5,-4.4,-3.3,-2.2,-1.1,0,1.1,2.2,3.3,4.4,5.5,6.6,7.7,8.8,10,11.4,13,15,17.5,21,25,31,39,50,66,88],[34,-540],1.1,icing,
+    (x,y,z,d)=>tone(tone(flavour(-z),'#fff6f2',.2*(1-smooth(3,14,abs(d)))+.16*noise.n2(x*.09,z*.09)),'#c86a9c',.34*(1-smooth(1.6,3.5,abs(x-stream(-z))))),breathe));
   await breathe();
   for(let a=-30;a<530;a+=80) {
     const strip=loft(41,9,(u,v)=>{ const n=a+80*u; return [stream(n)+(v-.5)*7.4,river(n),-n,tone('#54240e','#602b13',v)]; },{open:true});
@@ -286,8 +296,8 @@ export async function candyLand({renderer,noise,touch,breathe}) {
   const back=dome(`
     vec3 s=normalize(vec3(-.5,.3,-.6));
     c+=vec3(1.,.86,.7)*pow(max(dot(r,s),0.),9.)*.22;
-    // A rainbow over the end of the trail. It keeps its distance, like all rainbows.
-    float d=acos(dot(r,normalize(vec3(-.13,-.25,-1.)))), k=(.44-d)/.075;
+    // A rainbow over the end of the trail. It grows as the friends come closer.
+    float d=acos(dot(r,normalize(vec3(-.13+.4*(uBow-.46),-.25,-1.)))), k=(uBow-d)/(.17*uBow);
     if(k>-.1 && k<1.1){
       float i=clamp(k,0.,.9999)*6., f=fract(i);
       vec3 a=uBands[int(i)], b=uBands[min(int(i)+1,5)];
@@ -335,9 +345,9 @@ export async function candyLand({renderer,noise,touch,breathe}) {
   scene.add(bodies,paws);
 
   bake(renderer,scene,[-52,48],[-8,18],[30,-440],touch?[1024,4096]:[1536,4096]);
-  globalThis.probe?.({scene,renderer});
+  globalThis.probe?.({scene,renderer,tex,valley});
   return {
-    scene,
+    scene, eye:1.15,
     obstacle(group,gate) {
       const g=stands.get(gate.s);
       if(g.children.length) group.add(...g.children);
@@ -348,6 +358,7 @@ export async function candyLand({renderer,noise,touch,breathe}) {
       const mat=scene.getObjectByName('Ellie')?.parent;
       shared.uTime.value=time;
       if(mat) shared.uRide.value.set(mat.position.x,mat.position.y,mat.position.z,mat.rotation.y);
+      shared.uBow.value=.46+.1*smooth(200,length,s);
       back.position.copy(camera.position);
       view(camera.position);
       banks.forEach((b,i)=>{

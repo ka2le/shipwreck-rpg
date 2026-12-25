@@ -4,7 +4,6 @@ import { createGrove } from '../valley-sword-01/environment/grove.js';
 import { lerp } from '../valley-01/util.js';
 import { offset, ease, length, levels, impactTime } from './flight.js';
 import { routes } from './routes.js';
-import { woodland } from './woods.js';
 import { monsterGrove } from './monster-grove.js';
 import { snowPeaks } from './snow-peaks.js';
 import { coralReef } from './coral-reef.js';
@@ -13,19 +12,30 @@ import { createMat } from './mat.js';
 import { createOpenings } from './openings.js';
 import { createRibbon } from './ribbon.js';
 import { createCelebration } from './celebration.js';
+import { createMatWildlife, wildlifeClearings } from './wildlife.js';
+import { createLandmarks } from './landmarks.js';
+import { createUnderstory, spring } from './understory.js';
 import { clayTime } from './clay.js';
 import { beat, view } from './shine.js';
 import { sharpness } from './pixels.js';
 
+// Whatever is drawn in here. The valley's first walk lies behind the mountains, a mere stock of plants.
+function drawn(root,list=[]) {
+  if(root.name==='first-walk') return list;
+  if((root.isMesh || root.isPoints || root.isLine) && !root.name.startsWith('shadow-c')) list.push(root);
+  for(const child of root.children) drawn(child,list);
+  return list;
+}
+
 // Draws the parts of a landscape once, a few at a time, into a corner nobody sees. Whatever a graphics card
 // puts off until it is first needed has then happened before the riders get there. The target poses as a
 // headset's, because only then does every material use the same program as on the canvas.
-function rehearsal(renderer,breathe) {
+function rehearsal(renderer,rest) {
   const corner=new THREE.WebGLRenderTarget(8,8), eye=new THREE.PerspectiveCamera(60,1,.08,4200);
   corner.isXRRenderTarget=true;
   corner.texture.colorSpace=THREE.SRGBColorSpace;
   eye.layers.set(1);
-  function show(scene,parts,shadows) {
+  function show(scene,parts) {
     const undo=[], set=(o,k,v)=>{ if(o[k]!==v) { undo.push([o,k,o[k]]); o[k]=v; } };
     for(const o of parts) {
       o.layers.enable(1);
@@ -33,21 +43,29 @@ function rehearsal(renderer,breathe) {
       if(o.isInstancedMesh && !o.count) set(o,'count',1);
       for(let p=o;p;p=p.parent) set(p,'visible',true);
     }
-    renderer.shadowMap.needsUpdate=shadows;
+    renderer.shadowMap.needsUpdate=true;
     renderer.setRenderTarget(corner);
     renderer.render(scene,eye);
     renderer.setRenderTarget(null);
     for(const [o,k,v] of undo.reverse()) o[k]=v;
     for(const o of parts) o.layers.disable(1);
   }
-  return async (scene,at,dressed)=>{
-    const parts=[];
-    scene.traverse(o=>{ if(o.isLight) o.layers.enable(1); else if(o.isMesh || o.isPoints || o.isLine || o.isSprite) parts.push(o); });
+  // The riders and the animals are guests: they come over for a moment while another landscape is on the screen.
+  return async (scene,guests,at,dressed)=>{
+    const own=drawn(scene), extra=guests.flatMap(g=>drawn(g));
+    scene.traverse(o=>{ if(o.isLight) o.layers.enable(1); });
     eye.position.copy(at);
     eye.position.y+=2;
-    for(let i=0;i<parts.length;i+=5) {
-      dressed(()=>show(scene,parts.slice(i,i+5),true));
-      await breathe();
+    for(let i=0;i<own.length;i+=6) {
+      dressed(()=>show(scene,own.slice(i,i+6)));
+      await rest();
+    }
+    for(let i=0;i<extra.length;i+=6) {
+      const homes=guests.map(g=>g.parent);
+      scene.add(...guests);
+      dressed(()=>show(scene,extra.slice(i,i+6)));
+      guests.forEach((g,k)=>homes[k] ? homes[k].add(g) : g.removeFromParent());
+      await rest();
     }
   };
 }
@@ -59,33 +77,47 @@ export async function createScene(canvas) {
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   const pixels=sharpness(renderer,camera,touch);
 
-  // The valley lends its ground, water, noise and materials. It would also compile its own look on the way,
-  // which nobody gets to see here.
+  // The valley warms up its own look on the way. Every course is prepared as a whole further down.
   const {compile,render}=renderer;
   renderer.compile=()=>new Set();
   renderer.render=()=>{};
   let env;
-  const start=routes.forest.at(0);
+  const clearings=wildlifeClearings.map(([s,side,r])=>{
+    const yaw=routes.forest.heading(s), p=routes.forest.at(s);
+    return {x:p.x+side*Math.cos(yaw),z:p.z-side*Math.sin(yaw),r,shade:0};
+  });
   const world=await createGrove({
-    scene,renderer,quality:'phone',seed:17653,flightStart:start,
-    clearings:[{x:start.x,z:start.z,r:700,shade:0}], // one great clearing: none of the deep wood's undergrowth
+    scene,renderer,quality:'phone',seed:17653,clearings,flightStart:routes.forest.at(0),
     populate(resources) {
-      env={...resources,touch,clearings:[]};
+      env={...resources,touch,clearings:wildlifeClearings};
       return {update(){},dispose(){}};
     }
   });
-  Object.assign(renderer,{compile,render});
   world.look({sky:3.6,sun:6,exposure:1.08});
-  env.breathe=()=>new Promise(done=>setTimeout(done,0));
-  env.ahead=routes.forest.at;
+  let since=0;
+  env.breathe=()=>new Promise(done=>setTimeout(()=>{ since=performance.now(); done(); },0));
+  const rest=()=>performance.now()-since>12 && env.breathe(); // a pause, if the last one was long ago
   env.bough=scene.getObjectByName('canopy');
-  const mat=createMat(), ribbon=createRibbon(), festival=createCelebration(), troupe=[mat.root,ribbon.root,festival.root];
-  const rehearse=rehearsal(renderer,env.breathe);
+  env.thaw=spring(scene,env.shared);
+  const wildlife=await createMatWildlife(env,camera);
+  Object.assign(renderer,{compile,render});
+  async function valleyForest() {
+    const understory=createUnderstory(env);
+    await env.breathe();
+    const landmarks=createLandmarks(env);
+    return {scene,update(s,time,dt,camera) {
+      world.update(time,dt,camera,routes.forest.at(s+20));
+      understory.update(s,time,dt,camera);
+      landmarks(camera);
+    }};
+  }
+  const mat=createMat(), ribbon=createRibbon(), festival=createCelebration(), troupe=[mat.root,ribbon.root,festival.root,wildlife.group];
+  const rehearse=rehearsal(renderer,rest);
 
   // Build each landscape once, on first selection. The two riders and the
   // renderer travel with us between landscapes.
   const worlds={}, pending={};
-  const make={forest:env=>woodland(env,world),weave:monsterGrove,rush:snowPeaks,reef:coralReef,candy:candyLand};
+  const make={forest:valleyForest,weave:monsterGrove,rush:snowPeaks,reef:coralReef,candy:candyLand};
   const usual={tone:renderer.toneMapping,exposure:renderer.toneMappingExposure};
   let active;
   // A course may bring its own way of turning light into colours: look:{tone, exposure}.
@@ -97,18 +129,22 @@ export async function createScene(canvas) {
       const land=await make[level](env), route=routes[level], as=dressed(land), jobs=[];
       await env.breathe();
       land.openings=await createOpenings(land.scene,env,route,levels.find(l=>l.id===level).turns,land.obstacle);
+      await wildlife.prepare?.(level);
       await env.breathe();
       eye.position.copy(route.at(0)); eye.position.y+=2;
       eye.rotation.set(0,route.heading(0),0);
       eye.updateMatrixWorld();
       land.update(0,0,0,eye);
-      for(const part of [...troupe,...land.scene.children]) {
-        if(part.isLight) continue;
-        jobs.push(as(()=>renderer.compileAsync(part,camera,land.scene)));
-        await env.breathe();
+      const seen=new Set();
+      for(const o of [land.scene,...troupe].flatMap(root=>drawn(root))) {
+        const key=[o.material.uuid,!!o.isInstancedMesh,!!o.instanceColor,o.receiveShadow].join();
+        if(seen.has(key)) continue;
+        seen.add(key);
+        jobs.push(as(()=>renderer.compileAsync(o,camera,land.scene)));
+        await rest();
       }
       await Promise.all(jobs);
-      await rehearse(land.scene,route.at(0),as);
+      await rehearse(land.scene,troupe,route.at(0),as);
       worlds[level]=land;
     })();
   }
@@ -177,7 +213,7 @@ export async function createScene(canvas) {
     if(!valley) for(const g of turns) if(g.dir==='Down') duck+=ease((s-g.s+10)/9)*ease((g.s+10-s)/6);
     let arch=0;
     for(const g of turns) if(g.x && (!valley || g.kind==='tree')) arch+=ease((s-g.s+6)/7)*(1-ease((s-g.s-5)/6));
-    const spring=valley?ease((s-65)/12)*(1-ease((s-78)/10)):0;
+    const falls=valley?ease((s-65)/12)*(1-ease((s-78)/10)):0;
     camera.fov=lerp(56+20*portrait,48+29*portrait,cover);
     // Fit the turned mat with its tassels, some 3.8 metres across, and the
     // riders, 1.9 metres tall, inside the free part.
@@ -191,7 +227,12 @@ export async function createScene(canvas) {
     const low=land=>land.eye ?? 1.53; // before and after a flight the friends stand against the sky
     const h=valley?lerp(2.83+.18*portrait-.86*deck-1.38*lift-1.75*duck-.86*arch+.48*duck*down,low(active),cover):
       lerp(clamp(2.25+.14*portrait-climb*4.4-.92*lift-1.26*duck-.38*arch,.91,4),low(active),cover);
-    let aim=yaw+arc*.36-spring*(.23+.26*portrait);
+    // On a narrow screen, look around the riders at nearby animals while
+    // keeping the centre of the mat in view. Ease back for each opening.
+    const glance=(s0,span)=>ease((s-s0+span)/span)*ease((s0+span-s)/span);
+    const pan=valley?.39*glance(8,9)-.36*glance(43,7)-.32*glance(158,9)-.28*glance(279,10):
+      level==='weave'?.24*glance(6,7)-.24*glance(49,7)+.21*glance(209,8):0;
+    let aim=yaw+arc*.36-falls*(.23+.26*portrait)+portrait*pan*(reduced?.5:1);
     // Sight along the bend to the middle of the trail. The opening stays
     // on the correct side even where the lake curves the other way.
     if(gate && gate.s-s<33) {
@@ -221,6 +262,7 @@ export async function createScene(canvas) {
       star.y=(.5-spot.y*.5)*innerHeight;
     }
     active.update(s,time,dt,camera);
+    wildlife.update(level,s,time,dt,camera);
     renderer.render(active.scene,camera);
     pixels.end();
   }

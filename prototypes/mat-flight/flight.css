@@ -56,7 +56,7 @@ button:focus-visible,input:focus-visible { outline:5px solid #21d3f5; outline-of
   box-shadow:0 calc(var(--lip)*.25) 0 var(--amber),0 0 0 4px var(--ink),0 calc(var(--lip)*.25) 0 4px var(--ink),
     0 var(--lip) var(--lip) #2a103a70,inset 0 calc(var(--high)*-.07) calc(var(--high)*.1) #f2901f66;
 }
-.triangle { position:relative; height:calc(var(--high)*.62); translate:5% 0; fill:var(--ink); filter:drop-shadow(0 2px 0 #fff3b0) }
+.triangle { position:relative; height:calc(var(--high)*.8); translate:5% 0; fill:var(--ink); filter:drop-shadow(0 2px 0 #fff3b0) }
 
 /* The course is still on its way */
 .wait { position:absolute; inset:0; display:grid; place-items:center; opacity:0; scale:.3; transition:opacity .2s,scale .3s }
@@ -75,10 +75,6 @@ button:focus-visible,input:focus-visible { outline:5px solid #21d3f5; outline-of
   --wide:calc(77*var(--u)); --high:calc(24*var(--u));
   display:grid; grid-template:minmax(0,1fr) auto auto auto/1fr; justify-items:center; row-gap:calc(3.2*var(--u));
   padding:var(--top) var(--right) var(--foot) var(--left);
-}
-#choose::before {
-  content:''; position:absolute; inset:auto 0 0; height:62%; pointer-events:none;
-  background:linear-gradient(transparent,#4922551f 60%,#4922552b);
 }
 #choose > * { position:relative }
 .sky { display:flex; flex-direction:column; align-items:center; width:100%; min-height:0 }
@@ -143,7 +139,6 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
     grid-template:1fr auto auto 1fr/auto minmax(0,1fr) auto; column-gap:calc(3*var(--u)); row-gap:0;
     padding-inline:max(var(--left),calc(6*var(--u))) max(var(--right),calc(4*var(--u)));
   }
-  #choose::before { inset:0; height:auto; background:linear-gradient(90deg,#4922552b,transparent 32% 62%,#4922552b) }
   .sky { grid-area:1/2/-1/3 }
   h1 { width:min(100%,calc(58*var(--u))) }
   #levels { grid-area:1/1/-1/2; align-self:center; grid-template-columns:none; grid-template-rows:repeat(6,calc((var(--course) + var(--gap))/2)) }
@@ -156,7 +151,7 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
 }
 /* Room for all five in a row */
 @media(min-width:600px) and (min-height:520px) {
-  #choose { --u:min(.95vw,.66dvh); --course:calc(17.4*var(--u)); --gap:calc(2.3*var(--u)); --animal:calc(20*var(--u)); --wide:calc(50*var(--u)); --high:calc(19*var(--u)); row-gap:calc(3.4*var(--u)) }
+  #choose { --u:min(.95vw,.66dvh); --course:calc(17.4*var(--u)); --gap:calc(2.3*var(--u)); --animal:calc(20*var(--u)); --wide:calc(50*var(--u)); --high:calc(19*var(--u)); row-gap:calc(4.6*var(--u)) }
   #choose #levels { display:flex; gap:var(--gap) }
   #choose #levels button { margin:0 }
   h1 { width:calc(48*var(--u)) }
@@ -164,7 +159,7 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
 @media(min-width:600px) and (min-height:520px) and (min-aspect-ratio:11/10) {
   #choose {
     --u:min(1dvh,1vw); --gap:calc(2.6*var(--u)); --course:calc(16.5*var(--u)); --animal:calc(15.5*var(--u)); --wide:calc(38*var(--u)); --high:calc(16.5*var(--u));
-    grid-template:minmax(0,1fr) auto auto/1fr auto auto 1fr; column-gap:calc(5*var(--u));
+    grid-template:minmax(0,1fr) auto auto/1fr auto auto 1fr; column-gap:calc(5*var(--u)); padding-bottom:max(var(--foot),calc(3*var(--u)));
   }
   .sky,#levels { grid-column:1/-1 }
   #paces { grid-area:3/2; gap:calc(2.6*var(--u)); align-self:center }
@@ -175,8 +170,11 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
 /* ---- Flying ---- */
 
 #hud { cursor:pointer }
-#tally { position:absolute; left:var(--left); top:var(--top); pointer-events:none }
-#row { --size:min(46px,calc((100vw - var(--left) - var(--right) - 78px)/var(--n,8))); display:flex }
+#tally {
+  --size:min(clamp(42px,6.4vmin,66px),calc((100vw - var(--left) - var(--right) - 78px)/var(--n,8)));
+  position:absolute; left:var(--left); top:var(--top); pointer-events:none;
+}
+#row { display:flex }
 #row .slot { position:relative; width:var(--size); height:var(--size) }
 .place { position:absolute; inset:3%; filter:drop-shadow(0 2px 2px #2a103a66) }
 .place::before,.place i { content:''; position:absolute; inset:0; background:var(--cream); -webkit-mask:var(--star) center/100% 100%; mask:var(--star) center/100% 100% }
@@ -184,10 +182,13 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
 .got .place { opacity:0 }
 .slot img { position:relative; width:108%; height:108%; margin:-4%; filter:drop-shadow(0 3px 3px #2a103a66) }
 /* Two rows of five on a low screen, clear of a ring at the top */
-@media(max-height:519px) and (min-aspect-ratio:5/4) { #row { --size:min(42px,calc((50vw - 16dvh - var(--left) - 8px)/5)); flex-wrap:wrap; width:calc(5*var(--size)) } }
+@media(max-height:519px) and (min-aspect-ratio:5/4) {
+  #tally { --size:min(42px,calc((50vw - 16dvh - var(--left) - 8px)/5)) }
+  #row { flex-wrap:wrap; width:calc(5*var(--size)) }
+}
 .flyer { position:fixed; filter:drop-shadow(0 3px 4px #2a103a59); left:0; top:0; z-index:2; will-change:transform }
 #lives { display:flex; flex-wrap:wrap; gap:3px; margin:8px 0 0 3px; max-width:calc(100vw - var(--left) - var(--right) - 78px) }
-#lives span { width:26px; height:26px }
+#lives span { width:max(26px,calc(var(--size)*.7)); aspect-ratio:1 }
 .heart { display:block; width:100%; height:100%; overflow:visible; fill:#ff4f7f; stroke:var(--ink); stroke-width:2.4; stroke-linejoin:round; paint-order:stroke; transition:fill .3s,scale .5s var(--hop) }
 .gone .heart { fill:#49225566; scale:.72 }
 
@@ -277,7 +278,7 @@ main { z-index:1 }
 /* ---- Pause ---- */
 
 dialog { border:0; margin:auto; color:var(--ink) }
-dialog::backdrop { background:#49225573 }
+dialog::backdrop { background:#4922554d }
 #paused {
   --wide:min(78vw,56dvh,420px); --high:calc(var(--wide)*.36);
   width:100vw; height:100dvh; max-width:none; max-height:none; background:none; outline:none; touch-action:none;
@@ -298,7 +299,7 @@ body:has(#paused[open]) :is(#arrow,#pause) { visibility:hidden }
   padding:22px 26px; border-radius:30px; background:var(--cream); width:min(440px,94%); touch-action:pan-y;
   max-height:calc(100dvh - var(--top) - var(--foot)); box-shadow:0 0 0 4px var(--ink),0 8px 0 4px var(--ink),0 18px 40px #2a103a80;
 }
-#settings::backdrop { backdrop-filter:blur(3px) }
+#settings::backdrop { background:#49225573; backdrop-filter:blur(3px) }
 dialog h2 { margin:0 0 16px; font-size:26px; font-weight:700; text-align:center }
 .primary {
   min-height:50px; padding:0 30px; border-radius:40px; font-size:21px; font-weight:700;
