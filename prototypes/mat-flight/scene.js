@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { resolution, clamp } from '../../shared/walk.js';
 import { createGrove } from '../valley-sword-01/environment/grove.js';
 import { Rand, lerp } from '../valley-01/util.js';
-import { offset, ease, length, impactTime } from './flight.js';
+import { offset, ease, length, levels, impactTime } from './flight.js';
 import { routes } from './routes.js';
 import { monsterGrove } from './monster-grove.js';
 import { snowPeaks } from './snow-peaks.js';
+import { coralReef } from './coral-reef.js';
+import { candyLand } from './candy-land.js';
 import { createMat } from './mat.js';
 import { createOpenings } from './openings.js';
 import { createMatWildlife, wildlifeClearings } from './wildlife.js';
@@ -82,20 +84,31 @@ export async function createScene(canvas) {
   };
   // Build each landscape once, on first selection. The two riders, animated
   // creatures, textures and renderer travel with us between landscapes.
-  const worlds={}, make={forest:()=>forest,weave:monsterGrove,rush:snowPeaks};
+  const worlds={}, pending={};
+  const make={forest:()=>forest,weave:monsterGrove,rush:snowPeaks,reef:coralReef,candy:candyLand};
+  env.breathe=()=>new Promise(done=>setTimeout(done,0));
+  // Build in steps while the current landscape keeps flying. Safe to call again.
+  function prepare(level) {
+    return pending[level]??=(async()=>{
+      const land=await make[level](env);
+      await env.breathe();
+      land.openings=createOpenings(land.scene,env.mats.bark,routes[level],levels.find(l=>l.id===level).turns,land.obstacle);
+      await renderer.compileAsync(land.scene,camera);
+      worlds[level]=land;
+    })();
+  }
   let active;
   function select(level) {
-    if(!worlds[level]) {
-      const land=make[level](env);
-      land.openings=createOpenings(land.scene,env.mats.bark,routes[level],land.obstacle);
-      worlds[level]=land;
-    }
     active=worlds[level];
     active.scene.add(mat.root,wildlife.group);
     renderer.shadowMap.needsUpdate=true;
   }
 
-  function draw(flight,time,dt,burst) {
+  // The part of the screen left free for the riders before and after a
+  // flight, in CSS pixels. The interface reports it whenever it lays out.
+  let free=null;
+  const star={x:innerWidth/2,y:innerHeight/2}, spot=new THREE.Vector3();
+  function draw(flight,time,dt,{burst=1,party=null}={}) {
     const {distance:s,turns,level}=flight;
     if(!active || active!==worlds[level]) select(level);
     const {at,heading}=routes[level], valley=level==='forest';
@@ -121,9 +134,9 @@ export async function createScene(canvas) {
       mat.root.position.z+=Math.cos(yaw)*recoil;
     }
     mat.root.rotation.set(pitch+kick*.22+(reduced?0:.035*Math.sin(3*time)),yaw+cover*2.88+lean*.57,bank+.03*Math.cos(time*2.4),'YXZ');
-    mat.update(time,dt,bank);
+    mat.update(time,dt,bank,party);
     sparkle(time,reduced?1:burst);
-    active.openings(flight,time);
+    const goal=active.openings(flight,time);
 
     // Independent chase camera. Let the mat lead a turn, then follow it
     // through the opening. The camera, too, ducks under the ship's beams.
@@ -136,7 +149,12 @@ export async function createScene(canvas) {
     let arch=0;
     for(const g of turns) if(g.x && (!valley || g.kind==='tree')) arch+=ease((s-g.s+6)/7)*(1-ease((s-g.s-5)/6));
     const spring=valley?ease((s-65)/12)*(1-ease((s-78)/10)):0;
-    const d=lerp(4.5+.7*portrait,4.68+.4*portrait,cover);
+    camera.fov=lerp(56+20*portrait,48+29*portrait,cover);
+    // Fit mat and riders, some 2.9 by 1.9 metres, inside the free part.
+    const room=free ?? {left:0,top:innerHeight*.28,width:innerWidth,height:innerHeight*.5};
+    const metre=Math.min(room.width/2.9,room.height/1.9);
+    const portraitOf=innerHeight/(2*Math.tan(camera.fov*Math.PI/360)*metre);
+    const d=lerp(4.5+.7*portrait,clamp(portraitOf,3,9),cover);
     // At altitude the trail can climb right out of frame. Drop behind
     // the mat on ascents and look down over it on a plunge.
     const climb=valley?0:(at(s+14).y-at(s-4).y)/18;
@@ -159,15 +177,21 @@ export async function createScene(canvas) {
     camera.position.x+=Math.sin(aim)*d;
     camera.position.z+=Math.cos(aim)*d;
     camera.position.y+=h+y*(1-lag*.72+(deck+duck)*lag*.72);
-    camera.fov=lerp(56+20*portrait,48+29*portrait,cover);
-    const eye=lerp(.766-.05*portrait-.06*deck-.03*lift-.06*duck-.1*down*(1-portrait),.565,cover);
+    const eye=lerp(.766-.05*portrait-.06*deck-.03*lift-.06*duck-.1*down*(1-portrait),
+      (room.top+room.height/2+.42*metre)/innerHeight,cover);
     const tilt=Math.atan(h/d)-Math.atan((eye-.5)*2*Math.tan(camera.fov*Math.PI/360));
     camera.rotation.set(-tilt,aim,0,'YXZ');
-    camera.updateProjectionMatrix();
+    const shift=cover*(innerWidth/2-room.left-room.width/2);
+    camera.setViewOffset(innerWidth,innerHeight,shift,0,innerWidth,innerHeight);
     camera.updateMatrixWorld();
+    if(goal && gate && gate.s-s>2) {
+      goal.getWorldPosition(spot).project(camera);
+      star.x=(spot.x*.5+.5)*innerWidth;
+      star.y=(.5-spot.y*.5)*innerHeight;
+    }
     active.update(s,time,dt,camera);
     wildlife.update(level,s,time,dt,camera);
     renderer.render(active.scene,camera);
   }
-  return draw;
+  return {draw,prepare,star,has:level=>!!worlds[level],frame(rect){ free=rect; }};
 }

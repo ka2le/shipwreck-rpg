@@ -42,4 +42,17 @@ const skyline=curve([[-30,4],[0,0],[42,8],[82,31],[117,35],[169,8],
   [217,-7],[250,2],[283,30],[312,37],[345,23],[395,8]]);
 const summit=curve([[-30,110],[0,119],[41,127],[85,139],[120,146],[152,144],
   [203,126],[234,123],[275,130],[305,140],[347,154],[385,157]]);
-export const routes={forest:{at,heading},weave:low,rush:course(skyline,summit)};
+
+// The reef. Glide a couple of metres above a sandy channel between the corals.
+const channel=curve([[-20,0],[0,0],[42,9],[88,-5],[138,-16],[188,1],[238,17],[288,9],[338,-8],[412,2]]);
+const sand=z=>1.6*Math.sin(z*.031)+.8*Math.sin(z*.071+1.2);
+const reef=course(channel,z=>sand(z)+2.3);
+reef.height=(x,z)=>sand(-z)+smooth(5,20,Math.abs(x-channel(-z)))*3.2;
+
+// The candy hills roll gently, with room below the mat for a wafer bridge.
+const ribbon=curve([[-20,0],[0,0],[40,-9],[86,6],[134,17],[182,2],[232,-15],[282,-6],[332,10],[412,0]]);
+const hills=z=>2.1*Math.sin(z*.027+.8)+.9*Math.sin(z*.066);
+const candy=course(ribbon,z=>hills(z)+2.3);
+candy.height=(x,z)=>hills(-z)+smooth(5,22,Math.abs(x-ribbon(-z)))*2.6;
+
+export const routes={forest:{at,heading},weave:low,rush:course(skyline,summit),reef,candy};

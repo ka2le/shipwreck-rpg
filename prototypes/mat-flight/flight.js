@@ -54,6 +54,7 @@ export function newFlight(settings={}) {
   return {
     level:level.id, turns:level.turns, distance:0, index:0,
     time:0, retry:0, firstTries:0, retried:false, prompt:false,
+    caught:[], // one entry per star so far, true when it took a single try
     turnAt:null, bank:null, landing:null, hidden:!!settings.hidden,
     missed:false, crash:0, fails:0, fatal:false, over:false,
   };
@@ -83,6 +84,7 @@ function pass(f,landing) {
   f.landing=landing;
   f.bank=null;
   f.turnAt=null;
+  f.caught.push(!f.retried);
   if (!f.retried) f.firstTries++;
   f.retried=false;
   f.index++;

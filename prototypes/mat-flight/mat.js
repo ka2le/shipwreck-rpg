@@ -90,7 +90,8 @@ export function createMat() {
   material.emissiveMap=material.map;
   const front=fringe(), back=front.clone();
   root.add(new THREE.Mesh(cloth,material),front,back);
-  function update(t,dt,lean) {
+  // party: null in flight, or {age, perfect} while the friends celebrate.
+  function update(t,dt,lean,party=null) {
     const wave=z=>z*z*(.105+.078*Math.sin(t*5-z*5));
     const a=cloth.attributes.position;
     for(let i=0;i<a.count;i++) a.setY(i,wave(a.getZ(i))+.048*a.getX(i)**4-.025);
@@ -100,6 +101,9 @@ export function createMat() {
       end.position.set(0,wave(.9*side)-.019,.892*side);
       end.rotation.set(.13*Math.cos(t*6+side),side===1 ? 0 : Math.PI,0,'YXZ');
     }
+    const cheer=party ? Math.min(1,party.age*2) : 0;
+    ellie.root.position.y=cheer*.17*Math.abs(Math.sin(t*5.2));
+    lumi.root.position.y=cheer*.17*Math.abs(Math.cos(t*5.2));
     ellie.update(t,dt,lean);
     lumi.update(t,dt,lean);
   }

@@ -54,7 +54,7 @@ export async function createMatWildlife({scene, terrain, shared, renderer},camer
     const homes={forest:forest.map(p=>site(routes.forest,p)),weave:weave.map(p=>site(routes.weave,p)),
       rush:rush.map(p=>site(routes.rush,p))};
     actors.push((level,s,time,dt)=>{
-      const home=homes[level].find(p=>p.s-s<27 && p.s-s>-5);
+      const home=homes[level]?.find(p=>p.s-s<27 && p.s-s>-5);
       root.visible=!!home;
       if(!home) return;
       coverage.value=1-smooth(18,27,home.s-s);

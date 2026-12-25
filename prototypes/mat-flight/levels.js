@@ -13,6 +13,8 @@ export function lane(dir, kind) {
 const gate=(s,dir,kind='tree')=>({s,dir,kind,...lane(dir,kind)});
 const root=(s,dir)=>gate(s,dir,'root');
 const ice=(s,dir)=>gate(s,dir,'ice');
+const coral=(s,dir)=>gate(s,dir,'coral');
+const candy=(s,dir)=>gate(s,dir,'candy');
 
 export const levels=[
   {id:'forest', name:'Forest Trail', turns:[
@@ -26,5 +28,13 @@ export const levels=[
   {id:'rush', name:'Snow Peaks', turns:[
     ice(34,'Up'),ice(70,'Left'),ice(106,'Up'),ice(148,'Right'),ice(185,'Down'),
     ice(222,'Down'),ice(259,'Left'),ice(298,'Up'),ice(331,'Right'),ice(362,'Up'),
+  ]},
+  {id:'reef', name:'Coral Reef', turns:[
+    coral(36,'Down'),coral(76,'Right'),coral(118,'Up'),coral(160,'Left'),
+    coral(204,'Right'),coral(250,'Down'),coral(296,'Left'),coral(344,'Up'),
+  ]},
+  {id:'candy', name:'Candy Land', turns:[
+    candy(34,'Right'),candy(72,'Left'),candy(110,'Up'),candy(148,'Left'),candy(188,'Down'),
+    candy(228,'Right'),candy(268,'Up'),candy(308,'Down'),candy(350,'Left'),
   ]},
 ];

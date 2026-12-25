@@ -14,12 +14,12 @@ const tip=byId('tip'), canvas=byId('world'), lives=byId('lives');
 const heading=cover.querySelector('h1'), title=heading.innerHTML;
 const config=setupSettings(changedLevel=>{
   wind.mute(!config.sound);
-  if(changedLevel) startScreen();
+  if(changedLevel) stage?.prepare(config.level).then(startScreen,fail);
   else if(flying) scores();
   else showTip();
 });
 const wind=new Forest(!config.sound);
-let flight=newFlight(config), flying=false, result=false, draw, time=0, last=0, burst=1;
+let flight=newFlight(config), flying=false, result=false, stage, time=0, last=0, burst=1;
 // Frame steps are capped for smooth movement. Judge short taps by their
 // event timestamps so a slow frame can't silently extend a turn.
 let arrowStart=null, pausedTiming;
@@ -62,7 +62,7 @@ fullscreenDisplay.addEventListener('change',syncScreen);
 addEventListener('resize',()=>{
   // The animation is paused. Redraw once after the renderer resizes.
   if(settings.open) requestAnimationFrame(()=>{
-    if(draw && settings.open) draw(flight,time,0,burst);
+    if(stage && settings.open) stage.draw(flight,time,0,{burst});
   });
 });
 
@@ -116,7 +116,7 @@ function scores() {
   lives.querySelector('span').textContent=Math.max(0,config.fails-flight.fails);
 }
 function begin() {
-  if(!draw || settings.open) return;
+  if(!stage?.has(config.level) || settings.open) return;
   wind.start();
   if(expandOnLaunch) {
     expandOnLaunch=false;
@@ -241,7 +241,7 @@ addEventListener('keydown',e=>{
 });
 
 function frame(now) {
-  if(!draw) return;
+  if(!stage) return;
   if(document.hidden || settings.open) { last=0; requestAnimationFrame(frame); return; }
   if(!flying && last && now-last<1000/24) { requestAnimationFrame(frame); return; }
   const dt=last ? Math.min(.12,(now-last)/1000) : 0;
@@ -266,7 +266,7 @@ function frame(now) {
       controls();
       if(flight.over || flight.distance===length) finish();
     }
-    draw(flight,time,dt,burst);
+    stage.draw(flight,time,dt,{burst});
     // Start the countdown only once the first frame with the cue is ready.
     if(flight.prompt) arrowStart??=performance.now();
     else arrowStart=null;
@@ -275,7 +275,7 @@ function frame(now) {
 }
 
 function fail(error) {
-  draw=null;
+  stage=null;
   wind.pause();
   settings.close();
   const dialog=byId('error');
@@ -287,8 +287,10 @@ byId('retry').onclick=()=>location.reload();
 canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); fail('WebGL context lost'); });
 try {
   const {createScene}=await import('./scene.js');
-  draw=await createScene(canvas);
-  draw(flight,time,0,burst);
+  const made=await createScene(canvas);
+  await made.prepare(config.level);
+  stage=made;
+  stage.draw(flight,time,0,{burst});
   byId('loading').hidden=true;
   play.hidden=tip.hidden=false;
   showTip();

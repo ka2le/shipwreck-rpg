@@ -190,7 +190,7 @@ function snowfall(scene,touch) {
   };
 }
 
-export function snowPeaks({noise,tex,shared,touch}){
+export async function snowPeaks({noise,tex,shared,touch}){
   const scene=new T.Scene();
   scene.fog=new T.FogExp2('#abcdf0',.0036);
   const sun=new T.DirectionalLight('#fff0cb',3.08);

@@ -106,7 +106,7 @@ function floorMesh(material){
   return floor;
 }
 
-export function monsterGrove({scene:valley,shared,mats,renderer}) {
+export async function monsterGrove({scene:valley,shared,mats,renderer}) {
   const scene=new T.Scene(), R=Rand(1516);
   scene.background=new T.Color('#ffdfa5');
   scene.fog=new T.FogExp2('#ffdda2',.028);

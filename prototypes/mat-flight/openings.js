@@ -108,7 +108,7 @@ function starShape() {
   return g;
 }
 
-export function createOpenings(scene,bark,{at,heading},obstacle) {
+export function createOpenings(scene,bark,{at,heading},turns,obstacle) {
   const bough=scene.getObjectByName('canopy'), shape=starShape();
   function build(gate) {
     const group=new THREE.Group(), target=new THREE.Group();
@@ -140,20 +140,23 @@ export function createOpenings(scene,bark,{at,heading},obstacle) {
     mesh(star,shape,light,0,0,.095).scale.setScalar(.78);
     return {gate,group,target,star,rim};
   }
-  let gates;
-  return function update({distance,turns,hidden},t) {
-    gates??=turns.map(build);
+  const gates=turns.map(build);
+  // Returns the star the riders are heading for, or null between openings.
+  return function update({distance,hidden},t) {
     const reveal=hidden ? 28 : 35;
+    let next=null;
     for(const {gate,group,target,star,rim} of gates) {
       const gap=gate.s-distance;
       group.visible=gap>-10 && (gate.kind==='ice' || gap<120);
       target.visible=gap>0 && gap<reveal;
       if(!target.visible) continue;
+      next??=star;
       target.scale.setScalar(ease((reveal-gap)/5));
       star.position.y=.12*Math.sin(2*t);
       star.rotation.set(0,.36*Math.sin(3*t),.12*Math.sin(2*t));
       star.scale.setScalar(ease(gap/3)*(.98+.08*Math.sin(5*t)));
       rim.rotation.z=t*.46;
     }
+    return next;
   };
 }
