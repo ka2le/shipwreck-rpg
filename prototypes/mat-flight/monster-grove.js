@@ -133,6 +133,7 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
   scene.add(sun,sun.target,new T.HemisphereLight('#fff4e8','#d8a58c',2.7),floorMesh(mats.ground));
 
   await breathe();
+  let room=true; // whether what grows next may stand there
   const batches=[];
   function batch(name,reach,source,{cast=false,dry=false,...look}={}){
     const {geometry,material}=source||valley.getObjectByName(name);
@@ -140,7 +141,7 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
     const {radius,center}=geometry.boundingSphere, matrices=[];
     batches.push({name,reach,cast,geometry,matrices,radius:radius+center.length(),
       material:source?material:(dry?autumn:m=>m)(kin(material,{fade:[reach*(cast?.8:.67),reach,3],...look}))});
-    return (x,z,r,y=height(x,z),sy=r,angle=R()*TAU)=>matrices.push(place(x,y,z,angle,r,null,0,sy));
+    return (x,z,r,y=height(x,z),sy=r,angle=R()*TAU)=>{ if(room) matrices.push(place(x,y,z,angle,r,null,0,sy)); };
   }
   const bark=silverBark();
   const trunks=Array.from({length:3},()=>batch('birch',60,{geometry:birch(R),material:bark},{cast:true}));
@@ -153,33 +154,41 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
   const cups=batch('kingcup',30);
   const cap=batch('fly-agaric',55,mushroom(),{cast:true});
   await breathe();
-  const clearings=nests.map(([s,side])=>{
-    const a=heading(s);
-    return at(s).addScaledVector(new V(Math.cos(a),0,-Math.sin(a)),side);
-  });
-  const free=(x,z)=>clearings.every(p=>(x-p.x)**2+(z-p.z)**2>5);
+  const clear=spots=>{
+    const list=spots.map(([s,side])=>{
+      const a=heading(s);
+      return at(s).addScaledVector(new V(Math.cos(a),0,-Math.sin(a)),side);
+    });
+    return (x,z)=>list.every(p=>(x-p.x)**2+(z-p.z)**2>5);
+  };
+  // The first clearings decide how the random numbers run on. So every tree keeps its old place, whoever moves in later.
+  const known=clear([[12,-4.35],[55,4.7],[88,-5],[130,4.6],[171,-4.6],[215,4.6],[268,-4.7],[310,5],[374,-4.85],
+    [15,3.8],[60,-3.6],[95,3.9],[139,-4],[186,4.2],[231,-3.9],[274,3.9],[314,-4],[378,3.85]]), free=clear(nests);
+  const grow=(x,z,plant)=>{ if(known(x,z)) { room=free(x,z); plant(); room=true; } };
   for(const sign of [-1,1]) {
     for(let row=0;row<5;row++) for(let z=18;z>-399;z-=R.range(3.2,6.6)){
       const x=courseX(-z)+sign*(R.range(7,10)+row*4.6);
-      if(!free(x,z)) continue;
-      const size=R.range(.77,1.57),y=height(x,z);
-      R.pick(trunks)(x,z,size,y,size*(row?.84:.96)); // the farther rows have fewer leaves, and no bare tops above them
-      const tuft=R()<.53?amber:scarlet;
-      for(let j=0;j<(row===0?9:3);j++){
-        const a=j*2.4;
-        tuft(x+Math.cos(a)*1.58*size,z+Math.sin(a)*1.58*size,R.range(2.2,3.8)*size,y+size*(6+j*.61));
-      }
+      grow(x,z,()=>{
+        const size=R.range(.77,1.57),y=height(x,z);
+        R.pick(trunks)(x,z,size,y,size*(row?.84:.96)); // the farther rows have fewer leaves, and no bare tops above them
+        const tuft=R()<.53?amber:scarlet;
+        for(let j=0;j<(row===0?9:3);j++){
+          const a=j*2.4;
+          tuft(x+Math.cos(a)*1.58*size,z+Math.sin(a)*1.58*size,R.range(2.2,3.8)*size,y+size*(6+j*.61));
+        }
+      });
     }
     for(let z=7;z>-381;z-=R.range(.57,1.13)){
       const x=courseX(-z),bank=x+sign*R.range(5.2,9);
-      if(free(bank,z)) bush(bank,z,R.range(1.2,2.6));
+      grow(bank,z,()=>bush(bank,z,R.range(1.2,2.6)));
       const shoulder=x+sign*R.range(2.7,5.1);
-      if(free(shoulder,z)) fern(shoulder,z,R.range(.85,1.65));
+      grow(shoulder,z,()=>fern(shoulder,z,R.range(.85,1.65)));
       blades(x+sign*R.range(1.45,3.7),z,R.range(.85,1.38));
       leaves(x+sign*R.range(.2,2.8),z,R.range(1.3,2.8));
       if(R()<.25) for(let j=0;j<5;j++) cups(x+sign*R.range(1.5,2.4),z+R.gauss(),R.range(1.15,2.33));
-      if(R()<.17 && free(shoulder,z)) for(let j=0;j<5;j++)
-        cap(shoulder+R.gauss()*.38,z+R.gauss()*.6,R.range(.12,.6));
+      if(R()<.17) grow(shoulder,z,()=>{
+        for(let j=0;j<5;j++) cap(shoulder+R.gauss()*.38,z+R.gauss()*.6,R.range(.12,.6));
+      });
     }
   }
   await breathe();

@@ -173,8 +173,9 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   }
   await breathe();
   const dry=(x,z,room)=>abs(x-stream(-z))>room;
-  // Open places beside the trail for animals on a visit: metres along, to the
-  // right, and how wide. Only grass and flowers grow there.
+  // Open places beside the trail: metres along, to the right, and how wide.
+  // Only grass and flowers grow there. The one at 129 m is dry, the others
+  // reach into the river and suit guests that float.
   const glades=[[50,7,2.4],[129,7,2.6],[205,-7.4,2.6],[313,7,2.4]].map(([s,x,r])=>[spot(s,x),r]), lowly=new Set(['lawn','meadow','daisy','violet','cup','pebble','crumb']);
   // Nothing in nature stands quite straight.
   const askew=k=>new V(R.gauss()*k,1,R.gauss()*k).normalize();
@@ -186,6 +187,7 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   };
   // A lolly stands on its stick with its face to the riders.
   const lollipop=(p,h,r,color,turn)=>{
+    if(glades.some(([o,room])=>hypot(p.x-o.x,p.z-o.z)<room+r)) return;
     const foot=()=>place(p.x,height(p.x,p.z),p.z,turn,1,up,1).multiply(new T.Matrix4().makeTranslation(0,h,0)), up=askew(.07), k=.075*r+.03;
     kinds.stick(foot().scale(new V(k,h+.4,k)));
     kinds.swirl(foot().scale(new V(r,r,r)),color);

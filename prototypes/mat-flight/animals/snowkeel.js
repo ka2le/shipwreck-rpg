@@ -8,6 +8,9 @@ const { sin, cos, atan2, hypot, min, max, PI }=Math;
 const { damp }=MathUtils;
 const plunge=.79, rise=.77, pace=2.7;
 
+// The powder that flies up on a shelf. Made together with the shelf, so that its shader is ready in time.
+export const ready=({shelf})=>shelf.wake??=createWake({snow:{geometry:shelf.bed.geometry},quality:'phone'},{seed:shelf.s},shelf.root);
+
 // The snowkeel swims a round in its shelf of snow, only the fin showing, and comes up to look at the
 // friends and wave. When they are on their way it comes up just before they pass.
 export function snowkeel() {
@@ -28,7 +31,7 @@ export function snowkeel() {
   const enter=state=>{ b.state=state; b.age=0; };
   function arrive(home,pass) {
     ({shelf,spot}=home);
-    wake=shelf.wake??=createWake({snow:{geometry:shelf.bed.geometry},quality:'phone'},{seed:shelf.s},shelf.root);
+    wake=ready(home);
     Object.assign(b,{time:home.s,phase:home.s,turn:0,speed:0,flinch:0,side:1,depth:-.034,stroke:0,bite:0,warning:0,duration:1,angle:0});
     look=tilt=wave=0;
     if(speed>1 && pass<-24) {

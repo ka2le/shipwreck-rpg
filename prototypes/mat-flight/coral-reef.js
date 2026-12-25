@@ -229,7 +229,8 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
   rubble.name='rubble';
   kinds.rubble=bed(rubble,rock,{reach:36,cast:false});
   // Open sand beside the channel for animals on a visit: metres along, to the
-  // right, and how wide. Only grass, shells and rubble lie there.
+  // right, and how wide. Only grass, shells and rubble lie there. The one at
+  // 172 m is on the steep slope to the deep, for guests that float.
   const glades=[[27,5.4,2.2],[98,-5.6,2.4],[172,-5.6,2.4],[246,5.6,2.4],[324,-5.8,2.4]].map(([s,x,r])=>[spot(s,x),r]), lowly=new Set(['turf','eelgrass','rubble','star','smiler','cockle','conch']);
   const put=(name,x,z,size,color,{yaw:turn=R()*TAU,y=height(x,z)-.05*size,tall=size,normal=null}={})=>{
     if(!normal && !lowly.has(name) && glades.some(([p,r])=>Math.hypot(x-p.x,z-p.z)<r+.5*size)) return;

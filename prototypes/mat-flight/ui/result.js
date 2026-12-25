@@ -1,4 +1,5 @@
 import { place } from './drawings.js';
+import { settle } from './press.js';
 import { sparks } from './sparks.js';
 import { starPicture } from './tally.js';
 
@@ -50,6 +51,7 @@ export function createResult(view,{sounds,onReady}) {
     view.classList.add('done');
     for(const button of view.querySelectorAll('button')) button.inert=false;
     open=performance.now()+300;
+    settle();
     onReady();
   }
   return {

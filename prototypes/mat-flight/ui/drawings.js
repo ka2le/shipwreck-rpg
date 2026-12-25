@@ -33,7 +33,8 @@ export const replay=svg('replay','-112 -112 224 224',
   '<g stroke="#ffc638" fill="#ffc638"><path d="'+loop+'" fill="none" stroke-width="21"/><path d="'+tip+'" stroke-width="12"/></g>'+
   '<path d="M-72-35A80 80 0 0 0-58 55" stroke="#fff3b6" stroke-width="6"/></g>');
 
-// Teeth from a dashed circle, once dark and wide for the outline.
-export const gear=svg('cog','-14 -14 28 28',
+// Teeth from a dashed circle, once dark and wide for the outline. The ring
+// around it fills while a finger stays, like the countdown around the arrow.
+export const gear=svg('clock','0 0 100 100','<circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44" pathLength="1"/>')+svg('cog','-14 -14 28 28',
   '<g fill="none"><g stroke="#492255"><circle r="8.6" stroke-width="8.4" stroke-dasharray="4.9 1.855" stroke-dashoffset="2.45"/><circle r="6.4" stroke-width="8.2"/></g>'+
   '<g stroke="#fff9e9"><circle r="8.6" stroke-width="5" stroke-dasharray="3 3.755" stroke-dashoffset="1.5"/><circle r="6" stroke-width="4.6"/></g></g>');

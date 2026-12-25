@@ -7,7 +7,7 @@ import { createCue } from './ui/cue.js';
 import { createDissolve } from './ui/dissolve.js';
 import { gear } from './ui/drawings.js';
 import { setupFullscreen } from './ui/fullscreen.js';
-import { press } from './ui/press.js';
+import { hasty, hold, press, settle } from './ui/press.js';
 import { createResult } from './ui/result.js';
 import { createSounds } from './ui/sounds.js';
 import { ripple, sparks } from './ui/sparks.js';
@@ -61,6 +61,7 @@ const hearts=()=>tally.hearts(config.crashes,Math.max(0,config.fails-flight.fail
 function show(name) {
   screen=name;
   for(const key in views) views[key].inert=key!==name;
+  settle();
   layout();
 }
 // The riders start in the middle of the choose screen and finish in the
@@ -115,7 +116,7 @@ async function bring() {
   rest();
 }
 // Ellie, Lumi and the world around them tickle back.
-views.choose.addEventListener('pointerdown',e=>{
+for(const view of [views.choose,views.result]) view.addEventListener('pointerdown',e=>{
   if(e.button || e.target.closest('button,.toys')) return;
   ripple(e.clientX,e.clientY,true);
   sparks(e.clientX,e.clientY,80,9);
@@ -143,7 +144,7 @@ function rest() {
     if(!next || !stage || building || document.hidden || screen==='flight' || shown!==config.level) return;
     building=true;
     tried.add(next.id);
-    try { await stage.prepare(next.id); } catch(error) { console.warn('Course not ready',next.id,error); }
+    try { await stage.prepare(next.id,{ahead:true}); } catch(error) { console.warn('Course not ready',next.id,error); }
     building=false;
     rest();
   },1600);
@@ -268,6 +269,7 @@ function pause() {
   before={...config};
   wind.pause();
   paused.showModal();
+  settle();
 }
 function leavePause() {
   paused.close();
@@ -291,16 +293,18 @@ function openSettings() {
   screenMode.sync();
   settings.showModal();
   settings.scrollTop=0;
+  settle();
 }
 function closeSettings() {
   settings.close();
+  settle();
   last=0;
 }
 press(byId('pause'),()=>{ sounds.play('tap'); pause(); });
 press(byId('resume'),()=>{ sounds.play('tap'); resume(); });
 press(byId('restart'),()=>{ leavePause(); again(); });
 press(byId('choose-level'),()=>{ leavePause(); chooseCourse(); });
-for(const el of document.querySelectorAll('.gear')) press(el,openSettings);
+for(const el of document.querySelectorAll('.gear')) hold(el,openSettings);
 press(byId('again'),()=>{ if(result.open) again(); });
 press(byId('choose-course'),()=>{ if(result.open) chooseCourse(); });
 views.result.addEventListener('pointerdown',()=>result.hurry());
@@ -313,7 +317,7 @@ const outside=e=>{
   const box=settings.getBoundingClientRect();
   return e.target===settings && (e.clientX<box.left || e.clientY<box.top || e.clientX>box.right || e.clientY>box.bottom);
 };
-settings.onpointerdown=e=>{ beside=outside(e); };
+settings.onpointerdown=e=>{ beside=!hasty(e) && outside(e); };
 settings.onclick=e=>{
   if(beside && outside(e)) closeSettings();
   beside=false;

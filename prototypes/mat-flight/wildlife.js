@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Vector3 } from 'three';
+import { Color, Group, InstancedMesh, Vector3 } from 'three';
 import { place, smooth } from '../valley-01/util.js';
 import { length } from './flight.js';
 import { routes } from './routes.js';
@@ -58,60 +58,123 @@ export async function createMatWildlife(env,camera) {
     return rocks;
   }
 
-  // Build only what a course needs, one animal at a time, while another course may be on the screen.
+  // An animal that cannot be fetched stays away, and may come another time.
+  async function hire(who) {
+    try { return await (actors[who]??=company[who](renderer)); }
+    catch(e) { console.warn('[wildlife]',who,e); delete actors[who]; }
+  }
+  // Shaders depend on the landscape. While they are being made, an understudy with the same shapes and materials
+  // waits in the wings, so whoever is on the screen can stay there.
+  function understudy(root) {
+    const stand=new Group();
+    root.traverse(o=>{ if(o.isMesh) stand.add(o.clone(false)); });
+    stand.visible=false;
+    group.add(stand);
+    return stand;
+  }
+  const first=20; // metres that the friends look ahead before they leave
+  const begins=h=>'shelf' in h ? shelves[h.shelf].s : h.s;
+  function homesOf({level,ledges},who) {
+    return plan[level].filter(h=>h.who===who && (!('shelf' in h) || ledges[h.shelf]))
+      .map(h=>'shelf' in h ? perched(h,ledges[h.shelf]) : h.cap ? capped(h) : settle(level,h)).sort((a,b)=>a.s-b.s);
+  }
+  // The ledges of a course between two points of the trail.
+  async function build(stage,near,far,pause) {
+    const roots=[];
+    if(!plan[stage.level].some(h=>'shelf' in h)) return roots;
+    const skins=stage.skins??=slopes(tex.noise), trail={...routes[stage.level],length};
+    for(const [i,spec] of shelves.entries()) if(spec.s>near && spec.s<=far) {
+      const {root}=stage.ledges[i]=shelf(trail,noise,skins,spec);
+      root.visible=true;
+      roots.push(root);
+      await pause();
+    }
+    return roots;
+  }
+  async function join(stage,who) {
+    const actor=await hire(who);
+    if(!actor) return;
+    const homes=homesOf(stage,who), sitting=homes.filter(h=>h.perch), roots=[actor.root];
+    if(sitting.length) roots.push(stones(stage.level,sitting));
+    homes.forEach(home=>actor.ready?.(home));
+    return {act:{who,actor,homes},roots};
+  }
+
+  // What the friends see before they leave. The picture on the screen may be of another course.
   function prepare(level) {
     return stages[level]??=(async()=>{
-      const stage={level,ground:[],acts:[]}, homes=plan[level] ?? [];
-      const names=[...new Set(homes.map(h=>h.who))];
-      let ledges=[];
-      if(homes.some(h=>'shelf' in h)) {
-        const skins=slopes(tex.noise), trail={...routes[level],length};
-        for(const spec of shelves) { ledges.push(shelf(trail,noise,skins,spec)); await env.breathe(); }
-        stage.ground=ledges.map(l=>l.root);
-      }
-      for(const who of names) {
-        actors[who]??=company[who](renderer);
-        const actor=await actors[who];
+      const stage={level,ledges:[],acts:[],roots:[],waiting:[]}, homes=plan[level]??=[];
+      stage.roots.push(...await build(stage,-1,first,env.breathe));
+      for(const who of new Set(homes.filter(h=>begins(h)<=first).map(h=>h.who))) {
+        const joined=await join(stage,who);
         await env.breathe();
-        stage.acts.push({actor,homes:homes.filter(h=>h.who===who)
-          .map(h=>'shelf' in h ? perched(h,ledges[h.shelf]) : h.cap ? capped(h) : settle(level,h)).sort((a,b)=>a.s-b.s)});
+        if(!joined) continue;
+        stage.acts.push(joined.act);
+        stage.roots.push(...joined.roots);
       }
-      const sitting=stage.acts.flatMap(a=>a.homes).filter(h=>h.perch);
-      if(sitting.length) stage.ground.push(stones(level,sitting));
-      stage.roots=[...stage.ground,...stage.acts.map(a=>a.actor.root)];
-      stage.waiting=stage.roots.map(root=>root.parent===here ? double(root) : root);
-      for(const root of stage.waiting) { root.visible=false; group.add(root); }
+      stage.waiting=stage.roots.map(understudy);
       return stages[level]=stage;
     })();
   }
-
-  // Shaders depend on the landscape. Who is busy on the screen sends an understudy with the same materials.
-  function double(root) {
-    const stand=new Group();
-    root.traverse(o=>{ if(o.isMesh) stand.add(o.clone(false)); });
-    return stand;
+  // Everybody else, in the order in which the riders will meet them, while the course may already be on the screen.
+  // warm makes the shaders of those in the wings, and only then do they come on.
+  function complete(level,{pause=env.breathe,warm=async()=>{}}={}) {
+    return rest[level]??=(async()=>{
+      const stage=await prepare(level);
+      const enlist=async roots=>{
+        const stands=roots.map(understudy);
+        await warm();
+        stands.forEach(stand=>stand.removeFromParent());
+        stage.roots.push(...roots);
+        if(on===stage) here.add(...roots);
+      };
+      await pause();
+      const ledges=await build(stage,first,Infinity,pause);
+      if(ledges.length) {
+        await enlist(ledges);
+        // Those who are here already keep their place, and now know the ledges farther on.
+        for(const act of stage.acts) act.homes.push(...homesOf(stage,act.who).slice(act.homes.length));
+      }
+      const known=new Set(stage.acts.map(a=>a.who)), later=plan[level].filter(h=>!known.has(h.who)).sort((a,b)=>begins(a)-begins(b));
+      for(const who of new Set(later.map(h=>h.who))) {
+        await pause();
+        const joined=await join(stage,who);
+        if(!joined) continue;
+        await enlist(joined.roots);
+        stage.acts.push(joined.act);
+      }
+    })();
   }
 
+  // These two courses do not use the valley's haze, so its animals get one in the colours of their water and sky.
+  const {uFogP,uFogCool,uFogWarm}=shared, sunny=uFogWarm.value.clone();
+  const haze={reef:{thick:.01,cool:new Color('#25b4cd'),warm:new Color('#7fdde2')},candy:{thick:.005,cool:new Color('#ffd2b0'),warm:new Color('#ffe0c0')}};
+  const rest={};
   let on, was=0;
   function enter(stage) {
     on=stage;
-    for(const root of stage.waiting) root.removeFromParent();
+    was=-99; // whoever is there already needs no soft entrance
+    for(const stand of stage.waiting) stand.removeFromParent();
     for(const root of [...here.children]) root.removeFromParent();
-    here.add(...stage.roots);
+    if(stage.roots.length) here.add(...stage.roots);
+    uFogWarm.value.copy(haze[stage.level]?.warm ?? sunny);
   }
   return {
-    group,prepare,glance,
+    group,prepare,complete,glance,
     update(level,s,time,dt,camera) {
       const stage=stages[level];
       if(!stage?.acts) return;
       if(on!==stage) enter(stage);
       if(here.parent!==group.parent) group.parent.add(here);
+      if(haze[level]) {
+        uFogP.value.set(haze[level].thick,0,0,1);
+        uFogCool.value.copy(haze[level].cool);
+      }
       ctx.player.copy(camera.position);
       // How fast the riders are going: animals look up for whoever is on the way.
       if(dt) ctx.pace+=((s>was && s-was<3 ? 1 : 0)-ctx.pace)*Math.min(1,dt*5);
       const leap=Math.abs(s-was)>3;
       was=s;
-      for(const root of stage.ground) root.visible=true;
       for(const act of stage.acts) {
         const {actor,homes}=act, {root,coverage,shades,show}=actor;
         const home=homes.find(h=>h.s-s<(h.far ?? actor.far ?? 32) && h.s-s>-5), far=home?.far ?? actor.far ?? 32;

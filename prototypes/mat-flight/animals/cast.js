@@ -14,7 +14,7 @@ import { sculpt } from '../../../game/wildlife/silkslug/animal.js';
 import { canopy, corona, optics } from '../../../game/wildlife/stormbell/tissue.js';
 import { fringe } from '../../../game/wildlife/stormbell/fringe.js';
 import { clamp, lerp, smooth, wrapPi } from '../../valley-01/util.js';
-import { snowkeel } from './snowkeel.js';
+import { ready, snowkeel } from './snowkeel.js';
 
 const { sin, cos, atan2, hypot, max, min }=Math;
 const { damp }=MathUtils;
@@ -286,7 +286,7 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
     }};
   }
 
-  const swimmer=()=>{ const keel=snowkeel(); return {...dress(keel.root),far:44,show:(home,time,dt,pass)=>keel.show(home,time,dt,pass,ctx)}; };
+  const swimmer=()=>{ const keel=snowkeel(); return {...dress(keel.root),far:44,ready,show:(home,time,dt,pass)=>keel.show(home,time,dt,pass,ctx)}; };
   return {
     barkjaw, seedlings, singlewing, mantleback, cuphorn, bird, slug, stag:whiteStag, badger:stripedBadger,
     stormbell:()=>stormbell(0,1.4,1.25), 'little stormbell':()=>stormbell(1.71,.89,2.28),

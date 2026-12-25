@@ -26,15 +26,17 @@ img { display:block; pointer-events:none; -webkit-user-drag:none }
 #world { outline:none; opacity:0; transition:opacity .7s }
 .ready #world { opacity:1 }
 .veil,#sparks { pointer-events:none }
-section { transition:opacity .25s,visibility .25s }
-section[inert] { opacity:0; visibility:hidden }
+/* A new view is there at once, so it can take the focus. Only the old one fades. */
+section { transition:opacity .25s }
+section[inert] { opacity:0; visibility:hidden; transition:opacity .25s,visibility .25s }
 section[inert] *,section[inert] *::before { animation:none !important }
 
 button {
   font:inherit; color:inherit; background:none; border:0; padding:0;
   cursor:pointer; touch-action:none;
 }
-button:focus-visible,input:focus-visible { outline:5px solid #21d3f5; outline-offset:5px }
+:focus-visible { outline:none }
+.keys :focus-visible { outline:5px solid #21d3f5; outline-offset:5px }
 
 /* ---- The gold button: go! ---- */
 
@@ -57,6 +59,11 @@ button:focus-visible,input:focus-visible { outline:5px solid #21d3f5; outline-of
     0 var(--lip) var(--lip) #2a103a70,inset 0 calc(var(--high)*-.07) calc(var(--high)*.1) #f2901f66;
 }
 .triangle { position:relative; height:calc(var(--high)*.8); translate:5% 0; fill:var(--ink); filter:drop-shadow(0 2px 0 #fff3b0) }
+
+/* The same clay in cream, for the round buttons that don't start a flight */
+#pause,.courses::before {
+  background:var(--cream); box-shadow:0 5px 0 #cdb6c9,0 0 0 4px var(--ink),0 5px 0 4px var(--ink),0 10px 16px #2a103a59;
+}
 
 /* The course is still on its way */
 .wait { position:absolute; inset:0; display:grid; place-items:center; opacity:0; scale:.3; transition:opacity .2s,scale .3s }
@@ -94,7 +101,8 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
 .toy img { position:relative; width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 calc(var(--u)*1.1) calc(var(--u)*1.1) #2a103a73) }
 #levels button { width:var(--course); height:var(--course) }
 #paces button { width:var(--animal); height:var(--animal) }
-#paces { display:flex; gap:calc(5*var(--u)); margin-bottom:calc(1.6*var(--u)) }
+/* Further from the worlds than the worlds are from each other, and room for the podium */
+#paces { display:flex; gap:calc(5*var(--u)); margin-block:calc(3*var(--u)) calc(6.4*var(--u)) }
 #paces img { width:116%; height:116%; margin:-8%; translate:0 var(--stand) }
 [value=gentle] { --stand:9% }
 [value=breezy] { --stand:-3% }
@@ -126,7 +134,13 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
 .gear { position:absolute; top:calc(var(--top) - 6px); right:calc(var(--right) - 6px); width:48px; height:48px; border-radius:50% }
 #choose .gear { position:absolute }
 .cog { width:34px; height:34px; display:block; margin:auto; opacity:.82; filter:drop-shadow(0 2px 2px #2a103a59) }
-.gear:is(:hover,:focus-visible,.down) .cog { opacity:1 }
+.cog { transition:scale .2s }
+.gear:is(:hover,:focus-visible,.filling) .cog { opacity:1 }
+.filling .cog { scale:1.12 }
+.gear .clock { inset:-9%; width:118%; height:118%; stroke-dasharray:1; transition:opacity .3s }
+.gear circle[pathLength] { stroke:var(--gold); stroke-width:8; stroke-dashoffset:1; transition:stroke-dashoffset .3s }
+.filling .clock { opacity:1 }
+.filling circle[pathLength] { stroke-dashoffset:0; transition:stroke-dashoffset 1s linear }
 .gear.own::after {
   content:''; position:absolute; right:3px; top:3px; width:15px; height:15px; border-radius:50%;
   background:var(--gold); border:3px solid var(--ink);
@@ -146,7 +160,7 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
   #levels button:nth-child(4) { grid-area:2/2/span 2 }
   #levels button:nth-child(5) { grid-area:4/2/span 2 }
   #levels button:nth-child(n+4) { margin:0 0 0 calc(var(--gap)*.87 - var(--course)*.134) }
-  #paces { grid-area:2/3; gap:calc(2.5*var(--u)); justify-self:center }
+  #paces { grid-area:2/3; gap:calc(2.5*var(--u)); margin-block:0 calc(1.6*var(--u)); justify-self:center }
   #play { grid-area:3/3; margin-top:calc(8*var(--u)) }
 }
 /* Room for all five in a row */
@@ -154,6 +168,7 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
   #choose { --u:min(.95vw,.66dvh); --course:calc(17.4*var(--u)); --gap:calc(2.3*var(--u)); --animal:calc(20*var(--u)); --wide:calc(50*var(--u)); --high:calc(19*var(--u)); row-gap:calc(4.6*var(--u)) }
   #choose #levels { display:flex; gap:var(--gap) }
   #choose #levels button { margin:0 }
+  #choose #paces { margin-block:0 calc(1.6*var(--u)) }
   h1 { width:calc(48*var(--u)) }
 }
 @media(min-width:600px) and (min-height:520px) and (min-aspect-ratio:11/10) {
@@ -192,15 +207,12 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
 .heart { display:block; width:100%; height:100%; overflow:visible; fill:#ff4f7f; stroke:var(--ink); stroke-width:2.4; stroke-linejoin:round; paint-order:stroke; transition:fill .3s,scale .5s var(--hop) }
 .gone .heart { fill:#49225566; scale:.72 }
 
-#pause {
-  position:absolute; right:var(--right); top:var(--top); width:64px; height:64px; border-radius:50%;
-  background:#fff9e9e8; box-shadow:0 5px 0 #cdb6c9,0 0 0 4px var(--ink),0 5px 0 4px var(--ink),0 10px 16px #2a103a59;
-}
+#pause { position:absolute; right:var(--right); top:var(--top); width:64px; height:64px; border-radius:50% }
 #pause svg { display:block; width:40px; margin:auto; stroke:var(--ink); stroke-width:5.2; stroke-linecap:round }
 #pause.down { translate:0 4px; box-shadow:0 1px 0 #cdb6c9,0 0 0 4px var(--ink),0 1px 0 4px var(--ink) }
 
 #arrow {
-  --high:clamp(104px,min(31vw,27dvh),190px); --edge:max(var(--right),var(--left),2.5vw);
+  --high:clamp(104px,min(31vw,27dvh),190px); --edge:max(var(--right),var(--left),2.5vw,calc(var(--high)*.16));
   position:absolute; width:var(--high); height:var(--high); border-radius:50%; transition:translate .3s;
 }
 #arrow .clay { inset:0; border-radius:50% }
@@ -238,59 +250,55 @@ main { z-index:1 }
 #sparks .ripple { width:130px; height:130px; margin:-65px; clip-path:none; border-radius:50%; border:12px solid var(--gold); box-shadow:0 0 0 3px #a9431b80,inset 0 0 0 3px #a9431b80 }
 #sparks .quiet { width:80px; height:80px; margin:-40px; border:6px solid #ffffffc0; box-shadow:none }
 
-/* ---- After the flight ---- */
+/* ---- After the flight and in a pause: the same two buttons in the same places ---- */
 
-#result,#paused { --big:clamp(108px,min(36vw,19dvh),230px) }
-#result {
+#result,#paused { --big:clamp(108px,min(38vw,19dvh),230px) }
+#result,#paused[open] {
   display:grid; grid-template:auto minmax(0,1fr) auto/1fr 1fr; justify-items:center; column-gap:14px;
   padding:calc(var(--top) + 8px) var(--right) calc(var(--foot) + 6px) var(--left);
 }
-#places,#result .riders { grid-column:1/-1; width:100% }
+#places,#result .riders,#resume { grid-column:1/-1 }
+#places,#result .riders { width:100% }
 #places { position:relative }
 .slot { position:absolute; width:var(--size); height:var(--size) }
 
 .again,.courses { position:relative; width:var(--big); height:var(--big); border-radius:50%; transition:scale .15s }
+#paused :is(.again,.courses) { grid-row:3 }
 .again.down,.courses.down { scale:.92 }
-.again .disc { inset:9%; opacity:1; scale:1; border-width:0; box-shadow:none }
-.again:not([data-pace=own]) .disc { background:radial-gradient(70% 55% at 50% 20%,#ffffff80,transparent 75%),var(--disc) }
-.again[data-pace=own] .disc { background:none }
+.again .disc { inset:9%; opacity:1; scale:1; border-width:0; box-shadow:none; background:radial-gradient(70% 55% at 50% 20%,#ffffff80,transparent 75%),var(--disc,var(--cream)) }
 .again img { position:absolute; inset:19%; width:62%; height:62%; object-fit:contain; filter:drop-shadow(0 3px 3px #2a103a59) }
 .replay { position:absolute; inset:0; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 6px 6px #2a103a59); transition:rotate .5s }
 .again.down .replay { rotate:-60deg }
+/* The five worlds on one plate, so it reads as one button */
+.courses::before { content:''; position:absolute; inset:5% 6% 7%; border-radius:50% }
 .bunch { position:absolute; inset:0 }
-.bunch img { position:absolute; width:41%; height:41%; object-fit:contain; filter:drop-shadow(0 4px 3px #2a103a66) }
-.bunch :nth-child(1) { left:-3%; top:8% }
-.bunch :nth-child(2) { left:29.5%; top:-3% }
-.bunch :nth-child(3) { left:62%; top:8% }
-.bunch :nth-child(4) { left:11%; top:47% }
-.bunch :nth-child(5) { left:48%; top:47% }
+.bunch img { --a:0turn; position:absolute; left:31.5%; top:30.5%; width:37%; height:37%; object-fit:contain; translate:calc(sin(var(--a))*var(--big)*.262) calc(cos(var(--a))*var(--big)*-.262); filter:drop-shadow(0 3px 2px #2a103a59) }
+.bunch :nth-child(2) { --a:.2turn }
+.bunch :nth-child(3) { --a:.4turn }
+.bunch :nth-child(4) { --a:.6turn }
+.bunch :nth-child(5) { --a:.8turn }
 #result button { opacity:0; scale:.2; transition:none }
 #result.done button { opacity:1; scale:1; transition:opacity .15s,scale .5s var(--hop) }
 #result.done #choose-course { transition-delay:.1s }
 #result.done button.down { scale:.92; transition:scale .15s }
 @media(min-aspect-ratio:1/1) {
-  #result { --big:clamp(112px,min(24vw,32dvh),200px); grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto minmax(0,82dvh) auto minmax(0,1fr); padding-bottom:var(--foot) }
+  #result,#paused { --big:clamp(112px,min(24vw,38dvh),200px) }
+  #result,#paused[open] { grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto minmax(0,82dvh) auto minmax(0,1fr); padding-bottom:var(--foot) }
   #result .riders { grid-area:2/3 }
-  #again { grid-area:2/2; place-self:center }
-  #choose-course { grid-area:2/4; place-self:center }
+  :is(#result,#paused) .again { grid-area:2/2; place-self:center }
+  :is(#result,#paused) .courses { grid-area:2/4; place-self:center }
 }
 
-/* ---- Pause ---- */
+/* ---- Pause: the friends stay in sight ---- */
 
 dialog { border:0; margin:auto; color:var(--ink) }
 dialog::backdrop { background:#4922554d }
-#paused {
-  --wide:min(78vw,56dvh,420px); --high:calc(var(--wide)*.36);
-  width:100vw; height:100dvh; max-width:none; max-height:none; background:none; outline:none; touch-action:none;
-  padding:var(--top) var(--right) var(--foot) var(--left);
-}
-#paused[open] { display:grid; grid-template-columns:auto auto; place-content:center; place-items:center; gap:calc(var(--big)*.36) calc(var(--big)*.28) }
-#resume { grid-column:1/-1 }
+#paused { --wide:min(78vw,56dvh,420px); --high:calc(var(--wide)*.36); width:100vw; height:100dvh; max-width:none; max-height:none; background:none; outline:none; touch-action:none }
+#resume { margin-top:72px }
 body:has(#paused[open]) :is(#arrow,#pause) { visibility:hidden }
 @media(min-aspect-ratio:1/1) {
-  #paused { --big:clamp(112px,min(20vw,32dvh),200px); --high:clamp(120px,min(24vw,36dvh),220px); --wide:calc(var(--high)*1.5) }
-  #paused[open] { grid-template-columns:repeat(3,auto); gap:calc(var(--big)*.4) }
-  #resume { grid-area:1/2 }
+  #paused { --high:clamp(116px,min(24vw,36dvh),220px); --wide:calc(var(--high)*1.5) }
+  #resume { margin-top:0 }
 }
 
 /* ---- For grown-ups: the only place with words ---- */
@@ -325,16 +333,14 @@ input[type=range]::-webkit-slider-runnable-track { height:12px; border-radius:9p
 input[type=range]::-moz-range-track { height:12px; border-radius:9px; background:var(--track) }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-8px; border-radius:50%; background:var(--gold); border:3px solid var(--ink) }
 input[type=range]::-moz-range-thumb { width:22px; height:22px; border-radius:50%; background:var(--gold); border:3px solid var(--ink) }
-input:focus-visible { outline-width:3px; outline-offset:1px; border-radius:20px }
-#sound { -webkit-appearance:none; appearance:none; position:relative; width:54px; height:32px; border-radius:20px; background:#cbb5ce; transition:background .15s }
-#sound::before { content:''; position:absolute; left:3px; top:3px; width:26px; height:26px; border-radius:50%; background:white; transition:translate .15s }
-#sound:checked { background:var(--plum) }
-#sound:checked::before { translate:22px 0 }
-#settings p { margin:8px 0 14px; font-size:16px; color:#6b4873 }
-#settings #help,#allowance:not([hidden]) + #miss-help { margin-top:0 }
-#allowance { margin-top:12px }
-#extras { position:sticky; bottom:-22px; display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:14px 0 22px; margin-bottom:-22px; border-top:2px solid #ecdfef; background:var(--cream) }
-label[for=sound] { min-height:44px; cursor:pointer; margin-right:auto }
+.keys input:focus-visible { outline-width:3px; outline-offset:1px; border-radius:20px }
+.switch { min-height:52px; cursor:pointer }
+[role=switch] { -webkit-appearance:none; appearance:none; position:relative; flex:none; width:54px; height:32px; border-radius:20px; background:#cbb5ce; transition:background .15s }
+[role=switch]::before { content:''; position:absolute; left:3px; top:3px; width:26px; height:26px; border-radius:50%; background:white; transition:translate .15s }
+[role=switch]:checked { background:var(--plum) }
+[role=switch]:checked::before { translate:22px 0 }
+#settings p { margin:0 0 8px; font-size:16px; color:#6b4873 }
+#extras { position:sticky; bottom:-22px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 14px; padding:14px 0 22px; margin:8px 0 -22px; border-top:2px solid #ecdfef; background:var(--cream) }
 #fullscreen { min-height:46px; padding:0 18px; border-radius:24px; background:#f0e3f1 }
 #fullscreen:disabled { opacity:.6; cursor:default }
 #extras #screen-status { flex:1 0 100%; margin:0 }
@@ -348,9 +354,8 @@ noscript { position:fixed; inset:auto 0 40%; text-align:center; z-index:3 }
   #settings[open] { display:block; width:min(440px,94%); padding:18px 18px 0; font-size:17px }
   #heading { margin-bottom:12px }
   #settings p { font-size:15px }
-  #rules { margin-top:16px }
-  #extras { bottom:0; margin:0; padding:12px 0 24px }
-  #done { flex:1 0 100% }
+  #extras { bottom:0; margin:8px 0 0; padding:12px 0 24px }
+  #done { flex:1 }
 }
 @media(max-height:519px) {
   #settings,#error { padding:12px 20px 14px; border-radius:24px }
@@ -358,7 +363,8 @@ noscript { position:fixed; inset:auto 0 40%; text-align:center; z-index:3 }
   #heading { font-size:20px; margin-bottom:8px }
   #presets { margin-bottom:6px }
   #presets img { width:34px; height:34px }
-  #settings p { font-size:15px; margin:5px 0 8px }
+  #settings p { font-size:15px }
+  .switch { min-height:46px }
   input[type=range] { height:32px; margin:0 }
   #extras { bottom:-14px; padding:9px 0 16px; margin-bottom:-14px }
 }
@@ -375,11 +381,10 @@ noscript { position:fixed; inset:auto 0 40%; text-align:center; z-index:3 }
   .wait img { animation:hop .8s ease-in-out infinite alternate }
   #levels [aria-checked=true] img { animation:sway 2.6s ease-in-out infinite alternate }
   #paces [aria-checked=true] img { animation:hop .55s ease-in-out infinite alternate }
-  #play[aria-busy=false] .clay,#resume .clay { animation:invite 1.5s ease-in-out infinite alternate }
+  #play[aria-busy=false] .clay,#resume .clay,#result.done .replay,#result.done .bunch { animation:invite 1.5s ease-in-out infinite alternate }
   #arrow .clay svg { animation:nudge .62s ease-in-out infinite alternate }
   #arrow.quick .clay svg { animation:none }
   .hint .hand { animation:tap 1.15s ease-in-out infinite }
-  #result.done .bunch img { animation:sway 2.4s ease-in-out infinite alternate }
   .got img { animation:pop .5s var(--hop) }
   .perfect .got { animation:cheer .5s calc(var(--k)*70ms) ease-in-out 3 }
 }

@@ -1,51 +1,40 @@
 import * as T from 'three';
 import { Geo, Rand, TAU, clamp, smooth, sweep } from '../../valley-01/util.js';
+import { frost } from '../snow-peaks.js';
 
 const { sin, cos, abs, hypot, max, sqrt, atan2 }=Math;
 
-// The slate and wind-packed snow of the peaks, with the finer grain that shows a few metres from the mat.
+// The wind-packed snow of the peaks, with the finer grain that shows a few metres from the mat.
 // The tint of each vertex lets a snowkeel darken the trough it leaves behind.
-function weathered(texture,{bed=false,iced=0,...look}) {
-  const m=new T.MeshStandardMaterial({roughness:.93,side:T.DoubleSide,vertexColors:bed,...look});
-  m.customProgramCacheKey=()=>bed ? 'shelf-snow' : 'shelf-rock';
+function packed(texture) {
+  const m=new T.MeshStandardMaterial({roughness:.93,side:T.DoubleSide,vertexColors:true});
+  m.customProgramCacheKey=()=>'shelf-snow';
   m.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{rime:{value:texture},iced:{value:iced}});
-    shader.vertexShader='varying vec3 peak, slope;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.uniforms.rime={value:texture};
+    shader.vertexShader='varying vec3 peak;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      peak=(modelMatrix*vec4(position,1.)).xyz;
-      slope=mat3(modelMatrix)*normal;`);
-    shader.fragmentShader='uniform sampler2D rime; uniform float iced; varying vec3 peak,slope;\n'+shader.fragmentShader
+      peak=(modelMatrix*vec4(position,1.)).xyz;`);
+    shader.fragmentShader='uniform sampler2D rime; varying vec3 peak;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`
       vec2 p=peak.xz + peak.y*vec2(.58,-.41);
-      float rock=texture2D(rime,p*.024).r;
-      float grain=texture2D(rime,p*.084).b;
-      float seam=texture2D(rime,vec2(p.x*.041,(peak.y+p.y*.23)*.056)).g;
-      float cover=${bed ? '1.' : `smoothstep(.34,.64,normalize(slope).y+.76*(rock-.5)+.31*(grain-.5)+.44*(seam-.5)
-        +.29*smoothstep(105.,148.,peak.y))`};
-      vec3 stone=mix(vec3(.039,.071,.15),vec3(.24,.38,.53),rock*seam*1.9);
-      vec3 ice=mix(vec3(.016,.14,.26),vec3(.23,.74,.9),rock*.6+seam*.4);
-      vec3 snow=vec3(.62,.81,1.)*(.75+.23*grain+.17*rock);
-      ${bed ? `float fine=texture2D(rime,p*.31).g;
-      snow=mix(vec3(.60,.78,1.),vec3(.93,.97,1.),smoothstep(.3,.75,fine*.6+grain*.5))*(.86+.2*fine);
+      float grain=texture2D(rime,p*.084).b, fine=texture2D(rime,p*.31).g;
+      diffuseColor.rgb=mix(vec3(.60,.78,1.),vec3(.93,.97,1.),smoothstep(.3,.75,fine*.6+grain*.5))*(.86+.2*fine);
       // Single crystals catch the sun close by.
       vec2 cell=floor((peak.xz+peak.y*vec2(.8,.6))*30.);
       float spark=fract(sin(dot(cell,vec2(12.99,78.23)))*43758.5);
-      snow+=step(.985,spark)*.5*(1.-smoothstep(5.,14.,length(vViewPosition)));` : ''}
-      diffuseColor.rgb=mix(mix(stone,ice,iced),snow,cover);`)
+      diffuseColor.rgb+=step(.985,spark)*.5*(1.-smoothstep(5.,14.,length(vViewPosition)));`)
       .replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
-      ${bed ? `// Low ripples from the wind.
+      // Low ripples from the wind.
       vec2 q=peak.xz*vec2(.24,.11);
       float at0=texture2D(rime,q).g;
       vec3 lean=vec3(at0-texture2D(rime,q+vec2(.012,0.)).g,0.,at0-texture2D(rime,q+vec2(0.,.012)).g);
-      normal=normalize(normal+mat3(viewMatrix)*lean*1.7);` : ''}`);
+      normal=normalize(normal+mat3(viewMatrix)*lean*1.7);`);
   };
   return m;
 }
 
-export function slopes(texture) {
-  return {snow:weathered(texture,{bed:true}),rock:weathered(texture,{}),ice:weathered(texture,{iced:1,roughness:.38})};
-}
+export const slopes=texture=>({snow:packed(texture),rock:frost(texture,{dust:.2}),ice:frost(texture,{ice:true})});
 
 // A shelf of snow on its own pillar of rock, beside the trail and a little below it. It climbs with the
 // trail, so the animals on it always stay at the same height for the riders.

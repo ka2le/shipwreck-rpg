@@ -80,29 +80,21 @@
       <label for="speed">Flying speed <output for="speed"></output></label>
       <input id="speed" type="range" min="4" max="28" step="1">
       <label for="duration">Turn time <output for="duration"></output></label>
-      <input id="duration" type="range" min=".25" max="7" step=".05" aria-describedby="help">
+      <input id="duration" type="range" min=".25" max="7" step=".05">
       <label for="grace">Extra time <output for="grace"></output></label>
-      <input id="grace" type="range" min="0" max="4" step=".05" aria-describedby="help">
-      <p id="help"></p>
+      <input id="grace" type="range" min="0" max="4" step=".05">
     </div>
     <div id="rules">
-      <div class="choices" id="steering" role="group" aria-label="Steering">
-        <button value="arrows">Show arrows</button>
-        <button value="hidden">No buttons</button>
-      </div>
-      <p id="steering-help"></p>
-      <div class="choices" id="miss" role="group" aria-label="On a missed turn">
-        <button value="retry">Try again</button>
-        <button value="crashes">Crash</button>
-      </div>
-      <div id="allowance" hidden>
+      <label class="switch">Show arrows <input id="arrows" type="checkbox" role="switch" aria-describedby="steering"></label>
+      <p id="steering">Tap an edge of the screen to steer.</p>
+      <label class="switch">Crash on a missed turn <input id="crashes" type="checkbox" role="switch"></label>
+      <div id="allowance">
         <label for="fails">Extra lives <output for="fails"></output></label>
-        <input id="fails" type="range" min="0" max="9" step="1" aria-describedby="miss-help">
+        <input id="fails" type="range" min="0" max="9" step="1">
       </div>
-      <p id="miss-help"></p>
+      <label class="switch">Sound <input id="sound" type="checkbox" role="switch"></label>
     </div>
     <div id="extras">
-      <label for="sound"><input type="checkbox" id="sound" role="switch">Sound</label>
       <button id="fullscreen" aria-describedby="screen-status">Fullscreen</button>
       <button id="done" class="primary" autofocus>Done</button>
       <p id="screen-status" role="status"></p>

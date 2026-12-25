@@ -31,7 +31,7 @@ const trail={
   weave:[
     ...[[24,-4.7],[55,4.7],[88,-5],[130,4.6],[171,-4.6],[215,4.6],[268,-4.7],[310,5],[374,-4.85]].map(([s,side])=>({who:'barkjaw',s,side,room:2.7})),
     ...[[11,4],[60,-3.6],[95,3.9],[139,-4],[186,4.2],[231,-3.9],[274,3.9],[317,-4],[378,3.85]].map(([s,side])=>({who:'seedlings',s,side,room:2.24})),
-    ...[[9.5,-4.3],[114,4.8],[240,-4.7],[345,4.8],[395,-4.1]].map(([s,side])=>({who:'mantleback',s,side,room:3.2})),
+    ...[[9.5,-4.3],[114,4.8],[240,-4.7],[345,4.8],[391.5,-3.7]].map(([s,side])=>({who:'mantleback',s,side,room:3.2})),
     ...[[42,3.6],[204,3.6],[332,-3.5]].map(([s,side])=>({who:'badger',s,side,room:1.9})),
     // On the second largest mushroom of a colony, see monster-grove.js.
     ...[[6,6],[77,7],[147,7],[262,7],[339,7],[381,7]].map(([s,side])=>({who:'bird',s:s-2,side:side-2*Math.sign(side),cap:[s,side],turn:1.3})),
@@ -40,6 +40,17 @@ const trail={
     ...[[22,4],[78,-4.3],[123,-3.8],[179,4.3],[229,4.5],[280,-4],[341,-3.8],[392,3.1]].map(([s,side])=>({who:'stormbell',s,side})),
     ...[[25,4.6],[82,-4.8],[118,-4.6],[174,4.7],[225,4.7],[285,-4.9],[337,-4.2],[395,2.2]].map(([s,side])=>({who:'little stormbell',s,side})),
     ...[[17,-4],[51,-4],[108,4],[144,4],[211,-3.6],[256,-4],[303,4],[368,4]].map(([s,side])=>({who:'singlewing',s,side})),
+  ],
+  // The jellyfish and the pearly slug fit under water as well. The reef has its own turtle, whale and fish.
+  reef:[
+    ...[[50,3.8],[96,3.7],[212,-4.3],[248,-3.8],[287,3.8],[326,-3.9]].map(([s,side])=>({who:'stormbell',s,side})),
+    ...[[54,4.5],[100,4.5],[217,-5],[253,-4.5],[292,4.5],[331,-4.6]].map(([s,side])=>({who:'little stormbell',s,side})),
+    ...[[64,-3.3],[106,-3.4],[203,3.4],[280,-3.4],[320,3.4],[362,3.4]].map(([s,side])=>({who:'slug',s,side})),
+  ],
+  // Few and light, because the sweets already take most of the drawing. Nobody lies in the chocolate river.
+  candy:[
+    ...[[13,-3.9],[62,3.7],[128,3.8],[216,-4],[280,3.7],[328,3.8],[386.5,-4.6]].map(([s,side])=>({who:'slug',s,side})),
+    ...[[11,3.6],[52,-4.2],[92,-4],[131,-4.2],[168,4],[206,-4],[246,4],[318,-4],[356,-4],[391,3.2]].map(([s,side])=>({who:'stormbell',s,side})),
   ],
   // The snow animals need snow. shelf is a ledge of it, and at is a place on it: metres to the right and
   // back along the trail from its middle.

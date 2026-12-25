@@ -1,4 +1,4 @@
-import { levels, presets, turnTime, waitsForPilot } from './flight.js';
+import { levels, presets, waitsForPilot } from './flight.js';
 import { pacePictures } from './art/index.js';
 import { picture } from './ui/drawings.js';
 
@@ -9,7 +9,7 @@ const storage='shipwreck.mat-flight.controls';
 export const paceOf=config=>Object.keys(presets).find(id=>Object.entries(presets[id]).every(([key,n])=>config[key]===n));
 
 export function setupSettings(onChange) {
-  const settings=byId('settings'), sound=byId('sound');
+  const settings=byId('settings');
   const ranges=[...settings.querySelectorAll('input[type=range]')];
   const choices=[...byId('presets').children];
   let prefs;
@@ -25,18 +25,15 @@ export function setupSettings(onChange) {
     config[input.id]=input.valueAsNumber;
     input.oninput=()=>{ config[input.id]=input.valueAsNumber; adjust(); };
   }
-  sound.checked=config.sound;
-  sound.oninput=()=>{ config.sound=sound.checked; adjust(); };
+  // Each switch and its setting. The arrows are saved the other way round.
+  const switches=[['arrows','hidden',false],['crashes','crashes',true],['sound','sound',true]];
+  for(const [id,key,on] of switches) byId(id).oninput=e=>{ config[key]=e.target.checked===on; adjust(); };
 
   // The same animals as on the choose screen, so a grown-up can tell which
   // of these numbers the child has picked.
   for(const choice of choices) {
     if(pacePictures[choice.value]) choice.prepend(picture(pacePictures[choice.value]));
     choice.onclick=()=>change('pace',choice.value);
-  }
-  const modes=[['steering','hidden'],['miss','crashes']];
-  for(const [id,key] of modes) {
-    for(const choice of byId(id).children) choice.onclick=()=>{ config[key]=choice.value===key; adjust(); };
   }
 
   function change(key,value) {
@@ -56,19 +53,9 @@ export function setupSettings(onChange) {
       settings.querySelector('output[for="'+input.id+'"]').value=value;
     }
     for(const choice of choices) choice.setAttribute('aria-pressed',String(choice.value===pace));
-    for(const [id,key] of modes) {
-      for(const choice of byId(id).children) choice.setAttribute('aria-pressed',String(config[key]===(choice.value===key)));
-    }
-    byId('steering-help').textContent=config.hidden
-      ? 'Tap an edge to steer. Leave time to turn back!'
-      : 'Tap anywhere on the side with the arrow, or use the arrow keys.';
+    for(const [id,key,on] of switches) byId(id).checked=config[key]===on;
+    byId('steering').hidden=!config.hidden;
     byId('allowance').hidden=!config.crashes;
-    byId('miss-help').textContent=config.crashes
-      ? (config.fails ? 'Each heart saves you from one crash.'
-                      : 'The first crash ends the flight.')
-      : 'Miss a turn? Try it again as often as you like.';
-    byId('help').textContent=waits ? 'The mat waits until you tap.' :
-      turnTime(config)+' s '+(config.hidden ? 'or more to steer into each ring.' : 'to follow each arrow.');
     if(save) {
       try { localStorage.setItem(storage,JSON.stringify(config)); } catch {}
       onChange();
