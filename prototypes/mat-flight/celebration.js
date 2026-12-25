@@ -133,13 +133,14 @@ export function createCelebration() {
     root.matrix.compose(position,camera.quaternion,root.scale).multiply(lean);
     root.matrixWorldNeedsUpdate=true;
     uWide.value.set(max(1.7,wide),max(1.6,high));
-    const behind=4.4, k=(distance+behind)/distance;
+    const behind=9.5, k=(distance+behind)/distance;
     arch.visible=party.perfect;
     arch.position.set(0,-.35*k,-behind);
     arch.scale.set(wide*k*.93,min(wide*k,(high+.35)*k*.97),1);
     arch.material.uniforms.uSize.value.set(arch.scale.x,arch.scale.y);
     flock.forEach((b,i)=>{
-      const h=high+low+3.6, u=party.age-b.wait, y=-low-1.4+((max(0,u)*b.v)%h), k=1-b.z*.17;
+      // All of them rise together at first. After that only a few are on their way, so that the animals can be seen.
+      const h=(high+low+3.6)*2.7, u=party.age-b.wait, y=-low-1.4+((max(0,u)*b.v)%h), k=1-b.z*.17;
       dummy.position.set(b.side*b.x*max(1.75,wide)*k+.12*sin(party.age*1.1+b.q),y*k,b.z);
       dummy.rotation.set(0,0,.09*sin(party.age*1.4+b.q));
       dummy.scale.setScalar(u<0 ? 0 : .34);

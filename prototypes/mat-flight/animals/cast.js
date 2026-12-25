@@ -290,7 +290,7 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
   return {
     barkjaw, seedlings, singlewing, mantleback, cuphorn, bird, slug, stag:whiteStag, badger:stripedBadger,
     stormbell:()=>stormbell(0,1.4,1.25), 'little stormbell':()=>stormbell(1.71,.89,2.28),
-    snowkeel:swimmer, 'second snowkeel':swimmer,
+    snowkeel:swimmer,
     dispose() { mist?.dispose(); }
   };
 }

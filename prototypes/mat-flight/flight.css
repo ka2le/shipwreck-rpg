@@ -224,7 +224,8 @@ h1 text { font-weight:700; text-anchor:middle; letter-spacing:-.01em }
 #arrow[data-dir=Up] { top:calc(var(--top) + 1.5dvh); left:calc(50% + 25dvh + 8px); --way:-90deg }
 #arrow[data-dir=Down] { bottom:calc(var(--foot) + .5dvh); left:calc(50% + 25dvh + 8px); --way:90deg }
 @media(max-aspect-ratio:1/1) {
-  #arrow:is([data-dir=Right],[data-dir=Left]) { top:calc(24% - var(--high)/2) }
+  /* Below the pause button, also on the smallest phones */
+  #arrow:is([data-dir=Right],[data-dir=Left]) { top:max(24% - var(--high)/2,var(--top) + 73px + var(--high)*.16) }
   #arrow:is([data-dir=Up],[data-dir=Down]) { left:calc(50% - var(--high)/2) }
   #arrow[data-dir=Up] { top:calc(var(--top) + 78px) }
   #arrow[data-dir=Down] { --high:clamp(96px,min(27vw,20dvh),170px) }
