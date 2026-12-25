@@ -154,7 +154,7 @@ export function bear() {
 export const paw=()=>formed(tube([[0,0,0,.21],[.3,.42,-.1,.2],[.36,.78,-.16,.2]],'#fff',{steps:6,sides:14,ends:4}),.78,1.05,.12);
 
 // Baked ginger, iced along every edge. The door faces +z.
-export function house(icing='#ff7fb6',seed=1) {
+export async function house(icing,seed,breathe) {
   const R=Rand(seed), wall=new Shape(), parts=[], w=1.75, h=2.1, top=3.75;
   wall.moveTo(-w,0); wall.lineTo(w,0); wall.lineTo(w,h); wall.lineTo(0,top); wall.lineTo(-w,h); wall.closePath();
   const ginger=(x,y,z,nx,ny)=>tone('#74390f','#b56c2b',.45+.16*y+.2*ny);
@@ -167,6 +167,7 @@ export function house(icing='#ff7fb6',seed=1) {
     for(let i=0;i<n;i++) parts.push(ball([s*(w+.42),h-.36,-1.75+i*3.5/(n-1)],[.15,.2,.15],'#ffffff',10));
   }
   for(let i=0;i<6;i++) parts.push(dress(new IcosahedronGeometry(.2,2),confetti[[0,1,2,3,5,6][i]]).translate(0,top+.52,-1.6+i*.64));
+  await breathe();
   const door=(k,c,z)=>{ const g=new Shape(); g.moveTo(-k,0); g.lineTo(k,0); g.lineTo(k,1.05); g.absarc(0,1.05,k,0,PI); g.lineTo(-k,0); return dress(new ExtrudeGeometry(g,{depth:.08,bevelSize:.04,bevelThickness:.04,bevelSegments:2}),c).translate(0,.02,z); };
   parts.push(door(.6,'#ffffff',1.6),door(.47,'#7c3f22',1.68),ball([.27,.85,1.82],[.075,.075,.06],'#ffd23a',10));
   for(const s of [-1,1]) {

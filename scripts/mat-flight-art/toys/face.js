@@ -8,6 +8,8 @@ const night=rgb(0x25161a), amber=rgb(0x8a4a28), wine=rgb(0x7c2038), tongue=rgb(0
 
 export const clay={rough:.36,shine:1.35,depth:.045,cell:.017};
 export const solid=(node,look)=>({node,...clay,...look});
+// Moves a finished toy with all its parts.
+export const all=(solids,at,turn,s)=>solids.map(q=>({...q,node:pose(q.node,at,turn,s),cell:q.cell*(s||1)}));
 export const glass={rough:.16,shine:1,depth:0,cell:.009};
 
 // The spot on the front of a lump at x,y, and which way it faces there.
@@ -27,12 +29,12 @@ export const trail=(n,points,paint,lift=0,steps=8)=>limb(points.map(([x,y,r])=>{
   const {at,out}=front(n,x,y); return [...at.map((v,i)=>v+out[i]*lift),r];
 }),paint,steps);
 
-export const eye=(w,h,{look=[0,0],bulge=.42,spark=1}={})=>egg([0,0,0],[w,h,w*bulge],(x,y,z,o)=>{
+export const eye=(w,h,{look=[0,0],bulge=.42,spark=1,glow=amber}={})=>egg([0,0,0],[w,h,w*bulge],(x,y,z,o)=>{
   const u=x/w, v=y/h, r=hypot(u,v);
   o[0]=cocoa[0]; o[1]=cocoa[1]; o[2]=cocoa[2];
   tint(o,ivory,1-ease(.88,.93,r));
   const p=1-ease(.96,1.04,hypot((u-look[0])/.79,(v-look[1])/.83)), dark=[...night];
-  tint(dark,amber,ease(.1,-.85,v-look[1])*.85);
+  tint(dark,glow,ease(.1,-.85,v-look[1])*.85);
   tint(o,dark,p);
   const a=1-ease(.88,1.12,hypot((u+.25-look[0]*.6)/.29,(v-.36)/.28)), b=1-ease(.8,1.2,hypot((u-.33-look[0]*.6)/.135,(v+.34)/.13));
   const s=max(a,b)*spark;

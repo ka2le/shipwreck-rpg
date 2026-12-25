@@ -121,8 +121,8 @@ function autumn(material) {
 
 export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) {
   const scene=new T.Scene(), R=Rand(1516);
-  scene.background=new T.Color('#ffe6b4');
-  scene.fog=new T.FogExp2('#ffe3b0',.022);
+  scene.background=new T.Color('#ffdfa2');
+  scene.fog=new T.FogExp2('#ffd893',.0145);
   const sun=new T.DirectionalLight('#ffdfaa',5.6);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
@@ -163,7 +163,7 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
       const x=courseX(-z)+sign*(R.range(7,10)+row*4.6);
       if(!free(x,z)) continue;
       const size=R.range(.77,1.57),y=height(x,z);
-      R.pick(trunks)(x,z,size,y,size*1.1);
+      R.pick(trunks)(x,z,size,y,size*(row?.84:.96)); // the farther rows have fewer leaves, and no bare tops above them
       const tuft=R()<.53?amber:scarlet;
       for(let j=0;j<(row===0?9:3);j++){
         const a=j*2.4;
@@ -225,8 +225,8 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
   return {
     scene,obstacle,
     update(s,time,dt,camera){
-      shared.uFogP.value.set(.012,.018,0,.6);
-      shared.uFogCool.value.setRGB(1,.72,.42);
+      shared.uFogP.value.set(.006,.018,0,.6);
+      shared.uFogCool.value.setRGB(1,.67,.33);
       shared.uTime.value=time;
       travel.update(camera.position,dt);
       view??=plantBatches(scene,batches);

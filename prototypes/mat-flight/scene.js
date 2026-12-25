@@ -15,7 +15,7 @@ import { createCelebration } from './celebration.js';
 import { createMatWildlife, wildlifeClearings } from './wildlife.js';
 import { createLandmarks } from './landmarks.js';
 import { createUnderstory, spring } from './understory.js';
-import { clearDay } from './daylight.js';
+import { clearDay, thinHaze } from './daylight.js';
 import { beat, view } from './shine.js';
 import { sharpness } from './pixels.js';
 
@@ -118,6 +118,7 @@ export async function createScene(canvas) {
     const landmarks=createLandmarks(env);
     return {scene,update(s,time,dt,camera) {
       world.update(time,dt,camera,routes.forest.at(s+20));
+      thinHaze(env.shared);
       understory.update(s,time,dt,camera);
       landmarks(camera);
     }};
@@ -245,9 +246,7 @@ export async function createScene(canvas) {
       lerp(clamp(2.25+.14*portrait-climb*4.4-.92*lift-1.26*duck-.38*arch,.91,4),low(active),cover);
     // On a narrow screen, look around the riders at nearby animals while
     // keeping the centre of the mat in view. Ease back for each opening.
-    const glance=(s0,span)=>ease((s-s0+span)/span)*ease((s0+span-s)/span);
-    const pan=valley?.39*glance(8,9)-.36*glance(43,7)-.32*glance(158,9)-.28*glance(279,10):
-      level==='weave'?.24*glance(6,7)-.24*glance(49,7)+.21*glance(209,8):0;
+    const pan=wildlife.glance?.(level,s) ?? 0;
     let aim=yaw+arc*.36-falls*(.23+.26*portrait)+portrait*pan*(reduced?.5:1);
     // Sight along the bend to the middle of the trail. The opening stays
     // on the correct side even where the lake curves the other way.

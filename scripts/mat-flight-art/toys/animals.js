@@ -1,11 +1,10 @@
 // Three friends, three speeds: a sleepy tortoise, a hopping rabbit and a
 // cheetah at full stretch. They walk along +z; the camera stands at their right.
 import {egg,ball,brick,limb,ring,blend,carve,overlap,half,bump,dye,flat,twin,pose,strew,spotted,stroke,tint,ease,rgb,noise} from '../clay.js';
-import {solid,glass,stick,trail,eye,lid,cheeks,laugh,ear,toes,cocoa} from './face.js';
+import {all,solid,glass,stick,trail,eye,lid,cheeks,laugh,ear,toes,cocoa} from './face.js';
 
 const {hypot,max,min,abs,cos,atan2}=Math;
 const size=[512,512];
-const all=(solids,at,turn,s)=>solids.map(q=>({...q,node:pose(q.node,at,turn,s),cell:q.cell*(s||1)}));
 
 export function gentle() {
   const skinny=rgb(0xc4d65c), deep=rgb(0x8fb544), pale=rgb(0xe9ec9a), groove=rgb(0x8a4422), plate=rgb(0xee8428), sunny=rgb(0xffb84a), rim=rgb(0xffd787), nail=rgb(0xfff0cf);

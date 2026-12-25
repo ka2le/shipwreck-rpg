@@ -43,38 +43,42 @@ function sky(scene,noise){
 // Snow settles on the sheltered ledges. Break its edge with bands of
 // exposed slate and use the same surface on the nearby needles of ice. Up close
 // a finer grain from three sides keeps the snow line crisp and the walls sharp.
-function frost(texture,ice=false){
+// dust: more snow and a paler stone for the walls that the mat flies right up to.
+export function frost(texture,{ice=false,dust=0}={}){
   const m=new T.MeshStandardMaterial({roughness:ice?.38:.93,side:T.DoubleSide});
   m.customProgramCacheKey=()=>ice?'blue-ice':'snow-line';
   m.onBeforeCompile=shader=>{
-    shader.uniforms.rime={value:texture};
+    Object.assign(shader.uniforms,{rime:{value:texture},dust:{value:dust}});
     shader.vertexShader='varying vec3 peak, slope;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       peak=(modelMatrix*vec4(position,1.)).xyz;
       slope=mat3(modelMatrix)*normal;`);
-    shader.fragmentShader='uniform sampler2D rime; varying vec3 peak,slope;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='uniform sampler2D rime; uniform float dust; varying vec3 peak,slope;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 p=peak.xz + peak.y*vec2(.58,-.41);
       float rock=texture2D(rime,p*.024).r;
       float grain=texture2D(rime,p*.084).b;
       float seam=texture2D(rime,vec2(p.x*.041,(peak.y+p.y*.23)*.056)).g;
       vec3 side=slope*slope/dot(slope,slope);
       float close=1.-smoothstep(16.,75.,distance(peak,cameraPosition));
-      vec4 fine=texture2D(rime,peak.zy*.19)*side.x+texture2D(rime,peak.xz*.19)*side.y+texture2D(rime,peak.xy*.19)*side.z;
+      vec4 fine=texture2D(rime,peak.zy*.09)*side.x+texture2D(rime,peak.xz*.09)*side.y+texture2D(rime,peak.xy*.09)*side.z;
       float chip=close*((fine.r-.5)*.8+(fine.a-.5)*.7);
-      float h=normalize(slope).y+.76*(rock-.5)+.31*(grain-.5)+.44*(seam-.5)+.5*chip;
+      float h=normalize(slope).y+.76*(rock-.5)+.31*(grain-.5)+.44*(seam-.5)+.5*chip+dust;
       float cover=smoothstep(.34+.11*close,.64-.11*close,h+.29*smoothstep(105.,148.,peak.y));
-      vec3 stone=mix(vec3(.039,.071,.15),vec3(.24,.38,.53),rock*seam*1.9);
+      float pale=.3+3.5*dust;
+      vec3 stone=mix(mix(vec3(.039,.071,.15),vec3(.085,.15,.29),pale),mix(vec3(.24,.38,.53),vec3(.36,.52,.70),pale),rock*seam*1.9);
       vec3 ice=mix(vec3(.016,.14,.26),vec3(.23,.74,.9),rock*.6+seam*.4);
       vec3 snow=vec3(.62,.81,1.)*(.75+.23*grain+.17*rock);
-      stone*=1.+1.5*chip;
+      stone*=1.+.9*chip;
       snow*=1.+.2*chip;
       diffuseColor.rgb=mix(${ice?'ice':'stone'},snow,cover);`)
       .replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
-      float relief=mix(chip,.35*close*fine.g,cover)*${ice?'.08':'.2'};
+      float relief=mix(chip,.35*close*fine.g,cover)*${ice?'.08':'.3'};
       vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);
       float det=dot(sx,r1);
-      normal=normalize(max(abs(det),1e-9)*normal-sign(det)*(dFdx(relief)*r1+dFdy(relief)*r2));`);
+      // Less of it along a face, where a pixel spans too much, and right beside the mat, where the grain is coarse.
+      float away=length(vViewPosition), depth=smoothstep(.1,.4,abs(dot(normal,vViewPosition))/away)*smoothstep(2.,14.,away);
+      normal=normalize(max(abs(det),1e-9)*normal-sign(det)*depth*(dFdx(relief)*r1+dFdy(relief)*r2));`);
   };
   return m;
 }
@@ -244,8 +248,8 @@ export async function snowPeaks({noise,tex,shared,touch,breathe}){
   const glow=new T.DirectionalLight('#ffedda',1.21);
   glow.position.set(-.37,.11,1);
   scene.add(sun,glow,new T.HemisphereLight('#cfebff','#6689db',1.91));
-  const rock=frost(tex.noise),ice=frost(tex.noise,true);
-  await mountains(scene,noise,rock,breathe);
+  const peaks=frost(tex.noise), rock=frost(tex.noise,{dust:.2}), ice=frost(tex.noise,{ice:true});
+  await mountains(scene,noise,peaks,breathe);
   await breathe();
   glaciers(scene,rock,ice);
   snowman(scene,rock);

@@ -1,20 +1,20 @@
 // Five little planets, one for each course. Same size, same camera and same
 // lamps; colour, motif and outline tell them apart.
-import {egg,ball,limb,disc,ring,blend,carve,overlap,half,bump,dye,flat,twin,pose,strew,spotted,tint,ease,rgb,noise,Rand} from '../clay.js';
-import {solid,glass,stick,trail,eye,cheeks,laugh,cocoa,ivory} from './face.js';
+import {egg,ball,limb,disc,ring,blend,carve,overlap,half,bump,dye,flat,twin,pose,strew,spotted,facing,tint,ease,rgb,noise} from '../clay.js';
+import {all,solid,glass,stick,trail,eye,cocoa,ivory} from './face.js';
+import {barkjaw,snowkeel} from './wildlife.js';
 
 const {hypot,max,abs,cos,sin,sqrt,PI,atan2,floor}=Math, TAU=PI*2;
 const world=(solids,more)=>({size:[640,640],solids,camera:{turn:0,tilt:15,look:[0,.245,0],away:11,window:[0,0,3.22/11]},...more});
-const all=(solids,at,turn,s)=>solids.map(q=>({...q,node:pose(q.node,at,turn,s),cell:q.cell*(s||1)}));
-const white=[1,1,1], fluff=(n,amp,f)=>bump(n,amp*1.6,(x,y,z)=>amp*(noise(x*f,y*f,z*f)+.55*noise(x*f*2.1+9,y*f*2.1,z*f*2.1)));
+const white=[1,1,1];
 const RX=1.30, RY=.64, MY=-.54;
 const planet=(paint,wave=.012)=>bump(egg([0,MY,0],[RX,RY,RX],paint),wave,(x,y,z)=>wave*noise(x*2.4+3,y*2.4,z*2.4));
 const ground=(x,z)=>MY+RY*sqrt(max(0,1-(x*x+z*z)/(RX*RX)));
 
-// Foliage out of round puffs, each lit on its own top. Summer trees are round,
-// autumn trees taper to a point.
+// Foliage out of round puffs, each lit on its own top. Summer trees are wide and
+// round, birches tall like an egg.
 const summer=turn=>[[0,.10,.05,.74],[0,.62,.02,.50],...tier(5,.56,-.02,.50,turn,.10),...tier(4,.42,.40,.42,turn+.6)];
-const autumn=turn=>[[0,.05,0,.52],[0,.62,0,.46],...tier(6,.40,-.04,.40,turn,.06),...tier(5,.38,.42,.37,turn+.5,.05),...tier(4,.25,.84,.32,turn+.2,.04),...tier(3,.11,1.20,.24,turn),[.02,1.52,0,.16]];
+const slender=turn=>[[0,.02,0,.52],[0,.50,0,.50],[.02,1.00,0,.36],...tier(5,.38,-.13,.35,turn,.07),...tier(5,.44,.30,.37,turn+.65,.09),...tier(4,.34,.73,.35,turn+.2,.08)];
 const tier=(n,out,y,r,turn,wave=0)=>Array.from({length:n},(q,i)=>[cos(turn+i*TAU/n)*out,y+wave*(i%2 ? 1 : -1),sin(turn+i*TAU/n)*out,r]);
 function crown([X,Y,Z],r,main,light,dark,turn=0,shape=summer) {
   const puffs=shape(turn);
@@ -64,72 +64,52 @@ export function forest() {
 const flip=n=>({d:(x,y,z)=>n.d(-x,y,z),c:(x,y,z,o)=>n.c(-x,y,z,o),lo:[-n.hi[0],n.lo[1],n.lo[2]],hi:[-n.lo[0],n.hi[1],n.hi[2]]});
 
 export function weave() {
-  const amber=rgb(0xf47a2a), rust=rgb(0xa63c1c), red=rgb(0xe23c2a), gold=rgb(0xffd45a), cherry=rgb(0xc9252f);
+  const amber=rgb(0xf47a2a), rust=rgb(0xa63c1c), red=rgb(0xd8263a), gold=rgb(0xffd45a);
   const land=planet((x,y,z,o)=>{ o[0]=amber[0]; o[1]=amber[1]; o[2]=amber[2]; tint(o,rust,ease(-.20,-1.05,y)); });
-  const leaves=strew(land,{seed:21,gap:.50,size:.125,keep:(x,y,z)=>z>.35 && y<-.16 && y>-1.0 && abs(x)<1.08});
-  const strewn=dye(land,(x,y,z,o)=>{ for(let i=0;i<leaves.length;i++) { const [a,b,c,r]=leaves[i], w=i*2.4, X=(x-a)*cos(w)+(y-b)*sin(w), Y=(y-b)*cos(w)-(x-a)*sin(w); const e=hypot(X,abs(Y)+r*.75)-r*1.25; if(abs(z-c)<.25) { tint(o,i%3===1 ? cherry : gold,1-ease(-.012,.012,e)); if(e<-.02) tint(o,i%3===1 ? rust : amber,(1-ease(.007,.014,abs(Y)))*.9); } } });
+  // Fallen leaves on the ground, folded along the rib, with their edges up.
+  const leaf=(c,rib)=>{
+    const blade=overlap(.010,egg([0,.090,0],[.250,.185,.030],c),egg([0,-.090,0],[.250,.185,.030],c)), stalk=limb([[-.17,0,.010,.017],[-.25,.01,.015,.015],[-.32,.04,.030,.018]],rib), up=(x,y)=>.42*abs(y)+.9*x*x;
+    return {d:(x,y,z)=>.85*Math.min(blade.d(x,y,z-up(x,y)),stalk.d(x,y,z)),c(x,y,z,o) { (stalk.d(x,y,z)<blade.d(x,y,z-up(x,y)) ? stalk : blade).c(x,y,z,o); tint(o,rib,1-ease(.008,.018,abs(y)-.012*(.2-x))); },lo:[-.35,-.13,-.05],hi:[.25,.13,.16]};
+  };
+  const fallen=strew(land,{seed:21,gap:.46,size:1.05,keep:(x,y,z)=>z>.30 && y<-.12 && y>-.72 && abs(x)<.90 && hypot(x+.84,z-.70)>.34}).map(([x,y,z,s],i)=>{
+    const e=.01, out=[land.d(x+e,y,z)-land.d(x-e,y,z),land.d(x,y+e,z)-land.d(x,y-e,z),land.d(x,y,z+e)-land.d(x,y,z-e)];
+    const [c,rib]=[[gold,amber],[red,rgb(0x8c1530)],[rgb(0xffa62e),rust]][i%3];
+    return pose(leaf(c,rib),[x,y,z],facing(out,i*2.4+.5),s);
+  });
   const birch=(x,z,h,r)=>limb([[x,ground(x,z)-.12,z,r*1.5],[x,ground(x,z)+.12,z,r*1.05],[x,h,z,r]],(a,b,c,o)=>{
     o[0]=ivory[0]; o[1]=ivory[1]; o[2]=ivory[2];
     const q=b*7.5+x*3, i=floor(q), f=abs(q-i-.5), side=sin(i*12.9+x*7)*r*.9;
     tint(o,cocoa,(1-ease(.10,.17,f))*(1-ease(r*.45,r*.60,abs(a-x-side)))*.85);
   });
 
-  // The monster: a warm ball of fur with small horns, peeking over the leaves.
-  const fur=rgb(0x9a57e0), light=rgb(0xc391ff), belly=rgb(0xe9cdff), horn=rgb(0xffdf80);
-  const hair=(x,y,z,o)=>{ o[0]=fur[0]; o[1]=fur[1]; o[2]=fur[2]; tint(o,light,ease(.05,.62,y)*.55); };
-  const round=blend(.16,egg([0,0,0],[.66,.62,.56],hair),egg([0,-.42,.02],[.70,.44,.56],hair));
-  const mask=dye(round,(x,y,z,o)=>{ tint(o,belly,(1-ease(.40,.52,hypot(x*.92,(y+.09)*1.18)))*ease(.1,.25,z)); cheeks(.40,-.13,.10,.75)(x,y,z,o); });
-  const smile=laugh(mask,0,-.165,.215,.20,{deep:.15,curl:.95,soft:.42});
-  const furry=bump(smile,.05,(x,y,z)=>{
-    const calm=z>.2 ? ease(.40,.60,hypot(x*.92,(y+.09)*1.18)) : 1;
-    return calm*(.030*noise(x*10,y*8,z*10)+.018*noise(x*21,y*15,z*21));
-  });
-  const tooth=s=>limb([[s*.115,-.165,.515,.036],[s*.115,-.215,.520,.026],[s*.112,-.243,.517,.010]],white);
-  const crest=blend(.02,limb([[0,.56,.02,.10],[.03,.74,.03,.06],[.10,.86,.02,.018]],light),limb([[-.05,.56,.02,.09],[-.10,.70,.03,.055],[-.19,.76,.02,.016]],light),limb([[.08,.55,.0,.08],[.17,.66,.0,.045],[.25,.69,.0,.014]],light));
-  const beast=[solid(furry,{cell:.013,rough:.5}),solid(crest,{cell:.012}),
-    solid(twin(limb([[.33,.42,.0,.105],[.44,.60,.0,.080],[.46,.76,.02,.025]],(x,y,z,o,t)=>{ o[0]=horn[0]; o[1]=horn[1]; o[2]=horn[2]; tint(o,rgb(0xf4a93c),ease(.5,0,t)*.7); })),{cell:.012}),
-    solid(blend(.001,tooth(-1),tooth(1)),{cell:.008,rough:.25})];
-  for(const s of [-1,1]) beast.push(solid(stick(round,s*.205,.115,eye(.150,.182,{look:[-s*.10,-.04]}),{straight:.5,sink:.004}),glass));
-  const paws=[-1,1].map(s=>solid(fluff(carve(.03,egg([s*.50,-.36,.60],[.165,.150,.140],light),blend(.001,...[-1,1].map(i=>limb([[s*.50+i*.055,-.28,.72,.010],[s*.50+i*.058,-.40,.745,.015]],fur)))),.008,14),{cell:.012}));
-  // Fallen leaves in a pile, just high enough to hide behind.
-  const leaf=c=>overlap(.010,egg([0,0,.075],[.200,.034,.155],c),egg([0,0,-.075],[.200,.034,.155],c));
-  const tones=[red,rgb(0xff8a2a),gold,rgb(0xf4562a)], pile=[], r=Rand(4);
-  for(let i=0;i<40;i++) {
-    const row=i%4, a=(floor(i/4)+.5*(row%2)+.3*r())/10-.5, x=a*(1.62-.16*row), h=(1-a*a*3.6)*(.16+.105*row);
-    pile.push(pose(leaf(tones[floor(r()*4)]),[x,h-.29,1.17-.10*row-a*a*.95],[1.15-.30*row+.4*(r()-.5),(r()-.5)*2.4,(r()-.5)*1.2],1.12+.35*r()));
-  }
-  const heap=blend({k:.012,soft:.004},egg([0,-.24,.84],[.66,.34,.24],rgb(0xf0702a)),...pile);
   return world([
-    solid(strewn,{cell:.022}),
-    solid(blend(.01,birch(-.80,-.24,.60,.125),birch(.84,-.30,.55,.115),birch(.10,-.85,.7,.10)),{cell:.014}),
-    solid(crown([-.80,.42,-.22],.68,rgb(0xf4562a),rgb(0xff9d42),rgb(0xb8231f),.3,autumn),{cell:.017}),
-    solid(crown([.84,.38,-.26],.63,rgb(0xffb02a),rgb(0xffe06a),rgb(0xe8741e),1.0,autumn),{cell:.017}),
-    solid(crown([.10,.72,-.86],.60,rgb(0xd9304a),rgb(0xff7460),rgb(0x941c3c),.6,autumn),{cell:.018}),
-    ...all([...beast,...paws],[.02,.55,.34],[.02,-.06,.05],1.0),
-    solid(heap,{cell:.012}),
+    solid(land,{cell:.022}),
+    solid(blend(.001,...fallen),{cell:.008}),
+    solid(blend(.01,birch(-.97,-.36,.98,.112),birch(1.10,-.02,.85,.118),birch(.10,-.85,.9,.10)),{cell:.014}),
+    solid(crown([-.97,.98,-.36],.55,rgb(0xff8420),rgb(0xffbb48),rgb(0xd44a1a),.3,slender),{cell:.016}),
+    solid(crown([1.07,.86,-.04],.53,rgb(0xe6302e),rgb(0xff7348),rgb(0xa0182c),1.0,slender),{cell:.016}),
+    solid(crown([.12,.84,-.88],.58,rgb(0xffc63c),rgb(0xffea86),rgb(0xf09a2a),.6,slender),{cell:.017}),
+    ...all(barkjaw(),[-.02,ground(.05,.40)-.03,.20],[0,0,0],.95),
+    ...all(toadstool(),[-.86,ground(-.86,.70)-.03,.70],[.12,.5,.10],1.18),
   ]);
 }
 
 export function rush() {
-  const snow=rgb(0xfbfdff), ice=rgb(0x7fc4ff), deep=rgb(0x3f86df), frost=rgb(0xb5f0ff);
+  const snow=rgb(0xfbfdff), ice=rgb(0x7fc4ff), deep=rgb(0x3f86df);
   const land=planet((x,y,z,o)=>{
     o[0]=snow[0]; o[1]=snow[1]; o[2]=snow[2];
-    const a=atan2(x,z), line=-.55+.08*cos(a*7+.6)+.038*cos(a*13);
+    const a=atan2(x,z), line=-.50+.08*cos(a*7+.6)+.038*cos(a*13);
     const c=[...ice]; tint(c,deep,ease(-.6,-1.3,y)); tint(o,c,1-ease(line-.012,line+.012,y));
   });
-  const peak=(x,z,h,w,tilt,rock,shade)=>{
+  const peak=(x,z,h,w,tilt,rock,shade,cap=.60)=>{
     const b=ground(x,z)-.25, H=h-b;
     return dye(bump(limb([[x,b,z,w*1.10],[x+tilt,h-.12,z,.13]],rock,1),.09,(X,Y,Z)=>.075*cos(3*atan2(X-x-tilt*.6,Z-z)+x*5+Y*1.3)*ease(.08,.55,hypot(X-x-tilt*.6,Z-z))),(X,Y,Z,o)=>{
       const a=atan2(X-x-tilt*.7,Z-z), t=(Y-b)/H;
       tint(o,shade,ease(.55,.15,t)*.7);
-      const line=.60+.085*cos(a*5+x*5)+.035*cos(a*10+1);
+      const line=cap+.085*cos(a*5+x*5)+.035*cos(a*10+1);
       tint(o,snow,ease(line-.012,line+.012,t));
     });
   };
-  // Half a ring of clear blue ice to fly through.
-  const bow=[[.47,-.42,0,.18]]; for(let i=0;i<=8;i++) { const a=PI*i/8; bow.push([cos(a)*.46,-.10+sin(a)*.80,0,.168-.012*sin(a)]); }
-  bow.push([-.47,-.42,0,.18]);
-  const arch=bump(limb(bow,(x,y,z,o)=>{ o[0]=frost[0]; o[1]=frost[1]; o[2]=frost[2]; tint(o,rgb(0x3fb4ff),ease(.45,-.10,y)*.8); const cap=.58+.05*cos(x*16); tint(o,snow,ease(cap-.015,cap+.015,y+abs(z)*.2)); }),.02,(x,y,z)=>.018*noise(x*6,y*6,z*6));
 
   const coal=rgb(0x2b2030), carrot=rgb(0xff8a24), scarf=rgb(0xff3f5c);
   const man=blend({k:.03,soft:.01},ball([0,.20,0],.27,snow),ball([0,.565,.01],.215,snow)), top=ball([0,.565,.01],.215,snow);
@@ -141,14 +121,20 @@ export function rush() {
     solid(ring([0,.80,0],.123,.024,rgb(0xffcf4a)),{cell:.008})];
   for(const s of [-1,1]) snowman.push(solid(stick(top,s*.078,.622,eye(.036,.046,{look:[0,0]}),{straight:.4}),{...glass,cell:.004}));
   const blue=rgb(0x5a8ff0), dusk=rgb(0x3a5fc8), lilac=rgb(0x7d8cf2), plum=rgb(0x5358c8);
+
+  // Snow thrown up around the swimmer, thickest where it broke through.
+  const drift=(x,y,z,o)=>{ o[0]=snow[0]; o[1]=snow[1]; o[2]=snow[2]; tint(o,ice,ease(.02,-.26,y)*.55); };
+  const rim=[[-1.06,.30,.17],[-.98,.52,.19],[-.72,.66,.20],[-.44,.74,.19],[-.16,.76,.19],[.12,.72,.20],[.38,.62,.19],[.60,.46,.17],[.78,.28,.15],[.92,.06,.13]];
+  const pile=blend({k:.12,soft:.02},...rim.map(([x,z,r],i)=>ball([x,ground(x,z)+.03+.03*(i%2),z],r,drift)));
+  const crumbs=[[-1.12,.42,.30,.060],[-1.02,.66,.20,.040],[.62,.50,.42,.055],[.78,.72,.24,.042],[.44,.66,.50,.034]];
   return world([
     solid(land,{cell:.022}),
-    solid(peak(-.22,-.34,1.72,.82,.05,blue,dusk),{cell:.018}),
-    solid(peak(.52,-.42,1.16,.52,.05,lilac,plum),{cell:.018}),
-    solid(peak(-.76,-.10,.72,.35,-.04,lilac,plum),{cell:.016}),
-    solid(pose(arch,[.38,ground(.38,.62)+.02,.62],[0,-.06,-.03],.92),{cell:.013,rough:.12,shine:1.8,depth:.10,glow:.05}),
-    ...all(snowman,[-.52,ground(-.52,.72)-.05,.72],[.06,.22,.06],.90),
-  ],{});
+    solid(peak(.42,-.54,1.74,.82,.03,blue,dusk),{cell:.018}),
+    solid(peak(-.80,-.44,1.40,.56,-.03,lilac,plum,.76),{cell:.018}),
+    ...all(snowkeel(),[-.02,ground(0,.3)-.03,.12],[0,0,0],1.08),
+    solid(blend(.001,pile,...crumbs.map(([x,y,z,r])=>ball([x,y,z],r,snow))),{cell:.013}),
+    ...all(snowman,[1.03,ground(1.03,.20)-.03,.20],[.0,-.24,-.12],.82),
+  ]);
 }
 
 export function reef() {

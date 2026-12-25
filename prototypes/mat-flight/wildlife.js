@@ -1,16 +1,15 @@
 import { Group, InstancedMesh, Vector3 } from 'three';
 import { place, smooth } from '../valley-01/util.js';
-import { LAKE } from '../valley-sword-01/environment/valley/geography.js';
 import { length } from './flight.js';
 import { routes } from './routes.js';
 import { cast } from './animals/cast.js';
-import { plan, rooms, shelves } from './animals/plan.js';
+import { glance, plan, rooms, shelves, spots } from './animals/plan.js';
 import { shelf, slopes } from './animals/ledges.js';
 
 const { sin, cos, max }=Math;
 // Metres along the trail, offset to the pilot's right, room for the animal.
 export const wildlifeClearings=rooms('forest');
-export const nests=rooms('weave');
+export const nests=spots('weave');
 
 // Use the valley's animation rigs directly. The riders pass through without
 // entering any encounter or adding targets to the scene.
@@ -18,9 +17,10 @@ export async function createMatWildlife(env,camera) {
   const {scene,terrain,shared,renderer,noise,tex}=env;
   const {inGrove,limitMaps,release}=await import('../living-grove-01/wildlife/index.js');
   const ctx={quality:'phone',shared,height:terrain.height,player:new Vector3(),pace:0};
-  const group=new Group(), company=cast({ctx,shared,inGrove,limitMaps}), actors={}, stages={};
-  group.name='Valley wildlife';
-  scene.add(group);
+  // The animals of the course on the screen, and those who get ready for the next one.
+  const here=new Group(), group=new Group(), company=cast({ctx,shared,inGrove,limitMaps}), actors={}, stages={};
+  here.name='Valley wildlife';
+  group.name='Wildlife in the wings';
 
   // A home in the frame of the trail, which goes on straight beyond the finish.
   function settle(level,{s,side,...home}) {
@@ -28,6 +28,12 @@ export async function createMatWildlife(env,camera) {
     const {x,y,z}=at(s);
     return {...home,s,yaw,off:side,side:Math.sign(side),y,
       x:x-sin(yaw)*over+cos(yaw)*side, z:z-cos(yaw)*over-sin(yaw)*side};
+  }
+  // The grove's middle mushrooms are 1.43 times its model, whose cap is 1.34 high where the stem would come out.
+  function capped({cap:[s,side],...home}) {
+    const {at,heading,height}=routes.weave, yaw=heading(s), p=at(s), out=Math.sign(side);
+    const x=p.x+side*cos(yaw)-2*out, z=p.z-side*sin(yaw)+2;
+    return {...home,yaw,side:out,x,z,y:height(x,z)+1.9};
   }
   function perched(home,ledge) {
     const [x,z]=home.at, [X,Z]=ledge.world(x,z);
@@ -68,49 +74,61 @@ export async function createMatWildlife(env,camera) {
         const actor=await actors[who];
         await env.breathe();
         stage.acts.push({actor,homes:homes.filter(h=>h.who===who)
-          .map(h=>'shelf' in h ? perched(h,ledges[h.shelf]) : settle(level,h)).sort((a,b)=>a.s-b.s)});
+          .map(h=>'shelf' in h ? perched(h,ledges[h.shelf]) : h.cap ? capped(h) : settle(level,h)).sort((a,b)=>a.s-b.s)});
       }
       const sitting=stage.acts.flatMap(a=>a.homes).filter(h=>h.perch);
       if(sitting.length) stage.ground.push(stones(level,sitting));
       stage.roots=[...stage.ground,...stage.acts.map(a=>a.actor.root)];
-      // Whoever belongs here joins the company, next to those who are on the screen just now.
-      for(const root of stage.roots) { root.visible=false; group.add(root); }
+      stage.waiting=stage.roots.map(root=>root.parent===here ? double(root) : root);
+      for(const root of stage.waiting) { root.visible=false; group.add(root); }
       return stages[level]=stage;
     })();
   }
 
-  const afloat=()=>LAKE-.42; // up to the belly in the lake
+  // Shaders depend on the landscape. Who is busy on the screen sends an understudy with the same materials.
+  function double(root) {
+    const stand=new Group();
+    root.traverse(o=>{ if(o.isMesh) stand.add(o.clone(false)); });
+    return stand;
+  }
+
   let on, was=0;
   function enter(stage) {
     on=stage;
-    for(const root of [...group.children]) if(!stage.roots.includes(root)) root.removeFromParent();
-    group.add(...stage.roots);
+    for(const root of stage.waiting) root.removeFromParent();
+    for(const root of [...here.children]) root.removeFromParent();
+    here.add(...stage.roots);
   }
   return {
-    group,prepare,
+    group,prepare,glance,
     update(level,s,time,dt,camera) {
       const stage=stages[level];
       if(!stage?.acts) return;
       if(on!==stage) enter(stage);
+      if(here.parent!==group.parent) group.parent.add(here);
       ctx.player.copy(camera.position);
       // How fast the riders are going: animals look up for whoever is on the way.
       if(dt) ctx.pace+=((s>was && s-was<3 ? 1 : 0)-ctx.pace)*Math.min(1,dt*5);
+      const leap=Math.abs(s-was)>3;
       was=s;
       for(const root of stage.ground) root.visible=true;
-      for(const {actor,homes} of stage.acts) {
-        const {root,coverage,shades,show}=actor;
+      for(const act of stage.acts) {
+        const {actor,homes}=act, {root,coverage,shades,show}=actor;
         const home=homes.find(h=>h.s-s<(h.far ?? actor.far ?? 32) && h.s-s>-5), far=home?.far ?? actor.far ?? 32;
         root.visible=!!home;
+        // Who moves on to a home nearby comes into sight softly.
+        act.seen=leap ? 1 : home===act.home ? Math.min(1,act.seen+dt/.8) : 0;
+        act.home=home;
         if(!home) continue;
-        coverage.value=1-smooth(far-9,far,home.s-s);
-        ctx.height=home.swims ? afloat : home.shelf?.height ?? routes[level].height ?? terrain.height;
+        coverage.value=(1-smooth(far-9,far,home.s-s))*act.seen;
+        ctx.height=home.swims ? ()=>home.swims-.58 : home.shelf?.height ?? routes[level].height ?? terrain.height;
         show(home,time,dt,s-home.s);
         for(const shade of shades) shade.visible=coverage.value>.6;
       }
     },
     dispose() {
       company.dispose();
-      release(group);
+      for(const stage of Object.values(stages)) stage.roots?.forEach(release);
     }
   };
 }

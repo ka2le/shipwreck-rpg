@@ -214,6 +214,7 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
   ]) {
     const shape=make();
     shape.name=name;
+    if(lite) await breathe();
     kinds[name]=bed(shape,material,{...look,lite:lite?.()});
     await breathe();
   }
@@ -227,8 +228,13 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
   const rubble=wild(valley.getObjectByName('gravel'));
   rubble.name='rubble';
   kinds.rubble=bed(rubble,rock,{reach:36,cast:false});
-  const put=(name,x,z,size,color,{yaw:turn=R()*TAU,y=height(x,z)-.05*size,tall=size,normal=null}={})=>
+  // Open sand beside the channel for animals on a visit: metres along, to the
+  // right, and how wide. Only grass, shells and rubble lie there.
+  const glades=[[27,5.4,2.2],[98,-5.6,2.4],[172,-5.6,2.4],[246,5.6,2.4],[324,-5.8,2.4]].map(([s,x,r])=>[spot(s,x),r]), lowly=new Set(['turf','eelgrass','rubble','star','smiler','cockle','conch']);
+  const put=(name,x,z,size,color,{yaw:turn=R()*TAU,y=height(x,z)-.05*size,tall=size,normal=null}={})=>{
+    if(!normal && !lowly.has(name) && glades.some(([p,r])=>Math.hypot(x-p.x,z-p.z)<r+.5*size)) return;
     kinds[name](place(x,y,z,turn,size,normal,normal?1:0,tall),color);
+  };
   const any=name=>name==='antlers'?R.pick(['antlersA','antlersB','antlersC']):name==='pipes'?R.pick(['pipesA','pipesB']):name==='shelves'?R.pick(['shelvesA','shelvesB']):name;
   const palette=s=>s<104?[rose,orange,sun,violet,red,lilac]:s<186?[violet,lilac,aqua,rose,mint]:s<250?[orange,sun,red,mint,rose]:s<292?[sun,lime,orange,violet,rose]:[rose,sun,violet,orange,mint,lilac,red];
 
@@ -318,20 +324,20 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
   }
 
   // The gate to the reef frames the riders on the choose screen.
-  const gateway=shape(stone(tube([[-7,-5,0,1.7],[-6.4,-1.2,0,1.5],[-5,2.6,0,1.25],[-1,5.1,0,1.1],[3.2,4.6,0,1.05],[5.9,1.9,0,1.25],[6.9,-1.6,0,1.55],[7.4,-5,0,1.8]],'#fff',{steps:80,sides:36}),noise,.36,.5),rock,frame(17));
-  encrust(gateway,46,[.55,1.15],[rose,orange,sun,violet,mint,lilac,red],(p,m)=>m.z>-.35 && (p.y>1.5?m.y>-.1:abs(p.x)>5.9));
+  const gateway=shape(stone(tube([[-10.4,-5,0,1.7],[-9.8,-1.2,0,1.5],[-8.1,2.9,0,1.25],[-2.2,6,0,1.1],[4,5.3,0,1.05],[7.6,2.1,0,1.25],[8.8,-1.6,0,1.55],[9.3,-5,0,1.8]],'#fff',{steps:88,sides:36}),noise,.36,.5),rock,frame(17));
+  encrust(gateway,34,[.6,1.2],[rose,orange,sun,violet,mint,lilac,red],(p,m)=>m.z>-.35 && (p.y>1.9?m.y>-.1:p.x<-9.4 || p.x>7.7));
   await breathe();
 
   const pillar=(x,top,r,foot=-6)=>tube([[x*1.15,foot,0,r*1.75],[x*1.04,-2.4,0,r*1.45],[x-.1,0,0,r],[x+.12,top-1.1,0,r*.92],[x,top,0,r*.72]],'#fff',{steps:34,sides:34});
   // What the riders fly around, in each ring's own frame.
   const build={
     38(g) {
-      const tower=shape(stone(pillar(-1.35,3.4,1.25),noise,.26,.7),rock,g), side=shape(stone(pillar(7.2,1.4,1.3),noise,.26,.7),rock,g);
-      encrust(tower,24,[.5,.95],[violet,lilac,rose,sun],(p,m)=>p.y>-2 && p.x<-.35 && m.x<.35);
+      const tower=shape(stone(pillar(-1.35,3.4,1.25),noise,.26,.7),rock,g), side=shape(stone(pillar(7.2,.5,1.3),noise,.26,.7),rock,g);
+      encrust(tower,20,[.5,.95],[violet,lilac,rose,sun],(p,m)=>p.y>-2 && p.x<-.35 && m.x<.35);
       encrust(tower,3,[.8,1],[orange,sun],(p,m)=>p.y>2.9 && p.x<-.9,['shelves']);
-      encrust(side,15,[.6,1.05],[orange,rose,mint],(p,m)=>p.y>-2 && p.x>6.5);
+      encrust(side,11,[.5,.85],[orange,rose,mint],(p,m)=>p.y>-2 && p.y<.1 && p.x>6.5);
     },
-    76(g) { low(g,[rose,orange,sun,violet,red]); },
+    76:g=>low(g,[rose,orange,sun,violet,red]),
     114(g) {
       const ridge=shape(stone(tube([[-8,-1.7,0,1.9],[-5,-.7,.2,1.6],[-2.4,-1,0,1.35],[0,-1.05,0,1.3],[2.4,-1,0,1.35],[5,-.6,.2,1.6],[8,-1.6,0,1.9]],'#fff',{steps:44,sides:22}),noise,.22,.7),rock,g);
       encrust(ridge,20,[.42,.62],[sun,orange,rose,lilac],(p,m)=>abs(p.x)<3 && m.z>-.3,['brain','brain','antlers','anemone']);
@@ -341,9 +347,10 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
       const spire=shape(stone(tube([[2.6,-16,0,3.4],[2,-8,0,2.6],[1.5,-2.4,0,1.7],[1.25,.6,0,1.15],[1.5,3.2,0,.95],[1.35,4.6,0,.6]],'#fff',{steps:60,sides:32}),noise,.3,.5),rock,g);
       encrust(spire,34,[.5,1.05],[violet,lilac,rose,aqua],(p,m)=>p.y>-7 && p.x>.75 && m.x>-.35);
     },
-    192(g) {
+    async 192(g) {
       const wreck=shape(boat(),wood,g,-8.4,-1.7,1.4,-.5);
       wreck.rotation.z=.2;
+      await breathe();
       shape(mast([-7.2,.35],[6.7,1.95]),wood,g,0,.12);
       // Two swags of pennants. Between them the ring stays open.
       shape(flags([-5.6,.62],[-1.3,1.12],4,[red,sun,aqua,mint]),cloth,g,0,-.12,.02);
@@ -351,9 +358,10 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
       const side=shape(stone(pillar(7,1.5,1.4),noise,.26,.7),rock,g);
       encrust(side,15,[.6,1.1],[orange,rose,mint,sun],(p,m)=>p.y>-2 && p.y<1.2 && p.x>6);
     },
-    230(g) {
+    async 230(g) {
       const mound=shape(stone(tube([[-4.6,-3.4,0,1.2],[-2.4,-2.5,0,1.5],[0,-2.7,0,1.2],[1.1,-3.6,0,1]],'#fff',{steps:16,sides:22}),noise,.2,.7),rock,g);
       encrust(mound,9,[.4,.7],[rose,violet,mint],(p,m)=>m.z<-.1 || p.x<-3.2);
+      await breathe();
       shape(chest(),wood,g,-1.35,-1.12,.15,.1,1.02);
       shape(anchor(),coral,g,7.2,-2.7,-.3,-.35,1.25).rotation.z=-.16;
     },
@@ -372,10 +380,11 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
         encrust(side,12,[.6,1.15],[rose,sun,mint,orange],(p,m)=>abs(p.x)>4 && m.y>.1);
       }
     },
-    346(g) { low(g,[sun,mint,rose,violet,orange,lilac]); }
+    346:g=>low(g,[sun,mint,rose,violet,orange,lilac])
   };
-  function low(g,colors) {
+  async function low(g,colors) {
     const arch=shape(stone(tube([[-7.2,-6,0,1.7],[-6.1,-1.6,0,1.45],[-3.9,1.25,0,1.15],[0,2.25,0,1.05],[3.9,1.35,0,1.15],[6.2,-1.5,0,1.45],[7.2,-6,0,1.7]],'#fff',{steps:76,sides:34}),noise,.26,.55),rock,g);
+    await breathe();
     encrust(arch,34,[.5,1],colors,(p,m)=>m.z>-.4 && (abs(p.x)<4?m.y>.25:p.x*m.x>0 && p.y>-2.4));
     encrust(arch,10,[.8,1.2],colors,(p,m)=>abs(p.x)<4.4 && m.y>.75,['fan','shelves','antlers','pipes']);
   }
@@ -384,7 +393,7 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
   const stands=new Map();
   for(const gate of turns) {
     const g=frame(gate.s);
-    build[gate.s](g);
+    await build[gate.s](g);
     stands.set(gate.s,g);
     await breathe();
   }
@@ -399,7 +408,9 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
   arrange(length,[['antlers',-5.1,-3,1.2,sun],['brain',-4.4,-6.4,1,rose],['anemone',4.6,-3.2,1.1,lilac],['antlers',5.9,-2.2,1.2,orange],['smiler',2.2,-4.6,.62,sun,-.2],['star',-2.4,-6.4,.55,violet],['cockle',-1.4,-3.4,.55,'#ffd9a0',.3],['weedA',-3.8,-9,1,'#3fc65a'],['weedB',4.2,-8.6,1,'#8bd43c']]);
   for(let i=0;i<9;i++) { const a=-1.15+i*.29, r=R.range(27,34), p=spot(length,r*sin(a),-r*cos(a)-4); if(abs(a)>.3) put(R.pick(['rockA','rockB']),p.x,p.z,R.range(4,6),null,{y:height(p.x,p.z)-2,tall:R.range(7,12)}); }
 
-  plant();
+  await breathe();
+  await plant(breathe);
+  await breathe();
   const strips=await groundStrips(route,[-85,-60,-44,-34,-27,-22,-18,-15,-12.5,-10.5,-9,-7.5,-6.2,-5,-3.8,-2.6,-1.3,0,1.3,2.6,3.8,5,6.2,7.5,9,10.5,12.5,15,18,22,27,34,44,60,85],[34,-486],1.25,sand,
     (x,y,z,d)=>tone(tone('#cfa673','#ecd2a2',.5+.9*noise.n2(x*.13,z*.13)),'#a98f86',smooth(6,22,abs(d))*(.55+.4*noise.n2(x*.05+3,z*.05))),breathe);
   scene.add(...strips);
@@ -432,7 +443,9 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
     float k=smoothstep(.2,6.8,p.z), q=max(abs(p.x)-2.1,0.)*(1.-k);
     p.y+=sin(uTime*1.15)*k*k*1.3+sin(uTime*1.15+1.2)*q*.24;
     p.x+=sin(uTime*.5)*k*.4;`});
+  await breathe();
   const giant=new T.Mesh(whale(),glide);
+  await breathe();
   const shy=new T.Mesh(octopus(),shiny);
   friend.name='turtle'; giant.name='whale'; shy.name='octopus';
   friend.rotation.order=giant.rotation.order='YXZ';
@@ -441,11 +454,11 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
   const deck=stands.get(192);
   shy.position.set(-6.7,-.28,-.1).applyMatrix4(deck.matrixWorld);
 
-  bake(renderer,scene,[-46,46],[-17,15],[30,-440],touch?[1024,4096]:[1536,4096]);
+  await bake(renderer,scene,[-46,46],[-17,15],[30,-440],touch?[1024,4096]:[1536,4096],breathe);
 
   // Where the turtle swims: beside the trail, above it and ahead of the mat.
   // It rounds the first tower on the far side and rises over the first arch.
-  const turtleX=curve([[0,-2.9],[10,-2.2],[20,-3.3],[31,-5.2],[42,-5],[54,-3.8],[64,-4.1],[78,-8],[94,-17],[330,15],[350,4.8],[length,3.9]]);
+  const turtleX=curve([[0,-2.7],[10,-2.2],[20,-3.3],[31,-5.2],[42,-5],[54,-3.8],[64,-4.1],[78,-8],[94,-17],[330,15],[350,4.8],[length,3.9]]);
   const turtleY=curve([[0,1.15],[10,1.6],[20,1.9],[31,2.5],[42,1.7],[54,1.7],[62,3],[70,4.4],[78,5],[94,7],[330,6],[350,2.6],[length,2.3]]);
   const turtleZ=curve([[0,7],[30,6.8],[64,6.4],[94,13],[330,15],[350,9.5],[length,8.2]]);
   function swim(o,s,ahead,x,y) {
@@ -453,7 +466,6 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
     o.position.set(p.x,p.y+y,p.z);
     return yaw(s+ahead);
   }
-  globalThis.probe?.({scene,renderer,tex,valley});
   return {
     scene, eye:1.15,
     obstacle(group,gate) {
@@ -462,7 +474,6 @@ export async function coralReef({scene:valley,renderer,noise,tex,touch,breathe})
       scene.remove(g);
     },
     update(s,time,dt,camera) {
-      if(globalThis.course) globalThis.course.camera=camera;
       const mat=scene.getObjectByName('Ellie')?.parent;
       shared.uTime.value=time;
       shared.uSize.value=renderer.domElement.height/Math.tan(camera.fov*PI/360);

@@ -144,9 +144,12 @@ export function clayWorld({tex={},sun,light,sky,bounce,glow,high,horizon,low,fog
           N=normalize(mix(N,n,on)); base*=mix(1.,mix(uSkin.z,uSkin.w,k.x),on); shade*=1.-uHollow.x*on*(1.-k.y); }`;
   const grit=({size=1,bump=1.4,dark=.7,light=1.25,hollow=.4,cover=[1,1]}={})=>({uSkin:{value:new T.Vector4(size,bump,dark,light)},uHollow:{value:new T.Vector3(hollow,...cover)}});
   // gloss of the clay, gloss of the painted part, tightness of the highlight, how far light sinks in
+  // A soft edge covers part of a pixel. The canvas itself stays opaque there, or
+  // the page behind the game would shine through as a white fringe.
+  const fringe={blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneFactor};
   // Thin leaves let the sun through. What has a reach shrinks away at the end of it.
   const clay=({gloss=.3,paint=gloss,shine=40,jelly=0,skin,thin=0,reach=0,sway=0,bend='',surface='',finish='',extra={},...look}={})=>new T.ShaderMaterial({
-    vertexColors:true, ...look,
+    vertexColors:true, ...(look.alphaToCoverage?fringe:{}), ...look,
     uniforms:{...shared,uClay:{value:new T.Vector4(gloss,paint,shine,jelly)},uLive:{value:new T.Vector4(reach,sway,thin,0)},...grit(skin),...extra},
     vertexShader:`
       attribute vec4 cap;
@@ -265,8 +268,9 @@ export function clayWorld({tex={},sun,light,sky,bounce,glow,high,horizon,low,fog
     m.frustumCulled=false;
     return m;
   }
-  // Everything on layer 1 stands still, so one look from the sun is enough.
-  function bake(renderer,scene,[x0,x1],[y0,y1],[z0,z1],[width,height]=[1536,4096]) {
+  // Everything on layer 1 stands still, so one look from the sun is enough. It
+  // is drawn a few shapes at a time, and only once its shaders are ready.
+  async function bake(renderer,scene,[x0,x1],[y0,y1],[z0,z1],[width,height],breathe) {
     const cam=new T.OrthographicCamera(), centre=new V((x0+x1)/2,(y0+y1)/2,(z0+z1)/2), box=new T.Box3();
     cam.up.set(0,0,-1);
     cam.position.copy(centre).addScaledVector(shared.uL.value,120);
@@ -280,12 +284,25 @@ export function clayWorld({tex={},sun,light,sky,bounce,glow,high,horizon,low,fog
     depthTexture.compareFunction=T.LessEqualCompare;
     depthTexture.minFilter=depthTexture.magFilter=T.LinearFilter;
     const target=new T.WebGLRenderTarget(width,height,{format:T.RedFormat,depthTexture});
-    const old=renderer.getRenderTarget();
-    scene.overrideMaterial=new T.MeshBasicMaterial({side:T.DoubleSide});
-    renderer.setRenderTarget(target);
-    renderer.render(scene,cam);
-    renderer.setRenderTarget(old);
-    scene.overrideMaterial=null;
+    const flat=new T.MeshBasicMaterial({side:T.DoubleSide}), still=[], trial=new T.Scene(), dot=new T.PlaneGeometry(), dyes=new T.InstancedMesh(dot,flat,1);
+    const aside=work=>{ const old=renderer.getRenderTarget(), wipe=renderer.autoClear; renderer.setRenderTarget(target); try { work(); } finally { renderer.setRenderTarget(old); renderer.autoClear=wipe; } };
+    dyes.setColorAt(0,hue('#fff'));
+    trial.add(new T.Mesh(dot,flat),new T.InstancedMesh(dot,flat,1),dyes);
+    aside(()=>renderer.compile(trial,cam));
+    while(renderer.info.programs.some(p=>!p.isReady())) await new Promise(done=>setTimeout(done,16));
+    scene.updateMatrixWorld(true);
+    scene.traverse(o=>{ if(o.isMesh && o.layers.isEnabled(1)) still.push(o); });
+    for(const o of still) o.layers.disable(1);
+    for(let i=0;i<still.length;i+=10) {
+      await breathe();
+      const few=still.slice(i,i+10);
+      for(const o of few) o.layers.enable(1);
+      scene.overrideMaterial=flat;
+      aside(()=>{ renderer.autoClear=!i; renderer.render(scene,cam); });
+      scene.overrideMaterial=null;
+      for(const o of few) o.layers.disable(1);
+    }
+    for(const o of still) o.layers.enable(1);
     shared.uShade.value=depthTexture;
     shared.uShadeStep.value.set(1.5/width,1.5/height);
     shared.uShadeM.value.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.4993, 0,0,0,1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
@@ -327,18 +344,24 @@ export function dyed(g,c) {
   return g;
 }
 
+// Lets the picture move on when a piece of work has taken long enough.
+const pause=breathe=>{ let since=performance.now(); return async()=>{ if(performance.now()-since>9) { await breathe(); since=performance.now(); } }; };
+
 // Copies of a shape, split by stretch of the route. What lies behind the
 // camera or beyond the haze is never sent to the screen, and a stretch far
-// ahead uses the lite shape.
-export function garden(scene,cell=30) {
+// ahead uses the lite shape. Few things seen from afar need long stretches.
+export function garden(scene,usual=30) {
   const beds=[], plots=[];
-  function bed(geometry,material,{lite,cast=true,reach=95,close=34}={}) {
+  function bed(geometry,material,{lite,cast=true,reach=95,close=34,cell=usual}={}) {
     const items=[];
-    beds.push({geometry,material,lite,cast,reach,close,items});
+    if(lite) lite.name=geometry.name+' far';
+    beds.push({geometry,material,lite,cast,reach,close,cell,items});
     return (matrix,color)=>items.push([matrix,color]);
   }
-  function plant() {
-    for(const {geometry,material,lite,cast,reach,close,items} of beds) {
+  async function plant(breathe) {
+    const rest=pause(breathe);
+    for(const {geometry,material,lite,cast,reach,close,cell,items} of beds) {
+      await rest();
       const cells=new Map();
       for(const item of items) {
         const k=floor(item[0].elements[14]/cell);
@@ -403,8 +426,9 @@ export function workshop(scene,{at,heading},length) {
 // The ground follows the route, with its finest squares under the mat. A tint
 // is one colour, or two with the distance inside the edge of the second.
 export async function groundStrips(route,columns,[from,to],step,material,tint,breathe) {
-  const strips=[], per=48, h=route.height;
+  const strips=[], per=48, h=route.height, rest=pause(breathe);
   for(let a=from;a>to;a-=per*step) {
+    await rest();
     const rows=per+1, g=loft(rows,columns.length,(u,v,i,j)=>{
       const z=a-i*step, x=route.courseX(-z)+columns[j], y=h(x,z);
       return [x,y,z,...[tint(x,y,z,columns[j])].flat()];
@@ -420,7 +444,6 @@ export async function groundStrips(route,columns,[from,to],step,material,tint,br
     const m=new T.Mesh(g,material);
     m.renderOrder=1;
     strips.push(m);
-    if(strips.length%3===0) await breathe();
   }
   return strips;
 }

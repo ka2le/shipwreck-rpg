@@ -19,9 +19,9 @@ const chocolates=['#4a2210','#6b3518','#8a4a20','#c98a45','#e8cfa8'];
 // Icing spread with a knife: red is the height of the strokes, green and
 // blue their slope. The tile repeats every fourteen metres.
 async function icingTile(breathe) {
-  const n=256, data=new Uint8Array(n*n*4);
+  const n=128, data=new Uint8Array(n*n*4);
   const wave=(u,v)=>.6*sin(TAU*(5*v+.5*sin(TAU*u)+.32*sin(TAU*(2*u+v))))+.4*sin(TAU*(3*u+4*v+.6*sin(TAU*(u-v))));
-  for(let i=0;i<n;i++) { if(i%64===0) await breathe(); for(let j=0;j<n;j++) {
+  for(let i=0;i<n;i++) { if(i%32===0) await breathe(); for(let j=0;j<n;j++) {
     const u=j/n, v=i/n;
     data.set([128+120*wave(u,v),128+220*(wave(u+.004,v)-wave(u-.004,v)),128+220*(wave(u,v+.004)-wave(u,v-.004)),255],(i*n+j)*4);
   } }
@@ -106,12 +106,13 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   const icing=clay({gloss:.2,shine:24,surface:`
     float near=1.-smoothstep(16.,70.,far);
     vec4 q=texture2D(uNoise,vP.xz*.083), t=texture2D(uIcing,vP.xz*.071), e=texture2D(uEarth,vP.xz*.46), m=texture2D(uMoss,vP.xz*.33);
-    float rim=vCap.a+(q.a-.5)*1.5+(q.g-.5)*.7, bare=smoothstep(-.03,.05,rim+(e.a-.5)*.16);
+    const vec2 mixed=vec2(.7,1.5);
+    float spread=dot(q.ga,mixed), rim=vCap.a+spread-1.1, bare=smoothstep(-.03,.05,rim+(e.a-.5)*.16);
     // Lean the normal over the rounded edge of the icing.
-    float lump=.24*sqrt(clamp(.06-rim/.5,0.,1.))*(1.-smoothstep(20.,46.,far));
-    vec3 px=dFdx(vP), py=dFdy(vP), rx=cross(py,N), ry=cross(N,px);
-    float det=dot(px,rx);
-    vec3 thick=normalize(abs(det)*N-sign(det)*(dFdx(lump)*rx+dFdy(lump)*ry));
+    float depth=clamp(.06-rim*2.,0.,1.);
+    vec3 px=dFdx(vP), py=dFdy(vP), rx=cross(py,N), ry=cross(N,px), slope=(dFdx(vCap.a)*rx+dFdy(vCap.a)*ry)/dot(px,rx);
+    slope.xz+=(vec2(dot(texture2D(uNoise,vP.xz*.083+vec2(.02,0.)).ga,mixed),dot(texture2D(uNoise,vP.xz*.083+vec2(0.,.02)).ga,mixed))-spread)*4.15;
+    vec3 thick=normalize(N+slope*(1.-depth)*step(.001,depth)*.24/max(sqrt(depth),.3)*(1.-smoothstep(20.,46.,far)));
     vec3 ice=normalize(thick+(vec3(m.g-.5,0.,m.b-.5)*.6-vec3(t.g-.5,0.,t.b-.5)*1.)*near), dry=normalize(N+vec3(e.g-.5,0.,e.b-.5)*2.1*near);
     float ripple=1.-smoothstep(.0,.055,abs(texture2D(uNoise,vP.xz*.043+.12*(q.rb-.5)).r-.5));
     base=mix(mix(vC,vC*mix(vec3(1.),uBlush*uBlush*1.3,.75),ripple*.6)*(.78+.24*t.r+.2*(m.r-.5)),vCap.rgb*mix(.5,1.45,e.r)*(.8+.4*q.b),bare);
@@ -121,7 +122,7 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
     // Grains of sugar catch the sun close by.
     vec2 g=vP.xz*13., cell=floor(g);
     base+=.4*(1.-bare)*step(.978,fract(sin(dot(cell,vec2(12.99,78.23)))*43758.5))*smoothstep(.4,.24,length(g-cell-.5))*(1.-smoothstep(5.,16.,far));`});
-  // Melted chocolate: dark and smooth, with lazy swirls of milk, foam along the
+  // Melted milk chocolate, thick and smooth, with lazy swirls of milk, foam along the
   // banks and the sky in every slow wave.
   const chocolate=clay({gloss:0,surface:`
     float calm=1.-smoothstep(14.,70.,far);
@@ -130,15 +131,15 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
     N=normalize(vec3((t.g+k.b-1.)*-.46*calm,1.,(t.b+k.g-1.)*-.46*calm));
     float swirl=texture2D(uNoise,p*.05+.3*(q.rg-.5)).b, vein=1.-smoothstep(.0,.045,abs(swirl-.5));
     float foam=smoothstep(-.5,-.16,vCap.a+.34*(k.r-.5)+.07*sin(uTime*.7+vP.z*.8));
-    base=mix(vC*(.8+.5*t.r),vec3(.34,.15,.06),vein*.7*(1.-smoothstep(10.,36.,far)));
-    base=mix(base,vec3(.60,.38,.22)*(.75+.5*texture2D(uMoss,p*.8).r),foam*.85);`,finish:`
+    base=mix(vC*(.75+.5*t.r),vec3(.60,.33,.16),vein*.6*(1.-smoothstep(10.,36.,far)));
+    base=mix(base,vec3(.68,.46,.29)*(.75+.5*texture2D(uMoss,p*.8).r),foam*.7);`,finish:`
     float graze=1.-max(dot(N,V),0.), wet=1.-.8*foam;
     vec3 up=normalize(vec3(R.x,abs(R.y)+.02,R.z));
     c=mix(c,air(up)*vec3(1.,.86,.78),(.035+.62*pow(graze,4.5))*wet);
     c+=vec3(1.,.84,.68)*(smoothstep(.955,.995,dot(up,normalize(vec3(-.42,.3,-.86))))*.26+smoothstep(.9965,.999,max(dot(R,uL),0.))*2.)*wet;`});
 
   const {bed,plant,view}=garden(scene,34);
-  const kinds={}, far={reach:240}, small={reach:60}, huge={reach:300}, scoops={sides:56,rings:32};
+  const kinds={}, far={reach:240}, wide={reach:240,cell:75}, small={reach:60}, huge={reach:300,cell:150}, scoops={sides:56,rings:32};
   for(const [name,make,material,look={},lite] of [
     ['swirl',()=>swirl(),turning,{},()=>swirl(24,8)],['stick',stick,sweet],['cane',()=>cane(),sweet,{},()=>cane(8,20)],
     ['gumdrop',()=>gumdrop(),sugared,{},()=>gumdrop(12)],['marsh',()=>marshmallow(),cream,{reach:80}],['bean',bean,jelly,{...small}],
@@ -146,13 +147,14 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
     ['flossA',()=>floss(noise,3),spun,far,()=>floss(noise,3,8)],['flossB',()=>floss(noise,8),spun,far,()=>floss(noise,8,8)],
     ['lolly',lolly,sweet],['macaron',()=>macaron(),crust,{},()=>macaron(16)],['cupcake',()=>cupcake(noise),cream],
     ['dollop',()=>dollop(20),cream,{reach:80,cast:false},()=>dollop(9)],['crumb',crumb,sweet,{reach:34,cast:false}],
-    ['scoop',()=>scoop(noise),gelato,far,()=>scoop(noise,{sides:22,rings:13})],['fudge',()=>scoop(noise,{sauce:'#4a200e',seed:3}),gelato,far,()=>scoop(noise,{sauce:'#4a200e',seed:3,sides:26,rings:14})],
-    ['berry',()=>scoop(noise,{sauce:'#b8163c',seed:5}),gelato,far,()=>scoop(noise,{sauce:'#b8163c',seed:5,sides:26,rings:14})],
+    ['scoop',()=>scoop(noise),gelato,wide,()=>scoop(noise,{sides:22,rings:13})],['fudge',()=>scoop(noise,{sauce:'#4a200e',seed:3}),gelato,wide,()=>scoop(noise,{sauce:'#4a200e',seed:3,sides:26,rings:14})],
+    ['berry',()=>scoop(noise,{sauce:'#b8163c',seed:5}),gelato,wide,()=>scoop(noise,{sauce:'#b8163c',seed:5,sides:26,rings:14})],
     ['peak',()=>peak(),cream,{...far,close:70},()=>peak({steps:64,sides:10})],['scoopBig',()=>scoop(noise,scoops),grand,huge],['fudgeBig',()=>scoop(noise,{sauce:'#4a200e',seed:3,...scoops}),grand,huge],['berryBig',()=>scoop(noise,{sauce:'#b8163c',seed:5,...scoops}),grand,huge],
-    ['peakBig',()=>peak({steps:220,sides:16}),grand,huge],['hillA',()=>hill(noise,1),layered,far],['hillB',()=>hill(noise,4),layered,far],
+    ['peakBig',()=>peak({steps:220,sides:16}),grand,huge],['hillA',()=>hill(noise,1),layered,huge],['hillB',()=>hill(noise,4),layered,huge],
   ]) {
     const shape=make();
     shape.name=name;
+    if(lite) await breathe();
     kinds[name]=bed(shape,material,{...look,lite:lite?.()});
     await breathe();
   }
@@ -162,19 +164,23 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
     ['daisy','anemone',44,.08,greens[0]],['violet','violet',40,.05,greens[1]],['cup','kingcup',44,.06,greens[0]],['sapling','beech',170,.02],['crown','valley-crowns',320,.001]]) {
     const source=valley.getObjectByName(from), shape=wild(source);
     shape.name=name;
-    kinds[name]=bed(shape,leaf({map:source.material.map,mean:.13,reach,sway,stem}),{reach,cast:false});
+    kinds[name]=bed(shape,leaf({map:source.material.map,mean:.13,reach,sway,stem}),{reach,cast:false,cell:reach>300?150:reach>100?75:reach>50?45:34});
   }
   for(const [name,from,reach,material] of [['pebble','gravel',40,nougat],['boulder','stone',110,nougat],['trunk','valley-trunks',320,nougat]]) {
     const shape=wild(valley.getObjectByName(from));
     shape.name=name;
-    kinds[name]=bed(shape,material,{reach,cast:name!=='pebble'});
+    kinds[name]=bed(shape,material,{reach,cast:name!=='pebble',cell:reach>300?150:reach>100?75:34});
   }
   await breathe();
   const dry=(x,z,room)=>abs(x-stream(-z))>room;
+  // Open places beside the trail for animals on a visit: metres along, to the
+  // right, and how wide. Only grass and flowers grow there.
+  const glades=[[50,7,2.4],[129,7,2.6],[205,-7.4,2.6],[313,7,2.4]].map(([s,x,r])=>[spot(s,x),r]), lowly=new Set(['lawn','meadow','daisy','violet','cup','pebble','crumb']);
   // Nothing in nature stands quite straight.
   const askew=k=>new V(R.gauss()*k,1,R.gauss()*k).normalize();
   // Tall grass stays short near the path, where the mat dives low.
   const put=(name,x,z,size,color,{turn=R()*TAU,y=height(x,z)-.04*size,tall=size,lean=0}={})=>{
+    if(!lowly.has(name) && glades.some(([p,r])=>hypot(x-p.x,z-p.z)<r+.5*size)) return;
     if(name==='meadow' && abs(x-route.courseX(-z))<5.2) size=tall=min(size,.95);
     kinds[name](place(x,y,z,turn,size,lean?askew(lean):null,lean?1:0,tall),color);
   };
@@ -216,13 +222,13 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   treat(0,6,-4.4,1.42,'doughnut');
   lollipop(spot(0,8.3,-7),4.6,1.5,sky,yaw(0)-.3);
   treat(0,4.7,-1.5,.68,'gumdrops',cherryRed);
-  treat(0,11,-10,1.3,'canes');
   treat(0,-3.7,-6.6,.6,'marshes');
   for(const side of [-1,1]) for(let s=9,last='';s<length-14;s+=R.range(4.6,6.6)) {
-    const kind=R.pick(['lollies','gumdrops','canes','macarons','doughnut','marshes','lolly','floss','cupcake','gumdrops','lollies'].filter(k=>k!==last));
+    // Quiet behind the riders on the choose screen, more to see farther on.
+    const calm=s<48, kind=R.pick((calm?['floss','gumdrops','marshes']:['lollies','gumdrops','canes','macarons','doughnut','marshes','lolly','floss','cupcake','gumdrops','lollies']).filter(k=>k!==last));
     last=kind;
-    if(clearOf(s,5)) treat(s,side*R.range(6.4,8.6),0,R.range(.78,1.12),kind);
-    if(R()<.9) treat(s+2.4,side*R.range(12,18),0,R.range(1.3,2),R.pick(['lollies','floss','scoops','doughnut','canes','lolly','cupcake','floss']));
+    if(clearOf(s,5)) treat(s,side*(calm?R.range(8.4,10.4):R.range(6.4,8.6)),0,R.range(.78,1.12),kind);
+    if(R()<.9) treat(s+2.4,side*R.range(12,18),0,R.range(1.3,2),R.pick(calm?['floss','floss','scoops']:['lollies','floss','scoops','doughnut','canes','lolly','cupcake','floss']));
   }
   await breathe();
   // Meadows and crumbs by turns, with ferns, bushes and flowers along the edge.
@@ -295,11 +301,12 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
     36(g) {
       lollyAt(g,1.25,1.05,0,1.75,pink);
       lollyAt(g,-6.95,1.2,0,1.75,lemon);
-      lollyAt(g,4.7,.1,-.8,1.25,sky);
-      lollyAt(g,-9.6,.2,-.9,1.3,mint);
-      for(const [x,z,k,c] of [[.4,.9,.8,cherryRed],[2.1,1,1,mint],[-6.2,.9,.9,grape],[-7.8,.8,1.1,tangerine]]) plants(g,'gumdrop',x,-2.55,z,k,c);
+      for(const [x,z,k,c] of [[.4,.9,.8,cherryRed],[2.1,1,1,mint],[-6.2,.9,.9,grape]]) plants(g,'gumdrop',x,-2.55,z,k,c);
     },
-    74(g) { shape(dyed(doughnut({hole:2.62,tube:1.14,around:96,sides:30,sprinkles:120,seed:9}),'#e2447f'),glazed,g,2.9,.57); },
+    74(g) { 
+      // Wide enough for the camera, which follows a little higher than the mat.
+      shape(dyed(doughnut({hole:3.02,tube:1.1,around:96,sides:30,sprinkles:120,seed:9}),'#e2447f'),glazed,g,2.68,.82);
+    },
     112(g) {
       for(const [name,x,y,z,k,c] of [['scoop',0,-1.8,0,2,'#ee86ae'],['fudge',-3,-1.8,-.2,2.05,'#f0dcb4'],['berry',3,-1.88,-.2,2.1,'#86d8b4'],['scoop',-1.6,-2.5,1.7,1.4,'#f0dcb4'],['scoop',1.7,-2.52,1.8,1.45,'#86bfe8'],
         ['berry',-6.3,-1.1,-.4,2.7,'#ee86ae'],['fudge',6.4,-1,-.4,2.75,'#f0c26a'],['scoop',-9.6,-2,-1,2.6,'#74d0ac'],['scoop',9.8,-1.9,-1,2.6,'#ee86ae']]) plants(g,name,x,y,z,k,c,x);
@@ -325,9 +332,9 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
     188(g) {
       // Two canes lean together into a heart.
       for(const s of [-1,1]) {
-        const c=tube([[2.72,-3.4,0,.34],[2.72,-1,0,.34],[2.74,1.2,0,.34],[2.6,2.7,0,.34],[2.05,3.75,0,.34],[1.15,4.2,0,.34],[.36,3.82,0,.34],[.06,3.1,0,.32]].map(([x,y,z,r])=>[s*x,y,z,r]),'#fff',
+        const c=tube([[2.72,-3.4,0,.34],[2.72,-1,0,.34],[2.74,1.2,0,.34],[2.6,2.7,0,.34],[2.05,3.75,0,.34],[1.15,4.2,0,.34],[.36,3.82,0,.34],[.06,3.1,0,.32]].map(([x,y,z,r])=>[s*x*1.07,y,z,r]),'#fff',
           {steps:64,sides:20,ends:4,twist:s*6.5,cap:(u,v)=>{ const k=1-4*abs(v*2-floor(v*2)-.5); return [k>0?'#f6e8d6':s>0?cherryRed:pink,1]; }});
-        shape(c,sweet,g,2.92,0,.02*s);
+        shape(c,sweet,g,2.78,0,.02*s);
       }
       for(const [x,z,k,c] of [[-1.05,.3,1.15,mint],[-2.3,-.2,1.5,lemon],[-1.6,1.1,.75,cherryRed],[6.9,.2,1.3,sky],[8.1,-.3,1.6,tangerine]]) plants(g,'gumdrop',x,-2.6,z,k,c);
     },
@@ -361,7 +368,7 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
 
   // Gingerbread houses along the way, most of them in the village.
   const homes=[];
-  for(const c of ['#ea5c94','#f3e6d8','#74c4e0']) { homes.push(house(c,homes.length+1)); await breathe(); }
+  for(const c of ['#ea5c94','#f3e6d8','#74c4e0']) { homes.push(await house(c,homes.length+1,breathe)); await breathe(); }
   for(const [s,x,i,k=1] of [[25,-15.5,0,1.25],[57,14,1,1.1],[172,-14,2,1.15],[181,12.5,0,1.1],[196,-12,1,1.2],[204,13.5,2,1.2],[213,-15,0,1.3],[279,14.5,1,1.15],[322,13,0,1.1]]) {
     const p=spot(s,x), turn=yaw(s)+(x<0?.85:-.85);
     shape(homes[i],baked,scene,p.x,height(p.x,p.z)-.12,p.z,turn,k);
@@ -384,7 +391,9 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   // Behind the castle the sky is left to the rainbow.
   for(const [x,back,w,kind] of [[-39,-92,11,'scoops'],[41,-96,11.5,'whip'],[-76,-120,15,'whip'],[80,-118,15,'scoops']]) { const p=spot(length,x,back); mountain(p.x,p.z,w,kind); }
 
-  plant();
+  await breathe();
+  await plant(breathe);
+  await breathe();
   // Each stretch has its own flavour of icing, over crumbs of biscuit, ginger
   // or chocolate. The icing is gone by the river, on steep ground and in spots.
   const along=list=>n=>{ let i=0; while(i<list.length-2 && n>list[i+1][0]) i++; const [a,c]=list[i],[b,d]=list[i+1]; return tone(c,d,smooth(a,b,n)); };
@@ -396,7 +405,7 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   },breathe));
   await breathe();
   for(let a=-30;a<530;a+=80) {
-    const strip=loft(41,25,(u,v)=>{ const n=a+80*u, x=stream(n)+(v-.5)*7.4, y=river(n); return [x,y,-n,'#4e2410','#fff',min(height(x,-n)-y,0)-.001]; },{open:true});
+    const strip=loft(41,25,(u,v)=>{ const n=a+80*u, x=stream(n)+(v-.5)*7.4, y=river(n); return [x,y,-n,'#84451f','#fff',min(height(x,-n)-y,0)-.001]; },{open:true});
     const m=new T.Mesh(strip,chocolate);
     m.renderOrder=1;
     scene.add(m);
@@ -445,7 +454,7 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   // Gummy bears wave as the riders pass and dance at the end.
   const crowd=[[0,8.6,-12,1.05,cherryRed],[0,-9.2,-13.5,1.15,lime],[60,-7.4,0,1.1,tangerine],[93,8,0,1.1,sky],[131,-7.6,0,1.05,pink],[166,8.4,0,1.15,lime],[182,-9.6,0,1.1,cherryRed],
     [226,1.62,.1,1.56,cherryRed],[226,-9.4,.6,1.1,lemon],[246,8,0,1.1,grape],[285,-8,0,1.1,tangerine],[320,8.2,0,1.05,cherryRed],[356,-7.6,0,1.1,sky],
-    [length,-7.4,-10,1.25,lime],[length,7.6,-10.4,1.25,cherryRed],[length,-10.8,-15.5,1.35,tangerine],[length,11.2,-16,1.35,sky]].map(([s,x,z,k,c],i)=>{
+    [length,-7.4,-10,1.25,lime],[length,7.6,-10.4,1.25,cherryRed],[length,-10.8,-15.5,1.35,tangerine],[length,5.2,-19.5,1.3,sky]].map(([s,x,z,k,c],i)=>{
       const p=spot(s,x,z), stand=s===226 && x>0;
       return {s:s===length?length+10:s,x:p.x,z:p.z,y:stand?at(226).y-2.62:height(p.x,p.z)-.03,k,c,turn:yaw(s)+PI+(stand?0:clamp(x*-.055,-.6,.6)),i};
     });
@@ -464,8 +473,7 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
   bodies.layers.enable(1);
   scene.add(bodies,paws);
 
-  bake(renderer,scene,[-52,48],[-8,18],[30,-440],touch?[1024,4096]:[1536,4096]);
-  globalThis.probe?.({scene,renderer,tex,valley});
+  await bake(renderer,scene,[-52,48],[-8,18],[30,-440],touch?[1024,4096]:[1536,4096],breathe);
   return {
     scene, eye:1.15,
     obstacle(group,gate) {
@@ -474,11 +482,13 @@ export async function candyLand({scene:valley,renderer,noise,tex,touch,breathe})
       scene.remove(g);
     },
     update(s,time,dt,camera) {
-      if(globalThis.course) globalThis.course.camera=camera;
       const mat=scene.getObjectByName('Ellie')?.parent;
       shared.uTime.value=time;
       if(mat) shared.uRide.value.set(mat.position.x,mat.position.y,mat.position.z,mat.rotation.y);
       shared.uBow.value=.46+.1*smooth(200,length,s);
+      // A soft haze behind the riders before and after the flight.
+      const rest=1-smooth(2,34,s)+.7*smooth(length-18,length,s);
+      shared.uFog.value.set(.0066+.0034*rest,18-6*rest);
       back.position.copy(camera.position);
       view(camera.position);
       const joy=smooth(length-14,length-2,s);

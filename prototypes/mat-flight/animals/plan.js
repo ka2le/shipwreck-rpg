@@ -1,36 +1,44 @@
+import { LAKE } from '../../valley-sword-01/environment/valley/geography.js';
+import { clamp, smooth } from '../../valley-01/util.js';
+
 // Who lives where. s is metres along the trail and side metres to the pilot's right, so left is negative.
 // An animal is a single model that moves on to its next home once the riders have passed.
 // room keeps the plants away, turn is how far the animal looks past the trail (radians).
 const trail={
   forest:[
     {who:'barkjaw',s:8,side:-4.2,room:2.1},
-    {who:'bird',s:25,side:-3.6,room:1.6,perch:[.8,1]},
+    {who:'bird',s:25,side:-3.6,room:1.6,perch:[.8,1],turn:1.3},
     {who:'seedlings',s:49,side:3.8,room:2.8},
-    {who:'mantleback',s:62,side:-5.1,room:3.1},
-    {who:'stormbell',s:85,side:-3.6,room:2.2},
-    {who:'little stormbell',s:89,side:-4.5},
-    {who:'slug',s:97,side:-4,room:2},
-    {who:'singlewing',s:103,side:3.6,room:2.7},
+    {who:'mantleback',s:62,side:-4.7,room:3.1},
+    {who:'stormbell',s:94,side:-3.5,room:2.2},
+    {who:'little stormbell',s:98,side:-4.4},
     {who:'badger',s:121,side:3.3,room:1.6},
+    {who:'singlewing',s:134,side:2.3,lift:1.5}, // in the hollow tree
     {who:'stag',s:165,side:4.4,room:2.6,far:34},
-    {who:'cuphorn',s:195,side:-4.6,room:2.6},
+    {who:'cuphorn',s:205,side:-5.6,room:2.6,far:40},
     {who:'singlewing',s:212,side:3.8},
     {who:'badger',s:243,side:2.5,room:1.5},
     {who:'barkjaw',s:274,side:-4.4,room:2.4},
     {who:'stormbell',s:285,side:3.65},
     {who:'little stormbell',s:291,side:4.35},
-    {who:'mantleback',s:328,side:5.5,swims:true},
+    {who:'mantleback',s:328,side:5.5,swims:LAKE},
     {who:'singlewing',s:360,side:-3.8},
-    {who:'stormbell',s:391,side:-3.7,lift:-.6},
-    {who:'little stormbell',s:393,side:3.5,lift:-.9},
-    {who:'mantleback',s:404,side:-6.5,swims:true},
+    {who:'stormbell',s:392,side:-3.1,lift:-.5},
+    {who:'little stormbell',s:394,side:3,lift:-.8},
+    {who:'mantleback',s:403,side:-8.5,swims:LAKE},
   ],
   // In the low grove big and small ones often share a clearing.
   weave:[
-    ...[[12,-4.35],[55,4.7],[88,-5],[130,4.6],[171,-4.6],[215,4.6],[268,-4.7],[310,5],[374,-4.85]].map(([s,side])=>({who:'barkjaw',s,side,room:2.24})),
-    ...[[15,3.8],[60,-3.6],[95,3.9],[139,-4],[186,4.2],[231,-3.9],[274,3.9],[314,-4],[378,3.85]].map(([s,side])=>({who:'seedlings',s,side,room:2.24})),
-    ...[[22,4],[78,-4.3],[123,-3.8],[179,4.3],[229,4.5],[280,-4],[341,-3.8]].map(([s,side])=>({who:'stormbell',s,side})),
-    ...[[25,4.6],[82,-4.8],[118,-4.6],[174,4.7],[225,4.7],[285,-4.9],[337,-4.2]].map(([s,side])=>({who:'little stormbell',s,side})),
+    ...[[24,-4.7],[55,4.7],[88,-5],[130,4.6],[171,-4.6],[215,4.6],[268,-4.7],[310,5],[374,-4.85]].map(([s,side])=>({who:'barkjaw',s,side,room:2.7})),
+    ...[[11,4],[60,-3.6],[95,3.9],[139,-4],[186,4.2],[231,-3.9],[274,3.9],[317,-4],[378,3.85]].map(([s,side])=>({who:'seedlings',s,side,room:2.24})),
+    ...[[9.5,-4.3],[114,4.8],[240,-4.7],[345,4.8],[395,-4.1]].map(([s,side])=>({who:'mantleback',s,side,room:3.2})),
+    ...[[42,3.6],[204,3.6],[332,-3.5]].map(([s,side])=>({who:'badger',s,side,room:1.9})),
+    // On the second largest mushroom of a colony, see monster-grove.js.
+    ...[[6,6],[77,7],[147,7],[262,7],[339,7],[381,7]].map(([s,side])=>({who:'bird',s:s-2,side:side-2*Math.sign(side),cap:[s,side],turn:1.3})),
+    ...[[162,4.6],[307,-4.6]].map(([s,side])=>({who:'cuphorn',s,side,room:2.8})),
+    ...[[222,-3.7]].map(([s,side])=>({who:'slug',s,side,room:2.4})),
+    ...[[22,4],[78,-4.3],[123,-3.8],[179,4.3],[229,4.5],[280,-4],[341,-3.8],[392,3.1]].map(([s,side])=>({who:'stormbell',s,side})),
+    ...[[25,4.6],[82,-4.8],[118,-4.6],[174,4.7],[225,4.7],[285,-4.9],[337,-4.2],[395,2.2]].map(([s,side])=>({who:'little stormbell',s,side})),
     ...[[17,-4],[51,-4],[108,4],[144,4],[211,-3.6],[256,-4],[303,4],[368,4]].map(([s,side])=>({who:'singlewing',s,side})),
   ],
   // The snow animals need snow. shelf is a ledge of it, and at is a place on it: metres to the right and
@@ -80,5 +88,21 @@ export const shelves=[
 ];
 export const plan=trail;
 
+// How far a narrow screen may look aside for the animals near s, in radians to the left.
+const views=Object.fromEntries(Object.entries(trail).map(([level,homes])=>[level,homes.filter(h=>!/^little|singlewing/.test(h.who)).map(h=>{
+  const ledge=shelves[h.shelf], s=ledge ? ledge.s-h.at[1] : h.s, side=ledge ? ledge.side+h.at[0] : h.side;
+  return [s-6.5,-Math.sign(side)*.36];
+})]));
+export function glance(level,s) {
+  let a=0;
+  for(const [at,reach] of views[level] ?? []) a+=reach*smooth(at-8,at,s)*smooth(at+8,at,s);
+  // Not before the start and after the finish: there the friends and the animals beside them are composed.
+  return clamp(a,-.38,.38)*smooth(2,9,s)*smooth(376,364,s);
+}
+
 // Clearings for the plants of each course: metres along, metres to the right, radius.
 export const rooms=level=>plan[level].filter(h=>h.room).map(({s,side,room})=>[s,side,room]);
+// The same as a list of points for the grove, which keeps its plants 2.2 metres away from each of them.
+// The riders see an animal over what grows in front of it, so that is left out as well.
+export const spots=level=>rooms(level).flatMap(([s,side,room])=>[[s,side],[s-2.6,side*.86],[s-5.2,side*.72],
+  ...room>2.3 ? [0,1,2,3,4,5].map(i=>[s+(room-2.2)*Math.cos(i*Math.PI/3),side+(room-2.2)*Math.sin(i*Math.PI/3)]) : []]);

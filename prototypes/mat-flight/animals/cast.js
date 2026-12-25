@@ -1,4 +1,5 @@
-import { Group, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, MathUtils } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, MathUtils, Mesh, MeshBasicMaterial,
+  RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { rigBarkjaw } from '../../../game/wildlife/barkjaw/motion.js';
 import { rig as seedling } from '../../../game/wildlife/seedling/rig.js';
@@ -128,6 +129,8 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
     await deer.ready;
     const moss=garden(root,deer.head,height,true);
     moss.texture(deer.grain);
+    // The leaves in its mouth do not hang on bones and need another shader. Only a material of their own has it ready in time.
+    root.traverse(o=>{ if(o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh) o.material=o.material.clone(); });
     root.add(deer.body);
     const a={step:0,neck:-.7,pitch:.1,look:0,roll:0,brace:0,drive:0,spin:0,stride:0,chew:0,impact:0,down:0,side:1};
     let last;
@@ -164,6 +167,34 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
     }};
   }
 
+  // Rings that spread on the water around a swimmer.
+  function ripples() {
+    const points=[], tints=[], index=[], n=40, rows=[[.9,0],[1,1],[1.06,.5],[1.16,0]];
+    for(let k=0;k<3;k++) rows.forEach(([r,alpha],j)=>{ for(let i=0;i<=n;i++) {
+      const t=i/n*Math.PI*2, w=1+.05*sin(3*t+k)+.03*sin(7*t);
+      points.push(sin(t)*r*w,0,cos(t)*r*w*1.25);
+      tints.push(.86,.97,1,alpha*(.55+.45*sin(5*t+k*2)));
+      if(i && j) { const a=points.length/3-1; index.push(a-n-2,a-1,a,a-n-2,a,a-n-1); }
+    } });
+    const g=new BufferGeometry(), at=new Float32BufferAttribute(points,3), tint=new Float32BufferAttribute(tints,4), per=points.length/9;
+    g.setAttribute('position',at);
+    g.setAttribute('color',tint);
+    g.setIndex(index);
+    const mesh=new Mesh(g,new MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:DoubleSide}));
+    mesh.frustumCulled=false;
+    mesh.renderOrder=8; // on top of the water, which comes last
+    mesh.show=(x,y,z,yaw,time)=>{
+      mesh.position.set(x,y+.03,z);
+      mesh.rotation.y=yaw;
+      for(let k=0;k<3;k++) {
+        const age=(time*.22+k/3)%1, size=1.5+age*2.1, strength=.75*smooth(0,.14,age)*(1-age)**1.4;
+        for(let i=k*per;i<(k+1)*per;i++) { at.setXYZ(i,points[3*i]*size,0,points[3*i+2]*size); tint.setW(i,tints[4*i+3]*strength); }
+      }
+      at.needsUpdate=tint.needsUpdate=true;
+    };
+    return mesh;
+  }
+
   // The great tortoise munches leaves with a whole garden on its back. In the lake it swims with its head up.
   async function mantleback() {
     await fetched([new URL('../../../game/wildlife/mantleback/hide.webp',import.meta.url),
@@ -173,6 +204,8 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
     const beast=mantle(ctx,{x:0,z:0,yaw:0,seed:1313,point:(x,z)=>new Vector3(x,0,z)}), [bed]=beast.root.children;
     await beast.ready;
     const a={time:0,alarm:0,impact:0,side:1,turn:0,state:'feed',strike:new Vector3(),gills:new Vector3()}, up=new Vector3();
+    const skull=beast.root.getObjectByName('Skull'), wash=ripples();
+    beast.root.add(wash);
     let last;
     return {...dress(beast.root),far:38,show(home,time,dt,pass) {
       const {x,z,yaw,side,turn=.9,swims}=home, facing=yaw-side*turn, stroll=.292*sin(.649*time);
@@ -193,6 +226,12 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
       a.alarm=damp(a.alarm,attention*.8,2.5,dt);
       a.turn=damp(a.turn,attention*clamp(toward(x,z,facing),-.5,.5),3,dt);
       beast.pose(a,dt,min(11,hypot(ctx.player.x-x,ctx.player.z-z)));
+      wash.visible=!!swims;
+      if(swims) {
+        skull.position.y+=.36+.05*sin(time*1.3);
+        skull.rotation.x-=.2;
+        wash.show(a.x,swims,a.z,facing,time);
+      }
     }};
   }
 
@@ -235,11 +274,13 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
 
   // Creeps along with its lights on.
   function slug() {
-    const root=new Group(), body=sculpt(root,'phone',(x,z)=>ctx.height(x,z));
+    const root=new Group(), {position:o}=root, big=1.5, body=sculpt(root,'phone',(x,z)=>(ctx.height(o.x+big*x,o.z+big*z)-o.y)/big);
+    root.scale.setScalar(big);
     const a={side:1,age:0,charge:0,drive:0,impact:0,down:0,travel:0,aim:0};
     return {...dress(root),show({x,z,yaw,side,turn=.8},time,dt,pass) {
-      const creep=.42*sin(.436*time), facing=yaw-side*turn;
-      Object.assign(a,{x:x+creep*sin(facing),z:z+creep*cos(facing),yaw:facing+.128*sin(1.241*time),time,distance:4});
+      const creep=.28*sin(.436*time), facing=yaw-side*turn;
+      o.set(x,ctx.height(x,z),z);
+      Object.assign(a,{x:creep*sin(facing),z:creep*cos(facing),yaw:facing+.128*sin(1.241*time),time,distance:4});
       a.charge=damp(a.charge,.55*passing(pass),2.5,dt); // stretches its neck and shines for the riders
       body.pose(a);
     }};
