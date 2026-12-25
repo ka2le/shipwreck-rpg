@@ -2,7 +2,7 @@
 import {egg,brick,limb,ring,blend,carve,dye,flat,pose,tint,ease,rgb} from '../clay.js';
 import {solid,glass,stick,trail,eye,cheeks,laugh,cocoa} from './face.js';
 
-const {cos,sin,PI,hypot,abs}=Math, size=[320,320];
+const {cos,sin,PI,hypot}=Math, size=[320,320];
 
 function star(main,rim,light,proud) {
   const point=a=>limb([[0,0,0,.50],[cos(a)*.92,sin(a)*.92,0,.145]],main,1);     // one true cone, no rings

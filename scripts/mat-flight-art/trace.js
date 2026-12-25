@@ -1,7 +1,7 @@
 // The photo studio: follows light from the camera through the toys and out to
 // big soft lamps. That gives real soft shadows, dark cosy creases where clay
 // meets clay, and colour that spills from one shape onto the next.
-const {min,max,abs,sqrt,cos,sin,PI,exp,log,imul}=Math;
+const {min,max,sqrt,cos,sin,PI,exp,log,imul}=Math;
 
 // Boxes inside boxes around the triangles, so a ray only tests a few of them.
 export function buildTree(p,index) {

@@ -2,7 +2,7 @@
 // and two sparkles, soft red cheeks and a wide smile. A head looks along +z.
 import {egg,ball,limb,carve,overlap,half,blend,pose,facing,tint,ease,rgb} from '../clay.js';
 
-const {hypot,max,min}=Math;
+const {hypot,max}=Math;
 export const cocoa=rgb(0x392629), ivory=rgb(0xfff6e8), white=[1,1,1], rose=rgb(0xff6f74);
 const night=rgb(0x25161a), amber=rgb(0x8a4a28), wine=rgb(0x7c2038), tongue=rgb(0xff6b7c);
 

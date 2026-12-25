@@ -3,7 +3,7 @@
 import {egg,ball,limb,disc,ring,blend,carve,overlap,half,bump,dye,flat,twin,pose,strew,spotted,tint,ease,rgb,noise,Rand} from '../clay.js';
 import {solid,glass,stick,trail,eye,cheeks,laugh,cocoa,ivory} from './face.js';
 
-const {hypot,max,min,abs,cos,sin,sqrt,PI,atan2,floor}=Math, TAU=PI*2;
+const {hypot,max,abs,cos,sin,sqrt,PI,atan2,floor}=Math, TAU=PI*2;
 const world=(solids,more)=>({size:[640,640],solids,camera:{turn:0,tilt:15,look:[0,.245,0],away:11,window:[0,0,3.22/11]},...more});
 const all=(solids,at,turn,s)=>solids.map(q=>({...q,node:pose(q.node,at,turn,s),cell:q.cell*(s||1)}));
 const white=[1,1,1], fluff=(n,amp,f)=>bump(n,amp*1.6,(x,y,z)=>amp*(noise(x*f,y*f,z*f)+.55*noise(x*f*2.1+9,y*f*2.1,z*f*2.1)));
