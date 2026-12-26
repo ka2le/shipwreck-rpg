@@ -43,7 +43,7 @@ function furnish(name) {
   for (const k of ['wild','far','plants','water','rock']) tex[k]=new THREE.Texture({ width:8, height:8 });
   const shared={ uTime:value(0), uSunDir:value(new THREE.Vector3(-.51,.64,-.57)), uNoise:value(null), uStorm:value(new THREE.Vector3()),
     uFogCool:value(new THREE.Color()), uFogWarm:value(new THREE.Color()), uFogP:value(new THREE.Vector4(.0115,.02,0,.4)) };
-  const valley=finish(createValley({ ways:world, clearings, Q:{ name, fadeGrass:[11,18,5], fadeSmall:[8,14,4] }, seed:SEED, root:firstWalk(), tex, mats:materials(), shared, flora:{}, px:value(300) }));
+  const valley=finish(createValley({ ways:world, clearings, dense:true, Q:{ name, fadeGrass:[11,18,5], fadeSmall:[8,14,4] }, seed:SEED, root:firstWalk(), tex, mats:materials(), shared, flora:{}, px:value(300) }));
   valley.group.visible=true;
   return { valley, laid, shared };
 }
@@ -313,7 +313,7 @@ test('every level of detail stops a walker in the same places', ()=>{
   assert.ok(full,'needs the finished valley');
   for (const name of ['high','phone']) {
     const own=circles(), laid=record(own);
-    const env={ parent:new THREE.Group(), land, solids:own, reserved:reserveClearings(clearings), woodland:createWoodland(land), patch:homePatch(land.noise), noise:land.noise, Q:{ name }, seed:SEED, root:firstWalk(), mats:materials(), seasons:{}, bare:[] };
+    const env={ parent:new THREE.Group(), land, solids:own, reserved:reserveClearings(clearings), woodland:createWoodland(land,true), dense:true, patch:homePatch(land.noise), noise:land.noise, Q:{ name }, seed:SEED, root:firstWalk(), mats:materials(), seasons:{}, bare:[] };
     finish(createLandmarks(env)); finish(plantForest(env));
     assert.equal(laid.length,full.laid.length,name);
     laid.forEach((c,i)=>assert.deepEqual(c,full.laid[i],name));

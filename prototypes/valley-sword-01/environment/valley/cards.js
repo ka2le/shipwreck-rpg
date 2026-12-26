@@ -137,7 +137,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     uniforms:{ ...uniforms, uShow:{ value:range } }, vertexShader:VERTEX, fragmentShader:FRAGMENT,
   });
   const range=new THREE.Vector2(...show), mats=[false,true].map(far=>[false,true].map(turning=>plate(range,far,turning)));
-  const spare=[], group=new THREE.Group(); group.name=name; parent.add(group);
+  const spare=[], group=new THREE.Group(); group.name=name; group.userData.materials=mats.flat(); parent.add(group);
   // Where only one portrait is worn. By then a tree is a few dozen pixels tall.
   const FAR=gone ? -1 : high ? 420 : phone ? 170 : 260;
   const blocks=[], season=[0,0,0,0];

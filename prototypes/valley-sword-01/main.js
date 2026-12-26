@@ -307,7 +307,7 @@ async function boot(){
     if(!touch && quality.value==='low') edges=createEdges(renderer);
     resize();
     let terrain,shared,tex;
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,camps:grounds(),beds:{clearings},
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,camps:grounds(),dense:true,beds:{clearings},
       strokes:preview ? [...STROKES,...painter.loadStrokes()] : undefined,
       populate(options) {
         ({terrain,shared,tex}=options);

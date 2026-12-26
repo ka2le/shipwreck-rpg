@@ -29,12 +29,14 @@ function ledge(x,z,p,room,n2,base) {
   return scale*(.63+.63*face+.41*seam+.22*n2(x*.79,z*.83))+steep*closed*spur*6.4;
 }
 
-export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room }) {
+// thaws: somebody may take the snow away again, so no tile counts on lying under it from edge to edge.
+export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room, thaws=false }) {
   const N=Q.name==='high' ? 64 : Q.name==='low' ? 48 : 32, near=Q.name==='high' ? 44 : Q.name==='low' ? 37 : 33;
   const W=N+1, verts=W*W+4*W, RANGE=Array.from({length:TOP+1},(_,l)=>near*2**l), noise=land.noise, n2=noise.n2, patch=homePatch(noise);
   const group=new THREE.Group(); group.name='valley-ground'; parent.add(group);
   const mats=RANGE.map((r,l)=>Object.fromEntries(Object.keys(FLOORS).map(kind=>[kind,
     floorMaterial({tex,shared},{ far:l>2, fine:Q.name==='high', morph:l===TOP ? [1e6,2e6] : [r*.72,r*.98], kind })])));
+  group.userData.materials=mats.flatMap(Object.values);
 
   // One unseen scrap of every kind, so that all of them are compiled while the game loads.
   const scrap=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(9,3)).setAttribute('normal',new THREE.Float32BufferAttribute(9,3));
@@ -118,7 +120,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
     for (const a of Object.values(g.attributes)) a.needsUpdate=true;
     g.boundingSphere.center.set(size/2,(lo+hi)/2,size/2); g.boundingSphere.radius=hypot(size*.7072,(hi-lo)/2+drop);
     // Leave out what this tile does not hold (see FLOORS). The limits allow for what the noise can add.
-    const kind=buried>(level>2 ? 1.36 : 1.15) ? 'snow' : stony>.02 ? 'full' : snowy>.01 ? 'mixed' : flat<.955 ? 'rocky' : 'soil';
+    const kind=!thaws && buried>(level>2 ? 1.36 : 1.15) ? 'snow' : stony>.02 ? 'full' : snowy>.01 ? 'mixed' : flat<.955 ? 'rocky' : 'soil';
     mesh.material=mats[level][kind]; mesh.matrix.makeTranslation(x0,0,z0); mesh.matrixWorldNeedsUpdate=true;
     tile.mesh=mesh; tile.seen=frame; live.set(tile.key,tile); stats.built++;
   }
@@ -182,6 +184,6 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
       if (far>45 && !hidden) { for (const s=this.prepare(x,z); !s.next().done;); return; }
       if (far>1.5 || queue.length || job) { lastX=x; lastZ=z; select(x,z); work(performance.now()+(hidden ? 5 : 2.4)); }
     },
-    dispose() { for (const m of mats.flatMap(Object.values)) m.dispose(); },
+    dispose() { for (const m of group.userData.materials) m.dispose(); },
   };
 }

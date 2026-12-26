@@ -39,15 +39,16 @@ export function reserveClearings(clearings) {
   };
 }
 
-export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], camps=[], flightStart }) {
+export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], camps=[], dense=false, flightStart }) {
   const { land, solids }=ways, group=new THREE.Group(); group.name='wide-valley'; group.visible=false;
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
-  const woodland=createWoodland(land), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[], camps };
+  // dense closes the woods, lets them climb and plants more beside the trails. Studies in one clearing do without.
+  const woodland=createWoodland(land,dense), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[], camps, dense };
   if (land.paint) env.reserved=reserveClearings(clearings);
   env.seasons=yield* paintLand(land,woodland);
   // The same small map tells every leaf and stone how much shade to expect beyond the shadow map.
   if (shared.uWoods) { shared.uWoods.value=env.seasons.uLand.value; shared.uWoodsR.value.copy(env.seasons.uLandR.value); }
-  const tiles=createTiles(env); env.patch=tiles.patch; yield;
+  const tiles=createTiles({ ...env, thaws:!!flightStart }); env.patch=tiles.patch; yield;
   const beds=land.beds && drawBeds(env); yield;
   // Landmarks settle first. Trees and plants then keep clear of them.
   const marks=yield* createLandmarks(env); yield;
@@ -62,7 +63,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   forest.update(flightStart?.x ?? 0,flightStart?.z ?? -40);
 
   const base=shared.uFogP.value.clone(), cool=shared.uFogCool.value.clone();
-  const state={ away:false }, thin=land.paint ? CLEARER : CLEAR[0], out=land.paint ? -67 : -77; // the mist is behind the walker at the first overlook
+  const state={ away:false }, thin=dense ? CLEARER : CLEAR[0], out=dense ? -67 : -77; // the mist is behind the walker at the first overlook
   return {
     group, land, tiles, forest, cover, state,
     get mist() { return base.x; }, set mist(v) { base.x=v; },

@@ -70,7 +70,7 @@ class Meadow extends FlexField {
   }
 }
 
-export function* createCover({ parent, land, woodland, patch, solids, bare, Q, seed, root, seasons, flora, eachTrunk, shared },flightStart) {
+export function* createCover({ parent, land, woodland, patch, solids, bare, Q, seed, root, seasons, flora, eachTrunk, shared, dense=false },flightStart) {
   const high=Q.name==='high', phone=Q.name==='phone', thick=high ? 1.3 : phone ? .5 : .92, far=high ? 1 : phone ? .72 : .86, n2=land.noise.n2;
   const group=new THREE.Group(); group.name='valley-cover'; parent.add(group);
   // Models come from the first walk, whichever of its two gardens grew them.
@@ -81,7 +81,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
   const stock={}, slots=[], reachOf={ grass:Q.fadeGrass[1], sorrel:Q.fadeSmall[1], 'fallen-leaves':Q.fadeSmall[1],
     fern:42*far, shrub:43*far, silverwort:32*far, moonbell:32*far, mushrooms:17 };
   const caps={ grass:high ? 6000 : phone ? 2500 : 3200, sorrel:900, 'raked-leaves':900, 'fallen-leaves':800, bilberry:900, anemone:900, oat:700, sedge:800, fern:620, violet:600 };
-  const skirt=shortGrass(), carries=!!land.paint && !flightStart, models=[]; // carries on past its models, see underwood.js
+  const skirt=shortGrass(), carries=dense, models=[]; // carries on past its models, see underwood.js
   function slot(name,geometry,material,reach,cap,cast=false,evergreen=false) {
     const autumn=!land.paint ? 1 : name==='mushrooms' ? 0 : evergreen || name==='spruce' || name==='snowjuniper' ? .16 : 1;
     const mesh=new THREE.InstancedMesh(geometry,seasonal(material,seasons,{snow:.8,autumn}),cap);

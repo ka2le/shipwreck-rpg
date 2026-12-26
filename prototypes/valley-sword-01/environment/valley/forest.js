@@ -48,7 +48,7 @@ function nearby(circles, S=32) {
 }
 
 // Set trees and stones by looking at the ground they would stand on. Returns plain typed lists.
-export function* plantForest({ land, woodland, patch, solids, seed, reserved, bare=[], camps=[] }) {
+export function* plantForest({ land, woodland, patch, solids, seed, reserved, bare=[], camps=[], dense=false }) {
   const PITCH=land.paint ? 6.35 : 8.2;
   const occupied=(x,z,r)=>reserved?.(x,z,r) || land.paint && bare.some(b=>abs(x-b.x)<r+b.r && (x-b.x)**2+(z-b.z)**2<(r+b.r)**2);
   const list=()=>({ x:[], y:[], z:[], s:[], a:[], kind:[], h:[], leanX:[], leanZ:[] }), wild=list(), stand=list(), rocks={ x:[], y:[], z:[], r:[], h:[], a:[], v:[] };
@@ -106,8 +106,8 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
   for (const q of heavy) solids.add(...q);
   for (let i=0; i<wild.x.length; i++) solids.add(wild.x[i],wild.z[i],GIRTH[wild.kind[i]]*wild.s[i]);
   yield;
-  const slopes=land.paint ? yield* plantSlopes(land,woodland,roll,list) : null;
-  if (land.paint) yield* closeGaps();
+  const slopes=dense ? yield* plantSlopes(land,woodland,roll,list) : null;
+  if (dense) yield* closeGaps();
   return { trees:wild, stand, rocks, slopes };
 
   // Young trees close the gaps of a wood. They keep off the trails, the camps and every trunk that stands

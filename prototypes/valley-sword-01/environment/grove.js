@@ -93,7 +93,7 @@ export function fitSun(light) {
   cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 4; cam.far = 125; cam.updateProjectionMatrix();
 }
 
-export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, camps, flightStart, strokes, beds }) {
+export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, camps, dense = false, flightStart, strokes, beds }) {
   const Q = QUALITY[quality] || HIGH;
   seed = (Math.abs(Math.floor(seed)) || 1) % 100000;
 
@@ -192,7 +192,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const wildlife=await populate({scene,renderer,quality,seed,shared,tex,mats,noise,terrain:wide,habitats});
   const travel=shadowTravel(sun,renderer,shared);
   if (ways.land.paint) { Object.assign(flora,districtFlora({Q,seed,mats,tex})); await breathe(); }
-  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,camps,flightStart}));
+  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,camps,dense,flightStart}));
   woods.visible=false;
   root.add(woods,herbs);
   // From the far side of the valley the whole first walk is put away at once.

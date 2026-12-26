@@ -29,7 +29,7 @@ function remoteness(trails) {
   };
 }
 
-export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }) {
+export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }, dense=false) {
   const { elder, bones, hull, lantern, vents, hollow, fall, nest }=PLACES;
   // Open ground: x, z, radius, how much stays.
   const clear=[[elder.x,elder.z,24,0],[bones.x,bones.z,44,.06],[hull.x,hull.z-8,84,.05],[lantern.x,lantern.z,17,0],[vents.x,vents.z,40,.04],[hollow.x,hollow.z,25,.05],[fall.x,fall.z,40,0],[nest.x,nest.z,40,0],
@@ -38,10 +38,10 @@ export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }) {
     clear[2]=[hull.x,hull.z-8,43,.07];
     clear.push([-81,-199,10,0],[-41,-140,6,0],[-68,-155,9,0]);
   }
-  const remote=paint ? remoteness(trails) : ()=>0;
+  const remote=dense ? remoteness(trails) : ()=>0;
   // wild=false leaves out what only grows because the place is remote.
   function woodland(x,z,y,wild=true) {
-    const out=paint ? outside(x,z) : 0;
+    const out=dense ? outside(x,z) : 0;
     if (out===0) return inside(x,z,y,wild);
     const slope=y-LAKE<.7 ? 0 : slopeWood(n2,x,z,y);
     return out===1 ? slope : inside(x,z,y,wild)*(1-out)+slope*out;
