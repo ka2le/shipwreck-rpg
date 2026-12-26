@@ -33,6 +33,7 @@ export function createSword(ctx) {
   const arm = new SwordArm(ctx.fullWorld);
   arm.resize(camera.aspect);
   arm.scene.environment = canopy();
+  renderer.compile(arm.scene, arm.camera); // most of the arm is out of view until the first swing
   const hud = swordHud(ctx), controls = attackControls(ctx, hud.button);
   const fx = sparks(scene), audio = new Sound(ctx.forest);
   const inverse = new THREE.Quaternion(), sun = new THREE.Vector3();

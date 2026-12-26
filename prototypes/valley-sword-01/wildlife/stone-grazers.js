@@ -7,6 +7,7 @@ import { createMotion as graze } from '../../living-grove-01/motion-snail/index.
 import amber from '../../reef-snail-01/model/reef-snail.glb?url';
 import { SIGHT, dissolve } from './sight.js';
 import { farther } from '../../../game/wildlife/distant.js';
+import { arrive } from '../../../game/wildlife/arrive.js';
 import turquoise from '../../reef-snail-01/model/reef-snail-turquoise.glb?url';
 
 const up=new Vector3(0,1,0);
@@ -72,10 +73,14 @@ export function stoneGrazers(ctx,load) {
   const matrix=new Matrix4(), normal=new Matrix3();
   const cap=quality==='phone'?2:3, far=quality==='phone'?12:32, {small}=SIGHT[quality] ?? SIGHT.low;
   const pool=[[],[]];
-  let models,disposed=false,ox=Infinity,oz=Infinity,revision=-1;
-  const ready=Promise.all([amber,turquoise].map(load)).then(data=>{
-    if(disposed) for(const m of data) release(m.scene);
-    else models=data;
+  let models,out=false,disposed=false,ox=Infinity,oz=Infinity,revision=-1;
+  const ready=Promise.all([amber,turquoise].map(load)).then(async data=>{
+    if(disposed) { for(const m of data) release(m.scene); return; }
+    models=data;
+    // One of each kind waits unseen until it can be drawn without a pause.
+    for(const [t,list] of pool.entries()) { list.push(mount(t,root)); list[0].shell.visible=false; }
+    await arrive(root,ctx);
+    out=true;
   }).catch(error=>ctx.fail(error,'reef snails'));
 
   function mount(type,parent) {
@@ -183,7 +188,7 @@ export function stoneGrazers(ctx,load) {
   return {
     ledge,
     update(dt) {
-      if(!models) return;
+      if(!out) return;
       // Streamed stone matrices change after the world follows the camera.
       const current=piles.reduce((v,m)=>v+m.instanceMatrix.version,0);
       if(current!==revision || (player.x-ox)**2+(player.z-oz)**2>.64) {

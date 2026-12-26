@@ -16,7 +16,7 @@ const fade = MathUtils.smoothstep;
 function bindSurface(mesh) {
   const { geometry, material } = mesh;
   const points = geometry.getAttribute('position');
-  const joints = new BufferAttribute(new Uint8Array(points.count * 4), 4);
+  const joints = new BufferAttribute(new Float32Array(points.count * 4), 4); // as fractions, see game/wildlife/arrive.js
   const weights = new BufferAttribute(new Float32Array(points.count * 4), 4);
   const face = ['Soft tissue', 'Cornea', 'Catchlight', 'Nose and lids', 'Tactile whiskers'].includes(material.name);
   for (let i = 0; i < points.count; ++i) {

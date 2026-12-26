@@ -94,17 +94,21 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
     // Compile and upload during loading, not on the step that brings the valley into view. The drawing goes to
     // a few unseen pixels in one plain material. also lists what else appears on that step.
     warm(renderer, scene, also=[]) {
-      const camera=new THREE.PerspectiveCamera(68,1.8,.06,4200), shown=[group,...also], was=shown.map(o=>o.visible);
+      const camera=new THREE.PerspectiveCamera(68,1.8,.06,4200), was=[], set=(o,k,v)=>{ if (o[k]!==v) { was.push([o,k,o[k]]); o[k]=v; } };
       const plain=new THREE.MeshBasicMaterial({ colorWrite:false }), target=new THREE.WebGLRenderTarget(4,4), before=renderer.getRenderTarget();
       camera.position.set(0,1.6,6.9); camera.updateMatrixWorld();
-      for (const o of shown) o.visible=true;
+      for (const part of [group,...also]) set(part,'visible',true);
+      // Every kind of shadow is thrown once as well, wherever its owner stands.
+      group.traverse(o=>{ if (o.castShadow) { set(o,'frustumCulled',false); for (let p=o; p!==group; p=p.parent) set(p,'visible',true); } });
+      const animals=specks(); scene.add(animals);
       try {
         renderer.compile(group,camera,scene);
         scene.overrideMaterial=plain; renderer.setRenderTarget(target); renderer.render(scene,camera);
       } finally {
         scene.overrideMaterial=null; renderer.setRenderTarget(before);
-        shown.forEach((o,i)=>{ o.visible=was[i]; });
+        for (const [o,k,v] of was.reverse()) o[k]=v;
         target.dispose(); plain.dispose();
+        animals.removeFromParent(); animals.children.forEach(o=>{ o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); });
       }
     },
     dispose() {
@@ -113,4 +117,19 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
       env.seasons.uLand.value.dispose();
     },
   };
+}
+
+// The animals come later, but the shadow of the first one would need a new shader. One speck for each kind of
+// shadow they throw: cut out by a picture or not, from one side of the skin or both, with bones or without.
+// They take turns with their bones, because that is what makes three look for another shader.
+function specks() {
+  const root=new THREE.Group(), skeleton=new THREE.Skeleton([new THREE.Bone()]);
+  for (const cut of [false,true]) for (const side of [THREE.FrontSide,THREE.DoubleSide]) for (const bones of [false,true]) {
+    const g=new THREE.BufferGeometry(), m=new THREE.MeshBasicMaterial({ side, map:cut ? new THREE.DataTexture(new Uint8Array(4),1,1) : null });
+    for (const [name,n] of [['position',3],['normal',3],['uv',2],['skinIndex',4],['skinWeight',4]]) g.setAttribute(name,new THREE.Float32BufferAttribute(new Float32Array(3*n),n));
+    const speck=bones ? new THREE.SkinnedMesh(g,m) : new THREE.Mesh(g,m);
+    if (bones) speck.bind(skeleton,new THREE.Matrix4());
+    speck.castShadow=true; speck.frustumCulled=false; root.add(speck);
+  }
+  return root;
 }

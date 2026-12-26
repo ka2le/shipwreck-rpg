@@ -229,6 +229,8 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   scene.add(root);
   root.updateMatrixWorld(true);
   renderer.shadowMap.needsUpdate = true;
+  // The crowns behind the lip have one shader to fade in with and another once they stand.
+  for (const z of [0,-9]) { approach.update(z); renderer.compile(woods,new THREE.PerspectiveCamera(),scene); }
   valley.warm(renderer,scene,[woods]); await breathe();
 
   let first = true;

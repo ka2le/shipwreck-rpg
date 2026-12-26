@@ -17,6 +17,7 @@ import { createVent } from './vent/index.js';
 import { createSkyEvent } from './sky-event.js';
 import { population } from './wildlife/population.js';
 import { hollowWildlife } from '../../game/wildlife/index.js';
+import { arrive, plainBones } from '../../game/wildlife/arrive.js';
 import { tracks } from '../../game/wildlife/pursuit.js';
 import { worldSites } from './routes.js';
 import { fly } from './flight.js';
@@ -53,6 +54,7 @@ export async function encounters(options) {
   async function load(url) {
     const data=await loader.loadAsync(url);
     await limitMaps(data.scene,quality);
+    plainBones(data.scene);
     return data;
   }
   function mount(id,gltf,{x,y,z},yaw=0,coverage={value:1}) {
@@ -92,8 +94,10 @@ export async function encounters(options) {
   // burrows stream in without delaying the first step through the shoots.
   async function loadMole() {
     const mole=mount('mole',await load(moleUrl),groundPoint(world,[1,-24]));
-    loot=register(createLoot(ctx,mole));
-    renderer.compile(mole.root,camera,scene);
+    const burrows=createLoot(ctx,mole);
+    mole.root.visible=false;
+    await arrive(mole.root,ctx);
+    loot=register(burrows);
   }
   async function nestAt(site) {
     const [parent,eggs]=await nestModels;
@@ -110,9 +114,12 @@ export async function encounters(options) {
   function approachNest() {
     if(nestModels || player.z>=-12) return;
     nestModels=Promise.all([load(parentUrl),load(clutchUrl)]);
-    nestAt({id:'vent',...groundPoint(world,[-12,-60])}).then(site=>{
-      vent=register(createVent(ctx,site));
-      renderer.compile(site.root,camera,scene);
+    nestAt({id:'vent',...groundPoint(world,[-12,-60])}).then(async site=>{
+      const guard=createVent(ctx,site);
+      // Neither the parent nor its eggs are drawn before they are ready.
+      site.root.visible=site.clutch.visible=false;
+      await Promise.all([arrive(site.root,ctx),arrive(site.clutch,ctx)]);
+      vent=register(guard);
     }).catch(error=>fail(error,'Ventback'));
   }
   approachNest();

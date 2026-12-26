@@ -6,6 +6,7 @@ import {smooth} from '../../valley-01/util.js';
 import {createPack} from './pack.js';
 import {Rootknife} from './motion.js';
 import {farther} from '../../../game/wildlife/distant.js';
+import {plainBones} from '../../../game/wildlife/arrive.js';
 import modelUrl from './rootknife.glb?url';
 
 export function createRivals(ctx,camp=null) {
@@ -17,6 +18,7 @@ export function createRivals(ctx,camp=null) {
   ctx.cinderModel ??= new GLTFLoader().loadAsync(modelUrl);
   ctx.cinderModel.then(({scene})=>{
     if(disposed) return release(scene);
+    plainBones(scene);
     for(const e of pack.targets) {
       const rig=new Rootknife(clone(scene),ctx.shared);
       rig.root.name=e.id;

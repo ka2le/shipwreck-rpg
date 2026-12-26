@@ -326,7 +326,9 @@ async function boot(){
       player:pose,world,shared,terrain,tex,bites,active:()=>active,muted:()=>forest.muted,reset,fail});
     input=walkingControls({canvas,stick:byId('stick'),pose:()=>pose,active:()=>active,begin,pause,reset,mute,
       extraKeys:['KeyE','KeyQ','ShiftLeft','ShiftRight'],speed:()=>Number(speed.value)});
-    // The first use of a shader makes everything wait. Here nobody is walking yet.
+    // The first use of a shader makes everything wait. Here nobody is walking yet, so ask for all of them,
+    // also those of what is hidden at first.
+    renderer.compile(scene,camera);
     for(const program of renderer.info.programs) program.getUniforms();
     draw(performance.now());
     if(renderer.info.programs?.some(p=>p.diagnostics?.runnable===false))throw new Error('Forest shader compilation failed.');

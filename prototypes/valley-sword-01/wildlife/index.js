@@ -6,6 +6,7 @@ import bloomUrl from '../../pelican-bloom-01/model/pelican-bloom.glb?url';
 import { plantBloom, scale } from './rosette.js';
 import { SIGHT, dissolve } from './sight.js';
 import { farther } from '../../../game/wildlife/distant.js';
+import { arrive, plainBones } from '../../../game/wildlife/arrive.js';
 
 export function createWildlife(options) {
   const {quality, renderer, scene, shared} = options;
@@ -25,6 +26,7 @@ export function createWildlife(options) {
     if (!disposed) await limitMaps(gltf.scene,quality);
     if (disposed) return release(gltf.scene);
     flower=gltf.scene;
+    plainBones(flower);
     flower.scale.setScalar(scale);
     flower.traverse(mesh=>{
       if (!mesh.isMesh) return;
@@ -37,7 +39,8 @@ export function createWildlife(options) {
     bed.pad.traverse(o=>{ if(o.name==='bloom ground') dissolve(o.material,coverage); });
     motion=bloomRig(gltf,bed.pad,options);
     motion.place('waterfall-bloom');
-    renderer.compile(flower,camera,scene);
+    flower.visible=false;
+    await arrive(flower,{renderer,camera,scene});
     status='ready';
   }
 
