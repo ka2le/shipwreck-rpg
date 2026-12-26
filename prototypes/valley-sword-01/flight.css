@@ -1,0 +1,33 @@
+#settings kbd, #flight-hud kbd {
+  padding: 0 5px;
+  border: 1px solid #fff4d477;
+  border-radius: 5px;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+#settings #flight-help { margin-top: 0 }
+#flight-hud {
+  position: fixed;
+  top: var(--top);
+  right: calc(var(--side) + 60px);
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+  font-size: 14px;
+  pointer-events: none;
+}
+body:not(.walking) #flight-hud { display: none }
+#land {
+  color: var(--gold);
+  font-weight: 600;
+  border-radius: 28px;
+  padding: 0 16px;
+  pointer-events: auto;
+}
+#land:hover, #land:focus-visible { background: #15302dcd }
+body:has(#return-map) #flight-hud { top: calc(var(--top) + 56px) }
+@media(max-width: 610px) {
+  #flight-hud span.keyboard { display: none }
+}
+@media(any-pointer: coarse) and (max-width: 460px) {
+  #flight-hud { top: calc(var(--top) + 56px); right: var(--side) }
+}

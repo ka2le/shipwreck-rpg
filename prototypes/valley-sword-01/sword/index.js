@@ -30,7 +30,7 @@ function canopy() {
 
 export function createSword(ctx) {
   const {player, targets, renderer, camera, scene, reduced} = ctx;
-  const arm = new SwordArm();
+  const arm = new SwordArm(ctx.fullWorld);
   arm.resize(camera.aspect);
   arm.scene.environment = canopy();
   const hud = swordHud(ctx), controls = attackControls(ctx, hud.button);

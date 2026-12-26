@@ -19,6 +19,7 @@ import { population } from './wildlife/population.js';
 import { hollowWildlife } from '../../game/wildlife/index.js';
 import { tracks } from '../../game/wildlife/pursuit.js';
 import { worldSites } from './routes.js';
+import { fly } from './flight.js';
 
 export async function encounters(options) {
   const {world, player, scene, camera, quality, shared, renderer, fail}=options;
@@ -117,7 +118,11 @@ export async function encounters(options) {
       if(ctx.bites?.captured) player.vx=player.vz=0;
       else {
         const [side,forward]=input.move(realDt);
-        move(player,side*hollow.pace,forward*hollow.pace,dt,sword.attacking,bob);
+        if(player.debugFlight) {
+          const rise=input.held('KeyE')-input.held('KeyQ');
+          const boost=input.held('ShiftLeft') || input.held('ShiftRight');
+          fly(world,player,side,forward,rise,boost,realDt);
+        } else move(player,side*hollow.pace,forward*hollow.pace,dt,sword.attacking,bob);
       }
       sword.update(dt);
       ctx.tracks.update(dt,sword.attacking);
@@ -125,7 +130,7 @@ export async function encounters(options) {
       approachNest();
       valley.update(dt);
       hollow.update(dt);
-      ctx.bites?.step(dt,ctx,sword);
+      if(!player.debugFlight) ctx.bites?.step(dt,ctx,sword);
       return dt;
     },
     before(dt){ sword.camera(dt); },

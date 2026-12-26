@@ -39,7 +39,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
   reset();
 
   function hurt({source, x, z, kind, damage, knockback = 4.5}) {
-    if (p.hp <= 0 || grace > 0 || !(damage > 0)) return 'miss';
+    if (p.debugFlight || p.hp <= 0 || grace > 0 || !(damage > 0)) return 'miss';
     const a = bearing(p, {x, z});
     p.hp = Math.max(0, p.hp - damage);
     grace = .3;
@@ -72,7 +72,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     }
     // Help close the opening cut. Chaining blindly should leave a player
     // swinging at air if the first opponent has moved out of reach.
-    if ((!fullWorld || !n) && distance > 1.7 && distance < 4.3) {
+    if (!p.debugFlight && (!fullWorld || !n) && distance > 1.7 && distance < 4.3) {
       const step = Math.min(4.6, (distance - 1.5) * 3.4);
       p.vx -= Math.sin(p.yaw) * step;
       p.vz -= Math.cos(p.yaw) * step;

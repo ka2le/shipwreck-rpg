@@ -168,7 +168,8 @@ const blendPose = (a, b, t, out) => { for (let i = 0; i < 3; i++) out[i].copy(a[
 const pose = () => [V(0, 0, 0), V(0, 1, 0), V(1, 0, 0)];
 
 export class SwordArm {
-  constructor() {
+  constructor(lowCarry = false) {
+    this.lowCarry = lowCarry;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(54, 1, .02, 6);
     this.arm = new THREE.Group();
@@ -186,6 +187,7 @@ export class SwordArm {
 
   reset() {
     blendPose(this.rest, this.rest, 0, this.now);
+    this.carry = 1;
     this.points.length = 0; this.lag.setScalar(0); this.swing = null;
     this.lastT = this.step = this.stride = this.jolt = this.heat = this.drop = this.time = this.tilt = 0;
   }
@@ -202,6 +204,12 @@ export class SwordArm {
     this.rest[0].y = REST[0].y - .045 * portrait;
     this.rest[1].x = REST[1].x * narrow;
     this.rest[1].y = REST[1].y - .14 * portrait;
+    if (this.lowCarry) {
+      // Rotate the two-thirds mark onto the bottom edge of the sword camera.
+      const edge = this.rest[1].clone().setLength(lerp(BLADE.from, BLADE.to, 2 / 3)).add(this.rest[0]);
+      this.carryPitch = -Math.atan2(edge.y, -edge.z) - THREE.MathUtils.degToRad(this.camera.fov / 2);
+      this.carrySide = narrow * lerp(.22, .11, portrait);
+    }
     if (!this.swing) blendPose(this.rest, this.rest, 0, this.now);
   }
 
@@ -246,6 +254,11 @@ export class SwordArm {
     const swing = player.swing;
     if (swing && swing !== this.swing) { for (let i = 0; i < 3; i++) this.start[i].copy(this.now[i]); this.lastT = 0; }
     this.swing = swing;
+    // Lift during the wind-up only. Stay up through chained cuts, then settle.
+    if (this.lowCarry) {
+      const change = swing ? -(swing.t - this.lastT) / KEYS[swing.n][0][0] : dt / .26;
+      this.carry = clamp(this.carry + change, 0, 1);
+    }
     this.jolt = Math.max(0, this.jolt - dt * 4); this.heat = Math.max(0, this.heat - dt * 2.4);
     this.drop = lerp(this.drop, player.dead ? 1 : 0, 1 - Math.exp(-5 * dt));
     for (const p of this.points) p.age += dt;
@@ -268,6 +281,12 @@ export class SwordArm {
     const lean = swing && swing.t < swing.spec.hit[1] + .02 ? swing.tilt : 0;
     this.tilt = lerp(this.tilt, lean, 1 - Math.exp(-(lean ? 21 : 12) * dt));
     this.arm.rotation.set(this.tilt + this.lag.y * .55 + jolt * .18 - this.drop * .6, -this.lag.x * .75, -this.lag.z - this.lag.x * .45 + jolt * .1);
+    if (this.lowCarry) {
+      const low = smoothstep(0, 1, this.carry), sway = this.stride * low;
+      this.arm.position.x += this.carrySide * low;
+      this.arm.rotation.x += this.carryPitch * low + Math.cos(this.step * 2 - .65) * .012 * sway;
+      this.arm.rotation.y += Math.sin(this.step) * .018 * sway;
+    }
 
     this.held.matrixAutoUpdate = false; this.matrixFor(this.now, this.held.matrix); this.held.matrixWorldNeedsUpdate = true;
     const wrist = this.forearm.position.copy(this.wrist).applyMatrix4(this.held.matrix);

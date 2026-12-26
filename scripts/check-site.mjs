@@ -257,8 +257,18 @@ try{
   await shot(valley,'valley-sword');
   await valley.keyboard.press('r');
   await valley.waitForFunction(()=>window.groveReport().position.walked===0);
+  await valley.keyboard.press('f');
+  await valley.waitForSelector('#flight-hud:visible');
+  await valley.keyboard.down('e');
+  await valley.waitForFunction(y=>window.groveReport().position.y>y+8,valleyStart.position.y);
+  await valley.keyboard.up('e');
+  await valley.keyboard.press('f');
+  const landed=await report(valley);
+  assert.equal(landed.position.debugFlight,false);
+  assert.equal(landed.position.y,valleyStart.position.y);
+  assert.equal(landed.position.hp,100);
   await valley.close();
-  console.log('Sword in the Valley, first pack and restart passed');
+  console.log('Full world first pack, restart, debug flight and landing passed');
   const clearing=await open();
   await clearing.goto(base+'prototypes/all-creatures-01/?start=cuphorn&quality=phone',
     {waitUntil:'domcontentloaded'});

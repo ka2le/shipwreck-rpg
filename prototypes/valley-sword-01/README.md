@@ -2,6 +2,14 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Debug flight and sword carry
+
+[Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and hold **W**. The top third of the resting blade moves with your stride. Swing with **Space** and watch the sword settle again. [Compare the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/22973a7/prototypes/valley-sword-01).
+
+Press **F** during play to fly and become invincible. **W** flies where you look, **E** rises and **Q** descends. Hold **Shift** to boost from 40 to 120 metres per second. Release the controls to hover. On touch, enable **Debug flight** under **Display and controls**, drag on the left to fly and aim on the right.
+
+Press **F** again or tap **Land** to resume normal play on solid ground. Over deep water or cliffs you may land on a nearby trail. Starting over with **R** or reloading turns flight off.
+
 ## Seventh walk · The river shelves
 
 [Start on the upper river trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=shelves). Hold **W** or push the left stick forward for about four seconds. Climb two low ledges, then back down with **S**. Look for the same fractured rock in the [snow steps](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rime-shelves) and along the [meadow shore](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=shore-shelves).

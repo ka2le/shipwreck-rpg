@@ -85,11 +85,14 @@ export function retreat(world) {
       }
       return trace[0] || world.spawn;
     },
-    reset(p,start) {
-      Object.assign(p,startPose(world,start),{hp:100,maxHp:100});
+    resume(p) {
       step=0;
       trace.length=0;
       this.record(p);
+    },
+    reset(p,start) {
+      Object.assign(p,startPose(world,start),{hp:100,maxHp:100});
+      this.resume(p);
     }
   };
 }

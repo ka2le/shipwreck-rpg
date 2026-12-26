@@ -192,7 +192,7 @@ export function createVent(ctx,site) {
         kind:'tusks',damage:90,knockback:9});
       if (result==='hit') hits++;
     }
-    if (range<7) separate();
+    if (range<7 && !player.debugFlight) separate();
   }
   function state() {
     const {x,y,z,yaw,age,strike}=body;

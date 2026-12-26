@@ -233,7 +233,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
 
   let first = true;
 
-  function update(time, delta, camera, ahead) {
+  function update(time, delta, camera, ahead, flying=false) {
     const dt = Math.min(Math.max(delta || 0, 0), 0.1);
     if (first) {
       first = false; renderer.shadowMap.needsUpdate = true;
@@ -255,7 +255,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     vista.update(eye, camera.far);
     // Keep the entire opening composition. Beyond the first bends the lower
     // wood replaces the flat distant trees beneath the mountain skyline.
-    const revealed=eye.z<7;
+    const revealed=flying || eye.z<7;
     if(woods.visible!==revealed) {
       woods.visible=revealed;
       revealGround(revealed); revealForest(revealed);

@@ -27,7 +27,7 @@ export function enterShortcut(canvas,play) {
   };
 }
 
-export function walkingControls({canvas,stick,pose,active,begin,pause,reset,mute,speed}) {
+export function walkingControls({canvas,stick,pose,active,begin,pause,reset,mute,speed,extraKeys=[]}) {
   const keys=new Set();
   const pointers=new Map();
   let horizontal=0,forward=0;
@@ -41,7 +41,7 @@ export function walkingControls({canvas,stick,pose,active,begin,pause,reset,mute
        ['INPUT','SELECT','SUMMARY'].includes(e.target.tagName)) return;
     if(!active() && navigation.includes(e.code) && !e.repeat && e.target.tagName!=='BUTTON') begin(false);
     if(!active()) return;
-    if (navigation.includes(e.code)) {
+    if (navigation.includes(e.code) || extraKeys.includes(e.code)) {
       keys.add(e.code); e.preventDefault();
     }
     if(e.repeat) return;
@@ -98,7 +98,7 @@ export function walkingControls({canvas,stick,pose,active,begin,pause,reset,mute
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); });
   const held=code=>Number(keys.has(code));
   return {
-    clear,
+    clear,held,
     move(dt){
       const k=dt*1.9*speed();
       turn(pose(),(held('ArrowRight')-held('ArrowLeft'))*k,(held('ArrowDown')-held('ArrowUp'))*k);

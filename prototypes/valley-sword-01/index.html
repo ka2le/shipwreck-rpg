@@ -8,6 +8,7 @@
   <link rel="icon" href="../../assets/mark.svg">
   <title>Full world · Shipwreck RPG</title>
   <link rel="stylesheet" href="../../site/grove.css">
+  <link rel="stylesheet" href="./flight.css">
 </head>
 <body>
   <canvas id="world" aria-label="Explore the full valley" tabindex="-1"></canvas>
@@ -33,6 +34,8 @@
       </select></label>
       <label>Look speed <input type="range" min="0.35" max="2.5" step=".05" value="1" id="speed"></label>
       <label>Frame rate <input type="checkbox" id="fps"></label>
+      <label><span>Debug flight <kbd class="keyboard">F</kbd></span><input type="checkbox" id="debug-flight" aria-keyshortcuts="F" aria-describedby="flight-help" autocomplete="off"></label>
+      <p id="flight-help">Fly where you look. You're invincible until you land.<span class="keyboard"> E rises, Q descends and Shift boosts speed.</span></p>
       <p class="keyboard">Move with WASD. Look with the mouse or arrow keys. Click or press Space to cut. Hold for a heavy third cut. Sidestep with A or D. Esc pauses. R starts over.</p>
       <p class="touch">Drag on the left to move. Swipe on the right to look. Hold Swing and drag to aim. The third cut hits harder. Move sideways to dodge.</p>
     </section>
@@ -44,7 +47,7 @@
       <div role="status" id="loading">Growing the forest<span></span></div>
       <button id="play" hidden><span>Enter</span><svg viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7"/></svg></button>
       <button id="reset" hidden>Start over</button>
-      <p id="controls" hidden><span class="keyboard">WASD to move · Click or hold Space to swing · A or D to dodge</span><span class="touch">Left to move · Right to look · Hold Swing to attack</span></p>
+      <p id="controls" hidden><span class="keyboard">WASD to move · Click or hold Space to swing · F for debug flight</span><span class="touch">Left to move · Right to look · Hold Swing to attack</span></p>
     </div>
     <section id="error" hidden role="alert">
       <p></p><button id="retry">Retry</button><button id="simplify">Use light detail</button>
@@ -52,6 +55,10 @@
     </section>
   </main>
   <button id="pause" class="glass" aria-label="Pause walk" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg></button>
+  <div id="flight-hud" class="glass" hidden>
+    <span role="status">Invincible<span class="keyboard"> · E up · Q down · Shift boost</span></span>
+    <button id="land" aria-keyshortcuts="F">Land <kbd class="keyboard">F</kbd></button>
+  </div>
   <div id="stick" hidden><span></span></div><output id="meter" hidden></output>
   <dialog id="studies" class="study-menu" aria-labelledby="study-title">
     <div class="study-heading">

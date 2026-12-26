@@ -110,10 +110,15 @@ export function paintStart(world,args) {
   if(!args.get('x')?.trim()||!args.get('z')?.trim()) return;
   const x=Number(args.get('x')),z=Number(args.get('z'));
   if(!Number.isFinite(x)||!Number.isFinite(z)) return;
+  return findGround(world,x,z);
+}
+
+export function findGround(world,x,z,canStand) {
   const stand=(u,v)=>{
     const p=world.constrain(u,v);
     const q=world.constrain(p.x,p.z);
-    if(Math.hypot(p.x-q.x,p.z-q.z)>.1 || world.land.LAKE-world.height(p.x,p.z)>1) return;
+    if(Math.hypot(p.x-q.x,p.z-q.z)>.1 || world.land.LAKE-world.height(p.x,p.z)>1 ||
+        canStand && !canStand(p)) return;
     const yaw=Math.hypot(p.x-x,p.z-z)>2 ? Math.atan2(p.x-x,p.z-z) : 0;
     return {...p,yaw,pitch:-.19};
   };

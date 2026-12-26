@@ -6,6 +6,7 @@ import { startPose, resolution, defaultQuality, qualities } from '../../shared/w
 import { Forest } from '../../site/sound.js';
 import { enterShortcut, walkingControls } from '../../site/input.js';
 import { retreat } from './trail.js';
+import { landingPoint, setFlight } from './flight.js';
 import { createBites } from './wildlife/bites.js';
 import { clearings, paintStart, trailStart } from './routes.js';
 import { STROKES } from './environment/valley/brushes.js';
@@ -23,7 +24,8 @@ const forest=new Forest(read('mute')==='yes');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch=matchMedia('(pointer:coarse)').matches;
 let renderer,world,scene,camera,input,combat,route,active=false,ready=false,starting=false;
-const pose={};
+const pose={debugFlight:false};
+const flight=byId('debug-flight'),flightHud=byId('flight-hud');
 const bites=createBites(forest,()=>input?.clear());
 const heading=document.querySelector('h1'),title=heading.textContent;
 const frames=[];
@@ -109,7 +111,8 @@ addEventListener('hashchange',showStudies);
 
 function detailChanged(next){
   if(pose.hp>0 && ready) {
-    const {x,z,yaw,pitch}=pose;
+    const {yaw,pitch}=pose;
+    const {x,z}=pose.debugFlight ? landingPoint(world,pose) : pose;
     try{sessionStorage.setItem(namespace+'return',JSON.stringify({x,z,yaw,pitch}));}catch{}
   }
   save('quality',next);
@@ -132,13 +135,37 @@ addEventListener('resize',resize);
 
 function reset(start=entry,retry=false){
   bites.reset();
+  pose.debugFlight=false;
+  flightHud.hidden=true;
+  if(ready && !retry) flight.checked=false;
   route.reset(pose,start);
   input?.clear(); combat?.reset(retry); forest.nextStep=.5; elapsed=0;
   heading.textContent=title;
 }
+function updateFlight(){
+  if(!ready || !pose.hp || pose.debugFlight===flight.checked) return;
+  bites.reset();
+  setFlight(world,pose,flight.checked);
+  if(!pose.debugFlight) route.resume(pose);
+  flightHud.hidden=!pose.debugFlight;
+}
+flight.onchange=updateFlight;
+byId('land').onclick=()=>{
+  flight.checked=false;
+  updateFlight();
+  canvas.focus({preventScroll:true});
+};
+addEventListener('keydown',e=>{
+  if(active && e.code==='KeyF' && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    flight.checked=!flight.checked;
+    updateFlight();
+  }
+});
 function begin(capture){
   if(!ready||active||document.querySelector('dialog[open]'))return;
   if(pose.hp<=0)reset(route.retry(pose),true);
+  updateFlight();
   setOptions(false);
   clearTimeout(silence);
   last=0;
@@ -224,7 +251,7 @@ function draw(now){
   combat.before(viewDt);
   bites.view(camera);
   camera.updateMatrixWorld();
-  world.update(elapsed,active?dt:frameTime,camera);
+  world.update(elapsed,active?dt:frameTime,camera,undefined,pose.debugFlight);
   renderer.render(scene,camera);
   combat.after(viewDt);
   if(seconds>0){
@@ -287,7 +314,8 @@ async function boot(){
     reset(start);
     combat=await encounters({scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
       player:pose,world,shared,terrain,tex,bites,active:()=>active,muted:()=>forest.muted,reset,fail});
-    input=walkingControls({canvas,stick:byId('stick'),pose:()=>pose,active:()=>active,begin,pause,reset,mute,speed:()=>Number(speed.value)});
+    input=walkingControls({canvas,stick:byId('stick'),pose:()=>pose,active:()=>active,begin,pause,reset,mute,
+      extraKeys:['KeyE','KeyQ','ShiftLeft','ShiftRight'],speed:()=>Number(speed.value)});
     draw(performance.now());
     if(renderer.info.programs?.some(p=>p.diagnostics?.runnable===false))throw new Error('Forest shader compilation failed.');
     firstFrame=performance.now();
