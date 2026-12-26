@@ -93,7 +93,7 @@ export function fitSun(light) {
   cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 4; cam.far = 125; cam.updateProjectionMatrix();
 }
 
-export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, camps, dense = false, flightStart, strokes, beds, onForest }) {
+export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, camps, dense = false, flightStart, strokes, beds, onForest, trees }) {
   const Q = QUALITY[quality] || HIGH;
   seed = (Math.abs(Math.floor(seed)) || 1) % 100000;
 
@@ -107,10 +107,11 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
 
   const noise = Noise(seed), root = new THREE.Group();
   root.name = 'awakening-grove';
-  const tex = await run(makeTextures(Q, seed, noise, renderer.capabilities.getMaxAnisotropy(), {worn: !flightStart}));
+  const art=await trees?.nursery(Q), opening=trees?.opening(art);
+  const tex = await run(makeTextures(Q, seed, noise, renderer.capabilities.getMaxAnisotropy(), {worn: !flightStart, art}));
   tex.wild = paintWild(Q.wild, seed, Math.min(Q.aniso, 4)); await breathe();
-  tex.needles = await run(paintNeedles(Q.needles, seed, Math.min(Q.aniso, 4), !flightStart));
-  if (!flightStart) { tex.willow = paintWillow(Q.needles, seed, Q.aniso); await breathe(); }
+  if (!art) tex.needles = await run(paintNeedles(Q.needles, seed, Math.min(Q.aniso, 4), !flightStart));
+  if (!flightStart && !art) { tex.willow = paintWillow(Q.needles, seed, Q.aniso); await breathe(); }
   tex.water = waterTile(seed, Q.ripples); await breathe();
 
   const terrain = makeTerrain(noise), shared = createShared(tex), flex = new FlexField(), boughs = new Boughs(terrain);
@@ -134,7 +135,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   root.add(sun, sun.target, sky);
 
   // The trees fill in heroes, forks, perches, mossy and lianas: surfaces for the close layer to grow on.
-  const env = { root, terrain, noise, tex, shared, mats, Q, seed, flex, boughs, trails: [], heroes: {}, forks: [], perches: [], mossy: [], lianas: [] };
+  const env = { root, terrain, noise, tex, shared, mats, Q, seed, flex, boughs, opening, trails: [], heroes: {}, forks: [], perches: [], mossy: [], lianas: [] };
   const ground=buildGround(terrain, mats.ground, Q);
   root.add(ground); await breathe();
   await run(buildTrees(env, flightStart ? undefined : {stoneShape, stoneSurface:mineral(mats.rock)}));
@@ -156,23 +157,37 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   brush.c=.64; brush.x0=-25.6; brush.z0=-79;
   brush.rect.set(brush.x0,brush.z0,1/(brush.w*brush.c),1/(brush.h*brush.c));
   const below={...env,root:woods,terrain:joined,flex:brush,trails:[],air,open};
-  const flora=growFlora({Q,seed,mats,tex}), stock=nursery(below,root,flora); await breathe();
-  { const way=openWay(stock,joined,open); buildWood({...below,terrain:way.terrain},way.stock); } await breathe();
+  const flora=growFlora({Q,seed,mats,tex});
+  art?.grow(mats,flora);
+  const stock=nursery(below,root,flora); await breathe();
+  { const way=openWay(opening?.ridge(stock) ?? stock,joined,open); buildWood({...below,terrain:way.terrain},way.stock); } await breathe();
+  opening?.landmarks(joined);
   // Trees and rock settle every solid of the first wood. Nothing after this line adds one to it.
   const rock=escarpment(below,stock); await breathe();
   const revealGround=extendGround({...below,terrain:{...joined,pathDist:wide.pathDist}},ground); await breathe();
   fallingWater(below,rock); await breathe();
-  floorCover(below,stock); await breathe();
+  floorCover(below,stock);
+  if(art)for(const [x,z] of [[-8.5,-25],[-7.3,-24.3],[6.8,-28.2],[-16.1,-43.1],[12.25,-49.2],[-10.4,-59.2]]){
+    if(joined.pathDist(x,z)>1.65)stock.plant(x>0?'whortleberry':'dogwood',x,z,.88,.18,.3);
+  }
+  await breathe();
   stock.finish(); await breathe();
   // A few low families join the first grove. They stay in a group of their own, clear of its layout.
   const herbs=new THREE.Group(); herbs.name='grove-herbs';
   const tuck=nursery({...env,root:herbs,terrain:{...terrain,gap:()=>99,pond:()=>9}},root,flora);
-  groveFloor(env,tuck); tuck.finish();
+  groveFloor(env,tuck);
+  if(art)for(const [name,x,z,s] of [
+    ['dogwood',-3.1,12.34,.9],['whortleberry',-2.67,11.46,.77],
+    ['whortleberry',3.24,7.6,.96],['dogwood',4.26,6.1,.85],
+    ['dogwood',-4.05,.5,1.05],['whortleberry',3.4,-4.45,1.1],
+  ])tuck.plant(name,x,z,s,.21,.3);
+  tuck.finish();
   const cullHerbs=prune(herbs.children,Q);
   const pendants=buildTrails(below,below.trails);
   const upperShoots=visibleShoots(root), lowerShoots=visibleShoots(woods);
   const approach=featherCrowns(woods);
   const revealForest=forestEdge(root,terrain,wide);
+  const branches=opening?.trim(root,woods);
   const cull=prune(woods.children,Q);
   const upperDetail=root.children.filter(m=>m.isInstancedMesh &&
     !['canopy','forest-trunks','valley-forest','stone'].includes(m.name));
@@ -192,7 +207,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const wildlife=await populate({scene,renderer,quality,seed,shared,tex,mats,noise,terrain:wide,habitats});
   const travel=shadowTravel(sun,renderer,shared);
   if (ways.land.paint) { Object.assign(flora,districtFlora({Q,seed,mats,tex})); await breathe(); }
-  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,camps,dense,flightStart}));
+  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,camps,dense,flightStart,art,plant:trees?.plant}));
   onForest?.(valley.forest,shared);
   woods.visible=false;
   root.add(woods,herbs);
@@ -212,6 +227,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   };
   const stage=()=>{
     if(held.length) strike();
+    branches?.stage(hold);
     if(eye.z>-47) { for(const m of upperCasters) hold(m,'visible',true); hold(herbs,'visible',true); }
     const {share}=travel.map;
     hold(woods,'visible',share>0);
@@ -225,14 +241,16 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   // three uploads a list of instances once per counted frame, and counts this drawing towards the next one. Plants
   // that are sorted anew right after it would show for a frame with their old places and their new number.
   coda.onAfterShadow=()=>{ strike(); renderer.info.render.frame++; };
-  root.add(cue,home,valley.group,coda); // drawn in this order
+  root.add(cue,home,valley.group);
+  if(art)root.add(valley.forest.group);
+  root.add(coda); // drawn in this order
 
   scene.add(root);
   root.updateMatrixWorld(true);
   renderer.shadowMap.needsUpdate = true;
   // The crowns behind the lip have one shader to fade in with and another once they stand.
   for (const z of [0,-9]) { approach.update(z); renderer.compile(woods,new THREE.PerspectiveCamera(),scene); }
-  valley.warm(renderer,scene,[woods]); await breathe();
+  valley.warm(renderer,scene,art?[woods,valley.forest.group]:[woods]); await breathe();
 
   let first = true;
 
@@ -276,6 +294,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
       cull(eye);
     }
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    if(home.visible) branches?.update(frustum);
     const towardGrove=eye.z>-22 || frustum.intersectsBox(upperBounds);
     const end=110-86*smooth(-14,-46,eye.z); upperFade.set(end*.62,end,7);
     for (const m of upperDetail) m.visible=towardGrove && eye.z>-47;
@@ -293,6 +312,9 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
 
   return {
     spawn: { ...SPAWN },
+    prepareTrees:valley.forest.prepare,
+    treeReport:valley.forest.report,
+    habitatTree:art?.habitat,
     land: ways.land,
     height: wide.height,
     constrain(x,z,ox,oz) {
@@ -355,6 +377,11 @@ function featherCrowns(woods) {
     const source=mesh.material;
     if(!variants.has(source)) {
       const m=source.clone();
+      if(source.isShaderMaterial) {
+        m.uniforms=source.uniforms;
+        m.map=source.map;
+        m.fragmentShader=m.fragmentShader.replace('vColorClip.rgb,1.);','vColorClip.rgb,1.-smoothstep(-2.,7.,cameraPosition.z));');
+      }
       m.transparent=true; m.forceSinglePass=true;
       m.customProgramCacheKey=()=>source.customProgramCacheKey()+'-lower';
       m.onBeforeCompile=shader=>{

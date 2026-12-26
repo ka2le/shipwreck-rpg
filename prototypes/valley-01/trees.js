@@ -307,6 +307,10 @@ export function* buildTrees(env, { stoneShape, stoneSurface } = {}) {
   yield 'ancients';
 
   for (const [x, z, r, H, lx, lz] of SLENDERS) {
+    if (env.opening) {
+      env.opening.slender(x, terrain.height(x,z)-.08, z, r, H, lx, lz);
+      continue;
+    }
     const rnd = Rand(seed * 7 + Math.floor(x * 91 + z * 17)), geo = z > -2 ? near : far;
     const T = { x, z, y0: terrain.height(x, z) - 0.08, R: r, H, lean: [lx, lz], nf: 5, butt: [0, 1, 2, 3].map((i) => ({ a: i * 1.6 + rnd(), L: r * 1.7, h: 0.9, c: rnd.range(-0.3, 0.3) })) };
     const S = trunk(geo, T, rnd, Math.max(12, Q.trunkSeg >> 2), Math.max(14, Q.trunkRings >> 1), noise);
@@ -357,8 +361,10 @@ export function* buildTrees(env, { stoneShape, stoneSurface } = {}) {
   }
   for (const s of stands) {
     const v = R.pick(variants), k = R.range(0.8, 1.22), m = place(s.x, terrain.height(s.x, s.z) - 0.15, s.z, R() * TAU, k, null, 0, k * R.range(0.92, 1.15));
-    v.items.push({ m, x: s.x, z: s.z });
+    if (env.opening) env.opening.background(m, variants.indexOf(v));
+    else v.items.push({ m, x: s.x, z: s.z });
     for (const l of v.leaves) {
+      if (env.opening) { R(); continue; } // preserve the stance of every subsequent tree
       const M = new THREE.Matrix4().multiplyMatrices(m, l), e = M.elements, y = e[13] - terrain.height(e[12], e[14]);
       if (R() < sunPool(e[12], y, e[14], 0.8) * 0.95 || coversGap(e[12], e[13], e[14], 1.6)) continue;
       boughs.push({ m: M, x: e[12], z: e[14] });
@@ -371,8 +377,11 @@ export function* buildTrees(env, { stoneShape, stoneSurface } = {}) {
   }
   // Near-to-far order inside every batch lets early depth rejection hide most crown overdraw.
   boughs.sort((a, b) => Math.hypot(a.x - SPAWN.x, a.z - SPAWN.z) - Math.hypot(b.x - SPAWN.x, b.z - SPAWN.z));
-  const bg = [0, 1].map((k) => boughGeometry(Rand(seed + 40 + k), Q.boughCards, Q.boughSub));
-  bg.forEach((g, k) => chunked(root, g, mats.canopy, boughs.filter((_, i) => i % 2 === k), 17, { cast: true, order: 3, name: 'canopy' }));
+  for (const k of [0,1]) {
+    const branch=env.opening?.branch(k,env.shared);
+    const g=branch?.geometry ?? boughGeometry(Rand(seed + 40 + k), Q.boughCards, Q.boughSub);
+    chunked(root, g, branch?.material ?? mats.canopy, boughs.filter((_, i) => i % 2 === k), 17, { cast: true, order: branch ? -1 : 3, name: 'canopy' });
+  }
 
   for (const v of [false, true]) {
     const list = strands.filter((s) => s.v === v).map((s) => ({ m: place(s.p.x, s.p.y - 0.04, s.p.z, s.y, 0.75 + s.l * 0.3, null, 0, s.l), x: s.p.x, z: s.p.z }));

@@ -5,25 +5,27 @@ import { Geo, Rand, TAU } from '../../valley-01/util.js';
 // depends on it. Pad the four side planes for the motion allowed between
 // submissions, including a change of pitch, aspect or field of view.
 export const STEP=1.5;
-export function plantView() {
+export function plantView(step=STEP,turn=.1) {
   const next=new THREE.Frustum(), vp=new THREE.Matrix4();
   const sides=Array.from({length:4},()=>new THREE.Plane());
   const from=new THREE.Vector3(Infinity,0,0);
   return {
     update(eye,camera,force=false) {
       next.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-      if (!force && from.distanceToSquared(eye)<STEP*STEP &&
-        sides.every((p,i)=>p.normal.dot(next.planes[i].normal)>.995)) return false;
+      if (!force && from.distanceToSquared(eye)<step*step &&
+        sides.every((p,i)=>p.normal.dot(next.planes[i].normal)>1-turn*turn*.5)) return false;
       from.copy(eye);
       sides.forEach((p,i)=>p.copy(next.planes[i]));
       return true;
     },
-    includes(x,y,z,radius) {
-      // Unit normals with dot > .995 differ by at most .1.
-      const pad=radius+STEP+.1*Math.sqrt((x-from.x)**2+(y-from.y)**2+(z-from.z)**2);
+    includes(x,y,z,radius,height=0) {
+      // The product with the plane normal can change by at most the
+      // distance times the turn. Tall trees use a cylinder, herbs a sphere.
+      const pad=step+turn*(Math.sqrt((x-from.x)**2+(y-from.y)**2+(z-from.z)**2)+height);
       for (const plane of sides) {
         const n=plane.normal;
-        if (n.x*x+n.y*y+n.z*z+plane.constant < -pad) return false;
+        const extent=height?Math.abs(n.y)*height+Math.sqrt(1-n.y*n.y)*radius:radius;
+        if (n.x*x+n.y*y+n.z*z+plane.constant < -pad-extent) return false;
       }
       return true;
     },

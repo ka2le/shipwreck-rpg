@@ -45,11 +45,12 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     const {kind} = habitat;
     if (disposed) return;
     const model = models[kind] && (await load(models[kind])).scene;
+    const graft = await ctx.world?.habitatTree?.(kind);
     if (disposed) return release(model);
     const snow = plantSnow(habitat, ctx.height, ctx.quality);
     const height = snow?.height ?? ctx.height;
     const site = habitat.ground(height);
-    const actor = creatures[kind]({...ctx, height, hostile, hurt, call, snow, sight: open ? 2 : 1, [kind]:model}, site);
+    const actor = creatures[kind]({...ctx, height, hostile, hurt, call, snow, graft, sight: open ? 2 : 1, [kind]:model}, site);
     if (snow) actor.root.add(snow.root);
     const coverage = {value: 1};
     const surfaces = new Set();

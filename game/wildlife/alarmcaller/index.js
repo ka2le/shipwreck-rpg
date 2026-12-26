@@ -9,7 +9,7 @@ const inhale=.42, cry=.66, stroke=.28;
 
 export function createEncounter(ctx,site) {
   const {player}=ctx, root=new Group();
-  const tree=grove(site,ctx.quality==='phone');
+  const tree=grove(site,ctx.quality==='phone',ctx.graft);
   const {parent,obstacles,rootlet}=tree;
   const bird=songbird(ctx.quality);
   parent.add(bird.model);

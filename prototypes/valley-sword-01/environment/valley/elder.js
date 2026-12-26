@@ -12,7 +12,7 @@ const HEIGHT=77, DOORS=[1.45,-1.39], HALF=2.5, TOP=6.4; // doors: angle (x = cos
 const RENT=-2.30;                                       // a long split toward the sun
 const TIERS=[[.50,27],[.63,24.6],[.76,18.5],[.87,9]];   // the painted crown: height and half-width
 
-export function* growElder({ parent, land, solids, noise, Q, seed, root, mats, bare }) {
+export function* growElder({ parent, land, solids, noise, Q, seed, root, mats, bare, art, shared }) {
   const at=PLACES.elder, R=Rand(seed*61+5), high=Q.name==='high', phone=Q.name==='phone', y0=land.height(at.x,at.z)-.15;
   const group=new THREE.Group(); group.name='hollow-elder'; parent.add(group);
   // Fins stand where the great roots leave, well away from both doors.
@@ -49,7 +49,7 @@ export function* growElder({ parent, land, solids, noise, Q, seed, root, mats, b
     }
     g.i=kept; return g.build();
   }
-  still(group,shell(outer,-2.4,HEIGHT,1.55,false),mats.bark,'elder-bark'); yield;
+  still(group,shell(outer,-2.4,art?32:HEIGHT,1.55,false),mats.bark,'elder-bark'); yield;
   const heart=weathered(mats.bark,{ dark:[.030,.020,.013], light:[.285,.195,.118], moss:.6 });
   const hollow=still(group,shell(inner,-1.4,43,1.25,true),heart,'elder-heartwood',{ cast:false }); yield;
 
@@ -100,6 +100,11 @@ export function* growElder({ parent, land, solids, noise, Q, seed, root, mats, b
   yield;
 
   // ---- crown ----
+  if(art) {
+    still(group,wood.build(),mats.bark,'elder-limbs');
+    art.elder(group,center(31),shared);
+    yield;
+  } else {
   const clouds=[];
   TIERS.forEach(([f,wide],k)=>{
     const n=(phone ? [5,4,3,2] : [7,6,4,3])[k];
@@ -129,6 +134,7 @@ export function* growElder({ parent, land, solids, noise, Q, seed, root, mats, b
   const crown=new THREE.InstancedMesh(merge(parts),mats.canopy,clouds.length);
   clouds.forEach((p,i)=>{ const s=HEIGHT*R.range(.050,.072); crown.setMatrixAt(i,place(p.x,p.y+s*.16,p.z,R()*TAU,s,null,0,s*R.range(.8,1.05))); });
   crown.name='elder-crown'; crown.castShadow=true; crown.receiveShadow=true; crown.renderOrder=3; crown.matrixAutoUpdate=false; crown.computeBoundingSphere(); group.add(crown);
+  }
 
   // ---- what has moved in ----
   const face=(a,s)=>atan2(cos(a)*s,sin(a)*s), strands=[], shelves=[], bells=[], ferns=[];

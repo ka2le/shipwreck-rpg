@@ -8,7 +8,7 @@ import { seasonAt } from './habitat.js';
 const { atan2, ceil, floor, hypot, max, min }=Math;
 const SIDE=5; // cells of cover.js along the side of a plot
 const REACH=38; // the reach of an ordinary model in metres. Others count in shares of it.
-export const AFAR=new Set(['sedge','oat','horsetail','bracken','butterbur','shuttlecock','fern','silverwort','shrub','hazel','beech','spruce','bramble','foxglove','fireweed','cattail','heather','frostrose','swordfern','berrybush','snowjuniper']);
+export const AFAR=new Set(['sedge','oat','horsetail','bracken','butterbur','shuttlecock','fern','silverwort','shrub','hazel','beech','spruce','bramble','foxglove','fireweed','cattail','heather','frostrose','swordfern','berrybush','snowjuniper','dogwood','whortleberry']);
 
 // The numbers of a plant's foliage are found in its material, where three finds them too.
 const PLAIN={ tintA:[1,1,1], tintB:[1,1,1], trans:[1,1,1,1], amb:1, under:.42 };

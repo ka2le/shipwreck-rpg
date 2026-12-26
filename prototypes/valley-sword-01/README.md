@@ -2,6 +2,14 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Ninth walk · Under the willows
+
+[Start under the hanging leaves](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=willow). Press **Enter**, look up and hold **W** for a second to walk between the trunks toward the lake. **R** returns to the start. On touch, tap **Enter**, drag on the left to walk and on the right to look. The same storms and creatures visit this shore.
+
+Try the [grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) for silver birches, red-stemmed dogwoods and low bilberries. Follow [the amber trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber) through autumn woods or cross [the snow pass](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snow-pass) under firs and cedars. How well can you follow the path and spot movement through the new foliage?
+
+Compare [the eighth walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v8/) or the [quiet lake study](https://ka2le.github.io/shipwreck-rpg/prototypes/treegen-03/). The [tree and shrub guide](environment/trees/README.md) lists the models, recipes and drawing distances.
+
 ## Debug flight and sword carry
 
 [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and hold **W**. The top third of the resting blade moves with your stride. Swing with **Space** and watch the sword settle again. [Compare the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/22973a7/prototypes/valley-sword-01).

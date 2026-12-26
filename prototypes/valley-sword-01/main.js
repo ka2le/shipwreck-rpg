@@ -279,7 +279,7 @@ function report(){
     loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions.trailCount,trailContact:world.interactions.trailContact(),frames:sorted.length,
     p50:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
-    wildlife:world.interactions.wildlife(),bloom:bites.state(),combat:combat.state(),gpu:gpu(),errors};
+    wildlife:world.interactions.wildlife(),trees:world.treeReport(),bloom:bites.state(),combat:combat.state(),gpu:gpu(),errors};
 }
 function gpu(gl=renderer.getContext()){
   const ext=gl?.getExtension('WEBGL_debug_renderer_info');
@@ -294,10 +294,11 @@ function probe(){
 async function boot(){
   starting=true;started=performance.now();
   try{
-    const [{createGrove},{createWildlife},{encounters},painter]=await Promise.all([
+    const [{createGrove},{createWildlife},{encounters},trees,painter]=await Promise.all([
       import('./environment/grove.js'),
       import('./wildlife/index.js'),
       import('./encounters.js'),
+      import('./environment/trees/index.js'),
       editing ? import('./paint.js') : undefined
     ]);
     scene=new THREE.Scene();
@@ -307,7 +308,7 @@ async function boot(){
     if(!touch && quality.value==='low') edges=createEdges(renderer);
     resize();
     let terrain,shared,tex;
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,camps:grounds(),dense:true,beds:{clearings},
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,camps:grounds(),dense:true,beds:{clearings},trees,
       strokes:preview ? [...STROKES,...painter.loadStrokes()] : undefined,
       populate(options) {
         ({terrain,shared,tex}=options);
@@ -322,6 +323,7 @@ async function boot(){
       if(data) {sessionStorage.removeItem(namespace+'return'); start=JSON.parse(data);}
     }catch{/* Start normally if preferences are unavailable. */}
     reset(start);
+    await world.prepareTrees(pose);
     combat=await encounters({scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
       player:pose,world,shared,terrain,tex,bites,active:()=>active,muted:()=>forest.muted,reset,fail});
     input=walkingControls({canvas,stick:byId('stick'),pose:()=>pose,active:()=>active,begin,pause,reset,mute,

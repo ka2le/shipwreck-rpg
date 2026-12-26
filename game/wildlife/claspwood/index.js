@@ -5,7 +5,7 @@ import {growRoots} from './roots.js';
 const loadTime = .2, warning = .93, snap = .255, restTime = 11;
 
 export function createEncounter(ctx, site) {
-  const tree = growYew(site, ctx.quality);
+  const tree = growYew(site, ctx.quality, ctx.graft);
   const {pad, arms, animate, litter} = growRoots(tree,ctx.quality==='phone');
   const player = ctx.player, c = Math.cos(site.yaw), s = Math.sin(site.yaw);
   const obstacles = [{x:site.x,z:site.z,bodyRadius:1.13}];

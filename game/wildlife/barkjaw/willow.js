@@ -74,7 +74,8 @@ export function willow(tree,yaw,side,seed,ctx) {
       curve.getTangent(t,axis);
       u.crossVectors(axis,ref).normalize();
       v.crossVectors(axis,u);
-      const width=base+(tip-base)*t+(stem ? .081*(1-t)**14 : 0);
+      let width=base+(tip-base)*t+(stem ? .081*(1-t)**14 : 0);
+      if(stem && ctx.graft)width*=1-smoothstep(centre.y,1.71,1.85);
       for(let j=0;j<=n;j++) {
         const ridge=ridges[j%n];
         const radius=width*(.96+.13*ridge+.026*sin(53*t+j*.69));
@@ -85,7 +86,7 @@ export function willow(tree,yaw,side,seed,ctx) {
           ridge<.23?0x514330 : (random()<.13 ? 0x757634 : 0x796044);
         const k=point(p,tint,(.79+.5*ridge+.24*random())*(stem ? .64+.36*smoothstep(p.y,0,.4) : 1),
           j/n,p.y*1.94);
-        if(i&&j) quad(k-n-2,k-1);
+        if(i&&j&&(!stem||!ctx.graft||centre.y<1.88)) quad(k-n-2,k-1);
       }
     }
   }
@@ -97,7 +98,7 @@ export function willow(tree,yaw,side,seed,ctx) {
     const dx=cos(i*2.39),dz=sin(i*2.39);
     branch([[-.057*side,.23,0],[dx*.14,.065,dz*.14],[dx*.47,-.061,dz*.47]],.083,.021,7,5);
   }
-  for(let i=0;i<14;i++) {
+  if(!ctx.graft)for(let i=0;i<14;i++) {
     const dx=cos(i*2.4),dz=sin(i*2.4), h=2.05+i*.099, r=1.01-i*.041;
     const x=.21*side+.13*random(),z=.15;
     branch([[side*(i<9?.166:.23),h,.18],[x+.43*r*dx,h+.33,z+.46*r*dz],
@@ -133,6 +134,8 @@ export function willow(tree,yaw,side,seed,ctx) {
     return m;
   }
   const sapling=mesh();
+  // Keep the jaws, stripped patch and moving fibres on the authored stem.
+  ctx.graft?.(sapling,.09*side,0,.055,1,1.7);
   pos.length=rgb.length=uv.length=indices.length=0;
   const rows=13,count=6;
   for(let k=0;k<count;k++) {

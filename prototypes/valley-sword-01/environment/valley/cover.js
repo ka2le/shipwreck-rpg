@@ -23,6 +23,7 @@ const KINDS={
   foxglove:[.33,.16,3,7,.46], fireweed:[.3,.16,5,11,.4], cattail:[.34,.08,4,8,.35],
   heather:[.45,.42,4,8,.23], frostrose:[.3,.55,3,7,.14], swordfern:[.85,.22,2,5,.88],
   berrybush:[.75,.12,2,4,.86], snowjuniper:[.63,.24,2,4,.64], cragvine:[.5,.04,1,1,.75],
+  dogwood:[1,.11,1,2,1.3], whortleberry:[.74,.22,1,2,1.05],
 };
 // Species, share, smallest and largest size.
 const LIFE={
@@ -70,7 +71,7 @@ class Meadow extends FlexField {
   }
 }
 
-export function* createCover({ parent, land, woodland, patch, solids, bare, grazed=[], Q, seed, root, seasons, flora, eachTrunk, shared, dense=false },flightStart) {
+export function* createCover({ parent, land, woodland, patch, solids, bare, grazed=[], Q, seed, root, seasons, flora, eachTrunk, shared, dense=false, art },flightStart) {
   const high=Q.name==='high', phone=Q.name==='phone', thick=high ? 1.3 : phone ? .5 : .92, far=high ? 1 : phone ? .72 : .86, n2=land.noise.n2;
   const group=new THREE.Group(); group.name='valley-cover'; parent.add(group);
   // Models come from the first walk, whichever of its two gardens grew them.
@@ -87,7 +88,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     const mesh=new THREE.InstancedMesh(geometry,seasonal(material,seasons,{snow:.8,autumn}),cap);
     mesh.name='valley-'+name; mesh.castShadow=cast; mesh.receiveShadow=true; mesh.renderOrder=1; mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.count=0; mesh.visible=false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(mesh);
-    const s={ mesh, reach, limit:(reach+STEP)**2, cap, n:0, radius:TINY.has(name) || name==='short-grass' ? 2 : 5 };
+    const s={ mesh, reach, limit:(reach+STEP)**2, cap, n:0, hidden:0, radius:TINY.has(name) || name==='short-grass' ? 2 : 5 };
     slots.push(s);
     return s;
   }
@@ -101,7 +102,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
       // particular the tall saplings on High still have leaves past 44 m.
       let reach=flora[name]?.reach ?? reachOf[name] ?? 24;
       if (material.customProgramCacheKey().includes('leaf-') && name!=='grass') {
-        reach=max(reach,(TINY.has(name) ? 30 : 39)*far);
+        reach=carries && flora[name]?.portrait || max(reach,(TINY.has(name) ? 30 : 39)*far);
         material=kin(material,{fade:carries && AFAR.has(name) ? [reach*.76,reach,reach*.08] : [reach*.62,reach,reach*.14]});
       }
       const id=slots.length;
@@ -208,6 +209,17 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
         set(name,x+(a*cos(turn)-b*sin(turn))*spread,z+(a*sin(turn)+b*cos(turn))*spread,lerp(hi,lo,out)*G.range(.9,1.08),f);
       }
     }
+    // A separate stream puts small thickets on woodland margins without
+    // changing any grass, creature clearings or existing contact sites.
+    if(stock.dogwood && mid.depth<-.4 && mid.snow<.37 && mid.hot<.1 && mid.mineral<.3) {
+      G=Rand((own^0x741bc8ab)>>>0);
+      if(G()<.12+.31*mid.w) {
+        const x=x0+G()*C, z=z0+G()*C;
+        const plant=mid.up<13 || mid.wet<6 || mid.autumn>.4?'dogwood':'whortleberry';
+        set(plant,x,z,G.range(.74,1.13),mid);
+        if(G()<.45)set(plant,x+1.23,z-.67,G.range(.61,.85),mid);
+      }
+    }
     G=R;
     if (distant) return sets;
     // Leaves gather along both edges of a tread.
@@ -276,16 +288,19 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
   }
   function pack(s,a,x,z) {
     const target=s.mesh.instanceMatrix.array;
-    for (let i=0;i<a.length && s.n<s.cap;i+=16) {
+    for (let i=0;i<a.length && s.n+s.hidden<s.cap;i+=16) {
       const px=a[i+12], pz=a[i+14];
       if ((px-x)**2+(pz-z)**2>s.limit) continue;
-      if (!s.mesh.castShadow && !view.includes(px,a[i+13],pz,s.radius)) continue;
-      const at=s.n++*16;
+      // A fern behind the eye may still throw a shadow in front of it. Pack
+      // those casters from the other end, then expose them only to the sun.
+      const seen=!art && s.mesh.castShadow || view.includes(px,a[i+13],pz,s.radius);
+      if (!seen && !s.mesh.castShadow) continue;
+      const at=(seen?s.n++:s.cap-++s.hidden)*16;
       for (let j=0;j<16;j++) target[at+j]=a[i+j];
     }
   }
   function compose(x,z) {
-    for (const s of slots) s.n=0;
+    for (const s of slots) s.n=s.hidden=0;
     near.length=0;
     for (const c of cells.values()) {
       c.d=hypot(c.x-x,c.z-z);
@@ -302,7 +317,11 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     }
     for (const s of slots) {
       s.mesh.count=s.n; s.mesh.visible=s.n>0;
-      if (s.n) { const m=s.mesh.instanceMatrix; m.clearUpdateRanges(); m.addUpdateRange(0,s.n*16); m.needsUpdate=true; }
+      if (s.n+s.hidden) {
+        const m=s.mesh.instanceMatrix;
+        if(s.hidden)m.array.copyWithin(s.n*16,(s.cap-s.hidden)*16);
+        m.clearUpdateRanges(); m.addUpdateRange(0,(s.n+s.hidden)*16); m.needsUpdate=true;
+      }
     }
   }
   const underwood=carries ? yield* createUnderwood({ parent:group, Q, shared, seasons, slots:models, grow:(i,j)=>grow(i,j,true), cell:C }) : null;
@@ -310,6 +329,12 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
   const field=new Meadow((x,z)=>{ const p=land.probe(x,z); return snowAt(p)>.5 || p.y<LAKE ? .12 : .62*smooth(.1,.9,p.trail-p.half); });
   return {
     field, group, underwood,
+    stage() {
+      for (const s of slots) if (s.hidden) { s.mesh.count=s.n+s.hidden; s.mesh.visible=true; }
+    },
+    strike() {
+      for (const s of slots) if (s.hidden) { s.mesh.count=s.n; s.mesh.visible=s.n>0; }
+    },
     // Called before the field is handed to the materials, so that plants and grid move in the same frame.
     tread(dt,eye) { field.follow(eye.x,eye.z); field.update(dt,eye.x,eye.z); },
     update(eye,camera,ahead=eye) {

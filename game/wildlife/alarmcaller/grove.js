@@ -57,7 +57,7 @@ function strain(parent,wood,ground,light) {
   return {pose,touches};
 }
 
-export function grove(site,light){
+export function grove(site,light,graft){
   const base=site.point(0,0), parent=new Group();
   parent.position.set(site.x,base.y,site.z);
   parent.rotation.y=site.yaw;
@@ -133,7 +133,8 @@ export function grove(site,light){
         l,l*rng.range(.56,1.12),rng.range(.31,.91),rng.range(-.89,.89),rng.range(.57,1.07),light?2:3);
     }
   }
-  for(let i=0;i<(light?13:18);i++){
+  if(graft)graft(parent,-1.27,.14,-.52,.93,1.96);
+  else for(let i=0;i<(light?13:18);i++){
     const a=2.4*i,x=sin(a),z=cos(a),t=i/(light?13:18);
     const y=2.25+3.1*t, len=(1.34+.48*x)*(.98-.55*t*t);
     const path=[[-1.27+.34*t,y,-.55,.153-.087*t]];

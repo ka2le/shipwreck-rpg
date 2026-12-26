@@ -164,7 +164,7 @@ function* plantSlopes(land, woodland, roll, list) {
   return out;
 }
 
-const BEND=/* glsl */`
+export const BEND=/* glsl */`
 vec2 bendAway(vec2 root, float tall){
   vec2 sum = vec2(0.);
   for (int i = 0; i < ${SLOTS}; i++) {
@@ -245,7 +245,7 @@ function solidCards(source) {
 }
 
 const CELL=26, slot=(x,z)=>(floor(x/CELL)+512)*2048+floor(z/CELL)+1024;
-function index(list) {
+export function index(list) {
   const cells=new Map();
   for (let i=0; i<list.x.length; i++) { const k=slot(list.x[i],list.z[i]); if (cells.has(k)) cells.get(k).push(i); else cells.set(k,[i]); }
   return (x,z,r,visit)=>{
