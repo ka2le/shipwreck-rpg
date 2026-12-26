@@ -2,6 +2,7 @@ import {Group,MathUtils} from 'three';
 import {rig} from './rig.js';
 import {stores} from './stores.js';
 import {smooth,TAU} from './surfaces.js';
+import {canPursue} from '../pursuit.js';
 
 const {sin,cos,hypot,atan2,abs,min,max}=Math;
 const {damp,clamp}=MathUtils;
@@ -57,7 +58,7 @@ export function createEncounter(ctx,site) {
   }
   function move(dx,dz) {
     const next=ctx.constrain(a.x+dx,a.z+dz,a.x,a.z);
-    if(range(next,site)<4.87){
+    if(range(next,site)<(ctx.fullWorld ? 10 : 4.87)){
       a.x=next.x;
       a.z=next.z;
     }
@@ -129,7 +130,7 @@ export function createEncounter(ctx,site) {
   // the warning locks the line of the bite, before the back feet push off.
   function defend(dt) {
     if(a.state==='guard'){
-      walk(player,1.97,2.4,dt);
+      walk(player,ctx.fullWorld ? 3.55 : 1.97,2.4,dt);
       if(range(a,player)<=2.63 && abs(angle(bearing(a,player)-a.yaw))<.17 && a.age>.22)
         enter('windup');
     } else if(a.state==='windup'){
@@ -166,7 +167,8 @@ export function createEncounter(ctx,site) {
     a.startled=max(0,a.startled-dt);
     const lastX=a.x,lastZ=a.z,lastYaw=a.yaw;
     const d=range(player,a);
-    const near=ctx.hostile() && (caches.some(site=>range(player,site)<2.06) ||
+    const near=ctx.fullWorld ? canPursue(ctx,a,site,6.8,10,target.engaged||a.startled>0) :
+      ctx.hostile() && (caches.some(site=>range(player,site)<2.06) ||
       (a.startled>0 && range(player,site)<3.54)) &&
       ctx.clearPath(a.x,a.z,player.x,player.z);
     const pursue=near || (a.state==='lunge' && ctx.hostile());

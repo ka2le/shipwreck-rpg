@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { Rand, smooth, TAU } from '../valley-01/util.js';
+import { CAVE, caveShelter } from './environment/valley/gorge.js';
 
 // Keep this view of the storm independent of the current terrain tile.
 // The far bank dulls the horizon, with the much closer whirlpool in front.
@@ -53,6 +54,7 @@ function sheets(uniforms,phone) {
     transparent:true,depthWrite:false,uniforms,
     vertexShader:`
       uniform float age,rain;
+      uniform vec4 shelter;
       varying float wet;
       void main(){
         float k=fract(position.x*.69+position.z*2.85);
@@ -66,7 +68,9 @@ function sheets(uniforms,phone) {
         p+=end*speed*(.012+.012*k);
         wet=rain*smoothstep(.55,1.8,d)*(1.-smoothstep(8.,13.,d))*
           (.19+.35*k)*(.53+.47*end);
-        gl_Position=projectionMatrix*viewMatrix*vec4(p+cameraPosition,1.);
+        vec3 world=p+cameraPosition;
+        if(all(greaterThan(world.xz,shelter.xy)) && all(lessThan(world.xz,shelter.zw))) wet=0.;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader:`
       varying float wet;
@@ -114,7 +118,8 @@ function patter(ctx,uniforms,phone) {
     for(let i=0;i<9;i++) {
       const base=next*6;
       const a=random()*TAU,r=random.range(1.2,9);
-      const u=x+r*Math.cos(a),v=z+r*Math.sin(a),y=ctx.height(u,v)+.025;
+      const u=x+r*Math.cos(a),v=z+r*Math.sin(a);
+      const y=ctx.height(u,v)+(caveShelter(u,v) ? -1 : .025);
       for(let j=0;j<6;j++) points.setXYZ(base+j,u,y,v);
       next=(next+1)%count;
       if(next===0) break;
@@ -158,7 +163,10 @@ function rainSound(forest) {
 
 export function downpour(ctx,root) {
   const age={value:0},darkness={value:0},rain={value:0};
-  const uniforms={age,darkness,rain};
+  // Clip each drop in world space. A player under the roof should still
+  // see sheets of rain through the entrance.
+  const shelter={value:new T.Vector4(CAVE.x-CAVE.half,CAVE.z-CAVE.back,CAVE.x+CAVE.half,CAVE.z+CAVE.front)};
+  const uniforms={age,darkness,rain,shelter};
   const phone=ctx.quality==='phone';
   const bank=cloudBank(ctx.shared,uniforms),rainfall=sheets(uniforms,phone);
   const impacts=patter(ctx,uniforms,phone),audio=rainSound(ctx.forest);
@@ -177,7 +185,7 @@ export function downpour(ctx,root) {
       ctx.renderer.toneMappingExposure=exposure*(1-.57*darkness.value);
       if(!bank.visible) exposure=undefined;
     }
-    audio(rain.value);
+    audio(rain.value*(caveShelter(ctx.player.x,ctx.player.z) ? .34 : 1));
   }
   return {update,rain,darkness};
 }

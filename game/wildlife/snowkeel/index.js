@@ -1,22 +1,27 @@
 import {CubicBezierCurve3,Group,MathUtils} from 'three';
 import {createModel} from './model.js';
-import {pose} from './motion.js';
 import {createWake} from './wake.js';
+import {createHunter} from './hunt.js';
+import {settle,along,delta,distance,facing} from './body.js';
 import {vec,smoothstep as step} from './sculpt.js';
 
 const {sin,cos,hypot,atan2,abs,min,max}=Math;
-const {clamp,damp}=MathUtils;
-const delta=a=>atan2(sin(a),cos(a));
-const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
-const facing=(a,b)=>atan2(b.x-a.x,b.z-a.z);
+const {clamp}=MathUtils;
 
+// Full world supplies open snow to hunt across. Everywhere else the animal
+// keeps to the drift around its nest.
 export function createEncounter(ctx,site) {
+  return ctx.fullWorld ? createHunter(ctx,site) : createStudy(ctx,site);
+}
+
+function createStudy(ctx,site) {
   const {player,height}=ctx;
   const root=new Group(), model=createModel(ctx.quality);
   const wake=createWake(ctx,site,root);
   root.add(model.mesh);
   const target={id:site.id+'-swimmer',kind:'snowkeel',maxHp:168,hit};
-  const b={};
+  const rig={model,wake,target};
+  const b={},from={};
   const c=cos(site.yaw),s=sin(site.yaw);
   const heading=site.yaw+atan2(.8,.6);
   const feeding=[-1,1].map(side=>site.point(side*2.66,-side*1.005));
@@ -32,9 +37,6 @@ export function createEncounter(ctx,site) {
   function inside(p) {
     const r=max(1,snowDistance(p.x,p.z,1.59));
     return vec(site.x+(p.x-site.x)/r,0,site.z+(p.z-site.z)/r);
-  }
-  function along(a,angle,d) {
-    return {x:a.x+sin(angle)*d,z:a.z+cos(angle)*d};
   }
   function enter(state,duration=0) {
     b.age=0;
@@ -127,7 +129,7 @@ export function createEncounter(ctx,site) {
       enter('dead');
       b.age=4; b.depth=-1.65;
     }
-    const beforeX=b.x,beforeZ=b.z,beforeYaw=b.yaw;
+    from.x=b.x; from.z=b.z; from.yaw=b.yaw;
     b.time+=dt;
     b.age+=dt;
     const close=ctx.hostile() && snowDistance(player.x,player.z)<.94 &&
@@ -154,26 +156,7 @@ export function createEncounter(ctx,site) {
         if(b.age>=b.duration) enter('graze',4.68);
         break;
     }
-    if(dt) {
-      b.flinch=max(0,b.flinch-dt*3.12);
-      b.speed=hypot(b.x-beforeX,b.z-beforeZ)/dt;
-      b.phase+=dt*(4.8+min(5.3,b.speed*1.63));
-      b.turn=damp(b.turn,clamp((b.yaw-beforeYaw)/dt,-1.8,1.8),9,dt);
-    }
-    b.ground=height(b.x,b.z);
-    const fore=along(b,b.yaw,.92),right=along(b,b.yaw+Math.PI/2,.92);
-    b.pitch=clamp(atan2(b.ground-height(fore.x,fore.z),.92),-.24,.24);
-    b.roll=clamp(atan2(height(right.x,right.z)-b.ground,.92),-.24,.24);
-    pose(model,b,dt);
-    model.mesh.visible=b.state!=='dead'||b.age<4;
-    wake.update(b,dt);
-
-    const projection=(player.x-b.x)*sin(b.yaw)+(player.z-b.z)*cos(b.yaw);
-    const contact=along(b,b.yaw,clamp(projection,-.42,.65));
-    target.x=contact.x; target.z=contact.z;
-    target.y=b.ground+max(.14,.485+b.depth);
-    target.radius=b.depth<-.67 ? .14 : .57;
-    target.bodyRadius=b.depth<-.46 || !target.hp || b.state==='lunge'?0:.534;
+    settle(ctx,rig,b,from,dt);
   }
   function state() {
     const {x,z,yaw,age,depth}=b;

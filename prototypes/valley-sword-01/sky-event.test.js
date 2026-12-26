@@ -8,6 +8,7 @@ import {lowerTerrain} from '../living-grove-01/landscape/terrain.js';
 import {createRace} from './loot/race.js';
 import {createSkyEvent} from './sky-event.js';
 import {groundPoint,remains,clearPath} from './trail.js';
+import {CAVE} from './environment/valley/gorge.js';
 
 function setup() {
   const terrain=lowerTerrain(makeTerrain(Noise(17653)));
@@ -32,6 +33,13 @@ function setup() {
   }
   return {...ctx,sky,race,run};
 }
+
+test('the cave excludes falling debris and treasure but leaves the approach open',()=>{
+  const {sky}=setup();
+  assert.equal(sky.clear(CAVE.x,CAVE.z),false);
+  assert.equal(sky.clear(CAVE.x,CAVE.z+8),true);
+  sky.dispose();
+});
 
 test('darkness and rain precede a moving shower, with only one meal left for scavengers',()=>{
   const {sky,run,carrion,scene,player,world,renderer}=setup();

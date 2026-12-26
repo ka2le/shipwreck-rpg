@@ -35,17 +35,28 @@ function pigments() {
 
 // Keep the foot pivots in world space while the heavy carapace rocks over
 // them. Diagonal pairs alternate and each step has a fixed landing point.
+// A running step reaches ahead to where the shoulder will be in mid stance,
+// once per beat. In the surge both forefeet leap first, then the hind feet.
 function plant(leg,joint,a,ctx,dt,down) {
   const c=cos(a.yaw),s=sin(a.yaw);
   const x=a.x+c*leg.x+s*leg.z,z=a.z+c*leg.z-s*leg.x;
   if(leg.x0===undefined) Object.assign(leg,{x0:x,z0:z,yaw:a.yaw,t:1});
-  if(leg.t>=1 && leg.pair===a.pair && !down &&
-    (hypot(x-leg.x0,z-leg.z0)>.098 || Math.abs(wrapPi(a.yaw-leg.yaw))>.21)) {
-    Object.assign(leg,{t:0,x1:x,z1:z,next:a.yaw});
+  const leap=a.state==='lunge',running=a.roam && !down && (leap||a.pace>0);
+  const swing=running?.9*a.step:.442;
+  const due=running ? leg.beat!==a.beat && (leap?leg.front||a.age>.14:leg.pair===a.pair) :
+    leg.pair===a.pair && !down &&
+    (hypot(x-leg.x0,z-leg.z0)>.098 || Math.abs(wrapPi(a.yaw-leg.yaw))>.21);
+  if(leg.t>=1 && due) Object.assign(leg,{t:0,x1:x,z1:z,next:a.yaw,beat:a.beat});
+  if(running && leg.t<1) {
+    const time=(1-leg.t)*swing+.55*a.step;
+    const run=leap?a.lead:a.speed*time,next=a.yaw+a.spin*time;
+    leg.x1=a.x+sin(a.course)*run+cos(next)*leg.x+sin(next)*leg.z;
+    leg.z1=a.z+cos(a.course)*run+cos(next)*leg.z-sin(next)*leg.x;
+    leg.next=next;
   }
   let lift=0,px=leg.x0,pz=leg.z0,yaw=leg.yaw;
   if(leg.t<1) {
-    leg.t=min(1,leg.t+dt/.442);
+    leg.t=min(1,leg.t+dt/swing);
     const k=smooth(0,1,leg.t);
     px=lerp(px,leg.x1,k);
     pz=lerp(pz,leg.z1,k);
@@ -54,7 +65,7 @@ function plant(leg,joint,a,ctx,dt,down) {
     if(leg.t===1) Object.assign(leg,{x0:px,z0:pz,yaw});
   }
   const dx=px-a.x,dz=pz-a.z;
-  joint.position.set(c*dx-s*dz,-.004+ctx.height(px,pz)-a.floor+.143*lift,c*dz+s*dx);
+  joint.position.set(c*dx-s*dz,-.004+ctx.height(px,pz)-a.floor+.143*lift*(1+.55*a.pace),c*dz+s*dx);
   joint.rotation.set(-.19*lift,wrapPi(yaw-a.yaw),-.117*lift*leg.side,'YXZ');
 }
 
@@ -114,10 +125,10 @@ export function rig(ctx,site) {
   const silhouette=finish('far','Distant garden',.68,maps.horn,0,{side:DoubleSide});
 
   function reset() {
-    for(const l of legs) l.x0=undefined;
+    for(const l of legs) l.x0=l.beat=undefined;
   }
   function pose(a,dt,d) {
-    const {x,z,yaw,age,time,alarm,impact,side}=a;
+    const {x,z,yaw,age,time,alarm,impact,side,pace,thud}=a;
     const c=cos(yaw),s=sin(yaw),floor=a.floor=ctx.height(x,z);
     model.position.set(x,floor,z);
     model.rotation.y=yaw;
@@ -134,43 +145,54 @@ export function rig(ctx,site) {
     const chew=sin(phase*10.4)*lift*calm;
     const step=sin(5.83*time)*calm;
     const breathe=wake*sin(time*1.94);
-    const shake=charge*sin(age*34);
-    const roll=step*.038+.132*impact*side+.024*shake-.118*down*side;
+    // Full world only: rear up on noticing the player, pound along in
+    // pursuit and sag with the head low while recovering from a shove.
+    const rear=a.state==='notice'?smooth(0,.3,age)*(1-smooth(.6,.9,age)):0;
+    const pant=a.roam&&a.state==='recover'?smooth(0,.3,age)*(1-smooth(.85,1.25,age)):0;
+    const bound=pace*sin(a.stride),rock=bound*a.pair;
+    const shake=charge*sin(age*34)+.8*rear*sin(age*27);
+    const roll=step*.038+.132*impact*side+.024*shake-.118*down*side+.045*rock;
     const back=bones[body];
     const left=ctx.height(x-c,z+s),right=ctx.height(x+c,z-s);
     const fore=ctx.height(x+s,z+c),aft=ctx.height(x-s,z-c);
     back.position.set(.058*step+.093*impact*side,
-      .94+.024*breathe+.054*haul-.161*brace+.071*drive-.313*down,
-      .064*step-.122*brace+.136*drive-.131*impact);
-    back.rotation.set(clamp((aft-fore)*.39,-.31,.31)+.071*brace-.092*drive-.053*haul+.047*down,
+      .94+.024*breathe+.054*haul-.161*brace+.071*drive-.313*down+
+        .062*bound-.042*thud+.07*rear-.07*pant,
+      .064*step-.122*brace+.136*drive-.131*impact+.05*pace);
+    back.rotation.set(clamp((aft-fore)*.39,-.31,.31)+.071*brace-.092*drive-.053*haul+.047*down+
+      .035*pace+.03*thud-.07*rear+.05*pant,
       .09*impact*side,clamp((right-left)*.39,-.31,.31)+roll);
     for(const l of legs) plant(l,bones[l.foot],a,ctx,dt,down);
 
     // Independent skull and jaw. The folded throat stretches between the
     // shell and skull. Sample ground under the lip, not under the animal.
     const tuck=.57*brace+.24*impact;
-    const extension=skull.z+.081*sin(time*2.15)*calm-.091*haul-tuck+.581*drive-.28*down;
+    const extension=skull.z+.081*sin(time*2.15)*calm-.091*haul-tuck+.581*drive-.28*down+
+      .1*pace+.06*rear-.11*pant;
     const turn=a.turn+.079*chew+.118*impact*side+.21*down*side;
     const reach=extension+.405;
     const ground=ctx.height(x+sin(yaw+turn)*reach,z+cos(yaw+turn)*reach)-floor;
-    const y=.412+.28*haul+.019*chew+.328*alarm+.075*brace+.162*drive+.078*impact;
+    const y=.412+.28*haul+.019*chew+.328*alarm+.075*brace+.162*drive+.078*impact+
+      .26*rear-.2*pant+.05*bound-.05*thud;
     const skullBone=bones[head];
     skullBone.position.set(extension*sin(turn),ground+lerp(y,.276,down),extension*cos(turn));
-    skullBone.rotation.set(.154*calm-.224*haul-.087*brace+.072*drive+.037*chew,
-      turn,.069*sin(time*1.93)*wake+.13*impact*side-.25*side*down,'YXZ');
-    bones[jaw].rotation.x=.075+.087*calm+.085*chew+.041*breathe+.267*drive+.113*down;
+    skullBone.rotation.set(.154*calm-.224*haul-.087*brace+.072*drive+.037*chew-
+      .21*rear+.15*pant+.05*thud,turn,.069*sin(time*1.93)*wake+.13*impact*side-.25*side*down,'YXZ');
+    bones[jaw].rotation.x=.075+.087*calm+.085*chew+.041*breathe+.267*drive+.113*down+
+      .24*rear+pant*(.13+.06*sin(age*13));
     bones[blink].scale.y=max(.007,1-down-.966*smooth(.98,1,cos(time*1.48-2.37))-.64*impact);
     const wet=calm*smooth(.33,.86,phase)*(1-smooth(2.94,3.98,phase));
     bones[filter].scale.setScalar(max(.001,wet));
     bones[filter].rotation.set(.23*chew-.23*wet,.2*chew,.19*step);
     for(const [i,{id,size}] of caps.entries()) {
-      const sway=sin(2.56*time+i)*.04*wake+.077*shake+.28*drive-.16*brace;
-      bones[id].rotation.set(sway*size,-.004*i,(.49*impact*side+step*.059+down*side*.17)*size);
+      const sway=sin(2.56*time+i)*.04*wake+.077*shake+.28*drive-.16*brace+.13*thud;
+      bones[id].rotation.set(sway*size,-.004*i,(.49*impact*side+step*.059+down*side*.17+.12*rock)*size);
     }
-    const near=d<(light?12:18);
+    // The nest stays behind when its owner gives chase.
+    const nest=a.nest??d,range=light?12:18,near=d<range;
     for(const mesh of detail) mesh.visible=near;
-    bed.detail(near);
-    bed.root.visible=d<31;
+    bed.detail(nest<range);
+    bed.root.visible=nest<31;
     silhouette.visible=!near;
     if(attack) skullBone.localToWorld(a.strike.set(0,-.038,.251));
     bones[caps[1].id].localToWorld(a.gills.set(0,.269,0));

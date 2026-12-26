@@ -17,7 +17,7 @@ import { createVent } from './vent/index.js';
 import { createSkyEvent } from './sky-event.js';
 import { population } from './wildlife/population.js';
 import { hollowWildlife } from '../../game/wildlife/index.js';
-import { valleyTrail } from '../../game/wildlife/sites.js';
+import { worldSites } from './routes.js';
 
 export async function encounters(options) {
   const {world, player, scene, camera, quality, shared, renderer, fail}=options;
@@ -106,7 +106,7 @@ export async function encounters(options) {
   }
   approachNest();
   const valley=population(ctx,{load,ratAt,nestAt});
-  const hollow=hollowWildlife(ctx,valleyTrail,load);
+  const hollow=hollowWildlife({...ctx,fullWorld:true},worldSites,load);
   await hollow.prepare();
 
   return {

@@ -2,6 +2,7 @@ import {Group, MathUtils} from 'three';
 import {clamp, lerp, smooth, wrapPi} from '../../../prototypes/valley-01/util.js';
 import {rig} from './rig.js';
 import {bank} from './bank.js';
+import {canPursue} from '../pursuit.js';
 
 const {sin,cos,hypot,atan2,abs,min,max,PI} = Math;
 const {damp} = MathUtils;
@@ -61,23 +62,29 @@ export function createEncounter(ctx,site) {
 
   function move(x,z) {
     const p = ctx.constrain(x,z,a.x,a.z);
-    const scale = max(1,range(p,site)/1.8);
+    const scale = max(1,range(p,site)/(ctx.fullWorld ? 11 : 1.8));
     a.x = site.x+(p.x-site.x)/scale;
     a.z = site.z+(p.z-site.z)/scale;
   }
 
   function think(dt) {
-    const near = ctx.hostile() && range(site,player)<(alarm>0 ? 3.9 : 3.53)
+    const near = ctx.fullWorld ? canPursue(ctx,a,site,8,11,target.engaged||alarm>0) :
+      ctx.hostile() && range(site,player)<(alarm>0 ? 3.9 : 3.53)
       && ctx.clearPath(a.x,a.z,player.x,player.z);
     const goal = heading(a,player);
     if (target.engaged && (!ctx.hostile() || (!near && !committed()))) enter('retreat');
+    if (a.state==='retreat' && near && ctx.fullWorld) enter('face');
     if (a.state==='dig') {
       turn(homeYaw,dt);
       if (near) enter('face');
     }
     if (a.state==='face') {
       turn(goal,dt);
-      if (abs(wrapPi(goal-a.yaw))<.32) enter('windup');
+      if (abs(wrapPi(goal-a.yaw))<.32) {
+        if(ctx.fullWorld && range(a,player)>3.05)
+          move(a.x+dt*2.7*sin(a.yaw),a.z+dt*2.7*cos(a.yaw));
+        else enter('windup');
+      }
     } else if (a.state==='windup') {
       // Fix both the bearing and the length of the rush before release.
       if (a.age<lock) {

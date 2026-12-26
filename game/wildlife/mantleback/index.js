@@ -2,9 +2,12 @@ import {BufferGeometry,Float32BufferAttribute,MathUtils,Points,PointsMaterial,Ve
 import {Rand,lerp,smooth,wrapPi,TAU} from '../../../prototypes/valley-01/util.js';
 import {rig} from './rig.js';
 
-const {sin,cos,hypot,atan2,abs,min,max}=Math;
+const {sin,cos,hypot,atan2,abs,min,max,PI}=Math;
 const {damp,clamp}=MathUtils;
-const warning=1.09,lock=.38;
+const warning=1.09,gap=1.77;
+// Full world only. Metres from the animal, the leash from its nest.
+const sight=9.5,giveUp=15,leash=17,reach=3.5,top=2.9,surge=1.6;
+const intent=['notice','turn','chase','windup','lunge'];
 const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 
 function spores(seed,light) {
@@ -50,21 +53,51 @@ export function createEncounter(ctx,site) {
   const {player}=ctx,animal=rig(ctx,site),dust=spores(site.seed,ctx.quality==='phone');
   const {root,ready}=animal;
   root.add(dust.cloud);
+  // In Full world it hunts intruders. Studies keep the small defended nest.
+  const roam=!!ctx.fullWorld,lock=roam?.5:.38,stroke=roam?.42:.296;
   const target={kind:'mantleback',id:site.id+'-grazer',radius:1.55,bodyRadius:1.49,maxHp:134,hit};
-  const a={strike:new Vector3(),gills:new Vector3()},previous=new Vector3();
+  const a={roam,strike:new Vector3(),gills:new Vector3()},previous=new Vector3();
   const clear=()=>ctx.clearPath(a.x,a.z,player.x,player.z);
   const bearing=()=>atan2(player.x-a.x,player.z-a.z);
   const forward=site.yaw+.669;
 
+  function voice(length,from,to,level,delay=0) {
+    const {forest}=ctx,d=distance(player,a);
+    if(!forest?.ctx || forest.muted || d>=17) return;
+    const pan=((a.x-player.x)*cos(player.yaw)-(a.z-player.z)*sin(player.yaw))/(d||1);
+    forest.sound(true,pan,delay,length,from,to,level*(1-d/17));
+  }
+  function footfall(weight) {
+    a.thud=weight;
+    voice(.17,94,38,.17*weight);
+  }
   function enter(state) {
     target.state=a.state=state;
-    target.engaged=['turn','windup','lunge'].includes(state);
+    target.engaged=intent.includes(state);
     a.age=0;
     if(state==='windup') a.aim=bearing();
     if(state==='lunge') {
       a.spent=false;
       a.attempts++;
+      a.course=a.aim;
+      a.lead=surge;
+      a.step=.33;
+      a.beat++;
     }
+    if(state==='notice') {
+      voice(.62,128,58,.15);
+      voice(.5,84,46,.13,.16);
+    }
+    if(state==='chase') Object.assign(a,{seenX:player.x,seenZ:player.z,lost:0});
+    if(state==='chase'||state==='return') a.stuck=0;
+    if(state==='flinch') a.speed*=.35;
+    if(state==='feed'||state==='lunge'||state==='dead') a.speed=0;
+  }
+  // A roaming animal can be interrupted once, then barges through its next
+  // attack. Cuts always wound it, and a cut never shortens its recovery.
+  function staggers(heavy) {
+    if(roam && (a.guard>0||a.state==='recover')) return a.state==='return';
+    return heavy || a.state!=='lunge';
   }
   function hit({damage,heavy,side=1}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
@@ -73,12 +106,17 @@ export function createEncounter(ctx,site) {
     a.impact=heavy?1:.66;
     dust.burst(a.gills);
     if(!target.hp) enter('dead');
-    else if(heavy || a.state!=='lunge') enter('flinch');
+    else if(staggers(heavy)) {
+      a.guard=2.5;
+      enter('flinch');
+    }
     return 'hit';
   }
   function reset() {
     Object.assign(a,{x:site.x,z:site.z,yaw:forward,turn:0,alarm:0,time:1.76,
-      side:1,impact:0,pair:1,aim:forward,spent:false,attempts:0,hits:0});
+      side:1,impact:0,pair:1,aim:forward,spent:false,attempts:0,hits:0,
+      speed:0,course:forward,spin:0,pace:0,stride:0,step:.46,beat:0,thud:0,lead:0,
+      guard:0,stuck:0,veer:1,lost:0,seenX:site.x,seenZ:site.z});
     target.hp=target.maxHp;
     enter('feed');
     dust.reset();
@@ -87,6 +125,61 @@ export function createEncounter(ctx,site) {
   }
   function pivot(goal,speed,dt) {
     a.yaw+=clamp(wrapPi(goal-a.yaw),-dt*speed,dt*speed);
+  }
+  // Slide along whatever the ground allows. A correction from the terrain
+  // is spread over several steps, so the body can never jump.
+  function advance(length,course) {
+    if(!length) return 0;
+    const next=ctx.constrain(a.x+sin(course)*length,a.z+cos(course)*length,a.x,a.z);
+    const moved=distance(next,a),near=distance(next,player),nest=distance(next,site);
+    if(!moved || (near<gap && near<distance(a,player)) ||
+      (nest>leash+1 && nest>distance(a,site))) return 0;
+    const k=min(1,1.6*length/moved);
+    a.x+=k*(next.x-a.x);
+    a.z+=k*(next.z-a.z);
+    return k*moved;
+  }
+  // Turn before gathering speed. When blocked, veer to one side, then the other.
+  function travel(x,z,speed,turn,dt) {
+    const goal=atan2(x-a.x,z-a.z)+1.15*a.veer*smooth(.25,.6,a.stuck);
+    pivot(goal,turn,dt);
+    const wanted=speed*max(0,cos(wrapPi(goal-a.yaw)))**2;
+    a.speed=damp(a.speed,wanted,wanted>a.speed?2.8:7,dt);
+    a.course=a.yaw;
+    const length=a.speed*dt;
+    if(length && advance(length,a.yaw)<.4*length) {
+      if(a.stuck<1.3 && a.stuck+dt>=1.3) a.veer=-a.veer;
+      a.stuck+=dt;
+      a.speed=min(a.speed,1.1);
+    } else a.stuck=max(0,a.stuck-.8*dt);
+  }
+  function chase(dt,d) {
+    const seen=clear();
+    if(seen) Object.assign(a,{seenX:player.x,seenZ:player.z,lost:0});
+    else a.lost+=dt;
+    if(seen && d<reach && abs(wrapPi(bearing()-a.yaw))<.4) return enter('windup');
+    if(d>giveUp || a.lost>2.5 || a.stuck>2.4 ||
+      (d>=reach && distance(a,site)>leash)) return enter('return');
+    const far=hypot(a.seenX-a.x,a.seenZ-a.z);
+    travel(a.seenX,a.seenZ,far>2.6?top:0,1.7,dt);
+  }
+  // Come well inside the leash before giving chase again.
+  function goHome(dt,d) {
+    const nest=distance(a,site);
+    if(ctx.hostile() && a.age>1.2 && nest<leash-5 && d<sight && clear()) return enter('notice');
+    if(nest<.3) return enter('feed');
+    if(a.stuck>2.4) {
+      a.stuck=.6;
+      a.veer=-a.veer;
+    }
+    travel(site.x,site.z,1.5*min(1,.2+nest/1.2),1.3,dt);
+  }
+  // The whole body follows the snout along the locked line and stops on contact.
+  function drive(dt) {
+    const covered=surge*smooth(0,.4,a.age);
+    a.lead=a.spent?0:surge-covered;
+    if(!a.spent) advance(covered-surge*smooth(0,.4,max(0,a.age-dt)),a.aim);
+    if(a.age>=.36 && a.age-dt<.36) footfall(1.3);
   }
   function behaviour(dt,d) {
     const {state,age}=a;
@@ -99,38 +192,78 @@ export function createEncounter(ctx,site) {
       return;
     }
     a.time+=dt;
+    a.guard=max(0,a.guard-dt);
     a.pair=sin(a.time*5.83)>0?1:-1;
     if(target.engaged && !canDefend) return enter('recover');
     if(state==='feed') {
-      if(canDefend && d<3.36 && clear()) return enter('turn');
+      if(canDefend && d<(roam?sight:3.36) && clear()) return enter(roam?'notice':'turn');
       const drift=.292*sin(.649*(a.time-1.76));
       const x=site.x+drift*sin(forward),z=site.z+drift*cos(forward);
       const next=ctx.constrain(damp(a.x,x,3,dt),damp(a.z,z,3,dt),a.x,a.z);
-      if(distance(next,site)<.38 && distance(next,player)>1.77) {
+      if(distance(next,site)<.38 && distance(next,player)>gap) {
         a.x=next.x;
         a.z=next.z;
       }
       pivot(forward+.13*sin(.68*a.time),.34,dt);
-    } else if(state==='turn') {
+    } else if(state==='notice') {
+      pivot(bearing(),1.1,dt);
+      if(age>=.85) enter('chase');
+    } else if(state==='chase') chase(dt,d);
+    else if(state==='return') goHome(dt,d);
+    else if(state==='turn') {
       if(d>3.74||!clear()) return enter('feed');
       pivot(bearing(),.75,dt);
       if(abs(wrapPi(bearing()-a.yaw))<.56) enter('windup');
     } else if(state==='windup') {
+      if(roam && age<lock && d>reach+1.7) return enter('chase');
       if(age<lock) a.aim=bearing();
       if(age>=lock && age-dt<lock) dust.burst(a.gills);
-      pivot(a.aim,.63,dt);
+      pivot(a.aim,roam?1.15:.63,dt);
       if(age>=warning) enter('lunge');
-    } else if(state==='lunge' && age>=.55) enter('recover');
-    else if(state==='flinch' && age>.39) enter('recover');
-    else if(state==='recover' && age>1.41) enter('feed');
+    } else if(state==='lunge') {
+      if(roam) drive(dt);
+      if(age>=.55) enter('recover');
+    } else if(state==='flinch' && age>.39) enter(roam?'chase':'recover');
+    else if(state==='recover' && roam) {
+      if(canDefend && age>.55) pivot(bearing(),.7,dt);
+      if(age>1.25) enter(canDefend?'chase':'return');
+    } else if(state==='recover' && age>1.41) enter('feed');
+  }
+  // Momentum and footfalls. The rig swings one diagonal pair on every beat.
+  function gait(dt,yaw) {
+    a.nest=distance(player,site);
+    if(!dt) return;
+    const {state}=a,still=state==='lunge'||state==='dead';
+    a.thud=damp(a.thud,0,8,dt);
+    a.spin=damp(a.spin,(a.yaw-yaw)/dt,12,dt);
+    if(a.speed && state!=='chase' && state!=='return') {
+      advance(a.speed*dt,a.course);
+      a.speed=damp(a.speed,0,6,dt);
+      if(a.speed<.05) a.speed=0;
+    }
+    const effort=still?0:max(a.speed/top,.5*min(1,abs(a.spin)/1.7));
+    a.pace=damp(a.pace,effort>.1?effort:0,10,dt);
+    if(a.pace<.03) a.pace=0;
+    if(!a.pace||still) return;
+    a.step=lerp(.46,.31,a.pace);
+    a.stride+=dt*PI/a.step;
+    if(a.stride>=PI) {
+      a.stride%=PI;
+      a.beat++;
+      footfall(a.pace);
+    }
+    a.pair=a.beat%2?1:-1;
   }
   function update(dt) {
-    const d=distance(player,a);
+    const d=distance(player,a),{yaw}=a;
     a.age+=dt;
     behaviour(dt,d);
-    a.alarm=damp(a.alarm,target.engaged||a.state==='flinch'?1:0,6,dt);
+    if(roam) gait(dt,yaw);
+    const wary=target.engaged||(roam&&a.state==='recover');
+    a.alarm=damp(a.alarm,wary||a.state==='flinch'?1:0,6,dt);
     a.impact=damp(a.impact,0,6.35,dt);
-    const watch=target.engaged?wrapPi((a.state==='turn'?bearing():a.aim)-a.yaw):
+    const committed=a.state==='windup'||a.state==='lunge';
+    const watch=wary?wrapPi((committed?a.aim:bearing())-a.yaw):
       .137*sin(1.37*a.time)*(1-a.alarm);
     a.turn=damp(a.turn,clamp(watch,-.517,.517),11,dt);
     target.x=a.x;
@@ -139,7 +272,7 @@ export function createEncounter(ctx,site) {
     dust.update(dt);
     if(a.state!=='lunge') return;
     if(!a.age) previous.copy(a.strike);
-    if(!a.spent && a.age>0 && a.age<=.296 && touches(previous,a.strike,player) && clear()) {
+    if(!a.spent && a.age>0 && a.age<=stroke && touches(previous,a.strike,player) && clear()) {
       a.spent=true;
       if(ctx.hurt({source:target,kind:'shove',x:a.x,z:a.z,damage:31,knockback:7.8})==='hit') a.hits++;
     }

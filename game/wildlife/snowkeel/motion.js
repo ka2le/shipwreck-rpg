@@ -24,14 +24,17 @@ export function pose(model,body,dt) {
   const drive=step(speed,0,2.1);
   const under=swim?1:max(dive,rise,.61*step(load,.12,.87),state==='lunge'?.61*(1-step(leap,0,.49)):0);
   const scoop=sin(dive*Math.PI)-sin(rise*Math.PI);
+  // Hunting in the open it swims shallower, with more of the blade showing,
+  // and leaps clear of the snow. The study leaves both at zero.
+  const {arc=0,crest=0}=body;
   // As the chin drops, the shoulders punch through first and the blade
   // is the last thing to disappear under the crest.
-  const sink=-.034+.014*breath-under*(.951+.043*sin(phase))
-    +.265*breach-.095*land-.023*bite-.13*dead-1.42*(dead?step(age,1.37,3.8):0);
+  const sink=-.034+.014*breath-under*(.951-crest+.043*sin(phase))
+    +(.265+arc)*breach-.095*land-.023*bite-.13*dead-1.42*(dead?step(age,1.37,3.8):0);
   body.depth=damp(body.depth,sink,19,dt);
   body.surge=max(breach,sin(rise*Math.PI),sin(dive*Math.PI),.68*load);
   mesh.position.set(body.x,body.ground+body.depth,body.z);
-  mesh.rotation.set(body.pitch,body.yaw,body.roll,'YXZ');
+  mesh.rotation.set(body.pitch-.45*arc*noseUp,body.yaw,body.roll,'YXZ');
   j.ribs.position.y=.39+.013*breath*(1-dead);
   j.ribs.rotation.set(.21*scoop-.285*noseUp+.081*land+.049*stroke*cos(phase)
     -.079*load+.11*dead,.038*stroke*sin(phase),

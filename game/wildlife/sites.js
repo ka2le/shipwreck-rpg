@@ -22,8 +22,8 @@ const visitors = {
 
 // Each family has a centre and a usual approach. Props, wake, body and
 // walking directions all use the same local metres, +Z towards the visitor.
-function habitat(kind, x, z, yaw, seed) {
-  const {name, distance, pitch, r, side=0} = visitors[kind];
+export function habitat(kind, x, z, yaw, seed, approach) {
+  const {name, distance, pitch, r, side=0} = {...visitors[kind], ...approach};
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const local = (u, v) => ({x: x + c*u + s*v, z: z - s*u + c*v});
   return {

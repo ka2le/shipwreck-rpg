@@ -29,8 +29,9 @@ function crust(geometry,random) {
   function update(b,dt) {
     // The full crust includes several thousand vertices. A resting animal
     // only needs gradual settling, a fast breach needs every wave sample.
+    // A hunter out on the open snow leaves the crust to settle as well.
     elapsed+=dt;
-    if(dt && elapsed<(b.state==='graze'||b.state==='dead' ? .125 : 1/30)) return;
+    if(dt && elapsed<(b.state==='graze'||b.state==='dead'||b.away ? .125 : 1/30)) return;
     const heading=sin(b.yaw),lateral=cos(b.yaw);
     const fade=Math.exp(-elapsed*.236), active=b.state==='dead'?1-step(b.age,1.2,3.8):1;
     elapsed=0;
@@ -82,39 +83,40 @@ export function createWake({snow,quality},site,root) {
   const capacity=quality==='phone'?56:152;
   const snowballs=new InstancedMesh(new IcosahedronGeometry(1,0),
     new MeshStandardMaterial({color:0xe6f7fa,roughness:.86}),capacity);
+  // Landed flakes stay in the pool, past the live ones, to be thrown again.
   const particles=[],flake=new Object3D();
-  let budget=0;
+  let budget=0,live=0;
   snowballs.frustumCulled=false;
   snowballs.name='Snowkeel • powder';
   snowballs.instanceMatrix.setUsage(DynamicDrawUsage);
   root.add(snowballs);
   function reset(body) {
     bed?.reset(body);
-    particles.length=0;
-    snowballs.count=budget=0;
+    snowballs.count=budget=live=0;
   }
   function update(body,dt) {
     bed?.update(body,dt);
     const {x,z,ground,yaw,warning,surge,speed}=body;
-    const power=surge+min(1,speed*.3);
+    const power=surge+min(1,speed*.3)+1.4*(body.spray||0);
     const burst=body.state==='dead'?0:power;
     budget+=dt*burst*capacity*.96;
     const c=cos(yaw),s=sin(yaw);
     for(;budget>=1;budget--) {
-      if(particles.length>=capacity) {budget=0;break;}
+      if(live>=capacity) {budget=0;break;}
       const side=random()<.5?1:-1;
       const drift=side*(.14+random()*.604);
       const forward=.37+random()*.61+warning*1.12;
       const out=side*(.5+random()*1.47);
       const back=-.52-random()*1.21+speed*.28;
-      particles.push({
-        x:x+c*drift+s*forward,y:ground+.086,z:z-s*drift+c*forward,
-        dx:c*out+s*back,dy:1.04+random()*(1.39+power*.97),dz:-s*out+c*back,
-        radius:.004+.026*random()**3,base:ground,angle:random()*5
-      });
+      const p=particles[live]??={};
+      live++;
+      p.x=x+c*drift+s*forward; p.y=ground+.086; p.z=z-s*drift+c*forward;
+      p.dx=c*out+s*back; p.dy=1.04+random()*(1.39+power*.97); p.dz=-s*out+c*back;
+      p.radius=.004+.026*random()**3; p.base=ground; p.angle=random()*5;
     }
     let count=0;
-    for(const p of particles) {
+    for(let i=0;i<live;i++) {
+      const p=particles[i];
       p.dy-=dt*10.86;
       p.x+=dt*p.dx; p.y+=dt*p.dy; p.z+=dt*p.dz;
       if(p.y<p.base-.12) continue;
@@ -123,9 +125,10 @@ export function createWake({snow,quality},site,root) {
       flake.scale.set(p.radius,p.radius*.76,p.radius*1.12);
       flake.updateMatrix();
       snowballs.setMatrixAt(count,flake.matrix);
+      particles[i]=particles[count];
       particles[count++]=p;
     }
-    particles.length=snowballs.count=count;
+    live=snowballs.count=count;
     snowballs.instanceMatrix.needsUpdate=true;
   }
   return {reset,update};

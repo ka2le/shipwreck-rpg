@@ -2,6 +2,7 @@ import {Group,MathUtils,Vector3} from 'three';
 import {clamp,lerp,smooth,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {prowler} from './rig.js';
 import {brambles} from './brambles.js';
+import {canPursue} from '../pursuit.js';
 
 const {atan2,abs,cos,sin,hypot,min,max,exp,PI}=Math;
 const {damp}=MathUtils;
@@ -78,7 +79,7 @@ export function createEncounter(ctx,site) {
   }
   function move(x,z) {
     const p=ctx.constrain(x,z,a.x,a.z);
-    if(distance(p,home)<=3.26) {
+    if(distance(p,home)<=(ctx.fullWorld ? 17 : 3.26)) {
       a.x=p.x;
       a.z=p.z;
     }
@@ -90,20 +91,22 @@ export function createEncounter(ctx,site) {
   function act(dt) {
     const hostile=ctx.hostile(), d=distance(a,player);
     if(target.engaged&&!hostile) enter('return');
+    const hunting=()=>canPursue(ctx,a,home,12,17,target.engaged);
     switch(a.state) {
       case 'watch':
-        if(hostile&&d<3.86&&open()) enter('stalk');
+        if(ctx.fullWorld ? hunting() : hostile&&d<3.86&&open()) enter('stalk');
         break;
       case 'stalk': {
-        if(d>4.49||!open()) {
+        if(ctx.fullWorld ? !hunting() : d>4.49||!open()) {
           enter('return');
           break;
         }
         const offset=turn(bearing(a,player),dt);
-        if(offset<.62&&d>2.58&&distance(home,a)<.81) {
-          move(a.x+dt*.98*sin(a.yaw),a.z+dt*.98*cos(a.yaw));
+        if(offset<.62&&d>2.58&&(ctx.fullWorld||distance(home,a)<.81)) {
+          const pace=ctx.fullWorld ? min(4.6,.98+(d-2.58)*1.6) : .98;
+          move(a.x+dt*pace*sin(a.yaw),a.z+dt*pace*cos(a.yaw));
         }
-        if(offset<.06&&a.age>=.16&&(d<3.38||a.age>=.62)) {
+        if(offset<.06&&a.age>=.16&&(d<3.38||(!ctx.fullWorld&&a.age>=.62))) {
           lockOn();
           enter('windup');
         }
@@ -128,6 +131,7 @@ export function createEncounter(ctx,site) {
         if(a.age>=rest) enter('return');
         break;
       case 'return': {
+        if(hunting()) return enter('stalk');
         const d=distance(a,home);
         if(d>.018) {
           const k=min(1,dt*1.72/d);

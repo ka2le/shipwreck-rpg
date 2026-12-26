@@ -3,6 +3,7 @@ import {clamp,smooth,TAU} from '../../../prototypes/valley-01/util.js';
 import {bearing as playerBearing} from '../../../prototypes/valley-sword-01/sword/combat.js';
 import {hunter,cycle,rhythm} from './rig.js';
 import {snowbells} from './snowbells.js';
+import {canPursue} from '../pursuit.js';
 
 const {sin,cos,hypot,atan2,abs,min,max}=Math;
 const {damp}=MathUtils;
@@ -57,7 +58,7 @@ export function createEncounter(ctx,site) {
   }
   function move(dx,dz) {
     const p=ctx.constrain(a.x+dx,a.z+dz,a.x,a.z);
-    if(range(p,site)<2.23) {
+    if(range(p,site)<(ctx.fullWorld ? 10 : 2.23)) {
       a.x=p.x;
       a.z=p.z;
     }
@@ -84,7 +85,9 @@ export function createEncounter(ctx,site) {
   function defend(dt) {
     if(a.state==='listen') {
       const error=turn(bearing(a,player),dt);
-      if(a.age>.185&&error<.1) enter('windup');
+      if(ctx.fullWorld && range(a,player)>2.64) {
+        if(error<.43 && a.age>.185) move(sin(a.yaw)*dt*3.1,cos(a.yaw)*dt*3.1);
+      } else if(a.age>.185&&error<.1) enter('windup');
     } else if(a.state==='windup') {
       if(a.age<.3) {
         turn(bearing(a,player),dt);
@@ -133,7 +136,8 @@ export function createEncounter(ctx,site) {
     a.time+=dt;
     const hostile=ctx.hostile();
     const distance=range(player,a);
-    const near=hostile&&distance<3.05&&range(player,site)<3.46&&
+    const near=ctx.fullWorld ? canPursue(ctx,a,site,7.5,10,target.engaged) :
+      hostile&&distance<3.05&&range(player,site)<3.46&&
       ctx.clearPath(a.x,a.z,player.x,player.z);
     const committed=hostile&&(a.state==='lunge'||(a.state==='windup'&&a.age>=.3));
     if(!target.hp) {

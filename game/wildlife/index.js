@@ -87,7 +87,9 @@ export function hollowWildlife(ctx, sites, load, view = 42) {
 
   function tick(family, dt) {
     const {site, actor, coverage} = family;
-    const d = distance(site);
+    // Hunters can follow footsteps across several streaming boundaries.
+    // Their original feeding ground is no longer a useful point of reference.
+    const d = distance(actor.anchor ?? site);
     // Detach distant rigs so Three also skips updating their bone matrices.
     if (d >= view) {
       if (actor.root.parent) actor.root.removeFromParent();
@@ -96,7 +98,7 @@ export function hollowWildlife(ctx, sites, load, view = 42) {
     if (!actor.root.parent) scene.add(actor.root);
     coverage.value = 1 - MathUtils.smoothstep(d, view - 8, view);
     family.elapsed += dt;
-    if (d > 13 && family.elapsed < .1 && dt) return;
+    if (d > (actor.activeRadius ?? 13) && family.elapsed < .1 && dt && !actor.targets.some(t=>t.engaged)) return;
     actor.update(family.elapsed);
     family.elapsed = 0;
   }

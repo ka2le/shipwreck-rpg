@@ -7,13 +7,15 @@ import { Forest } from '../../site/sound.js';
 import { enterShortcut, walkingControls } from '../../site/input.js';
 import { retreat } from './trail.js';
 import { createBites } from './wildlife/bites.js';
-import { approach, valleyTrail } from '../../game/wildlife/sites.js';
+import { clearings, paintStart, trailStart } from './routes.js';
+import { STROKES } from './environment/valley/brushes.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
 const settings=byId('settings'), options=byId('options'), meter=byId('meter'), speed=byId('speed');
 const args=new URLSearchParams(location.search);
-const entry=approach(valleyTrail,args.get('start'));
+let entry=trailStart(args.get('start'));
+const editing=args.has('paint'),preview=editing && args.get('walk')==='1';
 const namespace='shipwreck.valley-sword.';
 function read(key) { try{return localStorage.getItem(namespace+key);}catch{return null;} }
 function save(key,value) { try{localStorage.setItem(namespace+key,value);}catch{/* preference is session-only */} }
@@ -135,7 +137,7 @@ function reset(start=entry,retry=false){
   heading.textContent=title;
 }
 function begin(capture){
-  if(!ready||active||studies.open)return;
+  if(!ready||active||document.querySelector('dialog[open]'))return;
   if(pose.hp<=0)reset(route.retry(pose),true);
   setOptions(false);
   clearTimeout(silence);
@@ -181,7 +183,7 @@ pauseButton.addEventListener('pointerup',e=>{
 });
 byId('reset').onclick=e=>{reset();begin(!touch&&e.detail>0);};
 addEventListener('keydown',e=>{
-  if(ready && !active && pose.hp<=0 && !studies.open && !e.repeat && e.code==='KeyR'){
+  if(ready && !active && pose.hp<=0 && !document.querySelector('dialog[open]') && !e.repeat && e.code==='KeyR'){
     reset(); begin(false);
   }
 });
@@ -200,7 +202,7 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL co
 
 let last=0;
 function draw(now){
-  if(document.hidden||studies.open) {last=0;return;}
+  if(document.hidden||document.querySelector('dialog[open]')) {last=0;return;}
   if(last&&!active&&now-last<1000/(reduced?8:24)) return;
   const seconds=last?(now-last)/1000:0;
   const frameTime=Math.min(.09,Math.max(0,seconds));last=now;
@@ -256,10 +258,11 @@ function gpu(){
 async function boot(){
   starting=true;started=performance.now();
   try{
-    const [{createGrove},{createWildlife},{encounters}]=await Promise.all([
+    const [{createGrove},{createWildlife},{encounters},painter]=await Promise.all([
       import('./environment/grove.js'),
       import('./wildlife/index.js'),
-      import('./encounters.js')
+      import('./encounters.js'),
+      editing ? import('./paint.js') : undefined
     ]);
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
@@ -267,13 +270,15 @@ async function boot(){
     if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
     resize();
     let terrain,shared,tex;
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings:valleyTrail,
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,
+      strokes:preview ? [...STROKES,...painter.loadStrokes()] : undefined,
       populate(options) {
         ({terrain,shared,tex}=options);
         return createWildlife({...options,bites,reduced,onModelError:fail});
       }
     });
     route=retreat(world);
+    if(preview) entry=paintStart(world,args) ?? entry;
     let start;
     try{
       const data=sessionStorage.getItem(namespace+'return');
@@ -293,8 +298,10 @@ async function boot(){
         Object.assign(pose,startPose(world,{...world.constrain(x,z),yaw,pitch}));
       };
     }
+    painter?.mountPainter({world,pose,camera,renderer,scene,terrain,active:()=>active,begin,pause,reset});
     document.body.dataset.ready='true';
-    enterIfRequested();
+    if(preview) begin(false);
+    else enterIfRequested();
     last=0; requestAnimationFrame(frame);
   }catch(error){fail(error);}
 }
