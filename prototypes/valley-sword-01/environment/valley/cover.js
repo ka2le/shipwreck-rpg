@@ -80,7 +80,8 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
   const caps={ grass:high ? 6000 : phone ? 2500 : 3200, sorrel:900, 'raked-leaves':900, 'fallen-leaves':800, bilberry:900, anemone:900, oat:700, sedge:800, fern:620, violet:600 };
   const skirt=shortGrass();
   function slot(name,geometry,material,reach,cap,cast=false) {
-    const mesh=new THREE.InstancedMesh(geometry,seasonal(material,seasons,{snow:.8}),cap);
+    const autumn=!land.paint ? 1 : name==='mushrooms' ? 0 : name==='spruce' || name==='snowjuniper' ? .16 : 1;
+    const mesh=new THREE.InstancedMesh(geometry,seasonal(material,seasons,{snow:.8,autumn}),cap);
     mesh.name='valley-'+name; mesh.castShadow=cast; mesh.receiveShadow=true; mesh.renderOrder=1; mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.count=0; mesh.visible=false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(mesh);
     const s={ mesh, reach, limit:(reach+STEP)**2, cap, n:0, radius:TINY.has(name) || name==='short-grass' ? 2 : 5 };
@@ -127,13 +128,18 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       if (d<kind[4]+.28*s*kind[0] || z>-92 && patch(x,z)>-.4 || solids.hits(x,z,.02)) return false;
       const depth=max(LAKE,p.level)-y; if (depth>(facts.wade ? .42 : -.03) || snowAt(p)>.6 && !facts.cold) return false;
       // Lean with the slope by the plant's own habit.
-      const a=R()*TAU, k=kind[1], e=.22, gx=(y-land.probe(x+e,z).y)/e*k, gz=(y-land.probe(x,z+e).y)/e*k, l=1/hypot(gx,1,gz);
+      const a=R()*TAU, k=land.paint && name==='mushrooms' ? .94 : kind[1], e=.22, gx=(y-land.probe(x+e,z).y)/e*k, gz=(y-land.probe(x,z+e).y)/e*k, l=1/hypot(gx,1,gz);
       u.x=gx*l; u.y=l; u.z=gz*l;
       if (l<.55) return false;
       const fx=sin(a), fz=cos(a); let ax=u.y*fz, ay=u.z*fx-u.x*fz, az=-u.y*fx; const m=1/hypot(ax,ay,az); ax*=m; ay*=m; az*=m;
       const bx=ay*u.z-az*u.y, by=az*u.x-ax*u.z, bz=ax*u.y-ay*u.x, t=s*R.range(.85,1.14), slot=id[floor(R()*id.length)];
       // Check the actual steepness too. An upright shrub can otherwise hang off a cut bank.
       if (land.paint && gx*gx+gz*gz>2*k*k) return false;
+      // The centre tangent is a poor fit across a gully. Check both ends of a fallen limb.
+      if (land.paint && name==='windfall') {
+        const gap=d=>y+ay*d-land.probe(x+ax*d,z+az*d).y;
+        if (abs(gap(-.8*s))>.09*s || abs(gap(.8*s))>.09*s) return false;
+      }
       (sets[slot] ||= []).push(ax*s,ay*s,az*s,0,u.x*t,u.y*t,u.z*t,0,bx*s,by*s,bz*s,0,x,y-.025*s,z,1);
       return true;
     }
@@ -185,14 +191,14 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       if (x<x0 || x>=x0+C || z<z0 || z>=z0+C || r<.25) return;
       const f=read(x,z);
       if (f.hot>.18 || f.mineral>.25 || f.depth>0) return;
-      const cold=f.snow>.42, a=R()*TAU, count=phone ? 3 : high ? 7 : 5;
+      const cold=f.snow>.42, a=R()*TAU, count=phone || cold ? 3 : high ? 7 : 5;
       f.cold=cold;
       for (let j=0;j<count;j++) {
         const yaw=a+R.gauss()*1.28, d=r*1.34+R.range(.18,.95), u=x+d*cos(yaw), v=z+d*sin(yaw);
         const name=j<2 ? 'hummock' : cold ? (j===2 && R()<.5 ? 'snowjuniper' : 'windfall')
           : f.autumn>.32 ? (j===2 ? 'mushrooms' : 'raked-leaves')
           : j===2 ? (kind===5 ? 'butterbur' : 'shuttlecock') : R.pick(['tongue','sorrel','hummock','windfall']);
-        set(name,u,v,name==='hummock' ? R.range(1.09,1.81) : R.range(.56,1.18),f);
+        set(name,u,v,name==='hummock' ? R.range(1.09,1.81)*(cold ? .68 : 1) : R.range(.56,1.18),f);
       }
     });
     return sets.map(a=>a && new Float32Array(a));

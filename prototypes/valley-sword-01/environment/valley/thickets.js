@@ -477,6 +477,39 @@ function snowjuniper(R,{ limbs, rows, forks, sticks, cones, sides }) {
   return g.build();
 }
 
+// One flush, from a spreading, wavy cap to the small buttons coming up beside it.
+// The cap closes at its centre, then doubles back under the rim to meet the stem.
+function woodcaps(R,count,cols) {
+  const g=new Geo({aFx:4,aCol:3}), uv=()=>[0,0];
+  const profile=[[0,1],[.44,.95],[.81,.69],[1,.26],[.94,.13],[.72,.14],[.16,.27]];
+  const colours=[[.16,.043,.018],[.28,.074,.022],[.43,.14,.037],[.56,.26,.09],[.65,.45,.26],[.38,.25,.13],[.19,.12,.064]];
+  for (let k=0;k<count;k++) {
+    const age=1-k/count, a=k*2.39+R.range(-.22,.22), dx=cos(a), dz=sin(a);
+    const r=.014+.036*age, h=.04+.05*age, d=k ? R.range(.063,.093) : 0;
+    const phase=R()*TAU, honey=R.range(.84,1.42), tone=R();
+    const stem=[0,.4,.7,1].map(t=>{
+      const w=d*(1+.29*t*t), bend=.008*sin(PI*t);
+      return new V(dx*w-dz*bend,lerp(-.025,h+.32*r,t),dz*w+dx*bend);
+    });
+    sweep(g,stem,t=>r*(.18+.16*(1-t)**2),5,uv,(t,b)=>[[0,tone,.28+.52*t+.08*cos(3*b),0],[.59,.48,.32]]);
+    const tip=stem[3], p=new Float32Array(profile.length*cols*3);
+    profile.forEach(([q,y],i)=>{
+      for (let j=0;j<cols;j++) {
+        const b=TAU*j/cols, o=(i*cols+j)*3, wave=sin(3*b+phase)+.35*sin(5*b);
+        const spread=r*q*(1+.065*wave*age), tilt=.19*cos(b-a)+.092*wave*q*age;
+        p[o]=tip.x+cos(b)*spread;
+        p[o+1]=h+r*(y*(1.12-.63*age)-q*tilt);
+        p[o+2]=tip.z+sin(b)*spread*.91;
+      }
+    });
+    g.surface(profile.length,cols,p,true,uv,(i,j)=>{
+      const [red,green,blue]=colours[i], light=(i>4?.56:1)+.09*sin(TAU*j/cols*3+phase);
+      return [[0,tone,light,0],[red,green*honey,blue*honey]];
+    });
+  }
+  return g.build();
+}
+
 // The same record as growFlora(): name -> { reach, cell, cast, variants }. One model a species in every tier.
 export function districtFlora({ Q, seed, mats, tex }) {
   const high=Q.name==='high', phone=Q.name==='phone', n=(h,l,p)=>high?h:phone?p:l, far=n(1.35,1,.74), wide=phone?1.5:1, out={};
@@ -506,5 +539,6 @@ export function districtFlora({ Q, seed, mats, tex }) {
 
   const evergreen=cloth(mats.leaf,{ fade:fade(26,34,6), wind:[.024,.8,.01,.002], dodge:[.3,1.2], field:.3, tintA:[.78,.88,.92], tintB:[1.1,1.06,.94], trans:[.95,1,.66,1.1], amb:1.2, gloss:.012 });
   add('snowjuniper',34,18,evergreen,snowjuniper(R(8),{ limbs:n(16,12,9), rows:n(3,2,2), forks:n(2,2,1), sticks:n(6,5,3), cones:n(12,8,4), sides:n(4,3,3) }));
+  add('mushrooms',17,12,mats.solid,woodcaps(R(9),n(4,3,3),n(13,9,7)));
   return out;
 }
