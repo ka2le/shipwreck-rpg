@@ -27,7 +27,7 @@ const { abs, max, min, hypot }=Math, STEP=1/60;
 const sheets=Object.fromEntries(['noise','litter','litterN','moss','earth','bark','rock','sprays','plants','leaves','water']
   .map(name=>[name,new THREE.DataTexture(new Uint8Array([120,140,90,255]),1,1)]));
 function palette() {
-  const shared={ ...createShared(sheets), uStorm:{ value:new THREE.Vector3() }, ...surroundings() };
+  const shared={ ...createShared(sheets), ...surroundings() };
   return { shared, mats:breeze(createMaterials(sheets,shared,{ name:'low', close:true, a2c:false, fadeSmall:[8,14,4], fadeGrass:[11,18,5], fadeMoss:[6,10,3] },false)) };
 }
 // Lays a material's hooks over three's own Lambert shader, as the renderer does before it compiles.

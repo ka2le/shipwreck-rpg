@@ -28,7 +28,6 @@ function inPlane(p, target, distance) {
 
 export function combat({ player: p, targets, bites, clearPath = () => true, fullWorld = false }, effects = {}) {
   let swing, combo, comboTime, buffer, grace, calm, stop, stats;
-  const quiet=fullWorld ? 5 : 2.2, recovery=fullWorld ? 8 : 26;
 
   function reset() {
     swing = null;
@@ -54,6 +53,27 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     return 'hit';
   }
 
+  // A drop has no attacker to face or flee from, and no blow a moment
+  // earlier softens the ground.
+  function bruise({source, kind, damage}) {
+    if (p.debugFlight || p.hp <= 0 || !(damage > 0)) return 'miss';
+    p.hp = Math.max(0, p.hp - damage);
+    calm = 0;
+    if (!p.hp) swing = null;
+    stats.taken++;
+    stats.lastHurt = {source, kind, damage};
+    effects.hurt?.(null, damage, !p.hp);
+    return 'hit';
+  }
+
+  // Returns what the wounds took up, so a full flask is never wasted.
+  function heal(amount) {
+    if (p.hp <= 0) return 0;
+    const before = p.hp;
+    p.hp = Math.min(p.maxHp, p.hp + amount);
+    return p.hp - before;
+  }
+
   function start() {
     const n = comboTime > 0 ? combo % SWINGS.length : 0;
     const spec = SWINGS[n];
@@ -65,7 +85,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
 
     let distance = 4.3;
     for (const target of targets) {
-      if (!alive(target)) continue;
+      if (!alive(target) || target.prop) continue; // a barrel is no reason to lunge
       const d = range(p, target);
       if (d >= distance || Math.abs(bearing(p, target)) >= .6 || !inPlane(p, target, d)) continue;
       if (clearPath(p.x, p.z, target.x, target.z)) distance = d;
@@ -127,7 +147,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       const killed = !alive(target);
       stop = Math.max(stop, killed ? .1 : heavy ? .085 : .052);
       stats.hits++;
-      if (killed) stats.kills++;
+      if (killed && !target.prop) stats.kills++;
       stats.lastHit = {id: target.id, kind: target.kind, damage, heavy, killed};
       effects.hit?.(target, hit, killed, a);
     }
@@ -142,12 +162,9 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       return;
     }
     calm = targets.some(hunting) || (fullWorld && (attack || swing)) ? 0 : calm + dt;
-    if (calm > quiet && p.hp < p.maxHp) {
-      // Wounds carry into the next fight along a trail. Find cover and
-      // stand quietly to get full recovery between difficult hunts.
-      const rate=fullWorld && Math.hypot(p.vx,p.vz)>.6 ? 1.25 : recovery;
-      p.hp = Math.min(p.maxHp, p.hp + rate * dt);
-    }
+    // Wounds stay with the walker in the Full world until a potion closes
+    // them. The single encounters let them heal between two attempts.
+    if (!fullWorld && calm > 2.2 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 26 * dt);
     buffer = attack ? .22 : Math.max(0, buffer - dt);
     comboTime -= dt;
     if (swing) {
@@ -172,7 +189,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
   }
 
   return {
-    reset, update, timeStep, hurt,
+    reset, update, timeStep, hurt, bruise, heal,
     clear: () => { buffer = 0; },
     get swing() { return swing; },
     get calm() { return calm; },

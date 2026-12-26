@@ -4,7 +4,7 @@
 // missing a part and never changes its size, shape or light.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth } from '../../../valley-01/util.js';
-import { DODGE_HEAD, WOOD, kin, melt } from '../leaf.js';
+import { DODGE_HEAD, PLACE, WOOD, kin, melt, rootless } from '../leaf.js';
 import { SLOTS } from '../dodge.js';
 import { plantView, STEP } from '../vegetation.js';
 import { LAKE, VIEWS } from './geography.js';
@@ -172,15 +172,16 @@ vec2 bendAway(vec2 root, float tall){
     vec2 d = root - uDodge[i].xy; float a = length(d);
     sum += d*(uDodge[i].z*(1. - smoothstep(.15, 1., a/(uDodge[i].w*2.7)))/max(a, .4));
   }
-  return sum*(.07*tall*tall/(tall + 5.));
+  return (sum + galeAt(root))*bendAt(tall);
 }`;
-// A standing tree. When something is about to come down beside it, stem and crown bend from the root by the same
-// curve. Its low sprays part for the walker, and what hangs right before the eyes lets go instead of filling the view.
+// A standing tree. In a storm, and when something is about to come down beside it, stem and crown bend from the root
+// by the same curve. Its low sprays part for the walker, and what hangs right before the eyes lets go instead of filling the view.
 export function standing(material, rooted=false) {
   const m=material.clone(), key=material.customProgramCacheKey(), leafy=key.includes('leaf-');
   m.customProgramCacheKey=()=>key+'-standing'+(rooted ? '-bank' : '');
   m.onBeforeCompile=(shader,renderer)=>{
     material.onBeforeCompile(shader,renderer);
+    rootless(shader);
     if (rooted) {
       // Only the root plate follows the sampled slope. Above chest height the stem and
       // its boughs keep growing as one. Offset the bark grain along each trunk.
@@ -192,9 +193,9 @@ export function standing(material, rooted=false) {
         vUv0 = uv + vec2(fract(3.14*rnd), rnd);
         gw.y += dot(gw.xz-org.xz,aBank)*(1.-smoothstep(.17,1.3,position.y));`);
     }
-    swap(shader,'vertexShader','#include <common>',`#include <common>
-      ${leafy ? 'uniform sampler2D uField; uniform vec4 uFieldR;' : ''} ${BEND}`);
-    swap(shader,'vertexShader','vWP = gw.xyz;',`${leafy ? `
+    swap(shader,'vertexShader','void main() {',`${leafy ? 'uniform sampler2D uField; uniform vec4 uFieldR;' : ''} ${BEND}
+void main() {`);
+    swap(shader,'vertexShader',PLACE,`${leafy ? `
       { vec2 off = gw.xz - cameraPosition.xz;
         if (dot(off, off) < 12. && abs(gw.y - cameraPosition.y + .35) < 1.8) {
           vec4 fd = texture2D(uField, (gw.xz - uFieldR.xy)*uFieldR.zw); float give = min(aFx.x*1.5, .8);

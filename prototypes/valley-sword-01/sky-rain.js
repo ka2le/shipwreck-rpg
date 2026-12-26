@@ -8,6 +8,7 @@ function cloudBank(shared, uniforms) {
   const mesh=new T.Mesh(new T.SphereGeometry(1,32,16),new T.ShaderMaterial({
     side:T.BackSide,transparent:true,depthWrite:false,
     uniforms:{...uniforms,uNoise:shared.uNoise},
+    // Lightning inside it shows how it is piled up.
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -18,7 +19,7 @@ function cloudBank(shared, uniforms) {
       }`,
     fragmentShader:`
       uniform sampler2D uNoise;
-      uniform float age, darkness;
+      uniform float age, darkness, flash;
       varying vec3 ray;
       void main(){
         vec3 dir=normalize(ray);
@@ -29,7 +30,7 @@ function cloudBank(shared, uniforms) {
         float billow=smoothstep(.35,.8,.69*n+.31*b);
         float sky=smoothstep(-.05,.27,dir.y);
         vec3 c=mix(vec3(.067,.115,.162),vec3(.008,.015,.033),sky);
-        c+=vec3(.054,.075,.09)*billow;
+        c+=vec3(.054,.075,.09)*billow+vec3(.30,.38,.55)*flash*(.25+billow);
         gl_FragColor=vec4(c,darkness*mix(.18,.95,smoothstep(-.31,.13,dir.y)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -54,13 +55,13 @@ function sheets(uniforms,phone) {
     transparent:true,depthWrite:false,uniforms,
     vertexShader:`
       uniform float age,rain;
-      uniform vec4 shelter;
+      uniform vec4 shelter,wind;
       varying float wet;
       void main(){
+        // wind is how far the air has carried it and how fast it does now.
         float k=fract(position.x*.69+position.z*2.85);
-        float gust=1.85+1.05*sin(age*2.1+position.z*.3);
-        vec3 speed=vec3(gust*.84,-13.-7.*k,gust*.56);
-        vec3 p=position+vec3(2.5*age,-age*(13.+7.*k),1.6*age);
+        vec3 speed=vec3(wind.z,-13.-7.*k,wind.w);
+        vec3 p=position+vec3(wind.x,-age*(13.+7.*k),wind.y);
         vec3 box=vec3(26.,15.,26.);
         p=mod(p-cameraPosition+.5*box,box)-.5*box;
         float end=float(gl_VertexID%2);
@@ -148,44 +149,105 @@ function rainSound(forest) {
     source.start(0,2+pan);
     return {source,gain:gain.gain,level};
   }
-  return strength=>{
+  return (strength,gale)=>{
     if(!forest?.ctx || !forest.buffer) return;
-    if(strength && !layers.length && !forest.muted) {
-      layers=[voice(190,0,.94),voice(1700,-.52,.11),voice(4900,.56,.082)];
+    const on=strength+gale>0;
+    if(on && !layers.length && !forest.muted) {
+      layers=[voice(190,0,.94),voice(1700,-.52,.11),voice(4900,.56,.082),{...voice(330,.3,.62),howl:.7},{...voice(610,-.4,.2),howl:1.13}];
     }
-    for(const layer of layers) {
-      layer.gain.setTargetAtTime(layer.level*strength,forest.ctx.currentTime,.065);
-      if(!strength) layer.source.stop(forest.ctx.currentTime+.28);
+    for(const {gain,level,source,howl} of layers) {
+      // The wind rises and falls. Rain does not.
+      const now=forest.ctx.currentTime, loud=howl ? gale*(.45+.55*Math.sin(now*howl*2.3)*Math.sin(now*howl*.7)) : strength;
+      gain.setTargetAtTime(level*Math.max(0,loud),now,howl ? .22 : .065);
+      if(!on) source.stop(now+.9);
     }
-    if(!strength) layers=[];
+    if(!on) layers=[];
   };
 }
 
+// Leaves that the storm has torn off. They tumble past in the wind around the walker and wrap like the rain.
+function tatters(uniforms,phone) {
+  const count=phone?110:260, r=Rand(388), quad=new T.PlaneGeometry(1,1,2,1), g=new T.InstancedBufferGeometry(), data=[];
+  g.index=quad.index;
+  g.setAttribute('position',quad.attributes.position);
+  for(let i=0;i<count;i++) data.push(r()*34,r()*13,r()*34,r());
+  g.setAttribute('iLeaf',new T.InstancedBufferAttribute(new Float32Array(data),4));
+  g.instanceCount=count;
+  const mesh=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms,
+    vertexShader:`
+      attribute vec4 iLeaf;
+      uniform float age,torn;
+      uniform vec4 shelter,wind;
+      varying vec2 q;
+      varying vec3 tint;
+      vec3 turn(vec3 v,vec3 k,float a){ return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.-cos(a)); }
+      void main(){
+        float k=iLeaf.w, m=fract(k*37.3), s=fract(k*91.7), box=34.;
+        // Light ones are carried faster. All bob in the eddies.
+        vec3 p=iLeaf.xyz+vec3(wind.x,0.,wind.y)*(1.1+.9*m);
+        p+=vec3(sin(age*2.1+k*40.),1.6*sin(age*1.7+m*30.)-age*(.5+1.1*s),cos(age*1.9+s*40.))*vec3(.8,1.,.8);
+        vec3 b=vec3(box,13.,box);
+        p=mod(p-cameraPosition+.5*b,b)-.5*b;
+        float d=length(p), size=(.045+.075*s)*smoothstep(k-.08,k,torn)*smoothstep(.5,1.3,d)*(1.-smoothstep(13.,16.5,d));
+        vec3 world=p+cameraPosition;
+        if(all(greaterThan(world.xz,shelter.xy)) && all(lessThan(world.xz,shelter.zw))) size=0.;
+        vec3 v=position*vec3(1.9,.95,1.); v.z=.35*v.x*v.x;
+        vec3 axis=normalize(vec3(m-.5,k-.5,s-.5)+.001);
+        world+=turn(v,axis,k*50.+age*(5.+9.*m))*size;
+        q=position.xy*2.;
+        tint=mix(mix(vec3(.10,.19,.025),vec3(.27,.33,.05),m),vec3(.36,.20,.05),step(.86,s))*(.7+.6*k);
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader:`
+      uniform float darkness,flash;
+      varying vec2 q;
+      varying vec3 tint;
+      void main(){
+        if(abs(q.y)>.94*(1.-q.x*q.x)) discard;
+        vec3 c=tint*(1.25-.5*darkness+1.4*flash)*(.8+.4*smoothstep(.02,.16,abs(q.y)));
+        gl_FragColor=vec4(c,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }));
+  mesh.name='Torn leaves';
+  mesh.frustumCulled=false;
+  return mesh;
+}
+
 export function downpour(ctx,root) {
-  const age={value:0},darkness={value:0},rain={value:0};
+  const age={value:0},darkness={value:0},rain={value:0},flash={value:0},torn={value:0};
+  const wind={value:new T.Vector4()};
   // Clip each drop in world space. A player under the roof should still
   // see sheets of rain through the entrance.
   const shelter={value:new T.Vector4(CAVE.x-CAVE.half,CAVE.z-CAVE.back,CAVE.x+CAVE.half,CAVE.z+CAVE.front)};
-  const uniforms={age,darkness,rain,shelter};
+  const uniforms={age,darkness,rain,shelter,flash,torn,wind};
   const phone=ctx.quality==='phone';
   const bank=cloudBank(ctx.shared,uniforms),rainfall=sheets(uniforms,phone);
-  const impacts=patter(ctx,uniforms,phone),audio=rainSound(ctx.forest);
-  root.add(bank,rainfall,impacts.lines);
+  const impacts=patter(ctx,uniforms,phone),audio=rainSound(ctx.forest),leaves=tatters(uniforms,phone);
+  root.add(bank,rainfall,impacts.lines,leaves);
   let exposure;
-  function update(t) {
+  // dark, wet and gale run from 0 to 1. air is the way the wind blows past the walker, in metres a second.
+  function update(t,dt=0,{dark=0,wet=0,gale=0,air,light=0}={}) {
     age.value=t;
-    darkness.value=smooth(0,1.95,t)*(1-smooth(7.85,10.3,t));
-    rain.value=smooth(.87,2.38,t)*(1-smooth(7.05,9.42,t));
+    darkness.value=dark;
+    rain.value=wet;
+    flash.value=light;
+    torn.value=gale;
+    if(air) wind.value.set(wind.value.x+air.x*dt,wind.value.y+air.z*dt,air.x,air.z);
+    else wind.value.set(0,0,0,0);
+    leaves.visible=gale>.02;
     bank.visible=darkness.value>0;
     bank.position.copy(ctx.player);
     rainfall.visible=impacts.lines.visible=rain.value>0;
     if(rainfall.visible) impacts.move();
     if(ctx.renderer && (bank.visible || exposure!==undefined)) {
       exposure??=ctx.renderer.toneMappingExposure;
-      ctx.renderer.toneMappingExposure=exposure*(1-.57*darkness.value);
+      ctx.renderer.toneMappingExposure=exposure*(1-.36*darkness.value)*(1+.5*light);
       if(!bank.visible) exposure=undefined;
     }
-    audio(rain.value*(caveShelter(ctx.player.x,ctx.player.z) ? .34 : 1));
+    const inside=caveShelter(ctx.player.x,ctx.player.z) ? .34 : 1;
+    audio(rain.value*inside,gale*inside);
   }
   return {update,rain,darkness};
 }

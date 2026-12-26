@@ -2,6 +2,7 @@
 // sorted into blocks so that whole hillsides can be skipped. Air, sunlight and tint are worked out at its four
 // corners, because a wood that fills the picture has millions of pixels and only a few thousand trees.
 import * as THREE from 'three';
+import { GALE, surroundings } from '../leaf.js';
 import { AIR_AT, VALLEY_AIR } from './ground.js';
 import { SNOW, TURN, seasonAt } from './habitat.js';
 import { VIEWS_OF_TREE, portraits } from './plates.js';
@@ -26,6 +27,9 @@ const VERTEX=/* glsl */`
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
 uniform vec2 uShow, uGone; uniform vec4 uTintA[KINDS], uTintB[KINDS], uTrans[KINDS];
 ${VALLEY_AIR} ${AIR_AT}
+#ifndef LOWLY
+  uniform float uTime; ${GALE}
+#endif
 void main(){
   vec3 o = instanceMatrix[3].xyz; float turn = instanceMatrix[0].y, sy = instanceMatrix[1].y, wood = instanceMatrix[2].w;
   int kind = int(instanceMatrix[2].z + .5); vec4 a = uTintA[kind], b = uTintB[kind], tr = uTrans[kind];
@@ -40,6 +44,9 @@ void main(){
   vec3 up = normalize(mix(vec3(0.,1.,0.), cross(f, side), .5));
   vec3 p = o + side*position.x*instanceMatrix[0].x*size + up*position.y*sy;
   p.xz += instanceMatrix[1].xz*position.y;
+  #ifndef LOWLY
+    p.xz += galeAt(o.xz)*bendAt(position.y*sy);
+  #endif
 
   // Which portraits were taken from nearest to here. Turned over, each serves the opposite side as well.
   vec2 to = normalize(f.xz); float c = cos(turn), s = sin(turn), u = atan(to.x*c - to.y*s, to.x*s + to.y*c)*(VIEWS/${PI.toFixed(7)});
@@ -133,7 +140,8 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const { frames, colour, relief }=yield* portraits(kinds,pixels);
   if (!phone) colour.anisotropy=high ? 4 : 1;
   const each=f=>({ value:kinds.map(k=>new THREE.Vector4(...f(k.traits))) }), uSunC=shared.uSunC ?? { value:new THREE.Color(7,5.95,4.48) };
-  const uniforms={ ...Object.fromEntries(['uSunDir','uFogCool','uFogWarm','uFogP'].map(n=>[n,shared[n]])), uSunC, uPlate:{value:colour}, uRelief:{value:relief},
+  const { uGale, uShock }={ ...surroundings(), ...shared };
+  const uniforms={ ...Object.fromEntries(['uSunDir','uFogCool','uFogWarm','uFogP','uTime'].map(n=>[n,shared[n]])), uGale, uShock, uSunC, uPlate:{value:colour}, uRelief:{value:relief},
     uTintA:each(t=>[...t.tintA,t.amb]), uTintB:each(t=>[...t.tintB,t.under]), uTrans:each(t=>t.trans), uGone:{ value:new THREE.Vector2(...(gone ?? [1e5,2e5])) } };
   const soft=high && Q.a2c;
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({

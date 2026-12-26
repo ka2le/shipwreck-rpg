@@ -20,7 +20,7 @@ import { floorCover, groveFloor } from './understory.js';
 import { growFlora } from './flora.js';
 import { paintWild, paintNeedles, paintWillow } from './atlas.js';
 import { waterTile, fallingWater } from './water.js';
-import { breeze, kin, surroundings } from './leaf.js';
+import { SOIL, breeze, kin, surroundings } from './leaf.js';
 import { createDodge } from './dodge.js';
 import { buildWood } from '../../living-grove-01/landscape/growth.js';
 import { openValley } from './valley/roam.js';
@@ -80,6 +80,15 @@ async function run(gen) {
   return s.value;
 }
 
+// How high the soil lies under the first two groves, two metres to a texel. Their trees sway by it.
+function soilMap(height) {
+  const [x0,z0,w,h]=SOIL, W=w/2, H=h/2, data=new Uint16Array(W*H);
+  for(let j=0;j<H;j++) for(let i=0;i<W;i++) data[j*W+i]=THREE.DataUtils.toHalfFloat(height(x0+2*i+1,z0+2*j+1));
+  const map=new THREE.DataTexture(data,W,H,THREE.RedFormat,THREE.HalfFloatType);
+  map.minFilter=map.magFilter=THREE.LinearFilter; map.needsUpdate=true;
+  return map;
+}
+
 // Fit the one baked shadow map tightly around the walkable grove, seen from the sun.
 export function fitSun(light) {
   const S = new THREE.Vector3(SUN.x, SUN.y, SUN.z).normalize(), C = new THREE.Vector3(0, 0, -1);
@@ -114,7 +123,6 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   tex.water = waterTile(seed, Q.ripples); await breathe();
 
   const terrain = makeTerrain(noise), shared = createShared(tex), flex = new FlexField(), boughs = new Boughs(terrain);
-  shared.uStorm = { value:new THREE.Vector3() };
   shared.uSunC = { value:new THREE.Color() }; // sunlight as it is now, for what is drawn outside three's lights
   Object.assign(shared, surroundings());
   const dodge = createDodge(shared);
@@ -149,6 +157,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   // the lower walk's own trails and gives way only where a newer trail leaves them.
   // The flying course is authored against the original slopes and treetops.
   const lower=lowerTerrain(terrain), ways=await run(openValley(noise,lower,{strokes:flightStart ? null : strokes,beds})), wide=ways.terrain;
+  if(!flightStart) shared.uSoil.value=soilMap(wide.height); // nothing blows over the flying course
   const open=(x,z,pad)=>{ if(z>-54) return false; const t=ways.land.trail(x,z); return t.d<t.w+pad; };
   const joined={...lower,height:wide.height,normal:wide.normal,solid:wide.solid};
   const woods=new THREE.Group(), brush=new FlexField();
@@ -250,6 +259,8 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     shared.uField.value=active.texture; shared.uFieldR.value.copy(active.rect);
     shared.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity);
     dodge.update(dt);
+    const blow=shared.uShock.value;
+    if(blow.w) { blow.z+=26*dt; blow.w=blow.w<.02 ? 0 : blow.w*Math.exp(-1.5*dt); }
     if(eye.z>-60) {
       dodge.turn(boughs,dt); dodge.shove(trails.states,dt);
       boughs.update(time, dt, eye.x, eye.z); trails.update(time, dt, eye);
@@ -299,11 +310,14 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
       return p.z < -19 && p.z > -90 ? wildlife.constrain(p.x,p.z,ox,oz) : p;
     },
     update,
-    overcast(x,z,density) {
-      shared.uStorm.value.set(x,z,density);
+    // A storm: where its eye stands, how dark it makes the day, how hard it blows (0..1) and how far around.
+    overcast(x,z,density,wind=0,reach=150) {
+      shared.uGale.value.set(x,z,wind,reach);
       sun.intensity=clearSun*(1-.49*density);
       valley.overcast(density);
     },
+    // Something heavy struck the ground. The blow runs outward through the trees.
+    shock(x,z,force) { shared.uShock.value.set(x,z,0,force); },
     // What is about to come down, nearest first: [{x,z,eta,radius}] in metres and seconds, [] for nothing.
     // Plants and crowns around each landing lean out of the way and swing back afterwards. Only looks at it.
     avoidDebris(points) { dodge.predict(points); },
@@ -340,7 +354,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
       });
       seen.forEach((d) => d.dispose());
       Object.values(tex).forEach((t) => t.dispose());
-      flex.texture.dispose(); brush.texture.dispose(); sun.dispose(); sky.dispose();
+      flex.texture.dispose(); brush.texture.dispose(); shared.uSoil.value?.dispose(); sun.dispose(); sky.dispose();
     },
   };
 }

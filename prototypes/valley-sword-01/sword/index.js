@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {SUN} from '../../valley-01/layout.js';
 import {combat, bearing} from './combat.js';
 import {SwordArm} from './arm.js';
+import {Draught} from './draught.js';
 import {swordHud, attackControls} from './hud.js';
 import {Sound} from './audio.js';
 import {sparks} from './sparks.js';
@@ -33,6 +34,7 @@ export function createSword(ctx) {
   const arm = new SwordArm(ctx.fullWorld);
   arm.resize(camera.aspect);
   arm.scene.environment = canopy();
+  const drinking = ctx.stock && new Draught(arm, ctx.stock);
   renderer.compile(arm.scene, arm.camera); // most of the arm is out of view until the first swing
   const hud = swordHud(ctx), controls = attackControls(ctx, hud.button);
   const fx = sparks(scene), audio = new Sound(ctx.forest);
@@ -44,20 +46,22 @@ export function createSword(ctx) {
   const rules = combat(ctx, {
     swing(n) { audio.swing(n); },
     hit(target, hit, killed, a) {
+      const slain = killed && !target.prop;
       arm.struck(hit.heavy);
-      hud.struck(killed);
-      audio.hit(Math.sin(a), hit.heavy, killed);
-      fx.burst(player, target, hit, killed);
-      punch = Math.max(punch, hit.heavy || killed ? 1 : .55);
+      hud.struck(slain);
+      audio.hit(Math.sin(a), hit.heavy, slain);
+      fx.burst(player, target, hit, slain);
+      punch = Math.max(punch, hit.heavy || slain ? 1 : .55);
       roll += hit.side * (hit.heavy ? .012 : .007);
     },
+    // angle is null for a fall, which comes from below.
     hurt(angle, damage, dead) {
       hud.hurt(angle, damage);
       arm.hurt();
       audio.hurt(Math.sin(angle));
       if (dead) audio.death();
       shake = 1;
-      kick += .05;
+      kick += angle === null ? -.09 : .05;
       roll -= Math.sin(angle) * .06;
     }
   });
@@ -69,7 +73,7 @@ export function createSword(ctx) {
 
   function reset() {
     clear();
-    rules.reset(); hud.reset(); fx.reset(); arm.reset(); states.clear();
+    rules.reset(); hud.reset(); fx.reset(); arm.reset(); drinking?.reset(); states.clear();
     yaw = player.yaw;
     pitch = player.pitch;
     kick = roll = shake = punch = clock = fall = 0;
@@ -120,6 +124,7 @@ export function createSword(ctx) {
     arm.scene.environmentRotation.setFromQuaternion(inverse);
     const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0};
     arm.update(pose, dt, look, sun, speed, side * intensity);
+    drinking?.update(dt, camera.aspect);
     if (ctx.bites) {
       const lower=ctx.bites.lowerArm;
       arm.arm.position.y-=lower*.52;
@@ -144,7 +149,10 @@ export function createSword(ctx) {
   }
 
   return {
-    clear, reset, update, render, camera: react, hurt: rules.hurt, timeStep: rules.timeStep,
+    clear, reset, update, render, camera: react, hurt: rules.hurt, bruise: rules.bruise, heal: rules.heal, timeStep: rules.timeStep,
+    hud: hud.root, refuse: hud.refuse, drinking,
+    // The ground trembles under something heavy. strength 1 is a blow to the walker.
+    quake(strength) { shake = Math.max(shake, strength); },
     get attacking() { return !!rules.swing; },
     state() { return {...rules.state(), held: controls.held}; }
   };

@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { turn } from '../../../shared/walk.js';
+import { GAUGE, brass, gauge, icons, porthole } from './brass.js';
 import './sword.css';
 
 // Keep the ordinary Grove drag and pointer-lock paths. On touch the thumb
@@ -52,26 +53,62 @@ export function attackControls({canvas, player, active}, button) {
   };
 }
 
-export function swordHud({player, targets, camera}) {
+// The heart and its trough of blood. Losses drop at once and leave a pale
+// trail behind them. What a potion gives back rises into place.
+export function healthGauge(host) {
+  host.classList.add('health');
+  host.setAttribute('role', 'meter');
+  host.setAttribute('aria-label', 'Health');
+  host.setAttribute('aria-valuemin', 0);
+  host.innerHTML = gauge() + '<strong aria-hidden="true"></strong>';
+  const number = host.querySelector('strong');
+  const [ghost, fill] = ['.ghost', '.fill'].map(part => host.querySelector(part));
+  let full, trail, last;
+  function stretch(part, k) {
+    part.setAttribute('transform', 'matrix(' + k.toFixed(4) + ' 0 0 1 ' + (GAUGE.from * (1 - k)).toFixed(2) + ' 0)');
+  }
+  return {
+    reset() { full = trail = last = undefined; },
+    // Nothing to mend. The heart says so itself.
+    beat() { host.classList.remove('beat'); void host.offsetWidth; host.classList.add('beat'); },
+    update(dt, {hp, maxHp}) {
+      const h = hp / maxHp, n = Math.ceil(hp);
+      if (full === undefined) full = trail = h;
+      if (last !== n) {
+        if (n > last) { host.classList.remove('healed'); void host.offsetWidth; host.classList.add('healed'); }
+        last = n;
+        number.textContent = n;
+        host.setAttribute('aria-valuemax', maxHp);
+        host.setAttribute('aria-valuenow', n);
+        host.classList.toggle('low', h > 0 && h < .3);
+      } else if (full === h && trail === h) return;
+      full = h < full ? h : Math.min(h, full + dt * (.12 + (h - full) * 4));
+      trail = Math.max(full, trail - dt * .35);
+      stretch(fill, full);
+      stretch(ghost, trail);
+    }
+  };
+}
+
+export function swordHud({player, targets, camera, fullWorld}) {
   const root = document.createElement('div');
   root.id = 'sword-hud';
   root.innerHTML = `
     <div class="wound"></div>
     <div class="direction"></div>
     <div class="reticle"><b></b><b></b><b></b><b></b></div>
-    <div id="health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100">
-      <strong></strong><div><i></i><i></i></div>
-    </div>
-    <button id="swing" class="glass" aria-label="Swing sword">Swing</button>`;
+    <div id="health"></div>
+    <button id="swing" class="fitting" aria-label="Swing sword">${porthole(icons.sword, 8)}</button>`;
+  brass();
   document.body.append(root);
   const el = query => root.querySelector(query);
   const wound = el('.wound'), direction = el('.direction'), cross = el('.reticle');
-  const hp = el('#health'), count = el('strong'), ghost = el('i'), fill = el('i + i');
+  const hp = el('#health'), health = healthGauge(hp);
   const point = new Vector3(), bars = new Map();
-  let trail, mark, red, incoming;
+  let mark, red, incoming;
 
   function reset() {
-    trail = 1;
+    health.reset();
     mark = red = incoming = 0;
     for (const bar of bars.values()) bar.remove();
     bars.clear();
@@ -82,9 +119,10 @@ export function swordHud({player, targets, camera}) {
     cross.classList.toggle('kill', kill);
   }
 
+  // A fall has no side it came from.
   function hurt(angle, damage) {
-    direction.style.transform = 'rotate(' + angle + 'rad)';
-    incoming = 1;
+    if (angle !== null) direction.style.transform = 'rotate(' + angle + 'rad)';
+    incoming = angle === null ? 0 : 1;
     red = Math.min(1, .34 + damage / 30);
   }
 
@@ -100,20 +138,14 @@ export function swordHud({player, targets, camera}) {
 
   function update(dt, calm, attacking) {
     const h = player.hp / player.maxHp;
-    trail = Math.max(h, trail - dt * .35);
-    const n = Math.ceil(player.hp);
-    hp.hidden = h === 1 && calm > 2.2 && !attacking;
-    if (hp.getAttribute('aria-valuenow') !== String(n)) {
-      count.textContent = n;
-      hp.setAttribute('aria-valuenow', n);
-      hp.classList.toggle('low', h < .3);
-    }
-    fill.style.transform = 'scaleX(' + h + ')';
-    ghost.style.transform = 'scaleX(' + trail + ')';
+    // The single encounters put the gauge away between fights. In the Full
+    // world wounds last, so it stays.
+    hp.hidden = !fullWorld && h === 1 && calm > 2.2 && !attacking;
+    health.update(dt, player);
     mark = Math.max(0, mark - 5 * dt);
     red = Math.max(0, red - 1.5 * dt);
     incoming = Math.max(0, incoming - 1.3 * dt);
-    wound.style.opacity = Math.max(red, (.34 - h) * 1.2);
+    wound.style.opacity = Math.max(red, fullWorld ? (.26 - h) * .9 : (.34 - h) * 1.2);
     direction.style.opacity = incoming;
     cross.style.setProperty('--hit', Math.min(1, mark));
     // A region can unload while a wounded hunter still has a visible bar.
@@ -145,5 +177,5 @@ export function swordHud({player, targets, camera}) {
   }
 
   reset();
-  return {button: el('#swing'), update, reset, struck, hurt};
+  return {root, button: el('#swing'), update, reset, struck, hurt, refuse: health.beat};
 }

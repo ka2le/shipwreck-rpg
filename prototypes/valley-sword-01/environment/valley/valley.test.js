@@ -41,7 +41,7 @@ function record(circles) { const laid=[], add=circles.add; circles.add=(x,z,r)=>
 function furnish(name) {
   const value=v=>({ value:v }), tex={}, laid=record(solids);
   for (const k of ['wild','far','plants','water','rock']) tex[k]=new THREE.Texture({ width:8, height:8 });
-  const shared={ uTime:value(0), uSunDir:value(new THREE.Vector3(-.51,.64,-.57)), uNoise:value(null), uStorm:value(new THREE.Vector3()),
+  const shared={ uTime:value(0), uSunDir:value(new THREE.Vector3(-.51,.64,-.57)), uNoise:value(null),
     uFogCool:value(new THREE.Color()), uFogWarm:value(new THREE.Color()), uFogP:value(new THREE.Vector4(.0115,.02,0,.4)) };
   const valley=finish(createValley({ ways:world, clearings, dense:true, Q:{ name, fadeGrass:[11,18,5], fadeSmall:[8,14,4] }, seed:SEED, root:firstWalk(), tex, mats:materials(), shared, flora:{}, px:value(300) }));
   valley.group.visible=true;

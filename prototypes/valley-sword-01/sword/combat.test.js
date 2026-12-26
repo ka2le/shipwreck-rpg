@@ -73,18 +73,23 @@ test('rejects attacks behind the player, through trunks, out of reach, or aimed 
   assert.equal(obstructed.state().hits, 0);
 });
 
-test('Full world needs a quiet retreat before wounds begin to close',()=>{
+test('in the Full world a wound stays through rest and later fights until something mends it',()=>{
   const {player}=setup(),target=foe('scout');
   const sword=combat({player,targets:[target],fullWorld:true});
   sword.hurt({damage:34,x:0,z:-2,kind:'slash'});
-  target.engaged=true;
-  for(let i=0;i<180;i++) sword.update(1/30,false);
-  target.engaged=false;
-  for(let i=0;i<180;i++) sword.update(1/30,true);
-  for(let i=0;i<145;i++) sword.update(1/30,false);
-  assert.equal(player.hp,66);
-  for(let i=0;i<60;i++) sword.update(1/30,false);
-  assert.ok(player.hp>66 && player.hp<82);
+  for(const engaged of [true,false,true,false]) {
+    target.engaged=engaged;
+    for(let i=0;i<900;i++) sword.update(1/30,false);
+    assert.equal(player.hp,66);
+  }
+  assert.equal(sword.heal(20),20);
+  assert.equal(player.hp,86);
+  assert.equal(sword.heal(45),14); // a potion never brings more than there is room for
+  assert.equal(player.hp,100);
+  assert.equal(sword.heal(45),0);
+  player.hp=0;
+  assert.equal(sword.heal(45),0);
+  assert.equal(player.hp,0);
 });
 
 test('the third cut has a full recovery and cleaving a pack loses force',()=>{
@@ -119,16 +124,21 @@ test('misses have recovery, braced cuts glance and an aimed reply punishes a mis
   assert.ok(target.hits[1].heavy);
 });
 
-test('a wounded walker carries injuries farther than someone resting under cover',()=>{
+test('a fall hurts at once, moves nobody and leaves the grace after a blow alone',()=>{
   const {player}=setup();
-  const sword=combat({player,targets:[],fullWorld:true});
-  player.hp=50;
-  player.vx=4;
-  for(let i=0;i<300;i++) sword.update(1/30,false);
-  assert.ok(player.hp>55 && player.hp<57);
-  player.vx=0;
-  for(let i=0;i<150;i++) sword.update(1/30,false);
-  assert.ok(player.hp>95 && player.hp<97);
+  const landed=[];
+  const sword=combat({player,targets:[],fullWorld:true},{hurt:(...how)=>landed.push(how)});
+  assert.equal(sword.hurt({damage:20,x:0,z:-2,kind:'slash',knockback:3}),'hit');
+  const {vx,vz}=player;
+  sword.bruise({kind:'fall',damage:15});
+  assert.equal(player.hp,65);
+  assert.deepEqual([player.vx,player.vz],[vx,vz]);
+  assert.deepEqual(landed.at(-1),[null,15,false]); // it came from no side
+  sword.bruise({kind:'fall',damage:500});
+  assert.equal(player.hp,0);
+  assert.equal(landed.at(-1)[2],true);
+  sword.bruise({kind:'fall',damage:5});
+  assert.equal(landed.length,3);
 });
 
 test('a late sidestep or a burrowing target can evade a swing. Forward follows Grove yaw', () => {

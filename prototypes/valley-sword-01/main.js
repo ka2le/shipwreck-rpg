@@ -12,6 +12,7 @@ import { clearings, paintStart, trailStart } from './routes.js';
 import { grounds } from './wildlife/ranges.js';
 import { STROKES } from './environment/valley/brushes.js';
 import { createEdges } from './edges.js';
+import { brass, icons, porthole } from './sword/brass.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
@@ -115,7 +116,8 @@ function detailChanged(next){
   if(pose.hp>0 && ready) {
     const {yaw,pitch}=pose;
     const {x,z}=pose.debugFlight ? landingPoint(world,pose) : pose;
-    try{sessionStorage.setItem(namespace+'return',JSON.stringify({x,z,yaw,pitch}));}catch{}
+    const carried={hp:pose.hp,potions:combat.satchel.bag.potions};
+    try{sessionStorage.setItem(namespace+'return',JSON.stringify({x,z,yaw,pitch,...carried}));}catch{}
   }
   save('quality',next);
   const url=new URL(location.href);
@@ -192,9 +194,18 @@ function pause(){
   if(defeated) silence=setTimeout(()=>forest.pause(),1900);
   else forest.pause();
 }
+// The open satchel stops the world without leaving it. Returns the way back.
+function hold(){
+  const locked=document.pointerLockElement===canvas;
+  active=false; input.clear(); combat.clear();
+  if(locked) document.exitPointerLock();
+  return ()=>begin(locked);
+}
 play.onclick=e=>begin(!touch && e.detail>0);
 const enterIfRequested=enterShortcut(canvas,play);
 const pauseButton=byId('pause');
+brass();
+pauseButton.innerHTML=porthole(icons.pause);
 pauseButton.onclick=pause;
 // Chromium can suppress the click after orientation changes, even for a tap
 // whose pointer events both reached Pause. Keep holds and drags non-activating.
@@ -324,7 +335,11 @@ async function boot(){
     }catch{/* Start normally if preferences are unavailable. */}
     reset(start);
     combat=await encounters({scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
-      player:pose,world,shared,terrain,tex,bites,active:()=>active,muted:()=>forest.muted,reset,fail});
+      player:pose,world,shared,terrain,tex,bites,active:()=>active,hold,muted:()=>forest.muted,reset,fail});
+    if(start) {
+      pose.hp=Math.min(pose.maxHp,Math.max(1,start.hp || pose.maxHp));
+      combat.satchel.bag.potions=start.potions ?? 0;
+    }
     input=walkingControls({canvas,stick:byId('stick'),pose:()=>pose,active:()=>active,begin,pause,reset,mute,
       extraKeys:['KeyE','KeyQ','ShiftLeft','ShiftRight'],speed:()=>Number(speed.value)});
     // The first use of a shader makes everything wait. Here nobody is walking yet, so ask for all of them,

@@ -9,10 +9,10 @@ const STEP = 1/60;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a)/(b - a))); return t*t*(3 - 2*t); };
 
-// uDodge holds x, z, how far aside (0..1, a little below 0 on the rebound) and reach. uDodgeN is how many
+// uDodge holds x, z, how far aside (0..1 or the force of a heavy one, a little below 0 on the rebound) and reach. uDodgeN is how many
 // of them the leaves have to look at, which is none at all while nothing falls.
 export function createDodge({ uDodge, uDodgeN }) {
-  const slots = Array.from({ length:SLOTS }, () => ({ live:false, held:false, seen:false, x:0, z:0, px:0, pz:0, eta:0, reach:1.5, s:0, v:0 }));
+  const slots = Array.from({ length:SLOTS }, () => ({ live:false, held:false, seen:false, x:0, z:0, px:0, pz:0, eta:0, reach:1.5, force:1, s:0, v:0 }));
   const taken = [];
 
   const release = (slot) => {
@@ -22,7 +22,8 @@ export function createDodge({ uDodge, uDodgeN }) {
   const hold = (slot, p) => {
     if (!slot.live) { slot.live = true; slot.s = slot.v = 0; slot.x = p.x; slot.z = p.z; }
     slot.held = slot.seen = true; slot.px = p.x; slot.pz = p.z; slot.eta = Math.max(0, p.eta);
-    slot.reach = Math.min(2.6, Math.max(1.5, 1.45 + 1.2*(Number.isFinite(p.radius) ? p.radius : .4)));
+    slot.reach = Math.min(4.2, Math.max(1.5, 1.45 + 1.2*(Number.isFinite(p.radius) ? p.radius : .4)));
+    slot.force = p.force ?? 1;
   };
 
   return {
@@ -74,7 +75,7 @@ export function createDodge({ uDodge, uDodgeN }) {
       }
       for (const slot of slots) if (slot.live) {
         if (!slot.held && Math.abs(slot.s) < .004 && Math.abs(slot.v) < .02) { slot.live = false; slot.s = slot.v = 0; continue; }
-        if (Math.abs(slot.s) > .0005) uDodge.value[n++].set(slot.x, slot.z, slot.s, slot.reach);
+        if (Math.abs(slot.s) > .0005) uDodge.value[n++].set(slot.x, slot.z, slot.s*slot.force, slot.reach);
       }
       uDodgeN.value = n;
       return n;

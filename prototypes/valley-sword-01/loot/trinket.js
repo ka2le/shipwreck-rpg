@@ -1,27 +1,21 @@
 import * as T from 'three';
 import { smooth, TAU } from '../../valley-01/util.js';
+import { thing } from '../satchel/treasures.js';
+import { glowMap } from './glow.js';
 import { coin, fallTime } from './race.js';
 
-function glowMap() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 96;
-  const g = c.getContext('2d');
-  const light = g.createRadialGradient(48,48,0,48,48,48);
-  for(const [offset,color] of [[0,'#fff'],[.11,'#ffffffcd'],[.34,'#ffffff57'],[1,'#ffffff00']]) {
-    light.addColorStop(offset,color);
-  }
-  g.fillStyle = light;
-  g.fillRect(0,0,96,96);
-  return new T.CanvasTexture(c);
-}
-
-export function trinket(root,scene,wrist,player) {
+// With a stock of treasure the prize can be any small one. Without, it is the coin that came with the mole.
+export function trinket(root,scene,wrist,player,stock) {
   const disc = scene.getObjectByName('Coin');
   const jewel = new T.Mesh(new T.IcosahedronGeometry(.015,1),new T.MeshStandardMaterial());
   const prize = new T.Group();
   disc.position.copy(coin).negate();
   disc.material.emissive.setHex(0xff930e);
-  prize.add(disc,jewel);
+  const piece = stock?.piece('coin');
+  if(piece) {
+    disc.removeFromParent();
+    prize.add(piece);
+  } else prize.add(disc,jewel);
   jewel.position.z = .002;
   jewel.scale.z = .53;
   const map = glowMap();
@@ -42,6 +36,10 @@ export function trinket(root,scene,wrist,player) {
       last = item;
       root.add(prize);
       prize.scale.setScalar(site.scale);
+      if(piece) {
+        piece.become(item.kind);
+        piece.scale.setScalar(thing(item.kind).size/site.scale);
+      }
       jewel.visible = item.name!=='Ship coin';
       const pearl = item.name==='Pearl brooch';
       jewel.material.flatShading = !pearl;
@@ -79,6 +77,14 @@ export function trinket(root,scene,wrist,player) {
     prize.quaternion.copy(site.rotation);
     prize.rotateX(t<0 ? t*14 : -.54*Math.sin(t*15)*(1-smooth(0,.84,t)));
     prize.rotateZ(t<0 ? t*TAU : Math.sin(t*10)*.38*(1-smooth(.12,.95,t)));
+    if(piece && t>=0) {
+      // It hangs over the leaves and turns, until a paw comes up for it.
+      const hang = smooth(.45,1.2,t)*(1-smooth(0,.4,item.reached ?? 0));
+      prize.position.y += hang*(.26+.03*Math.sin(t*2));
+      prize.quaternion.identity();
+      prize.rotateY(t*1.3);
+    }
+    if(owner==='player' && piece) { prize.visible = false; return; }
     if(owner==='player') {
       const s = smooth(0,.27,item.sinceClaim);
       destination.set(player.x,player.y-.42,player.z);

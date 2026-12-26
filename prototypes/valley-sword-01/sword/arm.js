@@ -174,7 +174,7 @@ export class SwordArm {
     this.camera = new THREE.PerspectiveCamera(54, 1, .02, 6);
     this.arm = new THREE.Group();
     const {sword, blade} = makeSword(), {hand, wrist} = makeHand();
-    this.wrist = wrist;
+    this.wrist = wrist; this.hand = hand;
     this.blade = blade; this.held = new THREE.Group(); this.held.add(sword, hand); this.forearm = makeForearm();
     this.arm.add(this.held, this.forearm); this.scene.add(this.arm);
     this.sun = new THREE.DirectionalLight('#ffdfb0', 3.1); this.sky = new THREE.HemisphereLight('#cfe6ff', '#6c5a48', 1.15);

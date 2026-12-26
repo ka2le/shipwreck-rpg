@@ -1,0 +1,14 @@
+/* The rest of the screen follows the ship's fittings of sword/brass.js. */
+#pause { width: 54px; height: 54px }
+#pause .porthole { width: 100%; height: 100% }
+#pause:hover { background: none }
+#pause:is(:hover, :focus-visible) .glass-pane { fill: #24706c }
+#stick {
+  border: 0;
+  background: radial-gradient(closest-side, #06191b66 0 80%, #2c1a0ab3 81% 83%, #e2b86ed9 84% 87%, #98692fd9 90%, #6f4820d9 94%, #140c0699 96% 98%, transparent);
+}
+#stick span {
+  border: 0;
+  background: radial-gradient(circle at 36% 28%, #ffeec4, #dcae64 38%, #8a5d2a 74%, #5b3a18);
+  box-shadow: 0 3px 7px #000a, 0 0 0 2px #140c0699;
+}

@@ -4,27 +4,48 @@
 import * as THREE from 'three';
 import { SLOTS } from './dodge.js';
 
+// A whirlpool in the sky drags the air round with it. uGale is its eye on the ground, how hard it blows and how
+// far. Two long arms of wind turn with it. uShock is where something heavy came down, how far the blow has
+// spread and its force. Both give a push that a stem follows by its height above its own root.
+export const GALE = /* glsl */`uniform vec4 uGale, uShock;
+vec2 galeAt(vec2 p){
+  vec2 push = vec2(0.);
+  if (uGale.z > 0.) {
+    vec2 d = p - uGale.xy; float r = length(d) + .5; d /= r;
+    float a = uTime*2.3 - r*.055, arms = (d.x*d.x - d.y*d.y)*cos(a) + 2.*d.x*d.y*sin(a);
+    push = (vec2(-d.y, d.x)*.92 - d*.34)*uGale.z*(.60 + .32*arms + .12*sin(uTime*4.3 + p.x*.31 + p.y*.23))
+      *smoothstep(0., 12., r)*(1. - smoothstep(.5*uGale.w, uGale.w, r));
+  }
+  if (uShock.w > 0.) {
+    vec2 d = p - uShock.xy; float r = length(d) + .3, x = (r - uShock.z)*.22;
+    push += d*(uShock.w*exp(-x*x)*(.55 + 1.3*x)/r);
+  }
+  return push;
+}
+float bendAt(float tall){ tall = max(tall, 0.); return .07*tall*tall/(tall + 5.); }`;
+
 // Gusts travel across the hill as ragged fronts, with quiet air between them.
-export const GUST = /* glsl */`uniform vec3 uStorm;
+export const GUST = /* glsl */`${GALE}
 float groveGust(vec2 p){
   float a = dot(p, vec2(.83,.55)), c = dot(p, vec2(-.55,.83));
   float ragged = 1.15*sin(c*.16 + uTime*.071) + .55*sin(c*.39 - uTime*.13 + a*.08);
   float front = .5 + .5*sin(a*.36 - uTime*.93 + ragged);
   float lull = .5 + .5*sin(a*.062 - uTime*.155 + c*.047 + 1.9);
   float eddy = sin(a*1.07 - uTime*2.71 + 1.8*sin(c*.71 + uTime*.31));
-  float downburst = uStorm.z*(1.-smoothstep(3.,21.,distance(p,uStorm.xy)));
+  float downburst = uGale.z*(1. - smoothstep(.4*uGale.w, uGale.w, distance(p, uGale.xy)));
   return max(.1, .2 + .95*front*front*(.38 + .62*lull) + .085*eddy*(.4 + front) + .48*downburst);
 }`;
 
 // Stems lean with the front, ring at their own pace and recover in the lull. Leaves only start to
 // flutter once there is enough air to lift them.
 export const LEAN = 'gw.xyz += mv*(.3 + .7*g)*aFx.x; }';
-const SWAY = /* glsl */`{ float ph = (aFx.y*uLoose + rnd)*6.2832, g = groveGust(gw.xz), w = uTime*uWind.y*(.88 + .24*rnd);
+const SWAY = /* glsl */`vec2 blown = galeAt(gw.xz);
+        { float ph = (aFx.y*uLoose + rnd)*6.2832, g = groveGust(gw.xz), w = uTime*uWind.y*(.88 + .24*rnd);
           float s1 = sin(w + ph - dot(gw.xz, vec2(.30,.20)));
           float s2 = sin(w*2.7 + ph*1.9 + gw.y*2.);
           float s3 = cos(w*1.31 + ph*1.7 - gw.z*.4);
           float lean = g*.82 - .16 + s1*.38 + s2*.14*g;
-          vec2 lat = (vec2(.83,.55)*lean + vec2(-.55,.83)*(s3*.27 + s2*.1))*uWind.x;
+          vec2 lat = (vec2(.83,.55)*lean*(1. - .6*uGale.z) + blown*1.7 + vec2(-.55,.83)*(s3*.27 + s2*.1))*uWind.x;
           vec3 mv = vec3(lat.x, sin(w*.8 + ph*1.3)*uWind.z - max(lean, 0.)*uWind.x*.2, lat.y);
           mv += vec3(s2, sin(uTime*7.1 + ph*5. + gw.x*9.), -s2)*uWind.w*(.4 + 1.1*g*g);
           ${LEAN}`;
@@ -43,6 +64,18 @@ const DODGE = /* glsl */`
           float da = length(dv), db = uDodge[i].z*(1. - smoothstep(.1, 1., da/(uDodge[i].w*uDodgeK.y)))*uDodgeK.x*aFx.x;
           gw.xz += dv*(db/max(da, .08)); gw.y -= abs(db)*.36;
         }`;
+
+// The trees of the first two groves are built of many parts. Each part goes with the air by where it is and how
+// high above the soil, so that stem, limb, moss and leaf stay together. uSoil holds the height of that soil.
+export const SOIL = [-64, -100, 128, 140], PLACE = 'vWP = gw.xyz;';
+const FIELD = '/*gale*/', bent = (push) => `${FIELD}if (uGale.z + uShock.w > 0. && gw.z > ${SOIL[1]}.) {
+        float soil = textureLod(uSoil, (gw.xz - vec2(${SOIL[0]}., ${SOIL[1]}.))/vec2(${SOIL[2]}., ${SOIL[3]}.), 0.).r;
+        gw.xz += ${push}*bendAt(gw.y - soil - .8)*smoothstep(${SOIL[1]}., ${SOIL[1] + 6}., gw.z);
+      }${FIELD}`;
+// A tree with a root of its own answers to that instead (valley/forest.js).
+export function rootless(shader) {
+  shader.vertexShader = shader.vertexShader.replace(/\/\*gale\*\/[\s\S]*?\/\*gale\*\//, '');
+}
 
 // Distance takes whole leaves, each at a moment of its own and always at full size. Nothing is scaled, so a
 // plant keeps its place, height and outline while it thins out past the reach of the eye. uNear does the
@@ -80,18 +113,20 @@ export const surroundings = () => ({
   uShadeU: value(new THREE.Vector4()), uShadeV: value(new THREE.Vector4()), uShadeK: value(new THREE.Vector2(.97, 0)),
   uWoods: value(null), uWoodsR: value(new THREE.Vector4(0, 0, 1, 1)),
   uDodge: value(Array.from({ length: SLOTS }, () => new THREE.Vector4(0, 0, 0, 1))), uDodgeN: value(0),
+  uGale: value(new THREE.Vector4(0, 0, 0, 1)), uShock: value(new THREE.Vector4()), uSoil: value(null),
 });
 const STILL = surroundings();
 
 // under: the share of the sun that reaches a family in the deep wood, beyond the shadow map.
 // dodge: how far its free ends give way in metres, and how much wider than the impact it notices one.
-const TRAIT = {
-  ground: { under: .34 }, bark: { under: .42 }, rock: { under: .4 },
-  canopy: { under: .62, dodge: [.5, 2.6] }, hanging: { under: .5, dodge: [.36, 1.8] }, epiphyte: { under: .5, dodge: [.15, 1.5] },
-  spray: { under: .5, dodge: [.34, 1.8] }, trail: { under: .5, dodge: [0, 1] }, ivy: { under: .45, dodge: [.04, 1.2] }, bough: { under: .45, dodge: [0, 1] },
-  shrub: { under: .42, dodge: [.44, 1.2] }, leaf: { under: .42, dodge: [.44, 1.2] },
+// aloft: part of a tree or fastened to one, so it leans as the tree does.
+const aloft = true, TRAIT = {
+  ground: { under: .34 }, bark: { under: .42, aloft }, rock: { under: .4 },
+  canopy: { under: .62, dodge: [.5, 2.6], aloft }, hanging: { under: .5, dodge: [.36, 1.8], aloft }, epiphyte: { under: .5, dodge: [.15, 1.5], aloft },
+  spray: { under: .5, dodge: [.34, 1.8], aloft }, trail: { under: .5, dodge: [0, 1], aloft }, ivy: { under: .45, dodge: [.04, 1.2], aloft }, bough: { under: .45, dodge: [0, 1], aloft },
+  shrub: { under: .42, dodge: [.44, 1.2] }, leaf: { under: .42, dodge: [.44, 1.2], aloft },
   fern: { under: .38, dodge: [.6, 1.1] }, pinna: { under: .38, dodge: [.6, 1.1] },
-  carpet: { dodge: [.17, 1] }, fallen: { dodge: [0, 1] }, moss: { dodge: [.02, 1] }, grass: { dodge: [.36, 1.05] }, solid: { dodge: [.26, 1], whole: 1 },
+  carpet: { dodge: [.17, 1] }, fallen: { dodge: [0, 1] }, moss: { dodge: [.02, 1], aloft }, grass: { dodge: [.36, 1.05] }, solid: { dodge: [.26, 1], whole: 1, aloft },
 };
 
 const CALM = /float groveGust\(vec2 p\)\{[^}]*\}/;
@@ -103,7 +138,7 @@ function swap(shader, stage, from, to, key) {
   shader[stage] = src.replace(hit, () => to);
 }
 
-function stir(material, { under = .36, dodge = [.2, 1], whole = 0 } = {}) {
+function stir(material, { under = .36, dodge = [.2, 1], whole = 0, aloft = false } = {}) {
   const compile = material.onBeforeCompile, key = material.customProgramCacheKey();
   // The first flag of a leaf key says that it has no painted edge, the third that it fades with distance.
   const leafy = key.includes('grove-leaf-'), bare = key.includes('grove-leaf-true'), fades = /leaf-\w+-\w+-true/.test(key);
@@ -128,10 +163,14 @@ function stir(material, { under = .36, dodge = [.2, 1], whole = 0 } = {}) {
       else swap(shader, 'fragmentShader', '#include <alphatest_fragment>', `if (vKeep < 1. && ${GRAIN} > vKeep) discard;\n#include <alphatest_fragment>`, key);
       shader.fragmentShader = 'varying float vKeep;\n' + shader.fragmentShader;
     }
+    if (aloft) {
+      swap(shader, 'vertexShader', PLACE, `${bent(leafy ? 'blown' : 'galeAt(gw.xz)')}\n      ${PLACE}`, key);
+      shader.vertexShader = 'uniform sampler2D uSoil;\n' + shader.vertexShader;
+    }
     swap(shader, 'fragmentShader', '#include <lights_fragment_begin>', shade(), key);
     shader.fragmentShader = SHADE_HEAD + shader.fragmentShader;
   };
-  material.customProgramCacheKey = () => key + '-breeze';
+  material.customProgramCacheKey = () => key + '-breeze' + (aloft ? '-aloft' : '');
   return material;
 }
 

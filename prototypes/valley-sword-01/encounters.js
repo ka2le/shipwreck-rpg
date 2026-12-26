@@ -9,10 +9,15 @@ import clutchUrl from '../ventback-02/model/clutch.glb?url';
 import { groundPoint, nests, remains, walker, clearPath } from './trail.js';
 
 import { createSword } from './sword/index.js';
+import { createSatchel } from './satchel/index.js';
+import { goods } from './satchel/models.js';
+import { CARRIED } from './satchel/treasures.js';
 import { createRat } from './rat/index.js';
+import { createGleaners } from './rat/gleaners.js';
 import { createRivals } from './rivals/index.js';
 import { createCarrion } from './carrion/index.js';
 import { createLoot } from './loot/index.js';
+import { createDrops } from './loot/drops.js';
 import { createVent } from './vent/index.js';
 import { createSkyEvent } from './sky-event.js';
 import { population } from './wildlife/population.js';
@@ -35,15 +40,18 @@ export async function encounters(options) {
   const loader=new GLTFLoader(), targets=[], actors=[], rats=[], placed=[];
   const obstacles=[], move=walker(world,targets,obstacles);
   const carrion=remains.map(site=>groundPoint(world,site));
-  const ctx={...options,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
+  const stock=goods({size:quality==='phone' ? 512 : 1024});
+  const ctx={...options,stock,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
     clearPath:(...p)=>clearPath(world,...p),
     hurt(hit) {
       if(!options.active() || ctx.bites?.captured || !clearPath(world,player.x,player.z,hit.x,hit.z)) return 'miss';
       return sword.hurt(hit);
-    }
+    },
+    quake(strength) { sword.quake(strength); }
   };
   ctx.tracks=tracks(ctx);
   const sword=createSword(ctx);
+  const satchel=ctx.satchel=createSatchel({...options,captured:()=>!!ctx.bites?.captured},sword);
   function register(actor) {
     if(actor.target) targets.push(actor.target);
     if(actor.targets) targets.push(...actor.targets);
@@ -76,6 +84,7 @@ export async function encounters(options) {
 
   const ratModel=load(ratUrl);
   const piles=register(createCarrion(ctx,carrion));
+  const drops=ctx.drops=register(createDrops(ctx));
   const sky=ctx.sky=register(createSkyEvent(ctx));
   const model=await ratModel.catch(error=>{throw Object.assign(error,{model:'octo-rat'});});
   const rivals=register(createRivals(ctx));
@@ -89,6 +98,7 @@ export async function encounters(options) {
     rats.push(register(createRat(ctx,rat)));
     if(!i) renderer.compile(rat.root,camera,scene);
   }
+  const gleaners=register(createGleaners(ctx,ratAt));
   let loot,vent,nestModels;
   // The rat is always ready on entry. The distant nest and the mole's
   // burrows stream in without delaying the first step through the shoots.
@@ -149,16 +159,18 @@ export async function encounters(options) {
       return dt;
     },
     before(dt){ sword.camera(dt); },
-    after(dt){ sword.render(dt); },
+    after(dt){ sword.render(dt); satchel.update(); },
+    satchel,
     reset(retry) {
       ctx.tracks.reset();
       sword.reset();
+      satchel.reset(CARRIED);
       valley.reset(retry);
       hollow.reset(retry);
       for(const actor of actors) {
         // Retry keeps cleared fights and collected trinkets. The remaining
         // hunters return to their dens before the player moves.
-        if(retry && (actor===loot || actor===sky || actor.target?.hp===0 ||
+        if(retry && (actor===loot || actor===sky || actor===drops || actor.target?.hp===0 ||
             actor===rivals && !actor.targets.some(t=>t.engaged))) continue;
         actor.reset();
       }
@@ -166,8 +178,8 @@ export async function encounters(options) {
     clear(){ sword.clear(); sky.clearForecast?.(); },
     state() {
       return {
-        sword:sword.state(), rats:rats.map(a=>a.state()), vent:vent?.state(),
-        rivals:rivals.state(),loot:loot?.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
+        sword:sword.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
+        rivals:rivals.state(),loot:loot?.state(),drops:drops.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
         snails:valley.snails(),hollow:hollow.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };
@@ -178,6 +190,7 @@ export async function encounters(options) {
       hollow.dispose();
       for(const actor of actors) actor.dispose?.();
       for(const root of placed) release(root);
+      stock.dispose();
     }
   };
 }

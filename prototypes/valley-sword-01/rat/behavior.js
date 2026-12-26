@@ -3,6 +3,9 @@ import { MathUtils } from 'three';
 const { clamp, damp } = MathUtils;
 const { sin, cos, atan2, hypot, min, max } = Math;
 const notice = 10.2, chase = 7.85, windup = .46;
+// Whoever has fresh fish minds little else. How near one may come, how far a rat runs for it and the seconds it
+// needs to pick it clean.
+const wary = 4.6, errand = 26, feast = 8;
 const distance = (a,b) => hypot(a.x-b.x,a.z-b.z);
 const bearing = (a,b) => atan2(b.x-a.x,b.z-a.z);
 const angle = a => atan2(sin(a),cos(a));
@@ -13,19 +16,55 @@ export function createHunt(ctx, home) {
   const relay=ctx.fullWorld ? (home.camp ? .77 : .94) : 1.07;
   let seed;
   const target = {id:home.id, kind:'rat', radius:.48, maxHp:48, hit};
-  const motion = { target, update, reset };
-  let firstMeal, meal, flank, flights, locked, reach, spent, flightTime, vx, vz, slide, scout;
+  const motion = { target, update, reset, listen };
+  let firstMeal, meal, flank, flights, locked, reach, spent, flightTime, vx, vz, slide, scout, post, nearest, delay, via, detour, listening, spurned;
 
   function enter(state) {
     target.state = state;
     target.bodyRadius = state==='leap' || state==='dead' ? 0 : .28;
     motion.age = 0;
   }
+  // What the sky dropped goes before old bones, one fish to each of them.
+  function freshFish(from) {
+    let best = Infinity, choice = null;
+    for (const fish of carrion) {
+      if (!fish.fallen || distance(fish,home)>(home.errand ?? errand) || distance(fish,player)<wary+1 || spurned.has(fish) ||
+          fish.eater?.hp && fish.eater!==target && fish.eater.meal===fish) continue;
+      const score = distance(fish,from);
+      if (score<best) {
+        choice = fish;
+        best = score;
+      }
+    }
+    return choice;
+  }
+  // A trunk or a rock is in the way. Look for a gap beside it, first on the side it last went round.
+  function around(face) {
+    for (const turn of [.55,.95,1.4,1.9]) for (const side of [flank,-flank]) {
+      const a = face+turn*side, x = target.x+2.4*sin(a), z = target.z+2.4*cos(a), p = constrain(x,z);
+      if (hypot(p.x-x,p.z-z)>.1 || !ctx.clearPath?.(target.x,target.z,x,z)) continue;
+      flank = side;
+      detour = .7;
+      return {x,z};
+    }
+    return null;
+  }
+  // They have learned to listen for the next meal.
+  function listen(dt) {
+    if (target.engaged || !target.hp || meal?.fallen || (listening-=dt)>0) return;
+    listening = .35+.55*Math.abs(sin(seed+motion.time));
+    const fish = freshFish(target);
+    if (fish) forage(fish);
+  }
   function chooseMeal(from) {
+    if (meal?.fallen && !spurned.has(meal) && carrion.includes(meal)) return meal;
+    return freshFish(from) ?? oldMeal(from);
+  }
+  function oldMeal(from) {
     // Littermates follow the same scent to the food nearest their den.
     let best = Infinity, choice = null;
     for (const pile of carrion) {
-      if (distance(pile,home)>9) continue;
+      if (pile.fallen || distance(pile,home)>9) continue;
       const score = distance(pile,from);
       if (score<best) {
         choice = pile;
@@ -37,11 +76,20 @@ export function createHunt(ctx, home) {
   function forage(to=chooseMeal(target)) {
     target.engaged = false;
     target.meal = meal = to;
+    // What it guards, and what it returns to after a chase.
+    post = home.camp || firstMeal || home;
+    if (to?.fallen) (post = to).eater = target;
+    nearest = Infinity;
+    delay = 0;
+    via = null;
     enter('forage');
   }
   function reset() {
     seed = home.x * 17.31 + home.z * 11.07;
-    firstMeal = home.camp ? home.camp.meal : chooseMeal(home);
+    meal = null;
+    listening = 0;
+    spurned = new WeakSet();
+    firstMeal = home.camp ? home.camp.meal : oldMeal(home);
     target.id = home.id;
     target.denMeal = home.camp ?? firstMeal;
     flights = vx = vz = slide = 0;
@@ -84,7 +132,8 @@ export function createHunt(ctx, home) {
       // Protect the fish. Break pursuit before the next fight and require
       // a fresh approach to the meal to wake the pack again.
       if (!t.engaged && meal && !carrion.includes(meal)) forage();
-      const range = distance(player,home.camp || firstMeal || home);
+      else listen(dt);
+      const range = distance(player,post), busy = home.wary || meal?.fallen, close = meal?.fallen && t.state==='forage' ? 2.2 : wary;
       const outside=ctx.fullWorld && home.camp;
       const hear=outside ? (ctx.tracks?.noise??0) : 0;
       const called=outside && !t.engaged && targets.some(o=>o.denMeal===t.denMeal && o.engaged && o.hp);
@@ -92,7 +141,7 @@ export function createHunt(ctx, home) {
       // the meal, but need their own clear approach before taking off.
       const limit=outside ? 19 : home.camp ? 13 : 11.5;
       if (t.engaged && (!player.hp || d>(outside?24:17) || range>limit)) forage();
-      else if (!t.engaged && player.hp && d<(called?limit:notice+hear) && range<(called?limit:(meal?8.9:notice)+hear) &&
+      else if (!t.engaged && player.hp && d<(called?limit:busy?close:notice+hear) && range<(called||busy?limit:(meal?8.9:notice)+hear) &&
           (!home.camp || called || ctx.clearPath(t.x,t.z,player.x,player.z)) &&
           !targets.some(o=>(o.kind==='rival' || o.kind==='vent') && o.engaged)) {
         t.engaged = true;
@@ -105,15 +154,34 @@ export function createHunt(ctx, home) {
     switch (t.state) {
       case 'forage': {
         const to = meal || home, gap = distance(t,to) - (meal ? .63 : 0);
-        face = bearing(t,to);
-        const speed = min(6.1,max(0,gap)*9);
+        if (via && ((detour-=dt)<0 || distance(t,via)<.5)) via = null;
+        face = bearing(t,via ?? to);
+        const speed = min(6.1,max(0,via ? 1 : gap)*9);
         tx = sin(face)*speed; tz = cos(face)*speed;
+        if (meal?.fallen && d<6.4 && gap>.4) {
+          // It gives the walker a wide berth.
+          const shy = 6.4-d, a = bearing(player,t);
+          tx += shy*(1.6*sin(a)+1.1*flank*cos(face));
+          tz += shy*(1.6*cos(a)-1.1*flank*sin(face));
+        }
         if (gap < .125) enter(meal ? 'feed' : 'sniff');
+        else if (gap<nearest-.2) {
+          nearest = gap;
+          delay = 0;
+        } else if (meal?.fallen && (delay+=dt)>.3) {
+          if (delay<4) via ??= around(face);
+          else {
+            // It lies where no way leads.
+            spurned.add(meal);
+            forage();
+          }
+        }
         break;
       }
       case 'feed':
         // Pull at the same old carcass from a new angle between mouthfuls.
         face = bearing(t,meal);
+        if (meal.fallen) meal.left = max(0,meal.left-dt/feast);
         if (age > 2.2 + .55*sin(seed)) {
           flank *= -1;
           enter('circle');

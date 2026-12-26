@@ -1,10 +1,10 @@
 import { Vector3, Quaternion } from 'three';
 import { Rand } from '../../valley-01/util.js';
+import { draw } from '../satchel/treasures.js';
 
 const scale = 3.35;
 export const coin = new Vector3(.197, .022, .159); // Ship coin centre at the authored pinch.
 export const fallTime = 1.12;
-const types = ['Ship coin', 'Pearl brooch', 'Ship coin', 'Sea-glass brooch'];
 const up = new Vector3(0, 1, 0);
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z);
 
@@ -58,18 +58,19 @@ function landing(ctx, random, first, previous, peek) {
 // closing of the fingers. Reaching it before then can provoke a swipe.
 export function createRace(ctx, cue=()=>{}, seed=Math.floor(Math.random()*2**32)) {
   const p = ctx.player;
+  const chance = Rand(seed+1); // what falls has no say in when it falls
   let random, stats, item, mole, next, peek, previous;
   function reset() {
     random = Rand(seed);
     stats = {elapsed:0,drops:0,collected:0,stolen:0,peeks:0,slashes:0,hits:0};
     item = mole = previous = null;
-    next = random.range(18,34);
+    next = ctx.sky ? random.range(58,84) : random.range(18,34); // after the storm that opens the walk
     peek = false;
   }
   // A peek takes the place of a race. Start a fresh quiet stretch after
   // the last item or burrow disappears, regardless of who claimed it.
   function rest() {
-    next = stats.elapsed+random.range(45,95);
+    next = stats.elapsed+(ctx.sky ? random.range(62,112) : random.range(45,95));
     peek = !peek && random()<.2;
   }
   function enter(phase) {
@@ -109,17 +110,23 @@ export function createRace(ctx, cue=()=>{}, seed=Math.floor(Math.random()*2**32)
     if(ctx.sky && !item && !mole && now>=next-3.5 &&
         !ctx.targets.some(t=>t.hp && t.engaged) && ctx.sky.approach()) {
       next=Math.max(next,now+3.5);
+      // Some storms bring the mole nothing to race for.
+      if(random()<.35) { rest(); return; }
     }
     if(!item && !mole && now>=next) {
       if(ctx.targets.some(t=>t.hp && t.engaged)) { next = now+4; return; }
       const spot = landing(ctx,random,!stats.drops,previous,peek);
       if(!spot) { next = now+1; return; }
+      const source = ctx.sky?.source(spot);
+      // The whirlpool passed before anything found a clear patch of trail.
+      if(ctx.sky && !source) { rest(); return; }
       if(peek) {
         stats.peeks++;
         appear(spot.site,true);
       } else {
         const id = ++stats.drops, quick = id>1 && random()<.5;
-        item = {...spot,id,age:0,source:ctx.sky?.source(),name:types[(id-1)%types.length],phase:'falling',owner:null,
+        const {id:kind,name} = draw(chance,{small:true,found:ctx.satchel?.bag.found});
+        item = {...spot,id,age:0,source,kind,name,phase:'falling',owner:null,
           quick,wait:id===1 ? 3.35 : quick ? random.range(1.9,2.7) : random.range(3.05,4.6)};
         previous = spot;
         cue('fall',item);
@@ -159,6 +166,7 @@ export function createRace(ctx, cue=()=>{}, seed=Math.floor(Math.random()*2**32)
         } else if(mole.phase==='emerge' && t>=.57) enter(mole.peek ? 'peek' : 'reach');
         break;
       case 'reach':
+        if(item) item.reached = t;
         if(t>=.52) claim('mole');
         break;
       case 'slash':

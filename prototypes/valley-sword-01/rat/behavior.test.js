@@ -6,6 +6,7 @@ import { makeTerrain } from '../../valley-01/terrain.js';
 import { lowerTerrain } from '../../living-grove-01/landscape/terrain.js';
 import { createHunt } from './behavior.js';
 import { createRat } from './index.js';
+import { createGleaners } from './gleaners.js';
 import { groundPoint, nests, remains, walker, clearPath } from '../trail.js';
 import { combat } from '../sword/combat.js';
 
@@ -221,4 +222,81 @@ test('all four grips and their tips hold world positions across a sloping sprint
   }
   assert.ok(holds.every(n=>n>6) && lifts.every(y=>y>.09));
   rat.dispose(); geometry.dispose(); material.dispose();
+});
+
+// Eats like the sky's debris does: a fish that is gone leaves the menu.
+function table(carrion) {
+  for(const fish of carrion.filter(c=>c.left===0)) carrion.splice(carrion.indexOf(fish),1);
+}
+
+test('fresh fish draws every rat to one of its own, and they pick it clean before they go back',()=>{
+  const player={x:0,y:1.62,z:60,yaw:0,vx:0,vz:0,hp:100}, den={x:0,z:-2}, targets=[], carrion=[den];
+  const ctx={player,targets,carrion,fullWorld:true,height:()=>0,constrain:(x,z)=>({x,z}),clearPath:()=>true,hurt(){}};
+  const rats=[-1.4,1.4].map((x,i)=>{
+    const rat=createHunt(ctx,{id:'r'+i,x,z:0});
+    targets.push(rat.target);
+    return rat;
+  });
+  const run=seconds=>{ for(let i=0;i<60*seconds;i++) { for(const rat of rats) rat.update(1/60); table(carrion); } };
+  run(2);
+  assert.ok(targets.every(t=>t.meal===den));
+  const fish=[[14,-6],[-12,9],[0,48]].map(([x,z])=>({x,z,fallen:true,left:1}));
+  carrion.push(...fish);
+  run(1.2);
+  assert.deepEqual(new Set(targets.map(t=>t.meal)),new Set(fish.slice(0,2))); // the last lies too far off
+  run(6);
+  assert.ok(targets.every(t=>t.meal.left<1 && Math.hypot(t.x-t.meal.x,t.z-t.meal.z)<1.2));
+  run(16);
+  assert.deepEqual(fish.map(f=>f.left),[0,0,1]);
+  assert.ok(targets.every(t=>t.meal===den && !t.engaged));
+});
+
+test('a rat with fresh fish lets a walker pass but not come close',()=>{
+  const player={x:0,y:1.62,z:14,yaw:0,vx:0,vz:0,hp:100}, fish={x:0,z:0,fallen:true,left:1}, targets=[];
+  const ctx={player,targets,carrion:[fish],fullWorld:true,height:()=>0,constrain:(x,z)=>({x,z}),clearPath:()=>true,hurt(){}};
+  const rat=createHunt(ctx,{id:'busy',x:0,z:-3});
+  targets.push(rat.target);
+  const run=seconds=>{ for(let i=0;i<60*seconds;i++) rat.update(1/60); };
+  run(1.5);
+  assert.equal(rat.target.meal,fish);
+  player.z=6.6;
+  run(2);
+  assert.ok(!rat.target.engaged && fish.left<.95);
+  player.z=3;
+  run(.1);
+  assert.ok(rat.target.engaged);
+});
+
+test('where nobody lives, a few rats come out of the undergrowth for the fish and are gone again afterwards',()=>{
+  const terrain=lowerTerrain(makeTerrain(Noise(17653)));
+  const player={x:1,z:-12,y:1.62,yaw:0,vx:0,vz:0,hp:100}, targets=[], carrion=[], geometry=new BoxGeometry();
+  const ctx={...terrain,terrain,player,targets,carrion,fullWorld:true,quality:'low',clearPath:(...p)=>clearPath(terrain,...p),hurt(){}};
+  const pack=createGleaners(ctx,id=>{
+    const root=new Group(), scene=new Group();
+    scene.add(new Mesh(geometry,new MeshStandardMaterial()));
+    root.add(scene);
+    return {id,root,gltf:{scene},coverage:{value:1}};
+  });
+  const run=(seconds,each)=>{ for(let i=0;i<30*seconds;i++) { pack.update(1/30); table(carrion); each?.(); } };
+  run(8);
+  assert.equal(targets.length,0);
+  const fish=[[5,-19],[-3,-21],[7,-8],[-5,-5],[1,-27]].map(([x,z])=>({...groundPoint(terrain,[x,z]),fallen:true,left:1}));
+  carrion.push(...fish);
+  let came=0;
+  for(let i=0;i<20 && !targets.length;i++) run(.5);
+  for(const t of targets) {
+    const dx=t.x-player.x, dz=t.z-player.z, d=Math.hypot(dx,dz);
+    assert.ok(d>11 && -(dx*Math.sin(player.yaw)+dz*Math.cos(player.yaw))/d<.45); // nobody saw them arrive
+    came++;
+  }
+  assert.equal(came,3);
+  run(9);
+  assert.ok(fish.filter(f=>f.left<1).length>=2);
+  assert.ok(!targets.some(t=>t.engaged));
+  run(60);
+  assert.ok(fish.filter(f=>f.left===0).length>=4);
+  player.x+=90;
+  run(2);
+  assert.equal(targets.length,0);
+  pack.dispose(); geometry.dispose();
 });

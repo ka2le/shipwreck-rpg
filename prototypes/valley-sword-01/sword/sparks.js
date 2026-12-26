@@ -44,7 +44,7 @@ export function sparks(scene) {
   scene.add(mesh);
 
   const warm = new THREE.Color('#ffe3a2'), edge = new THREE.Color('#ff9c35');
-  const embers = new THREE.Color('#f43b0c'), scales = new THREE.Color('#a4210d');
+  const embers = new THREE.Color('#f43b0c'), scales = new THREE.Color('#a4210d'), chaff = new THREE.Color('#7a5532');
   function burst(p, foe, hit, killed) {
     const R = Math.random, side = hit.side;
     const rx = Math.cos(p.yaw) * side, rz = -Math.sin(p.yaw) * side;
@@ -60,7 +60,7 @@ export function sparks(scene) {
     const n = killed ? 26 : hit.heavy ? 17 : 10;
     for (let i = 0; i < n; i++) {
       add(i % 2 ? edge : warm, .18 + R() * .24, .12, 3 + R() * 6, R() * 5 - .6, 9, .16 + R() * .26);
-      add(foe.kind === 'rival' ? embers : scales, .08 + R() * .09, .48, .6 + R() * 4, .8 + R() * 3, 10, .25 + R() * .34, 12);
+      add(foe.prop ? chaff : foe.kind === 'rival' ? embers : scales, .08 + R() * .09, .48, .6 + R() * 4, .8 + R() * 3, 10, .25 + R() * .34, 12);
       if (killed) add(edge, .08 + R() * .12, 1, .2, .5 + R(), -.4, .7 + R());
     }
     add(warm, hit.heavy || killed ? .74 : .52, 1, 0, 0, 0, .09);

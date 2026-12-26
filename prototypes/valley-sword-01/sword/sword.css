@@ -46,48 +46,56 @@ body:not(.walking) #sword-hud, #swing { display: none }
 #sword-hud .reticle b:nth-child(2) { --angle: 135deg }
 #sword-hud .reticle b:nth-child(3) { --angle: 225deg }
 #sword-hud .reticle b:nth-child(4) { --angle: 315deg }
-#health {
-  display: flex;
-  position: absolute;
-  left: var(--side); bottom: max(4vh, 20px, env(safe-area-inset-bottom));
-  align-items: center;
-  gap: 10px;
+
+/* Ship's fittings, see brass.js. */
+.porthole, .gauge { display: block; width: 100%; height: auto; overflow: visible; stroke: none; filter: drop-shadow(0 3px 4px #000a) }
+.porthole { height: 100% }
+.fitting { border-radius: 50%; min-width: 0; min-height: 0; padding: 0; touch-action: none; -webkit-user-select: none; -webkit-touch-callout: none }
+.fitting .porthole { transition: transform .09s ease-out }
+.fitting .glass-pane { transition: fill .12s }
+.fitting:active .porthole { transform: scale(.92) }
+.fitting:active .glass-pane { fill: #a9602a }
+#sword-hud { --wide: clamp(230px, 23.5vw, 360px) }
+.health { position: relative; width: var(--wide) }
+.health strong {
+  position: absolute; left: 23.5%; top: 50%;
+  transform: translateY(-52%);
+  font: 700 calc(var(--wide) * .046)/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff6e2;
+  text-shadow: 0 0 2px #2b0506, 0 1px 1px #2b0506, 0 0 3px #2b0506;
 }
-#health strong { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums }
-#health.low strong { color: #ff9a80 }
-#health div, #sword-hud .foe {
-  position: relative;
-  height: 10px;
-  width: clamp(120px, 16vw, 260px);
-  border: 1px solid var(--gold);
-  border-radius: 8px;
-  background: #0b1110c7;
-  box-shadow: 0 1px 6px #0009;
-  overflow: hidden;
-}
-#health i, #sword-hud .foe i { display: block; position: absolute; inset: 0; transform-origin: left }
-#health i { background: #f4e3bdbf }
-#health i+i { background: linear-gradient(#f0937a, #c4553c 55%, #8a3020) }
+.health .heart { transform-box: view-box; transform-origin: 50px 50px }
+.health.low .heart { animation: heartbeat .92s ease-in-out infinite }
+.health.low .glass-pane { fill: #5a1414 }
+.health.healed .gauge { animation: mended .9s ease-out }
+.health.beat .heart { animation: heartbeat .5s ease-in-out }
+@keyframes heartbeat { 0%, 55%, 100% { transform: none } 12% { transform: scale(1.17) } 26% { transform: scale(.97) } 38% { transform: scale(1.1) } }
+@keyframes mended { 0% { filter: drop-shadow(0 0 0 #ffe9ad) } 25% { filter: drop-shadow(0 0 11px #ffdf96) brightness(1.35) } 100% { filter: drop-shadow(0 3px 4px #000a) } }
+#health { position: absolute; left: var(--side); bottom: max(3.4vh, 18px, env(safe-area-inset-bottom)) }
 #sword-hud .foe {
   position: absolute;
   top: 0; left: 0;
-  height: 6px; width: clamp(48px, 8vmin, 74px);
-  border-color: #1d1510de;
+  height: 9px; width: clamp(54px, 9vmin, 82px);
+  border: 1.5px solid #d6a55c;
+  border-radius: 5px;
+  outline: 1px solid #140c06c9;
+  background: #1c0b0a;
+  box-shadow: 0 2px 6px #000a;
+  overflow: hidden;
 }
-#sword-hud .foe i { background: #f58b52 }
-#sword-hud .foe.warn { border-color: #fff; box-shadow: 0 0 7px 1px #ec592e }
-@media (any-pointer: coarse) {
-  #health { top: calc(var(--top) + 8px); bottom: auto }
-  #health div { width: 100px }
-  body.walking #meter { top: calc(var(--top) + 46px) }
+#sword-hud .foe i { display: block; position: absolute; inset: 0; transform-origin: left; background: linear-gradient(#ffb08c, #e0442f 38%, #8d1a1a) }
+#sword-hud .foe.warn { border-color: #fff4d6; outline-color: #ff6b3a; box-shadow: 0 0 10px 2px #ff5a2ad9 }
+@media (pointer: coarse) {
+  /* Beside Pause, with the thumbs free below. */
+  #sword-hud { --wide: min(236px, calc(100vw - 2 * var(--side) - 126px)) }
+  #health { top: var(--top); bottom: auto }
+  body.walking #meter { top: calc(var(--top) + 60px) }
   #swing {
     display: flex;
     position: absolute;
     right: max(5vw, var(--side)); bottom: max(7vh, 20px, env(safe-area-inset-bottom));
-    width: 78px; height: 78px; border-radius: 50%;
-    font-size: 16px; font-weight: 600; border-color: #fff3c583;
-    pointer-events: auto; touch-action: none;
-    -webkit-user-select: none; -webkit-touch-callout: none;
+    width: 88px; height: 88px;
+    pointer-events: auto;
   }
-  #swing:active { background: #f0d7a2c9; color: var(--ink) }
 }

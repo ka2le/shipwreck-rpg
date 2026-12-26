@@ -17,7 +17,10 @@ export function createRat(ctx, spawn) {
     const reach=spawn.sight ? spawn.sight*(settled ? .5 : 1) : spawn.camp?25:19;
     root.visible=d<reach && (!settled || spawn.sight || d<8) && spawn.hp!==0;
     if (spawn.coverage) spawn.coverage.value=1-Math.max(0,Math.min(1,spawn.sight ? (d/reach-.78)/.22 : (d-20)/5));
-    if (!root.visible && !target.engaged) return;
+    if (!root.visible && !target.engaged && !target.meal?.fallen) {
+      if (dt>0 && spawn.hp!==0) motion.listen(dt);
+      return;
+    }
     if (far) far.at(d);
     if (dt>0 && !settled) motion.update(dt);
     if (dt>0 && root.visible && !settled) pose(dt,d);
