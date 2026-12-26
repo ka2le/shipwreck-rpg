@@ -363,6 +363,7 @@ export function solidMips(data, w, h, cells, cut, { mate = null, bleed = false }
     for (let y = 0, o = 0; y < dh; y++) for (let x = 0; x < dw; x++, o += 4) {
       const x0 = Math.min(x * 2, sw - 1), x1 = Math.min(x0 + 1, sw - 1), y0 = Math.min(y * 2, sh - 1) * sw, y1 = Math.min(y * 2 + 1, sh - 1) * sw;
       four[0] = (y0 + x0) * 4; four[1] = (y0 + x1) * 4; four[2] = (y1 + x0) * 4; four[3] = (y1 + x1) * 4;
+      if (bleed && !(src[four[0] + 3] | src[four[1] + 3] | src[four[2] + 3] | src[four[3] + 3])) continue; // filled below
       let r = 0, g = 0, b = 0, a = 0, sum = 0; sums.fill(0);
       for (let i = 0; i < 4; i++) {
         const q = four[i], k = src[q + 3] + 0.01; r += src[q] * src[q] * k; g += src[q + 1] * src[q + 1] * k; b += src[q + 2] * src[q + 2] * k; a += src[q + 3]; sum += k;

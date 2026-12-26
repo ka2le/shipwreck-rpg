@@ -17,12 +17,21 @@ export function frame({ wood, leaves, plant }) {
 }
 const srgb=v=>255*(v<.0031308 ? 12.92*v : 1.055*v**(1/2.4)-.055);
 
-// Smaller copies of an atlas to draw from, because a whole bough is only a few dozen pixels wide here.
+// Smaller copies of an atlas to draw from, because a whole bough is only a few dozen pixels wide here. Of a large
+// one every other texel is plenty to begin with.
 const pages=new WeakMap();
 function pagesOf(map) {
   if (!map?.image?.data) return null;
-  if (!pages.has(map)) pages.set(map,map.mipmaps?.length ? map.mipmaps : solidMips(map.image.data,map.image.width,map.image.height,[[0,0,.5,1],[.5,0,.5,1]],CUT));
+  if (!pages.has(map)) pages.set(map,map.mipmaps?.length ? map.mipmaps : copies(map.image));
   return pages.get(map);
+}
+function copies({ data, width:w, height:h }) {
+  if (max(w,h)>1024) {
+    const all=new Uint32Array(data.buffer,data.byteOffset,w*h), few=new Uint32Array((w>>1)*(h>>1));
+    for (let y=0,o=0; y<h>>1; y++) for (let x=0; x<w>>1; x++) few[o++]=all[(2*y+(x&1))*w+2*x+(y&1)];
+    data=new Uint8Array(few.buffer); w>>=1; h>>=1;
+  }
+  return solidMips(data,w,h,[[0,0,.5,1],[.5,0,.5,1]],CUT);
 }
 
 // One geometry into one cell. view 0 looks from +z, view 2 from +x.
@@ -38,6 +47,7 @@ function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, leve
     const area=(px[1]-px[0])*(py[2]-py[0])-(px[2]-px[0])*(py[1]-py[0]);
     if (!(abs(area)>.02)) continue;
     const ax=max(0,ceil(min(px[0],px[1],px[2])-.5)), bx=min(w-1,floor(max(px[0],px[1],px[2])-.5)), ay=max(0,ceil(min(py[0],py[1],py[2])-.5)), by=min(h-1,floor(max(py[0],py[1],py[2])-.5));
+    if (ax>bx || ay>by) continue;
     let page=null;
     const [a,b,c]=v;
     if (levels) {
