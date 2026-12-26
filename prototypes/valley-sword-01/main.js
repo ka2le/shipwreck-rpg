@@ -303,8 +303,9 @@ async function boot(){
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
     if(!qualities.includes(requested)) quality.value=defaultQuality(touch,probe());
-    renderer=new THREE.WebGLRenderer({canvas,antialias:!touch && quality.value==='high',powerPreference:'high-performance'});
-    if(!touch && quality.value==='low') edges=createEdges(renderer);
+    const sampled=!touch && quality.value==='high';
+    renderer=new THREE.WebGLRenderer({canvas,antialias:sampled,powerPreference:'high-performance'});
+    if(!sampled) edges=createEdges(renderer);
     resize();
     let terrain,shared,tex;
     world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,camps:grounds(),dense:true,beds:{clearings},

@@ -1,6 +1,7 @@
 // Smooth the finished picture instead of multisampling it. On an integrated GPU multisampling takes a
 // quarter of the frame and only reaches the outlines of solid shapes. This pass costs about a millisecond
-// and also calms the cut-out edges of leaves, where most of the stair-steps are.
+// and also calms the cut-out edges of leaves, where most of the stair-steps are. On a phone, whose picture is
+// enlarged, it keeps the far woods from twinkling.
 import * as THREE from 'three';
 
 export function createEdges(renderer) {

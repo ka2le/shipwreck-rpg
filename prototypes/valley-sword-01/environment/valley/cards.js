@@ -29,11 +29,16 @@ ${VALLEY_AIR} ${AIR_AT}
 void main(){
   vec3 o = instanceMatrix[3].xyz; float turn = instanceMatrix[0].y, sy = instanceMatrix[1].y, wood = instanceMatrix[2].w;
   int kind = int(instanceMatrix[2].z + .5); vec4 a = uTintA[kind], b = uTintB[kind], tr = uTrans[kind];
-  float rnd = fract(sin(dot(o.xz, vec2(12.9898,78.233)))*43758.5453), far = distance(o.xz, cameraPosition.xz);
+  float rnd = fract(sin(dot(o.xz, vec2(12.9898,78.233)))*43758.5453), far = distance(o.xz, cameraPosition.xz), size = 1.;
+  #ifdef FEW_PIXELS
+    // On a phone a single fir across the valley is one dark speck that comes and goes with every step. There the
+    // far woods keep together and end at a line.
+    size -= (1. - smoothstep(.22, .46, wood))*smoothstep(220., 380., far); sy *= size;
+  #endif
   vec3 f = normalize(cameraPosition - o - vec3(0., .5*sy, 0.) + vec3(1e-4, 0., 1e-4)), side = normalize(cross(vec3(0.,1.,0.), f));
   // Seen from above a card leans back, enough to keep its crown.
   vec3 up = normalize(mix(vec3(0.,1.,0.), cross(f, side), .5));
-  vec3 p = o + side*position.x*instanceMatrix[0].x + up*position.y*sy;
+  vec3 p = o + side*position.x*instanceMatrix[0].x*size + up*position.y*sy;
   p.xz += instanceMatrix[1].xz*position.y;
 
   // Which portraits were taken from nearest to here. Turned over, each serves the opposite side as well.
@@ -133,7 +138,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const soft=high && Q.a2c;
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({
     name:name+(far ? '-far' : '')+(turning ? '-season' : ''), side:THREE.DoubleSide, alphaToCoverage:soft,
-    defines:{ KINDS:kinds.length, ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }), ...(gone && { LOWLY:1 }) },
+    defines:{ KINDS:kinds.length, ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }), ...(gone && { LOWLY:1 }), ...(phone && !gone && { FEW_PIXELS:1 }) },
     uniforms:{ ...uniforms, uShow:{ value:range } }, vertexShader:VERTEX, fragmentShader:FRAGMENT,
   });
   const range=new THREE.Vector2(...show), mats=[false,true].map(far=>[false,true].map(turning=>plate(range,far,turning)));
