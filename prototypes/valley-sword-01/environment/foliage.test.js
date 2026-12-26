@@ -278,13 +278,15 @@ test('leaves keep their share of a sheet in every smaller copy', ()=>{
   }
 });
 
-test('a portrait shows a tree the right way round from both sides', ()=>{
+test('a portrait shows a tree the right way round from every side', ()=>{
   const g=new Geo(), board=(n,...corners)=>{ const i=g.count; for (const p of corners) g.v(...p,...n,0,0); g.tri(i,i+1,i+2); g.tri(i,i+2,i+3); };
   board([0,0,1],[-.2,0,0],[.2,0,0],[.2,4,0],[-.2,4,0]); board([1,0,0],[0,0,-.2],[0,0,.2],[0,4,.2],[0,4,-.2]); // a stem
   board([0,0,1],[.2,.8,0],[1.8,.8,0],[1.8,1.2,0],[.2,1.2,0]); board([1,0,0],[0,2.8,-1.8],[0,2.8,-.2],[0,3.2,-.2],[0,3.2,-1.8]); // a low limb to +x, a high one to -z
   const map=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1), { frames:[{ half, low, high }], colour }=finish(portraits([{ wood:g.build(), leaves:null, map }],[64,96])), { data, width, height }=colour.mipmaps[0];
-  assert.deepEqual([width,height],[64,192]);
+  assert.deepEqual([width,height],[64,384]);
   const there=(view,x,y)=>data[((view*96+Math.floor((y-low)/(high-low)*96))*width+Math.floor((x+half)/(2*half)*64))*4+3]>0;
   assert.deepEqual([there(0,0,2),there(0,1,1),there(0,-1,1),there(0,1,3),there(0,-1,3)],[true,true,false,false,false]); // from +z
-  assert.deepEqual([there(1,0,2),there(1,1,3),there(1,-1,3),there(1,1,1),there(1,-1,1)],[true,true,false,false,false]); // from +x
+  assert.deepEqual([there(2,0,2),there(2,1,3),there(2,-1,3),there(2,1,1),there(2,-1,1)],[true,true,false,false,false]); // from +x
+  assert.deepEqual([there(1,0,2),there(1,.7,1),there(1,-.7,1),there(1,.7,3),there(1,-.7,3)],[true,true,false,true,false]); // from between the two both limbs point right
+  assert.deepEqual([there(3,0,2),there(3,.7,1),there(3,-.7,1),there(3,.7,3),there(3,-.7,3)],[true,false,true,true,false]); // an eighth of a turn past +x the low one points left
 });

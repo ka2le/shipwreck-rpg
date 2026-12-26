@@ -7,10 +7,29 @@ import { LEAN } from '../leaf.js';
 import { LAKE, PLACES, VIEWS } from './geography.js';
 import { swap } from './ground.js';
 
-const { abs, atan2, hypot, max } = Math;
+const { abs, atan2, floor, hypot, max, min, sqrt } = Math;
 const EYE={ x:-8.35, z:-68.5, y:-8.4 };
 
-export function createWoodland({ noise:{ n2 }, lakeQ, season, paint }) {
+// Far from every trail the woods close up and climb the slopes to a ragged tree line, well above the one that
+// the passes keep. out: how far beyond the ground that is planted tree by tree, 0 inside and 1 outside.
+export const OUTER={ x0:-632, x1:632, z0:-1470, z1:110 };
+const slopeWood=(n2,x,z,y)=>smooth(212,78,y+36*n2(x*.0061,z*.0061+3)+16*n2(x*.021+5,z*.021))*clamp(.72+.75*n2(x*.0074+2,z*.0074),.12,1);
+const outside=(x,z)=>smooth(-70,0,max(OUTER.x0-x,x-OUTER.x1,OUTER.z0-z,z-OUTER.z1));
+// How far a place lies from the nearest trail, looked up in a coarse grid: 0 within 60 m and 1 from 170 m on.
+function remoteness(trails) {
+  const step=40, nx=36, nz=44, x0=-700, z0=-1540, grid=new Float32Array(nx*nz), points=trails.flatMap(line=>line.pts.filter((p,i)=>i%3===0));
+  for (let j=0; j<nz; j++) for (let i=0; i<nx; i++) {
+    const x=x0+i*step, z=z0+j*step; let d=1e9;
+    for (const p of points) d=min(d,(p.x-x)**2+(p.z-z)**2);
+    grid[j*nx+i]=sqrt(d);
+  }
+  return (x,z)=>{
+    const u=clamp((x-x0)/step,0,nx-1.001), v=clamp((z-z0)/step,0,nz-1.001), i=floor(u), j=floor(v), a=u-i, b=v-j, o=j*nx+i;
+    return smooth(60,170,(grid[o]*(1-a)+grid[o+1]*a)*(1-b)+(grid[o+nx]*(1-a)+grid[o+nx+1]*a)*b);
+  };
+}
+
+export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }) {
   const { elder, bones, hull, lantern, vents, hollow, fall, nest }=PLACES;
   // Open ground: x, z, radius, how much stays.
   const clear=[[elder.x,elder.z,24,0],[bones.x,bones.z,44,.06],[hull.x,hull.z-8,84,.05],[lantern.x,lantern.z,17,0],[vents.x,vents.z,40,.04],[hollow.x,hollow.z,25,.05],[fall.x,fall.z,40,0],[nest.x,nest.z,40,0],
@@ -19,9 +38,19 @@ export function createWoodland({ noise:{ n2 }, lakeQ, season, paint }) {
     clear[2]=[hull.x,hull.z-8,43,.07];
     clear.push([-81,-199,10,0],[-41,-140,6,0],[-68,-155,9,0]);
   }
-  return function woodland(x,z,y) {
-    const up=y-LAKE;
-    if (up<.7 || y>(paint ? 112 : 84)) return 0;
+  const remote=paint ? remoteness(trails) : ()=>0;
+  // wild=false leaves out what only grows because the place is remote.
+  function woodland(x,z,y,wild=true) {
+    const out=paint ? outside(x,z) : 0;
+    if (out===0) return inside(x,z,y,wild);
+    const slope=y-LAKE<.7 ? 0 : slopeWood(n2,x,z,y);
+    return out===1 ? slope : inside(x,z,y,wild)*(1-out)+slope*out;
+  }
+  woodland.remote=remote;
+  return woodland;
+  function inside(x,z,y,wild) {
+    const up=y-LAKE, far=wild && up>.7 ? remote(x,z) : 0;
+    if (up<.7 || y>(paint ? 112 : 84) && !far) return 0;
     let w=.52+.66*n2(x*.0088+7,z*.0088)+.34*n2(x*.027,z*.027+9)+.24*smooth(6,34,up);
     // The floor stays a meadow with groves standing about in it. High up, the wind has the last word.
     w-=.44*smooth(13,4,up);
@@ -29,6 +58,7 @@ export function createWoodland({ noise:{ n2 }, lakeQ, season, paint }) {
       const p=paint(x,z), variation=.42*n2(x*.018,z*.018+8)+.22*n2(x*.057,z*.057);
       w=w*(1-p.cover)+p.forest+p.cover*variation;
       w*=smooth(111,66,y+9*n2(x*.017,z*.017+3));
+      if (far) w=max(w,far*slopeWood(n2,x,z,y));
     } else w*=smooth(70,42,y+9*n2(x*.017,z*.017+3));
     const s=season(x,z,0); if (s.autumn>0) w=max(w,s.autumn*(.80+.35*n2(x*.02,z*.02)));
     w*=(1-s.mineral)*(1-.9*s.hot);
@@ -40,7 +70,7 @@ export function createWoodland({ noise:{ n2 }, lakeQ, season, paint }) {
       if (see>0 && y+14>EYE.y-.142*d) w*=1-(paint ? .72 : .95)*see;
     }
     return clamp(w,0,1);
-  };
+  }
 }
 
 const MAP={ x:-640, z:-1480, step:5, nx:256, nz:320 };
@@ -61,6 +91,13 @@ export function* paintLand(land, woodland) {
   const t=new THREE.DataTexture(data,nx,nz,THREE.RGBAFormat);
   t.magFilter=t.minFilter=THREE.LinearFilter; t.needsUpdate=true; t.name='valley-seasons';
   return { uLand:{ value:t }, uLandR:{ value:new THREE.Vector4(MAP.x,MAP.z,1/(nx*step),1/(nz*step)) } };
+}
+
+// The same map read on this side: snow, autumn, woodland and bare stone at one place, as the shaders see them.
+export function seasonAt({ uLand:{ value:{ image:{ data } } } }, x, z, out) {
+  const { nx, nz, step }=MAP, u=clamp((x-MAP.x)/step-.5,0,nx-1.001), v=clamp((z-MAP.z)/step-.5,0,nz-1.001), i=Math.floor(u), j=Math.floor(v), a=u-i, b=v-j, o=(j*nx+i)*4;
+  for (let k=0; k<4; k++) out[k]=((data[o+k]*(1-a)+data[o+4+k]*a)*(1-b)+(data[o+nx*4+k]*(1-a)+data[o+nx*4+4+k]*a)*b)/255;
+  return out;
 }
 
 export const LAND = /* glsl */`uniform sampler2D uLand; uniform vec4 uLandR;`;

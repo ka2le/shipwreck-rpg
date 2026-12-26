@@ -181,13 +181,14 @@ export const letGo = (keep) => /* glsl */`if (${keep} < 1.) {
       }`;
 
 // Wood and stone have no leaves to lose. Past their range they give way by that grain. range is [from, to, spread] in metres, or a vector to share. Where sizes differ, sized
-// counts in lengths of the instance's own first axis instead, so that each goes at the same size in the picture.
+// counts in lengths of the instance's own first axis instead, or in a measure of its own, so that each goes at the
+// same size in the picture.
 export function melt(base, range, sized = false) {
-  const m = base.clone(), key = base.customProgramCacheKey() + '-melt' + (sized ? '-sized' : ''), uMelt = value(range.isVector3 ? range : new THREE.Vector3(...range));
+  const m = base.clone(), key = base.customProgramCacheKey() + '-melt' + (sized ? '-' + sized : ''), uMelt = value(range.isVector3 ? range : new THREE.Vector3(...range));
   m.onBeforeCompile = (shader, renderer) => {
     base.onBeforeCompile(shader, renderer);
     shader.uniforms.uMelt = uMelt;
-    swap(shader, 'vertexShader', 'vWP = gw.xyz;', `vWP = gw.xyz; vMelt = 1. - smoothstep(uMelt.x, uMelt.y, distance(org.xz, cameraPosition.xz)${sized ? '/length(instanceMatrix[0].xyz)' : ''} + rnd*uMelt.z);`, key);
+    swap(shader, 'vertexShader', 'vWP = gw.xyz;', `vWP = gw.xyz; vMelt = 1. - smoothstep(uMelt.x, uMelt.y, distance(org.xz, cameraPosition.xz)${sized ? '/' + (sized === true ? 'length(instanceMatrix[0].xyz)' : sized) : ''} + rnd*uMelt.z);`, key);
     shader.vertexShader = 'uniform vec3 uMelt; varying float vMelt;\n' + shader.vertexShader;
     swap(shader, 'fragmentShader', '#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       ${letGo('vMelt')}`, key);

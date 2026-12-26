@@ -1,22 +1,22 @@
 // Every tree and boulder of the valley, set once from the land itself. Those around the walker are modelled.
-// The rest are cards that wear a portrait of the same model, sorted into blocks so that whole hillsides can be
-// skipped. Going away, the portrait fills in behind the model spray by spray and is complete before the first
-// spray of the model lets go, so a tree is never missing a part and never changes its size, shape or light.
+// The rest are cards that wear a portrait of the same model (cards.js). Going away, the portrait fills in behind
+// the model spray by spray and is complete before the first spray of the model lets go, so a tree is never
+// missing a part and never changes its size, shape or light.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { DODGE_HEAD, WOOD, kin, melt } from '../leaf.js';
 import { SLOTS } from '../dodge.js';
 import { plantView, STEP } from '../vegetation.js';
 import { LAKE, VIEWS } from './geography.js';
-import { VALLEY_AIR, swap } from './ground.js';
-import { LAND, SNOW, TURN, seasonal } from './habitat.js';
-import { portraits } from './plates.js';
+import { swap } from './ground.js';
+import { BROAD, CROWN, FIR, GRADE, createCards, grade } from './cards.js';
+import { OUTER, seasonal } from './habitat.js';
 import { GIRTH, timber, dice } from './timber.js';
 import { districtTrees } from './crowns.js';
 import { createBoulders } from './boulders.js';
 import { inStone } from './rock-garden.js';
 
-const { abs, floor, hypot, max, min }=Math, BLOCK=164;
+const { abs, floor, hypot, max }=Math;
 
 // Model IDs stay independent of the detail setting, so a change of detail can
 // simplify the tree without moving the trunk or changing its collision radius.
@@ -35,10 +35,13 @@ function species(brush,original,roll) {
 }
 
 // Set trees and stones by looking at the ground they would stand on. Returns plain typed lists.
-export function* plantForest({ land, woodland, patch, solids, seed, reserved, bare=[] }) {
+export function* plantForest({ land, woodland, patch, solids, seed, reserved, bare=[], camps=[] }) {
   const PITCH=land.paint ? 6.35 : 8.2;
   const occupied=(x,z,r)=>reserved?.(x,z,r) || land.paint && bare.some(b=>abs(x-b.x)<r+b.r && (x-b.x)**2+(z-b.z)**2<(r+b.r)**2);
   const list=()=>({ x:[], y:[], z:[], s:[], a:[], kind:[], h:[], leanX:[], leanZ:[] }), wild=list(), stand=list(), rocks={ x:[], y:[], z:[], r:[], h:[], a:[], v:[] };
+  const camp=(x,z)=>camps.some(c=>abs(c.x-x)<c.r && (c.x-x)**2+(c.z-z)**2<c.r**2);
+  // Wind and cold keep the trees of the passes short. On slopes that nobody climbs they may stand taller.
+  const stature=(x,z,y,least)=>lerp(lerp(1,least,smooth(34,82,y)),lerp(1,.62,smooth(60,190,y)),woodland.remote?.(x,z) ?? 0);
   const roll=dice(seed*7+3), steep=(x,z)=>hypot(land.plain(x+2,z)-land.plain(x-2,z),land.plain(x,z+2)-land.plain(x,z-2))/4;
   // The old grove brings its own trees. A second list stands in for them when it is too far away to draw.
   const settled=(x,z)=>abs(x)<80 && z>-66 && z<50 || x>-56 && x<56 && z>-92 && z<50 && patch(x,z)>-3.5;
@@ -50,7 +53,7 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
       const trees=settled(x,z) ? stand : wild;
       const p=land.probe(x,z), y=p.y, up=y-LAKE, trail=p.trail-p.half, wet=p.wet, snow=p.snow;
       if (up<.8 || trail<(land.paint ? 1.65 : 2.3) || wet<(land.paint ? 1.25 : 2.2)) continue;
-      const w=trees===stand ? .8 : woodland(x,z,y);
+      const w=trees===stand ? .8 : woodland(x,z,y,!camp(x,z));
       if (pick>w*.94*(land.paint ? smooth(.9,3.8,trail) : smooth(1.6,5.5,trail))) continue;
       if (steep(x,z)>1.12 || trees===wild && (solids.hits(x,z,1.4) || occupied(x,z,1.3))) continue;
       const fall=land.season(x,z,snow).autumn, needles=clamp(.13+.74*smooth(7,52,up)+.42*snow+.34*land.noise.n2(x*.013+4,z*.013)-1.05*fall,0,1);
@@ -58,7 +61,7 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
       const base=snag ? 4 : roll(i,j,4)<needles ? 2+(roll(i,j,5)>.5?1:0) : roll(i,j,5)>.5?1:0;
       const kind=land.paint && trees===wild ? species(land.paint(x,z).brush,base,roll(i,j,9)) : base;
       const size=land.paint ? lerp(.62,1.27,roll(i,j,6)**.85) : lerp(.66,1.2,roll(i,j,6)**.8);
-      const s=size*lerp(1,.48,smooth(34,82,y))*(fall>.5 ? 1.06 : 1);
+      const s=size*stature(x,z,y,.48)*(fall>.5 ? 1.06 : 1);
       const rooted=land.paint && trees===wild, tilt=rooted ? .06 : 0;
       if (rooted && inStone(land,x,y,z,.42+GIRTH[kind]*s)) continue;
       trees.x.push(x); trees.y.push(rooted ? y-.09*s : y-.16-.25*steep(x,z)*s); trees.z.push(z); trees.s.push(s); trees.a.push(roll(i,j,7)*TAU); trees.kind.push(kind); trees.h.push(roll(i,j,8));
@@ -90,14 +93,61 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
   for (const q of heavy) solids.add(...q);
   for (let i=0; i<wild.x.length; i++) solids.add(wild.x[i],wild.z[i],GIRTH[wild.kind[i]]*wild.s[i]);
   yield;
-  return { trees:wild, stand, rocks };
+  const slopes=land.paint ? yield* plantSlopes(land,woodland,roll,list) : null;
+  if (land.paint) yield* closeGaps();
+  return { trees:wild, stand, rocks, slopes };
+
+  // Young trees close the gaps of a wood. They keep off the trails, the camps and every trunk that stands
+  // already, so the open way stays open and the trees further in close ranks behind it.
+  function* closeGaps() {
+    const FINE=4.4, first=wild.x.length;
+    for (let j=floor(-1470/FINE); j<floor(-60/FINE); j++) {
+      for (let i=floor(-632/FINE); i<floor(632/FINE); i++) {
+        const pick=roll(i,j,60);
+        if (pick>.86) continue;
+        const x=(i+.06+.88*roll(i,j,61))*FINE, z=(j+.06+.88*roll(i,j,62))*FINE;
+        if (settled(x,z)) continue;
+        const p=land.probe(x,z), y=p.y, trail=p.trail-p.half;
+        if (y-LAKE<1 || trail<4.2 || p.wet<1.5) continue;
+        const w=woodland(x,z,y);
+        if (pick>.86*smooth(.10,.62,w)*smooth(4.2,19,trail)) continue;
+        const s=lerp(.44,.88,roll(i,j,63)**1.25)*stature(x,z,y,.5);
+        if (steep(x,z)>1.2 || solids.hits(x,z,1.15) || occupied(x,z,2.2) || camp(x,z)) continue;
+        const { snow }=p, fall=land.season(x,z,snow).autumn, needles=clamp(.20+.74*smooth(7,52,y-LAKE)+.42*snow+.34*land.noise.n2(x*.013+4,z*.013)-1.05*fall,0,1);
+        const base=roll(i,j,64)<needles ? 2+(roll(i,j,65)>.5?1:0) : roll(i,j,65)>.5?1:0, kind=species(land.paint(x,z).brush,base,roll(i,j,66));
+        if (kind===4 || inStone(land,x,y,z,.3+GIRTH[kind]*s)) continue;
+        wild.x.push(x); wild.y.push(y-.09*s); wild.z.push(z); wild.s.push(s); wild.a.push(roll(i,j,67)*TAU); wild.kind.push(kind); wild.h.push(.35+.65*roll(i,j,68));
+        wild.leanX.push(.08*(2*roll(i,j,69)-1)); wild.leanZ.push(.08*(2*roll(i,j,70)-1));
+        solids.add(x,z,GIRTH[kind]*s);
+      }
+      if (j%14===0) yield;
+    }
+    wild.young=first;
+  }
 }
 
-// Leaves shade each other. Past the shadow map this is how much sun a spray gets by its depth in the crown and
-// by the wood around it. Models and portraits both use it, so they agree where one takes over from the other.
-const CROWN=/* glsl */`float crownSun(float open, float wood){ return mix(.32, .95, smoothstep(.15, 1., open))*mix(1., .80, wood); }`;
-// The two kinds of foliage, in the numbers that both of them share.
-const BROAD={ tintA:[.78,.86,.80], tintB:[1.2,1.1,.88], trans:[1.5,1.32,.5,2.7], amb:1.48 }, FIR={ tintA:[.60,.78,.78], tintB:[1.0,1.03,.78], trans:[.95,1,.5,1.3], amb:1.3 };
+// The slopes that close the valley in are out of reach, so their woods only exist as cards. They climb from the
+// edge of the planted ground to the tree line and thin out on the way.
+function* plantSlopes(land, woodland, roll, list) {
+  const out={ ...list(), snow:[], autumn:[], wood:[], tone:[] }, P=9.2;
+  for (let j=floor(-2350/P); j<floor(760/P); j++) {
+    for (let i=floor(-1560/P); i<floor(1560/P); i++) {
+      const pick=roll(i,j,80);
+      if (pick>.95) continue;
+      const x=(i+roll(i,j,81))*P, z=(j+roll(i,j,82))*P;
+      if (x>OUTER.x0 && x<OUTER.x1 && z>OUTER.z0 && z<OUTER.z1) continue;
+      const y=land.plain(x,z), w=y>270 ? 0 : woodland(x,z,y);
+      if (pick>.95*w) continue;
+      if (hypot(land.plain(x+3,z)-land.plain(x-3,z),land.plain(x,z+3)-land.plain(x,z-3))/6>1.25) continue;
+      const p=land.probe(x,z), q=land.season(x,z,p.snow), s=lerp(.72,1.25,roll(i,j,83))*lerp(1,.62,smooth(60,190,y));
+      const broad=q.autumn>.35 && roll(i,j,84)<.7 || y<-40 && roll(i,j,84)<.32;
+      out.x.push(x); out.y.push(p.y-.5); out.z.push(z); out.s.push(s); out.a.push(roll(i,j,85)*TAU); out.kind.push(broad ? roll(i,j,86)>.5?1:0 : roll(i,j,86)<.4 ? 7 : 2+(roll(i,j,86)>.7?1:0)); out.h.push(roll(i,j,87));
+      out.leanX.push(0); out.leanZ.push(0); out.snow.push(.85*clamp(p.snow,0,1)); out.autumn.push(q.autumn); out.wood.push(.8*w); out.tone.push(1);
+    }
+    if (j%20===0) yield;
+  }
+  return out;
+}
 
 const BEND=/* glsl */`
 vec2 bendAway(vec2 root, float tall){
@@ -138,6 +188,7 @@ export function standing(material, rooted=false) {
       gw.xz += bendAway(org.xz, max(gw.y - org.y, 0.));
       vWP = gw.xyz;`);
     if (!leafy) { shader.vertexShader=DODGE_HEAD+shader.vertexShader; return; } // leaves have it already
+    swap(shader,'vertexShader','float fadeAt = distance(org.xz, cameraPosition.xz)',`float fadeAt = distance(org.xz, cameraPosition.xz)/${GRADE}`);
     swap(shader,'fragmentShader','#include <common>',`#include <common>\n${CROWN}`);
     swap(shader,'fragmentShader','#include <alphatest_fragment>','diffuseColor.a *= smoothstep(.16, .5, vViewPosition.z);\n#include <alphatest_fragment>');
     swap(shader,'fragmentShader',`mix(1., uUnder, ${WOOD}*uShadeK.y)`,'mix(1., crownSun(vFx.z, vSe.z), uShadeK.y)');
@@ -162,17 +213,17 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
   const borrowed=painted ? 0 : phone ? 1 : 2;
   if (painted) { kinds.push(...districtTrees({Q,seed,tex})); yield; }
   // Over the first half of the band the portrait fills in, over the second the model lets go.
-  const reach=high ? 64 : phone ? 30 : 43, band=high ? 17 : phone ? 10 : 13, fade=new THREE.Vector3(reach-band*.5,reach,0), uShow={ value:new THREE.Vector2(reach-band,reach-band*.52) };
+  const reach=high ? 64 : phone ? 30 : 43, band=high ? 17 : phone ? 10 : 13, fade=new THREE.Vector3(reach-band*.5,reach,0); // metres for a tree of full size, see grade()
   const group=new THREE.Group(); group.name='valley-forest-3d'; parent.add(group);
   // Light has one model of each family, so its second kinds share the first.
   const light=[0,0,1,1,2,3,4,5];
   const model=k=>phone ? light[k] : k, count=trees.x.length;
 
-  const bark=melt(standing(seasonal(mats.bark,seasons,{snow:.8}),painted),[reach-band*.25,reach,0]);
+  const bark=melt(standing(seasonal(mats.bark,seasons,{snow:.8}),painted),[reach-band*.25,reach,0],GRADE);
   const broad=standing(seasonal(kin(mats.canopy,{ ...BROAD, fade, whole:-1 }),seasons,{ snow:.85, sag:.3 }));
   const willow=tex.willow && standing(seasonal(kin(mats.canopy,{ ...BROAD, map:tex.willow, alphaTest:.4, fade, whole:-1 }),seasons,{ snow:.85, sag:.3 }));
   const needle=standing(seasonal(kin(mats.canopy,{ ...FIR, map:tex.needles || tex.wild, alphaTest:.4, wind:[.15,.6,.05,.005], dodge:[.4,1.7], gloss:.01, fade, whole:-1 }),seasons,{ sag:.5, autumn:painted ? .19 : 1 }));
-  const slots=[], cap=high ? 190 : phone ? 60 : 110;
+  const slots=[], cap=high ? 300 : phone ? 90 : 190;
   const batch=(g,m,cast,n,name)=>{
     const b=new THREE.InstancedMesh(g,m,n); b.name=name; b.castShadow=cast; b.receiveShadow=true; b.frustumCulled=false; b.count=0; b.matrixAutoUpdate=false;
     b.instanceMatrix.setUsage(THREE.DynamicDrawUsage); b.renderOrder=0; group.add(b); return b;
@@ -185,7 +236,7 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
   }
   // Shadows come from lighter copies, gathered from the ground that the shadow map covers. The models end
   // nearer than that, and a shadow that arrived with its model would give the seam away.
-  const shadeCap=high ? 340 : phone ? 150 : 250, shades=kinds.map(k=>{
+  const shadeCap=high ? 620 : phone ? 260 : 460, shades=kinds.map(k=>{
     const veil=new THREE.MeshBasicMaterial({ map:k.map ?? null, alphaTest:k.map ? .4 : 0, side:THREE.DoubleSide, colorWrite:false, depthWrite:false });
     const b=batch(k.shade,veil,true,shadeCap,'valley-shade'); b.visible=false; return b;
   });
@@ -223,9 +274,9 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
   let lx=1e9, lz=1e9;
   function gather(x,z,cull) {
     for (const s of slots) s.n=0;
-    nearTree(x,z,reach+STEP,i=>{
-      const k=model(trees.kind[i]), s=slots[k];
-      if (s.n>=cap) return;
+    nearTree(x,z,reach*1.2+STEP,i=>{
+      const k=model(trees.kind[i]), s=slots[k], far=reach*grade(trees.s[i])+STEP;
+      if (s.n>=cap || (trees.x[i]-x)**2+(trees.z[i]-z)**2>far*far) return;
       // The light has its own complete copy. Only send the detailed model
       // if the view could include a limb, allowing for wind and travel.
       if (cull) {
@@ -261,93 +312,16 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
   }
 
   // ---- cards ----
-  const quad=new THREE.BufferGeometry();
-  quad.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3)); quad.setIndex([0,1,2,1,3,2]);
-  const { frames, colour, relief }=yield* portraits(kinds,high ? [256,384] : phone ? [128,192] : [192,256]);
-  const bounds=frames.map(({half,high})=>({centre:high*.5,radius:hypot(half,half,high*.65)+1}));
-  const pick=(...k)=>Object.fromEntries(k.map(n=>[n,shared[n]])), vec=v=>({ value:v.length>3 ? new THREE.Vector4(...v) : new THREE.Vector3(...v) });
-  const uSunC=shared.uSunC ?? { value:new THREE.Color(7,5.95,4.48) }, looks={ uTintA:vec(FIR.tintA), uTintB:vec(FIR.tintB), uTransA:vec(FIR.trans), uTintC:vec(BROAD.tintA), uTintD:vec(BROAD.tintB), uTransC:vec(BROAD.trans), uAmbs:{ value:new THREE.Vector2(FIR.amb,BROAD.amb) } };
-  const plate=show=>new THREE.ShaderMaterial({
-    name:'valley-cards', side:THREE.DoubleSide,
-    uniforms:{ ...pick('uSunDir','uFogCool','uFogWarm','uFogP'), ...seasons, ...looks, uShow:show, uSunC, uPlate:{value:colour}, uRelief:{value:relief}, uKinds:{value:kinds.length} },
-    // An instance keeps width, turn, height and kind where a matrix has its axes.
-    vertexShader:/* glsl */`
-      varying vec3 vA, vB, vP, vSe, vSide, vTo; varying vec4 vR; varying float vFront; uniform vec2 uShow; uniform float uKinds; ${LAND}
-      void main(){
-        vec3 o = instanceMatrix[3].xyz; float sx = instanceMatrix[0].x, turn = instanceMatrix[0].y, sy = instanceMatrix[1].y, kind = floor(instanceMatrix[2].z - .5);
-        float rnd = fract(sin(dot(o.xz, vec2(12.9898,78.233)))*43758.5453), far = distance(o.xz, cameraPosition.xz);
-        vec3 f = normalize(cameraPosition - o - vec3(0., .5*sy, 0.) + vec3(1e-4, 0., 1e-4)), side = normalize(cross(vec3(0.,1.,0.), f));
-        // Seen from above a card leans back, enough to keep its crown.
-        vec3 up = normalize(mix(vec3(0.,1.,0.), cross(f, side), .5));
-        vec3 p = o + side*position.x*sx + up*position.y*sy;
-        p.xz += instanceMatrix[1].xz*position.y;
-        // The portrait that was taken from nearest to here, turned over if from behind. Between two, both.
-        vec2 to = normalize(f.xz); float c = cos(turn), s = sin(turn), mx = to.x*c - to.y*s, mz = to.x*s + to.y*c;
-        float fa = mz < 0. ? -1. : 1., fb = mx < 0. ? -1. : 1., row = .004 + .992*position.y;
-        vA = vec3((kind + .5 + position.x*fa*.99)/uKinds, row*.5, fa); vB = vec3((kind + .5 + position.x*fb*.99)/uKinds, row*.5 + .5, fb);
-        vFront = smoothstep(-.14, .14, abs(mz) - abs(mx)); vSide = side; vTo = vec3(to.x, 0., to.y);
-        vP = p; vSe = texture2D(uLand, (o.xz - uLandR.xy)*uLandR.zw).rgb;
-        vR = vec4(rnd, smoothstep(uShow.x, uShow.y, far), instanceMatrix[0].z, far);
-        gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);
-        if (vR.y <= 0.) gl_Position = vec4(2., 2., 2., 1.);
-      }`,
-    // The light of three's Lambert model and of the leaves (valley-01/materials.js), term by term.
-    fragmentShader:/* glsl */`
-      uniform sampler2D uPlate, uRelief; uniform vec3 uSunC, uTintA, uTintB, uTintC, uTintD; uniform vec4 uTransA, uTransC; uniform vec2 uAmbs;
-      varying vec3 vA, vB, vP, vSe, vSide, vTo; varying vec4 vR; varying float vFront; ${VALLEY_AIR} ${TURN} ${SNOW} ${CROWN}
-      void main(){
-        vec2 gx = dFdx(vA.xy), gy = dFdy(vA.xy); float fine = 1. - smoothstep(240., 360., vR.w);
-        vec4 t = vec4(0.), plain = vec4(.5, .74, .80, .5), q = plain;
-        if (vFront > 0.) {
-          t = textureGrad(uPlate, vA.xy, gx, gy); t.a *= min(1., 2.*vFront);
-          if (fine > 0.) { q = textureGrad(uRelief, vA.xy, gx, gy); q.x = .5 + (q.x - .5)*vA.z; q = mix(plain, q, fine); }
-        }
-        if (vFront < 1.) {
-          vec4 b = textureGrad(uPlate, vB.xy, gx, gy), r = plain; b.a *= min(1., 2. - 2.*vFront);
-          if (fine > 0.) { r = textureGrad(uRelief, vB.xy, gx, gy); r.x = .5 + (r.x - .5)*vB.z; r = mix(plain, r, fine); }
-          float k = b.a/max(t.a + b.a, 1e-4); t = vec4(mix(t.rgb, b.rgb, k), max(t.a, b.a)); q = mix(q, r, k);
-        }
-        if (vR.y < 1.) t.a = min(t.a, 1.)*mix(.3, 1., clamp((vR.y*1.14 - q.a)/.14, 0., 1.));
-        if (t.a < .4) discard;
-        vec2 n = q.xy*2. - 1.; vec3 N = normalize(vSide*n.x + vec3(0., n.y, 0.) + vTo*sqrt(max(.02, 1. - dot(n, n))));
-        // The brown timber in a portrait never turns gold or transmits light like a leaf.
-        float wood = smoothstep(.001, .012, t.r - t.g);
-        float own = mix(vR.x, q.a, .4), open = q.b;
-        vec3 c = t.rgb*mix(mix(mix(uTintA, uTintB, own), mix(uTintC, uTintD, own), vR.z), vec3(.82), wood)*mix(.62, 1., open);
-        float tone = dot(c, vec3(.30,.55,.15));
-        c = turned(c, fract(own*.45 + vR.x*1.7), vSe.y*(1. - wood)*${painted ? 'mix(.19,1.,vR.z)' : '1.'});
-        c = snowOn(c, tone, snowLies(vSe.x*mix(1., .85, vR.z)*(.72 + .5*fract(vR.x*7.3)), own, N.y, tone, open));
-        vec3 V = normalize(cameraPosition - vP); vec4 tr = mix(uTransA, uTransC, vR.z)*(1. - wood);
-        float NL = dot(N, uSunDir), VL = max(dot(-V, uSunDir), 0.);
-        vec3 lit = uSunC*crownSun(open, vSe.z)*(max(NL, 0.) + tr.rgb*tr.a*(.10 + .22*max(-NL, 0.) + .80*VL*VL*VL));
-        lit += mix(vec3(.23,.245,.13), vec3(.6,.75,.9), .5 + .5*dot(N, vec3(.2104,.8417,.5050)))*2.9*mix(uAmbs.x, uAmbs.y, vR.z)*mix(.32, 1., open);
-        gl_FragColor = vec4(valleyAir(c*lit*.3183099, vP), 1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const card=plate(uShow), grove=plate({ value:new THREE.Vector2(150,186) });
-  const cards=new THREE.Group(); cards.name='valley-cards'; parent.add(cards);
-  let stand;
-  for (const trees of [plan.trees,plan.stand]) {
-    const blocks=new Map(), away=trees===plan.stand;
-    for (let i=0; i<trees.x.length; i++) { const k=away ? 0 : floor(trees.x[i]/BLOCK)*4096+floor(trees.z[i]/BLOCK); if (!blocks.has(k)) blocks.set(k,[]); blocks.get(k).push(i); }
-    for (const list of blocks.values()) {
-      const b=new THREE.InstancedMesh(quad,away ? grove : card,list.length);
-      if (away) { stand=b; b.visible=false; }
-      list.forEach((i,n)=>{
-        const k=model(trees.kind[i]), { half, low, high:top }=frames[k], s=trees.s[i], tall=s*heightScale(trees.h[i]);
-        E.fill(0); E[0]=2*half*s; E[1]=trees.a[i]; E[2]=kinds[k].broad ? 1 : 0; E[5]=(top-low)*tall; E[10]=k+1;
-        E[4]=trees.leanX[i]*E[5]; E[6]=trees.leanZ[i]*E[5];
-        E[12]=trees.x[i]; E[13]=trees.y[i]+low*tall; E[14]=trees.z[i]; E[15]=1; b.setMatrixAt(n,M);
-      });
-      E.fill(0); E[0]=E[5]=E[10]=E[15]=1;
-      b.name='valley-card-block'; b.renderOrder=3; b.matrixAutoUpdate=false; b.computeBoundingSphere(); cards.add(b);
-    }
-  }
+  const cards=yield* createCards({ parent, kinds, Q, shared, seasons, painted, show:[reach-band,reach-band*.52] });
+  const bounds=cards.frames.map(({half,high})=>({centre:high*.5,radius:hypot(half,half,high*.65)+1}));
+  const size=(list,i)=>[list.s[i],list.s[i]*heightScale(list.h[i])];
+  cards.sow(trees,model,size); yield;
+  if (plan.slopes) { cards.sow(plan.slopes,model,size); yield; }
+  const [stand]=cards.sow(plan.stand,model,size,[150,186]);
+  if (stand) stand.visible=false;
 
   return {
-    group, cards, reach, stage,
+    group, cards:cards.group, reach, stage,
     // The ground cover shares the planting index, independent of which trunks are in view.
     eachTrunk(x,z,r,visit) {
       nearTree(x,z,r,i=>visit(trees.x[i],trees.z[i],GIRTH[trees.kind[i]]*trees.s[i],trees.kind[i]));
@@ -356,13 +330,15 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     // Cards take the old grove's place while it is far away. Its models are put away once they are complete.
     standIn(distance) { if (stand) stand.visible=distance>149; },
     update(x,z,camera) {
+      cards.update(x,z);
       if (camera ? !view.update(camera.position,camera) : hypot(x-lx,z-lz)<1.5) return false;
       lx=x; lz=z; gather(x,z,!!camera); return true;
     },
-    day(v) { if (!shared.uSunC) uSunC.value.setRGB(7*v,5.95*v,4.48*v); }, // else the sun itself tells the cards
-    counts:{ trees:count, rocks:rocks.x.length },
+    day(v) { if (!shared.uSunC) cards.sunC.value.setRGB(7*v,5.95*v,4.48*v); }, // else the sun itself tells the cards
+    counts:{ trees:count, young:count-(trees.young ?? count), slopes:plan.slopes?.x.length ?? 0, rocks:rocks.x.length },
     dispose() {
-      for (const m of [bark,broad,needle,card,grove,colour,relief,quad]) m.dispose();
+      for (const m of [bark,broad,needle]) m.dispose();
+      cards.dispose();
       willow?.dispose();
       if (boulders) boulders.dispose(); else stone.dispose();
       for (const b of shades) b.material.dispose();

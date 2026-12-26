@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clamp, smooth } from '../../../valley-01/util.js';
 import { LAKE } from './geography.js';
 import { FLOORS, floorMaterial } from './ground.js';
+import { orderAt } from './cards.js';
 import { homePatch, sink } from './relief.js';
 
 const { hypot, max, min } = Math;
@@ -151,7 +152,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
     eyeX=x; eyeZ=z; frame++; queue.length=0;
     const next=[]; for (const r of roots) choose(r,next);
     for (const t of shown) if (t.mesh) t.mesh.visible=false;
-    for (const t of next) { t.seen=frame; t.mesh.visible=true; }
+    for (const t of next) { t.seen=frame; t.mesh.visible=true; t.mesh.renderOrder=orderAt(away(t)); }
     shown=next; stats.shown=next.length; stats.waiting=queue.length;
     // The coarsest tiles stay at hand, so a sudden return always has ground to show.
     for (const t of roots) t.seen=frame;

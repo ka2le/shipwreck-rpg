@@ -1,12 +1,13 @@
-// Portraits of the valley's own trees. Each model is drawn once at load, twig by twig, from the front and from
-// the side, so that the card which takes its place far away has its outline, its gaps and its proportions. A
+// Portraits of the valley's own trees. Each model is drawn once at load, twig by twig, from four sides, so that
+// the card which takes its place far away has its outline, its gaps and its proportions from every direction. A
 // plate keeps what the light needs to treat both alike: bare colour, normal, depth in the crown and the number
 // that every spray turns, loads and lets go by.
 import * as THREE from 'three';
 import { solidMips } from '../atlas.js';
 
 const { abs, ceil, floor, hypot, max, min, round }=Math, CUT=102; // the same cut as the models': .4 of 255
-export const VIEWS_OF_TREE=2;
+// The sides are an eighth of a turn apart, from +z towards +x. Turned over, each serves the opposite side too.
+export const VIEWS_OF_TREE=4;
 
 // How much room a tree takes, in metres of the model.
 export function frame({ wood, leaves }) {
@@ -23,15 +24,15 @@ function pagesOf(map) {
   return pages.get(map);
 }
 
-// One geometry into one cell. view 0 looks from +z, view 1 from +x.
+// One geometry into one cell. view 0 looks from +z, view 2 from +x.
 function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, levels, plain) {
   const P=g.attributes.position.array, N=g.attributes.normal.array, U=g.attributes.uv?.array, F=g.attributes.aFx?.array, B=g.attributes.aBark?.array, I=g.index?.array;
-  const n=I ? I.length : P.length/3, kx=w/(2*half), ky=h/(high-low), { colour, relief, W }=sheet;
+  const n=I ? I.length : P.length/3, kx=w/(2*half), ky=h/(high-low), { colour, relief, W }=sheet, turn=view*Math.PI/VIEWS_OF_TREE, C=Math.cos(turn), S=Math.sin(turn);
   const px=[0,0,0], py=[0,0,0], pz=[0,0,0], v=[0,0,0];
   for (let t=0; t<n; t+=3) {
     for (let k=0; k<3; k++) {
       const i=v[k]=I ? I[t+k] : t+k, x=P[i*3], z=P[i*3+2];
-      px[k]=((view ? -z : x)+half)*kx; py[k]=(P[i*3+1]-low)*ky; pz[k]=view ? x : z;
+      px[k]=(x*C-z*S+half)*kx; py[k]=(P[i*3+1]-low)*ky; pz[k]=x*S+z*C;
     }
     const area=(px[1]-px[0])*(py[2]-py[0])-(px[2]-px[0])*(py[1]-py[0]);
     if (!(abs(area)>.02)) continue;
@@ -60,7 +61,7 @@ function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, leve
       else if (B) { const ao=wa*B[a*4+1]+wb*B[b*4+1]+wc*B[c*4+1]; open=.35+.5*ao; }
       const o=((y0+y)*W+x0+x)*4;
       colour[o]=r; colour[o+1]=gr; colour[o+2]=bl; colour[o+3]=255;
-      relief[o]=(((view ? -nz : nx)/l)*.5+.5)*255; relief[o+1]=(ny/l*.5+.5)*255; relief[o+2]=min(1,max(0,open))*255; relief[o+3]=min(1,max(0,own))*255;
+      relief[o]=((nx*C-nz*S)/l*.5+.5)*255; relief[o+1]=(ny/l*.5+.5)*255; relief[o+2]=min(1,max(0,open))*255; relief[o+3]=min(1,max(0,own))*255;
     }
   }
 }

@@ -9,6 +9,7 @@ import { retreat } from './trail.js';
 import { landingPoint, setFlight } from './flight.js';
 import { createBites } from './wildlife/bites.js';
 import { clearings, paintStart, trailStart } from './routes.js';
+import { grounds } from './wildlife/ranges.js';
 import { STROKES } from './environment/valley/brushes.js';
 import { createEdges } from './edges.js';
 
@@ -306,7 +307,7 @@ async function boot(){
     if(!touch && quality.value==='low') edges=createEdges(renderer);
     resize();
     let terrain,shared,tex;
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,beds:{clearings},
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,camps:grounds(),beds:{clearings},
       strokes:preview ? [...STROKES,...painter.loadStrokes()] : undefined,
       populate(options) {
         ({terrain,shared,tex}=options);

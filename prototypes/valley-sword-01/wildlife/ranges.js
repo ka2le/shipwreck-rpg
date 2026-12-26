@@ -90,6 +90,10 @@ export function ranges() {
   return sites;
 }
 
+// The ground that each of them may settle on, for whoever plants the woods around it.
+const ROOM={vent:18.5,bloom:14,snails:9};
+export const grounds=()=>ranges().map(({x,z,kind})=>({x,z,r:ROOM[kind] ?? 10}));
+
 // Resolve camps after the world has registered its trunks and boulders.
 // Sample the whole patrol footprint for a guardian, not just its centre.
 export function settle(terrain,site) {

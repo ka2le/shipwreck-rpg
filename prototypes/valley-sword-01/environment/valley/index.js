@@ -15,6 +15,8 @@ import { createAir } from './air.js';
 
 // Moist grove air inside, clear mountain air outside: density, falloff with height, base, near dimming.
 const CLEAR=[.0011,.0075,-70,.4], COOL=[.47,.58,.66];
+// Air for the world on foot, whose far woods and slopes are worth seeing.
+const CLEARER=.00086;
 
 // Keep the encounter, its entrance and the line between them free of new trunks,
 // tall ice and boulders. Smaller plants can still grow around the entrance.
@@ -29,10 +31,10 @@ export function reserveClearings(clearings) {
   return (x,z,r)=>places.some(p=>Math.abs(p.x-x)<r+p.r && (x-p.x)**2+(z-p.z)**2<(r+p.r)**2);
 }
 
-export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], flightStart }) {
+export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], camps=[], flightStart }) {
   const { land, solids }=ways, group=new THREE.Group(); group.name='wide-valley'; group.visible=false;
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
-  const woodland=createWoodland(land), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[] };
+  const woodland=createWoodland(land), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[], camps };
   if (land.paint) env.reserved=reserveClearings(clearings);
   env.seasons=yield* paintLand(land,woodland);
   // The same small map tells every leaf and stone how much shade to expect beyond the shadow map.
@@ -52,14 +54,14 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   forest.update(flightStart?.x ?? 0,flightStart?.z ?? -40);
 
   const base=shared.uFogP.value.clone(), cool=shared.uFogCool.value.clone();
-  const state={ away:false };
+  const state={ away:false }, thin=land.paint ? CLEARER : CLEAR[0];
   return {
     group, land, tiles, forest, cover, state,
     get mist() { return base.x; }, set mist(v) { base.x=v; },
     // Rebuilds only what the eye could notice. Returns how loudly plants brush past.
     update(time, dt, camera, eye, ahead) {
       const k=smooth(-40,-77,eye.z), P=shared.uFogP.value;
-      P.set(k>0 ? lerp(base.x,CLEAR[0]*base.x/.0115,k) : base.x,lerp(base.y,CLEAR[1],k),lerp(base.z,CLEAR[2],k),lerp(base.w,CLEAR[3],k));
+      P.set(k>0 ? lerp(base.x,thin*base.x/.0115,k) : base.x,lerp(base.y,CLEAR[1],k),lerp(base.z,CLEAR[2],k),lerp(base.w,CLEAR[3],k));
       shared.uFogCool.value.setRGB(lerp(cool.r,COOL[0],k),lerp(cool.g,COOL[1],k),lerp(cool.b,COOL[2],k));
       if (!group.visible) { tiles.update(eye.x,eye.z,{ hidden:true }); return; } // ready before it is seen again
       tiles.update(eye.x,eye.z);

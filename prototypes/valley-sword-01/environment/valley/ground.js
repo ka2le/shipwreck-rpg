@@ -12,7 +12,7 @@ vec3 valleyAir(vec3 c, vec3 wp){
   if (r < 430.) near = groveAir(c, wp);
   if (r > 150.) {
     float f = mix(.86, .30, smoothstep(-60., 450., wp.y));
-    f = mix(f*.72, f, smoothstep(690., 1860., r))*smoothstep(60., 690., r);
+    f = mix(f*.72, f, smoothstep(690., 1860., r))*smoothstep(60., 690., r)*min(1., .15 + .85*uFogP.x/.0011);
     float s = clamp(dot(normalize(d), uSunDir), 0., 1.); s *= s;
     vec3 far = mix(c, mix(vec3(.50,.615,.70), vec3(1.02,.88,.66), s*s*.7 + s*.14), f);
     near = mix(near, far, smoothstep(150., 430., r));
@@ -126,6 +126,10 @@ const COLOUR = (far, { soil, rock, stone, snow }) => /* glsl */`
     cG = mix(cG, cS, cover); wall *= 1. - cover;
     nh.xy = mix(nh.xy, (grain.gb - .5)*(.24 + .21*packedPath) + (gMac.gb - .5)*.32, cover);
   }` : ''}
+  ${far ? `
+  // Seen from afar, the floor between the crowns of a wood lies in their shade.
+  float hush = vL.w*smoothstep(80., 260., gd);
+  cG *= 1. - .46*hush; ${soil ? 'cG = mix(cG, vec3(.017,.032,.015) + fall*vec3(.055,.012,-.006), .55*hush*(1. - cover)*(1. - .7*steep));' : ''}` : ''}
   diffuseColor.rgb = cG;
   // What the light settles on where the one shadow map lets go of the woodland floor (see shade in leaf.js).
   float wooded = vL.w*(1. - cover*.45);`;
@@ -180,11 +184,13 @@ export function floorMaterial({ tex, shared }, { far, morph, fine, kind='full' }
           float vy = (vWP.y + 3.)/3.; vec2 k = (a.gb - .5)*1.2 + (b.gb - .5)*.56;
           vec3 N = normalize(gN + vec3(k.x, 0., k.y)*smoothstep(-20., 24., vy));
           float ice = max(cover*.9, smoothstep(.02, .30, (vy - 58.)/120. + (gN.y - .56)*1.25 + (a.r - .5)*.6 + (b.r - .5)*.25));
-          float wood = (1. - smoothstep(16., 60., vy + (a.r - .5)*56.))*(1. - ice);
+          ice *= 1. - .30*vL.w;
+          float wood = max(1. - smoothstep(16., 60., vy + (a.r - .5)*56.), vL.w)*(1. - ice);
           vec3 c = mix(mix(vec3(.062,.070,.088), vec3(.215,.212,.222), a.r*.45 + b.r*.55), vec3(.80,.855,.93), ice);
           // Low ground keeps its own colours, so meadow, leaf and lime can be picked out from the heights.
           vec3 low = mix(vec3(.014,.034,.029), vec3(.045,.08,.05), b.a);
           c = mix(c, mix(low, diffuseColor.rgb, clamp(max(max(fall, max(limeW, hotW)), 1. - vL.w), 0., 1.)*smoothstep(4., -12., vy)*.85), wood);
+          c *= 1. - .42*vL.w;
           c *= vec3(.32,.44,.64)*(.55 + .45*N.y) + vec3(1.62,1.36,1.06)*max(dot(N, vec3(-.7434,.4420,.5023)), max(dot(N, uSunDir), 0.)*.62);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, c, reach);
         } }` : ''}
