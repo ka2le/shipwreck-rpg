@@ -5,7 +5,7 @@ import { GRADE } from '../valley-sword-01/environment/valley/cards.js';
 
 // Map TreeGen's per-shoot wind weight and phase onto the same shader as the
 // valley's broadleaf crowns, including backlight, contact and distant fade.
-function crown({geometry,material},canopy) {
+export function crown({geometry,material},canopy) {
   const {uv1:wind,position}=geometry.attributes;
   const fx=new THREE.BufferAttribute(new Float32Array(wind.count*4),4);
   // The inside and underside of a crown see less sky than its outside tips.
@@ -25,7 +25,7 @@ function crown({geometry,material},canopy) {
 
 // Preserve the generator's bark grain and normal map under Shipwreck's haze.
 // Give way to the same distant portraits as the valley at the same distance.
-function bark({material},shared,reach) {
+export function bark({material},shared,reach) {
   material.map.anisotropy=4;
   material.customProgramCacheKey=()=>'treegen-bark';
   material.onBeforeCompile=shader=>{
@@ -46,16 +46,21 @@ function bark({material},shared,reach) {
   return material;
 }
 
-export function plant(forest,shared,models,patch) {
-  const group=new THREE.Group(), chosen=new Set(), placements=models.map(()=>[]);
-  group.name='treegen';
-  forest.group.add(group);
+export function planting(forest,patch) {
+  const chosen=new Set(), placements=[[],[],[]];
   forest.eachModel(patch.x,patch.z,patch.r,(index,kind,matrix)=>{
     // Leave the firs, cedars and deadwood in place.
     if(![0,1,5,6].includes(kind)) return;
     chosen.add(index);
     placements[kind===5 ? 2 : kind===1 ? 1 : 0].push(matrix);
   });
+  return {chosen,placements};
+}
+
+export function plant(forest,shared,models,patch) {
+  const group=new THREE.Group(), {chosen,placements}=planting(forest,patch);
+  group.name='treegen';
+  forest.group.add(group);
   for (const [family,places] of placements.entries()) {
     if(!places.length) continue;
     for (const part of ['Bark','Leaves']) {

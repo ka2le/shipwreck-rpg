@@ -24,3 +24,7 @@ h1 { font-size:clamp(46px,5.2vw,80px) }
 @media(max-width:620px) and (max-height:420px) {
   h1 { display:none }
 }
+[data-study=treegen-02] #compare { white-space:nowrap }
+@media(max-width:370px) {
+  [data-study=treegen-02] #compare button { padding:0 10px }
+}

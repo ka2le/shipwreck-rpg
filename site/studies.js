@@ -3,12 +3,13 @@ import './studies.css';
 
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
-  ['treegen-01', 'TreeGen on the lake trail – Test 1', 'Switch trees in place with T or tap a tree style.'],
+  ['treegen-02', 'TreeGen on the lake trail – Test 2', 'Compare the willow up close with T.'],
   ['mat-flight', 'Ellie & Lumi’s Flying Mat', 'Pick a picture and help two friends catch the stars. No reading needed.'],
   ['all-creatures-01', 'All creatures – Hostility test', 'Switch attacks on or off in one clearing.'],
   ['pelican-plant-eats-player-01', 'Pelican plant eats player – Test 1', 'Step into the petals, then try backing away.']
 ];
 const walks = [
+  ['treegen-01', 'TreeGen on the lake trail – Test 1'],
   ['', 'Forest walk – Branch contact'],
   ['living-grove-01', 'Wildlife walk without combat'],
   ['grove-sword-01', 'Forest sword fights'],

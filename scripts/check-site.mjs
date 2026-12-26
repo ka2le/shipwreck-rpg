@@ -62,6 +62,7 @@ try{
   const swordUrl=await page.locator('#studies a[href*="grove-sword-01"]').evaluate(a=>a.href);
   const valleyUrl=await page.locator('#studies a[href*="valley-sword-01"]').evaluate(a=>a.href);
   const treeUrl=await page.locator('#studies a[href*="treegen-01"]').evaluate(a=>a.href);
+  const detailUrl=await page.locator('#studies a[href*="treegen-02"]').evaluate(a=>a.href);
   await page.click('#studies a[href*="combat-01"]');
   // The static canvas arrives before the script and key handlers on a cold network.
   await page.waitForSelector('#distance:not(:empty)');
@@ -288,6 +289,17 @@ try{
   await trees.keyboard.up('w');
   await trees.keyboard.press('r');
   await trees.waitForFunction(()=>window.groveReport().position.walked===0);
+  await trees.goto(detailUrl+'?quality=phone&debug',{waitUntil:'domcontentloaded'});
+  await trees.locator('#play:visible,#error:visible').waitFor({timeout:110000});
+  assert.equal(await trees.isVisible('#error'),false,await trees.locator('#error').textContent());
+  const willowStart=await report(trees);
+  assert.equal(await trees.getAttribute('#detailed','aria-pressed'),'true');
+  for(const [key,mode] of [['t','treegen'],['t','detailed'],['o','original'],['t','detailed']]) {
+    await trees.keyboard.press(key);
+    assert.equal(await trees.getAttribute('#'+mode,'aria-pressed'),'true');
+    assert.deepEqual((await report(trees)).position,willowStart.position);
+  }
+  assert.equal(await trees.evaluate(()=>localStorage.getItem('shipwreck.treegen-01.trees')),'treegen');
   await trees.close();
   console.log('Lake trail tree comparison, walk and reset passed');
   const clearing=await open();

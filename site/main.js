@@ -218,21 +218,32 @@ function report(){
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
     gpu:gpu(),errors};
 }
-function gpu(){
-  const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
+function gpu(gl=renderer.getContext()){
+  const ext=gl?.getExtension('WEBGL_debug_renderer_info');
   return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'Unknown';
 }
 async function boot(){
   starting=true;started=performance.now();
   try{
-    const {createGrove}=await (study==='treegen-01'
-      ? import('../prototypes/treegen-01/trail.js')
-      : import('../prototypes/valley-01/grove.js'));
+    const walks={
+      'treegen-01':()=>import('../prototypes/treegen-01/trail.js'),
+      'treegen-02':()=>import('../prototypes/treegen-02/trail.js'),
+      '':()=>import('../prototypes/valley-01/grove.js')
+    };
+    const {createGrove}=await walks[study]();
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
-    const antialias=!touch && (study && qualities.includes(requested) ? requested==='high' : requested!=='phone');
+    // Match Full world's edge pass on the detailed trail. Choose the
+    // default before creating the canvas so Balanced never pays for MSAA.
+    const probe=study==='treegen-02' && !touch && !qualities.includes(requested);
+    if(probe) {
+      const gl=document.createElement('canvas').getContext('webgl2');
+      quality.value=defaultQuality(false,gpu(gl));
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    const antialias=!touch && (study && (probe || qualities.includes(requested)) ? quality.value==='high' : requested!=='phone');
     renderer=new THREE.WebGLRenderer({canvas,antialias,powerPreference:'high-performance'});
-    if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
+    if(!probe && !qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
     resize();
     world=await createGrove({scene,renderer,quality:quality.value,seed:17653,touch,read,save});
     reset();

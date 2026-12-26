@@ -8,11 +8,11 @@ import { plant } from './trees.js';
 const start={ x:-3.5, z:-689.5, yaw:-1.24, pitch:.25 };
 const patch={x:16,z:-695,r:21};
 
-async function loadTrees() {
+export async function loadTrees(url=name=>new URL(`./models/${name}.glb`,import.meta.url)) {
   const loader=new GLTFLoader();
   return Promise.all(['oak','ash','willow'].map(async name=>{
     try {
-      const file=new URL(`./models/${name}.glb`,import.meta.url);
+      const file=url(name);
       const {scene}=await loader.loadAsync(file.href);
       return scene;
     } catch (error) {
@@ -21,32 +21,44 @@ async function loadTrees() {
   }));
 }
 
-export async function createGrove({scene,renderer,quality,seed,touch,read,save}) {
-  const models=await loadTrees();
+export function createGrove(options) {
+  return lakeWalk(options,start,loadTrees(),(forest,shared,models)=>{
+    const toggle=plant(forest,shared,models,patch);
+    return { select:name=>toggle(name==='treegen') };
+  });
+}
+
+export async function lakeWalk({scene,renderer,quality,seed,touch,read,save},spawn,assets,prepare) {
+  const models=await assets;
   const edges=!touch && quality==='low' && createEdges(renderer);
-  let switchTrees;
+  let trees;
   const world=await createValley({
     scene,renderer,quality,seed,clearings,camps:grounds(),dense:true,beds:{clearings},
     // Keep the grazing clearings, but leave the player free to study the trees.
     populate:()=>({ update(){}, constrain:(x,z)=>({x,z}), dispose(){} }),
-    onForest(forest,shared) { switchTrees=plant(forest,shared,models,patch); }
+    onForest(forest,shared) { trees=prepare(forest,shared,models,patch,quality); }
   });
   const control=document.getElementById('compare');
   const back=document.getElementById('back-to-trees');
-  const original=document.getElementById('original'), treegen=document.getElementById('treegen');
-  let generated,away;
+  const choices=[...control.querySelectorAll('button')];
+  const preferred=choices.at(-1).id;
+  let selected,away;
   function show(next) {
-    if(generated===next) return;
-    generated=next;
-    switchTrees(next);
-    world.rebakeShadows();
-    original.setAttribute('aria-pressed',String(!generated));
-    treegen.setAttribute('aria-pressed',String(generated));
-    save('trees',generated?'treegen':'original');
+    if(selected===next) return;
+    trees.select(next);
+    if(!selected || selected==='original' || next==='original') world.rebakeShadows();
+    selected=next;
+    for(const choice of choices) choice.setAttribute('aria-pressed',String(next===choice.id));
+    save('trees',next);
   }
-  show(read('trees')!=='original');
+  const saved=read('trees');
+  show(choices.some(b=>b.id===saved)?saved:preferred);
   return {
-    ...world,spawn:start,
+    ...world,spawn,
+    update(time,dt,camera){
+      trees.update?.(camera);
+      world.update(time,dt,camera);
+    },
     afterRender(camera){
       if(edges) edges.draw();
       const {x,z}=camera.position;
@@ -59,16 +71,17 @@ export async function createGrove({scene,renderer,quality,seed,touch,read,save})
     },
     ready(reset){
       back.onclick=reset;
-      original.onclick=()=>show(false);
-      treegen.onclick=()=>show(true);
+      for(const choice of choices) choice.onclick=()=>show(choice.id);
       control.addEventListener('click',e=>{
         if(e.detail) document.getElementById('world').focus({preventScroll:true});
       });
       addEventListener('keydown',e=>{
-        if(away || e.code!=='KeyT' || e.repeat || e.altKey || e.ctrlKey || e.metaKey ||
+        if(away || e.repeat || e.altKey || e.ctrlKey || e.metaKey ||
            e.target.matches('input,select') || document.querySelector('dialog[open]')) return;
+        if(e.code==='KeyT') show(selected===preferred?choices.at(-2).id:preferred);
+        else if(e.code==='KeyO' && preferred==='detailed') show(selected==='original' ? preferred : 'original');
+        else return;
         e.preventDefault();
-        show(!generated);
       });
     }
   };
