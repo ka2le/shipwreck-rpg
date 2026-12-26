@@ -7,6 +7,9 @@ import { layHull } from './hull.js';
 import { layBones } from './bones.js';
 import { raiseStones } from './stones.js';
 import { copies } from './relics.js';
+import { escarpment } from './banks.js';
+import { BRIDGE, CAVE, HOLLOW } from './gorge.js';
+import { fallenTree, cave, hollow } from './crossings.js';
 
 const { hypot }=Math;
 
@@ -31,6 +34,30 @@ export function* createLandmarks(env) {
   sites.push(yield* layHull(env)); yield;
   sites.push(yield* layBones(env)); yield;
   const stones=yield* raiseStones(env); sites.push(...stones,beckon(env));
+  if (env.land.paint) {
+    const set=(group,{ x,y,z },turn=0)=>{
+      group.position.set(x,y,z); group.rotation.y=turn;
+      env.parent.add(group);
+      const {near,reach}=group.userData.site;
+      sites.push({group,x,z,near,reach:Math.min(reach,275)});
+    };
+    sites.push(escarpment(env));
+    set(fallenTree(env),BRIDGE); yield;
+    set(hollow(env),HOLLOW,Math.PI/2);
+    env.bare.push({...HOLLOW,r:3.85,shade:.71});
+    // Both openings face along the path. Only the two arcs of solid wood
+    // between them obstruct the walker, including the flared roots.
+    for (const side of [-1,1]) for (let k=-6;k<=6;k++) {
+      const a=k*.145;
+      env.solids.add(HOLLOW.x+3.1*Math.sin(a),HOLLOW.z+side*3.1*Math.cos(a),.69);
+    }
+    yield;
+    set(cave(env),CAVE);
+    env.bare.push({...CAVE,r:7.85,shade:.62});
+    for (const side of [-1,1]) for(let i=-5;i<=5;i++) env.solids.add(CAVE.x+side*4.62,CAVE.z+i,1.37);
+    for (let i=-4;i<=4;i++) env.solids.add(CAVE.x+i,CAVE.z-6,1.1);
+    yield;
+  }
   let lx=1e9, lz=1e9;
   return {
     sites,

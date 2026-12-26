@@ -1,10 +1,11 @@
 // What the air carries. Each place keeps its own weather: leaves come down only in the autumn wood, snow only
-// over winter ground, even where that is thirty metres across in a green meadow. Both fill one box that
+// over winter ground, from the frozen tarn to the top of the mountain. Both fill one box that
 // repeats around the walker, so nothing is simulated and nothing is left behind.
 import * as THREE from 'three';
 import { TAU, Rand, lerp, smooth } from '../../../valley-01/util.js';
 import { cellUV } from '../../../valley-01/textures.js';
 import { LAKE, PLACES } from './geography.js';
+import { FALLS } from './gorge.js';
 import { VALLEY_AIR } from './ground.js';
 import { LAND } from './habitat.js';
 import { VENTS } from './stones.js';
@@ -83,6 +84,9 @@ export function createAir({ parent, land, Q, seed, tex, shared, seasons, px }) {
   const some=(h,l,p)=>high ? h : phone ? p : l;
   for (const [x,z,s] of VENTS) for (let i=0; i<some(6,4,2); i++) { const X=x+R.gauss()*.4*s, Z=z+R.gauss()*.4*s; sheet(X,land.height(X,Z)-.2,Z,R.range(2.2,4.4)*s,R.range(5,13)*s,R.range(.42,.62)*some(1,1.15,1.5),1,1.2); }
   { const f=PLACES.fall; for (let i=0; i<some(12,7,3); i++) sheet(f.x+1+R.gauss()*4.5,3.1,-1385+R.range(-1.5,7),R.range(7,15),R.range(5,14),R.range(.34,.55),.55,3); }
+  if (land.paint) for (let i=0;i<some(23,16,8);i++) {
+    sheet(FALLS.x+11+R.range(-3,15),FALLS.pool-1,FALLS.z+R.gauss()*4,R.range(12,22),R.range(11,22),R.range(.43,.88),.78,1.5);
+  }
   for (let i=0; i<some(10,6,3); i++) { // on the lake, thickest under the far shore
     const a=i*2.4, q=sqrt(R())*.95, x=64+cos(a)*128*q, z=-560+sin(a)*92*q; sheet(x,LAKE-.4,z,R.range(55,115),R.range(4,9.5),R.range(.34,.55),0,26);
   }
@@ -117,7 +121,7 @@ export function createAir({ parent, land, Q, seed, tex, shared, seasons, px }) {
   return {
     update(time,dt,eye) {
       uOn.value=smooth(-58,-76,eye.z); drift.visible=uOn.value>0;
-      leaves.visible=hypot(eye.x-wood.x,eye.z-wood.z)<wood.r+30;
+      leaves.visible=land.paint ? land.season(eye.x,eye.z,0).autumn>.04 : hypot(eye.x-wood.x,eye.z-wood.z)<wood.r+30;
     },
     day(v) { uDay.value=v; },
     dispose() { for (const m of mats) m.dispose(); },

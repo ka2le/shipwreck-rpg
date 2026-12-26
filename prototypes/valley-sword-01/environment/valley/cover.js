@@ -17,6 +17,9 @@ const KINDS={
   tongue:[.24,.5,3,5,.15], bracken:[.6,.2,3,6,.55], butterbur:[.46,.35,4,8,.4], shuttlecock:[.55,.2,2,5,.6], fern:[.5,.35,3,6,.5], horsetail:[.26,.2,5,10,.3],
   kingcup:[.3,.5,3,6,.2], silverwort:[.34,.5,2,5,.2], bilberry:[.3,.6,6,13,.25], hummock:[.36,1,2,5,.3], 'raked-leaves':[.4,1,4,8,-.4], 'fallen-leaves':[.3,1,5,9,-.9],
   shrub:[.7,.2,1,4,.9], hazel:[.9,.06,1,2,1.1], beech:[.9,.06,1,2,1.1], spruce:[.8,.04,1,3,1], moonbell:[.16,.4,5,11,.1], windfall:[.5,1,1,1,.7], bramble:[.8,.35,1,3,.8], mushrooms:[.16,.6,2,5,0],
+  foxglove:[.33,.16,3,7,.46], fireweed:[.3,.16,5,11,.4], cattail:[.34,.08,4,8,.35],
+  heather:[.45,.42,4,8,.23], frostrose:[.3,.55,3,7,.14], swordfern:[.85,.22,2,5,.88],
+  berrybush:[.75,.12,2,4,.86], snowjuniper:[.63,.24,2,4,.64],
 };
 // Species, share, smallest and largest size.
 const LIFE={
@@ -29,6 +32,19 @@ const LIFE={
   winter:[['bilberry',1,.7,1],['spruce',.9,.4,1.1],['oat',1.4,.7,1.1],['hummock',.5,.7,1.1]],
   thaw:[['shuttlecock',3,.8,1.3],['fern',3,.8,1.3],['hummock',2.6,.8,1.9],['tongue',1.6,.9,1.4],['sorrel',2,.9,1.3],['moonbell',.6,.9,1.3],['anemone',1,.9,1.2]],
   stone:[['oat',1.5,.6,1],['hummock',.8,.6,1.1],['tongue',.7,.7,1]],
+};
+// In addition to the local plants, drifts recur in a particular wood. Each
+// entry shares its size range, spacing, bend and seasonal colours across tiers.
+const DRIFTS={
+  meadow:[['fireweed',5,.7,1.45],['foxglove',2,.8,1.26],['oat',3,1.2,1.8],['berrybush',.6,.6,1]],
+  willow:[['cattail',4,.78,1.27],['butterbur',2,.91,1.6],['kingcup',2,1,1.55],['sedge',2,1,1.65]],
+  fern:[['swordfern',5,.8,1.55],['foxglove',2,1,1.3],['shuttlecock',3,.8,1.55],['moonbell',2,.9,1.28]],
+  greenwood:[['berrybush',3,.92,1.5],['swordfern',4,.72,1.32],['hazel',1,.84,1.3],['foxglove',2,.8,1.46]],
+  amber:[['berrybush',3,.95,1.35],['heather',2,.81,1.4],['mushrooms',3,1.1,2],['bracken',3,.95,1.4]],
+  heath:[['heather',6,.8,1.64],['fireweed',2,.64,1],['berrybush',2,.66,1.2],['bilberry',3,1.1,1.8]],
+  cedar:[['spruce',2,.85,1.46],['heather',4,.71,1.52],['swordfern',2,.76,1.44],['berrybush',3,.82,1.24]],
+  snow:[['snowjuniper',4,.69,1.45],['frostrose',3.5,.64,1.41],['spruce',1,.63,1.32],['hummock',1,.67,1.5]],
+  glacier:[['frostrose',4,.5,1.14],['snowjuniper',1,.46,1.06]],
 };
 const TINY=new Set(['grass','sorrel','anemone','violet','sedge','oat','raked-leaves','fallen-leaves','bilberry','kingcup','tongue','mushrooms','horsetail','moonbell']);
 
@@ -74,7 +90,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
   for (const name of Object.keys(KINDS)) {
     const source=flora[name] ? flora[name].variants : own(name==='fern' ? (phone ? 'fern-far' : 'fern') : name).slice(0,2);
     if (!source.length) continue;
-    const cast=!phone && ['fern','shrub','shuttlecock','butterbur','bracken','hazel','beech','spruce'].includes(name);
+    const cast=!phone && ((land.paint && flora[name]?.cast) || ['fern','shrub','shuttlecock','butterbur','bracken','hazel','beech','spruce'].includes(name));
     stock[name]=source.map(({geometry,material})=>{
       // Use the same outer edge for the shader and the draw list. In
       // particular the tall saplings on High still have leaves past 44 m.
@@ -121,24 +137,24 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     }
     const read=(x,z)=>{
       const p=land.probe(x,z), y=p.y, depth=max(LAKE,p.level)-y, wet=p.wet, snow=snowAt(p), trail=p.trail-p.half, up=y-LAKE, w=woodland(x,z,y), s=land.season(x,z,snow);
-      return { y, depth, wet, snow, trail, up, w, autumn:s.autumn, mineral:s.mineral, hot:s.hot };
+      return { y, depth, wet, snow, trail, up, w, autumn:s.autumn, mineral:s.mineral, hot:s.hot, brush:land.paint?.(x,z).brush };
     };
     // A sward first. It thins under trees, in leaf litter and on stone, and stops at the snow.
     const mid=read(x0+4,z0+4), sward=(mid.depth>.1 ? .1 : 1)*(1-.62*mid.w)*(1-.85*mid.autumn)*(1-mid.snow)*(1-.96*mid.mineral)*(1-.7*mid.hot)*lerp(1,.6,smooth(70,130,mid.up));
-    const blades=round(C*C*1.55*thick*sward*clamp(.86+.7*n2(x0*.045,z0*.045),.2,1.5));
+    const blades=round(C*C*(land.paint ? 2.85 : 1.55)*thick*sward*clamp(.86+.7*n2(x0*.045,z0*.045),.2,1.5));
     for (let k=0; k<blades; k++) {
       const x=x0+R()*C, z=z0+R()*C, tall=lerp(.75,1.5,clamp(.5+.9*n2(x*.09,z*.09),0,1))*R.range(.75,1.2);
-      set('grass',x,z,tall*(mid.up<9 ? 1.15 : .92),mid);
+      set('grass',x,z,tall*(mid.up<9 ? 1.15 : .92)*(land.paint ? 1.18 : 1),mid);
     }
     // Then families. Each reads its own spot, so a seam can run through the middle of a cell.
-    const families=round(6.4*thick*(1+.5*mid.w+.7*mid.autumn));
+    const families=round((land.paint ? 11.6 : 6.4)*thick*(1+.5*mid.w+.7*mid.autumn));
     for (let k=0; k<families; k++) {
       const x=x0+R()*C, z=z0+R()*C, f=read(x,z);
       let life, chance=1;
       if (f.depth>.03) { if (f.depth>.38) continue; life='shallows'; f.wade=true; chance=.55; }
       else if (f.depth>-.55 || f.wet<1.9) { life='reeds'; f.wade=true; }
       else if (f.mineral>.45) { life='stone'; chance=.16; }
-      else if (f.snow>.5) { life='winter'; f.cold=true; chance=.26; }
+      else if (f.snow>.5) { life='winter'; f.cold=true; chance=land.paint ? .17+.46*f.w : .26; }
       else if (f.hot>.5) { life='stone'; chance=.4; }
       else if (f.hot>.03 || f.snow>.04 && f.up<60) life='thaw';
       else if (f.autumn>.42) life='amber';
@@ -146,7 +162,13 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       else if (f.w>.36) life='wood';
       else life='meadow';
       if (R()>chance) continue;
-      const list=LIFE[life]; let q=R()*list.reduce((a,b)=>a+b[1],0); const [name,,lo,hi]=list.find(b=>(q-=b[1])<0) || list[0], kind=KINDS[name];
+      let list=LIFE[life];
+      if (land.paint && life!=='stone') {
+        const district=f.wade ? 'willow' : f.cold && f.brush!=='glacier' ? 'snow' : f.brush;
+        const cluster=n2(x*.044+2,z*.044+11);
+        if (DRIFTS[district] && R()<(f.cold ? .81 : .51)+.57*cluster) list=DRIFTS[district];
+      }
+      let q=R()*list.reduce((a,b)=>a+b[1],0); const [name,,lo,hi]=list.find(b=>(q-=b[1])<0) || list[0], kind=KINDS[name];
       const n=max(1,round(R.range(kind[2],kind[3])*(TINY.has(name) ? thick : 1))), spread=sqrt(n)*kind[0]*.95, turn=R()*TAU;
       for (let m=0; m<n; m++) {
         const a=R.gauss()*1.3, b=R.gauss()*.8, out=clamp(hypot(a,b)*.6,0,1);

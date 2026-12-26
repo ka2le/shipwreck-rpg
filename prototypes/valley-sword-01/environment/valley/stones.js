@@ -23,10 +23,10 @@ function column(rows) {
   return g.build();
 }
 
-function* columns({ land, solids, noise, Q, seed, bare }, group, stone) {
+function* columns({ land, solids, noise, Q, seed, bare, reserved }, group, stone) {
   const R=Rand(seed*79+5), D=1.04, wide=D/sqrt(3), n2=noise.n2, list=[], hot=PLACES.vents; // the same columns at every detail
   const stand=(x,z,H,lean=.025)=>{
-    if (H<.3 || VIEWS.some(v=>hypot(v.x-x,v.z-z)<3.6)) return;
+    if (H<.3 || reserved?.(x,z,wide) || VIEWS.some(v=>hypot(v.x-x,v.z-z)<3.6)) return;
     const t=land.trail(x,z), y=land.height(x,z); if (t.d<t.w+wide+.55) return;
     list.push(place(x,y-.7,z,PI/6,wide*.975,new V(R.gauss()*lean,1,R.gauss()*lean).normalize(),1,H+.7));
     solids.add(x,z,wide*.94);
@@ -84,7 +84,7 @@ function crown({ land, solids, noise, Q, seed }, group, stone) {
   still(group,g.build(),stone,'summit-ring');
 }
 
-function blades({ land, solids, noise, Q, seed, mats }, group) {
+function blades({ land, solids, noise, Q, seed, mats, reserved }, group) {
   const R=Rand(seed*89+3), g=new Geo({aFx:4,aCol:3}), cols=6, P=[], T=[[-.12,1.1],[.10,.82],[.42,.46],[.76,.22],[1,.015]];
   const deep=[.20,.40,.56], pale=[.80,.88,.95];
   for (const [y,w] of T) for (let j=0; j<cols; j++) { const a=-j/cols*TAU; P.push(cos(a)*w*.24,y,sin(a)*w*.105+.05*y*y); }
@@ -93,7 +93,7 @@ function blades({ land, solids, noise, Q, seed, mats }, group) {
   // The tall ones come first and are the same at every detail, since they are the ones that stop a walker.
   for (let k=0; k<900 && list.length<count; k++) {
     const a=R()*TAU, q=lerp(1.2,3.1,sqrt(R())), x=tarn.x+cos(a)*tarn.rx*q, z=tarn.z+sin(a)*tarn.rz*q, thick=noise.n2(x*.13+2,z*.13); if (thick<.02) continue;
-    const p=land.probe(x,z); if (p.snow<.82 || p.trail-p.half<1.3 || p.wet<.8) continue;
+    const p=land.probe(x,z); if (p.snow<.82 || p.trail-p.half<1.3 || p.wet<.8 || reserved?.(x,z,.5)) continue;
     const tall=list.length<42, s=(tall ? R.range(1.05,1.85) : R.range(.32,.85))*lerp(.72,1,smooth(.02,.3,thick));
     list.push(place(x,p.y-.03,z,atan2(SUN.x,SUN.z)+R.range(-.22,.22),s*R.range(.8,1.2),sun,.75,s,s)); if (tall) solids.add(x,z,.2*s);
   }

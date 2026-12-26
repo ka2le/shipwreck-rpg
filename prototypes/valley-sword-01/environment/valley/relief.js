@@ -66,7 +66,7 @@ export const sink = s => s<=-.9 ? 0 : min(2.6,.07*(s+.9)*(s+.9));
 
 const RISE = curve([[0,0],[50,7],[120,27],[190,50],[260,80],[330,120],[430,196],[540,285],[680,360],[900,420],[1400,470]]);
 
-export function createRelief({ n2, ridge }) {
+export function createRelief({ n2, ridge },paint,pads=PADS) {
   const lakeQ=(x,z)=>hypot((x-64)/150,(z+560)/112)+.11*n2(x*.0125+2,z*.0125)+.045*n2(x*.041,z*.041);
 
   // Climb out of the oval floor. The far end stays lower so that it never hides the first skyline.
@@ -133,8 +133,13 @@ export function createRelief({ n2, ridge }) {
     // Meadows south of the lake that never quite drain.
     const h=PLACES.hull, wet=smooth(94,54,hypot(x-h.x-2,z-h.z+10))*smooth(.95,1.05,q);
     if (wet>0) y=lerp(y,LAKE-.05+.36*n2(x*.05,z*.05)+.17*n2(x*.14,z*.14+3),wet);
-    for (const [px,pz,r,py,edge] of PADS) {
-      const d=hypot(x-px,z-pz); if (d<r+edge) y=lerp(y,py,smooth(r+edge,r,d));
+    if (paint && x>=-640 && x<=640 && z>=-1480 && z<-76) {
+      const {lift}=paint(x,z);
+      // Cuts taper into the lake instead of leaving dry basins below sea level.
+      y+=lift*(lift<0 ? smooth(0,Math.abs(lift)+4,y-LAKE) : smooth(-.5,3,y-LAKE));
+    }
+    for (const [px,pz,r,py,edge,gx=0,gz=0] of pads) {
+      const d=hypot(x-px,z-pz); if (d<r+edge) y=lerp(y,py+(x-px)*gx+(z-pz)*gz,smooth(r+edge,r,d));
     }
     return y;
   }

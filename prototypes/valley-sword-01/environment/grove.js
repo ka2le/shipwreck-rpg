@@ -25,6 +25,7 @@ import { createDodge } from './dodge.js';
 import { buildWood } from '../../living-grove-01/landscape/growth.js';
 import { openValley } from './valley/roam.js';
 import { createValley } from './valley/index.js';
+import { districtFlora } from './valley/thickets.js';
 
 const HIGH = {
   name: 'high', a2c: true, aniso: 8, bark: 512, tile: 512, litter: 1024, plants: 2048, spray: 1024, farCell: 512, shadow: 4096,
@@ -91,7 +92,7 @@ export function fitSun(light) {
   cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 4; cam.far = 125; cam.updateProjectionMatrix();
 }
 
-export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, flightStart }) {
+export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, flightStart, strokes }) {
   const Q = QUALITY[quality] || HIGH;
   seed = (Math.abs(Math.floor(seed)) || 1) % 100000;
 
@@ -144,7 +145,8 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
 
   // One field covers the lower walk and the whole valley past it. The first wood still plants itself by
   // the lower walk's own trails and gives way only where a newer trail leaves them.
-  const lower=lowerTerrain(terrain), ways=await run(openValley(noise,lower)), wide=ways.terrain;
+  // The flying course is authored against the original slopes and treetops.
+  const lower=lowerTerrain(terrain), ways=await run(openValley(noise,lower,{strokes:flightStart ? null : strokes})), wide=ways.terrain;
   const open=(x,z,pad)=>{ if(z>-54) return false; const t=ways.land.trail(x,z); return t.d<t.w+pad; };
   const joined={...lower,height:wide.height,normal:wide.normal,solid:wide.solid};
   const woods=new THREE.Group(), brush=new FlexField();
@@ -187,6 +189,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const frustum=new THREE.Frustum(), vp=new THREE.Matrix4();
   const wildlife=await populate({scene,renderer,quality,seed,shared,tex,mats,noise,terrain:wide,habitats});
   const travel=shadowTravel(sun,renderer,shared);
+  if (ways.land.paint) { Object.assign(flora,districtFlora({Q,seed,mats,tex})); await breathe(); }
   const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,flightStart}));
   woods.visible=false;
   root.add(woods,herbs);
@@ -285,6 +288,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
 
   return {
     spawn: { ...SPAWN },
+    land: ways.land,
     height: wide.height,
     constrain(x,z,ox,oz) {
       const p=wide.constrain(x,z,ox,oz);

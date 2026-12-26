@@ -10,26 +10,34 @@ import { swap } from './ground.js';
 const { abs, atan2, hypot, max } = Math;
 const EYE={ x:-8.35, z:-68.5, y:-8.4 };
 
-export function createWoodland({ noise:{ n2 }, lakeQ, season }) {
+export function createWoodland({ noise:{ n2 }, lakeQ, season, paint }) {
   const { elder, bones, hull, lantern, vents, hollow, fall, nest }=PLACES;
   // Open ground: x, z, radius, how much stays.
   const clear=[[elder.x,elder.z,24,0],[bones.x,bones.z,44,.06],[hull.x,hull.z-8,84,.05],[lantern.x,lantern.z,17,0],[vents.x,vents.z,40,.04],[hollow.x,hollow.z,25,.05],[fall.x,fall.z,40,0],[nest.x,nest.z,40,0],
-    [8,-352,15,0],...VIEWS.map(v=>[v.x,v.z,13,0])];
+    [8,-352,15,0],...VIEWS.map(v=>[v.x,v.z,paint ? 5 : 13,0])];
+  if (paint) {
+    clear[2]=[hull.x,hull.z-8,43,.07];
+    clear.push([-81,-199,10,0],[-41,-140,6,0],[-68,-155,9,0]);
+  }
   return function woodland(x,z,y) {
     const up=y-LAKE;
-    if (up<.7 || y>84) return 0;
+    if (up<.7 || y>(paint ? 112 : 84)) return 0;
     let w=.52+.66*n2(x*.0088+7,z*.0088)+.34*n2(x*.027,z*.027+9)+.24*smooth(6,34,up);
     // The floor stays a meadow with groves standing about in it. High up, the wind has the last word.
     w-=.44*smooth(13,4,up);
-    w*=smooth(70,42,y+9*n2(x*.017,z*.017+3));
+    if (paint) {
+      const p=paint(x,z), variation=.42*n2(x*.018,z*.018+8)+.22*n2(x*.057,z*.057);
+      w=w*(1-p.cover)+p.forest+p.cover*variation;
+      w*=smooth(111,66,y+9*n2(x*.017,z*.017+3));
+    } else w*=smooth(70,42,y+9*n2(x*.017,z*.017+3));
     const s=season(x,z,0); if (s.autumn>0) w=max(w,s.autumn*(.80+.35*n2(x*.02,z*.02)));
     w*=(1-s.mineral)*(1-.9*s.hot);
     for (const [cx,cz,r,keep] of clear) { const d=hypot(x-cx,z-cz); if (d<r*1.45) w*=keep+(1-keep)*smooth(r*.85,r*1.45,d); }
-    if (up<8) w*=smooth(1.02,1.24,lakeQ(x,z));
+    if (up<8) w*=smooth(1.02,paint ? 1.12 : 1.24,lakeQ(x,z));
     if (z<-74 && z>-430) {
       // Leave the lake in view from the first overlook, over the heads of the trees on the spur.
       const d=hypot(x-EYE.x,z-EYE.z), a=atan2(x-EYE.x,EYE.z-z), see=smooth(-.26,-.17,a)*smooth(.46,.35,a);
-      if (see>0 && y+14>EYE.y-.142*d) w*=1-.95*see;
+      if (see>0 && y+14>EYE.y-.142*d) w*=1-(paint ? .72 : .95)*see;
     }
     return clamp(w,0,1);
   };

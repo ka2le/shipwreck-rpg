@@ -14,10 +14,24 @@ import { createAir } from './air.js';
 // Moist grove air inside, clear mountain air outside: density, falloff with height, base, near dimming.
 const CLEAR=[.0011,.0075,-70,.4], COOL=[.47,.58,.66];
 
+// Keep the encounter, its entrance and the line between them free of new trunks,
+// tall ice and boulders. Smaller plants can still grow around the entrance.
+export function reserveClearings(clearings) {
+  const places=[];
+  for (const {x,z,r,start,kind} of clearings) {
+    places.push({x,z,r:kind==='snowkeel' ? Math.max(r,19) : r});
+    if (!start) continue;
+    const n=Math.max(1,Math.ceil(Math.hypot(start.x-x,start.z-z)/2));
+    for (let i=1;i<=n;i++) places.push({x:lerp(x,start.x,i/n),z:lerp(z,start.z,i/n),r:1.75});
+  }
+  return (x,z,r)=>places.some(p=>Math.abs(p.x-x)<r+p.r && (x-p.x)**2+(z-p.z)**2<(r+p.r)**2);
+}
+
 export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], flightStart }) {
   const { land, solids }=ways, group=new THREE.Group(); group.name='wide-valley'; group.visible=false;
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
   const woodland=createWoodland(land), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[] };
+  if (land.paint) env.reserved=reserveClearings(clearings);
   env.seasons=yield* paintLand(land,woodland);
   // The same small map tells every leaf and stone how much shade to expect beyond the shadow map.
   if (shared.uWoods) { shared.uWoods.value=env.seasons.uLand.value; shared.uWoodsR.value.copy(env.seasons.uLandR.value); }
@@ -44,7 +58,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
       shared.uFogCool.value.setRGB(lerp(cool.r,COOL[0],k),lerp(cool.g,COOL[1],k),lerp(cool.b,COOL[2],k));
       if (!group.visible) { tiles.update(eye.x,eye.z,{ hidden:true }); return; } // ready before it is seen again
       tiles.update(eye.x,eye.z);
-      forest.update(eye.x,eye.z);
+      forest.update(eye.x,eye.z,land.paint ? camera : null);
       cover.update(eye,camera,ahead);
       waters.update(time,dt,eye);
       marks.update(time,dt,eye);

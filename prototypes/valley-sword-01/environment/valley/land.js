@@ -5,6 +5,8 @@ import { clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { LAKE, PLACES, PADS, SNOWFIELDS, WARM, CRUST, BASINS, TARNS, STREAMS, TRAILS } from './geography.js';
 import { createRelief, survey, smin } from './relief.js';
 import { network, layStreams, layTrails } from './paths.js';
+import { paintDistricts } from './brushes.js';
+import { BRIDGE, EXCURSIONS, FALLS, SHELVES, gorge, onBridge } from './gorge.js';
 
 const { abs, hypot, max, min } = Math;
 export const INNER = { x:-640, z:-1480, step:4, nx:321, nz:401 };
@@ -14,8 +16,10 @@ export const GRADE = .37;
 // The old field rules here. Its last eight metres hand over on the slope below the overlook.
 export const homeWeight = (x,z) => z<-92 || z>92 || x>78 || x<-78 ? 0 : smooth(-92,-69,z)*smooth(78,44,abs(x))*smooth(92,50,z);
 
-export function* surveyLand(noise, home) {
-  const { n2 }=noise, relief=createRelief(noise);
+export function* surveyLand(noise, home, {strokes}={}) {
+  const paint=strokes===null ? null : paintDistricts(noise,INNER,strokes);
+  const shelves=paint ? PADS.concat(SHELVES) : PADS;
+  const { n2 }=noise, relief=createRelief(noise,paint,shelves);
   const inner=yield* survey(INNER,relief.shaped), outer=yield* survey(OUTER,relief.shaped);
 
   function base(x,z) {
@@ -43,8 +47,8 @@ export function* surveyLand(noise, home) {
   }
   const stream=network(streams,17);
 
-  const pads=new Map(PADS.map(([x,z,,y])=>[x+':'+z,y]));
-  const lines=layTrails(TRAILS,plain,{ grade:GRADE, lowest:LAKE+.3,
+  const pads=new Map(shelves.map(([x,z,,y])=>[x+':'+z,y]));
+  const lines=layTrails(paint ? TRAILS.concat(EXCURSIONS) : TRAILS,plain,{ grade:GRADE, lowest:LAKE+.3,
     fixed:(x,z)=>z>-70 ? home.height(x,z) : pads.get(x+':'+z) });
   const trail=network(lines,12);
   yield;
@@ -52,6 +56,10 @@ export function* surveyLand(noise, home) {
   // Winter lies by height, except for a few drifts that never leave and the warm stone that never lets it stay.
   function snowfall(x,z,y) {
     let s=y>-14 ? smooth(-.35,.5,(y-24)/26+.55*n2(x*.0105,z*.0105+3)+.2*n2(x*.043,z*.043)) : 0;
+    if (paint) {
+      const p=paint(x,z);
+      s=max(p.snow,s*(1-p.hot));
+    }
     for (const [cx,cz,r] of SNOWFIELDS) {
       const dx=x-cx, dz=z-cz, far=r+24;
       if (dx*dx+dz*dz<far*far) s=max(s,smooth(r+4,r-6,hypot(dx,dz)+9*n2(x*.031+1,z*.031)+3.4*n2(x*.11,z*.11)));
@@ -94,7 +102,11 @@ export function* surveyLand(noise, home) {
       P.level=s.y; P.wet=o;
     }
     if (x>276 && x<450 && z>-694 && z<-626) y=terraces(x,z,y);
-    P.y=y;
+    P.y=paint ? gorge(x,z,y,n2) : y;
+    if (paint && x>FALLS.x-4 && x<-43 && abs(z-FALLS.z)<11 && P.y<FALLS.pool+.25) {
+      P.level=FALLS.pool;
+      P.wet=P.y-FALLS.pool;
+    }
     return P;
   }
   // A level pool, its rim, and a short apron that returns to the slope.
@@ -114,12 +126,13 @@ export function* surveyLand(noise, home) {
     return { x, z, rx, rz, y, depth:.42+rx*.045, rim:.1 };
   });
 
-  const height=(x,z)=>homeWeight(x,z)===1 ? home.height(x,z) : probe(x,z).y;
+  const height=(x,z)=>paint && onBridge(x,z) ? BRIDGE.y : homeWeight(x,z)===1 ? home.height(x,z) : probe(x,z).y;
   const normal=(x,z,out=new THREE.Vector3(),e=.17)=>
     out.set(height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)).normalize();
   const pathDist=(x,z)=>{ const a=z>-82 ? home.pathDist(x,z) : 20, b=trail(x,z).d; return min(a,b,20); };
   // Shared scale with the grove's pool: 1 at the waterline and drier above it.
   const pond=(x,z)=>{
+    if (paint && onBridge(x,z)) return 9;
     const a=z>-120 && z<30 && abs(x)<90 ? home.pond(x,z) : 99, p=probe(x,z);
     return min(a,1+.9*(p.y-LAKE),p.level>-900 ? 1+.9*(p.y-p.level) : 99);
   };
@@ -130,6 +143,11 @@ export function* surveyLand(noise, home) {
     S.snow=snow; S.autumn=S.mineral=S.hot=0;
     const a=PLACES.amber, d=hypot(x-a.x,z-a.z);
     if (d<a.r+34) S.autumn=smooth(a.r+9,a.r-13,d+16*n2(x*.0125,z*.0125+5)+6*n2(x*.045,z*.045)+2.2*n2(x*.17,z*.17))*(1-snow);
+    if (paint) {
+      const p=paint(x,z);
+      S.autumn=S.autumn*(1-p.cover)+p.autumn*(1-snow);
+      S.hot=p.hot;
+    }
     if (x>C.ax-70 && x<C.bx+70 && z<C.az+70 && z>C.bz-70) {
       const t=clamp(((x-C.ax)*cx+(z-C.az)*cz)*inv,0,1);
       S.mineral=smooth(C.r-7,C.r-25,hypot(x-C.ax-t*cx,z-C.az-t*cz)+7*n2(x*.05,z*.05)+2.5*n2(x*.17+3,z*.17));
@@ -137,7 +155,7 @@ export function* surveyLand(noise, home) {
     for (const [wx,wz,r] of WARM) S.hot=max(S.hot,smooth(r+3,r-13,hypot(x-wx,z-wz)+3*n2(x*.09,z*.09)));
     return S;
   }
-  return { LAKE, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, lakeQ:relief.lakeQ };
+  return { LAKE, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, lakeQ:relief.lakeQ };
 }
 
 // For tests and tools that can wait.

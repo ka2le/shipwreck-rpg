@@ -6,14 +6,17 @@ import { makeTerrain } from '../../../valley-01/terrain.js';
 import { SPAWN } from '../../../valley-01/layout.js';
 import { habitats, lowerTerrain } from '../terrain.js';
 import { LAKE, PLACES, VIEWS } from './geography.js';
-import { finish, GRADE } from './land.js';
+import { finish, GRADE, INNER } from './land.js';
 import { circles, openValley } from './roam.js';
 import { steepest } from './paths.js';
 import { homePatch } from './relief.js';
 import { createWoodland } from './habitat.js';
 import { createLandmarks } from './landmarks.js';
 import { plantForest } from './forest.js';
-import { createValley } from './index.js';
+import { createValley, reserveClearings } from './index.js';
+import { paintDistricts, STROKES } from './brushes.js';
+import { BRIDGE, CAVE, HOLLOW, caveShelter } from './gorge.js';
+import { clearings, worldSites } from '../../routes.js';
 
 const SEED=17653; // the one the game opens with
 const build=(seed=SEED)=>{
@@ -38,7 +41,7 @@ function furnish(name) {
   for (const k of ['wild','far','plants','water','rock']) tex[k]=new THREE.Texture({ width:8, height:8 });
   const shared={ uTime:value(0), uSunDir:value(new THREE.Vector3(-.51,.64,-.57)), uNoise:value(null), uStorm:value(new THREE.Vector3()),
     uFogCool:value(new THREE.Color()), uFogWarm:value(new THREE.Color()), uFogP:value(new THREE.Vector4(.0115,.02,0,.4)) };
-  const valley=finish(createValley({ ways:world, Q:{ name, fadeGrass:[11,18,5], fadeSmall:[8,14,4] }, seed:SEED, root:firstWalk(), tex, mats:materials(), shared, flora:{}, px:value(300) }));
+  const valley=finish(createValley({ ways:world, clearings, Q:{ name, fadeGrass:[11,18,5], fadeSmall:[8,14,4] }, seed:SEED, root:firstWalk(), tex, mats:materials(), shared, flora:{}, px:value(300) }));
   valley.group.visible=true;
   return { valley, laid, shared };
 }
@@ -79,6 +82,18 @@ test('the old walk keeps its exact ground and collision', ()=>{
     assert.deepEqual(terrain.constrain(x,z),old.constrain(x,z));
   }
   for (const h of Object.values(habitats)) assert.equal(terrain.height(h.x,h.z),old.height(h.x,h.z));
+});
+
+test('one dab and a folded stroke paint the same centre without double counting a cut',()=>{
+  const noise=Noise(SEED), dab={brush:'ravine',radius:36,points:[[-48,-420]]};
+  const once=paintDistricts(noise,INNER,[dab]), folded=paintDistricts(noise,INNER,[{...dab,points:[[-48,-420],[0,-420],[-48,-420]]}]);
+  assert.ok(once(-48,-420).lift<-20);
+  assert.equal(once(-48,-420).lift,folded(-48,-420).lift);
+  const frost=paintDistricts(noise,INNER,[...STROKES,{brush:'snow',radius:54,points:[[-48,-420],[0,-405]]}]);
+  assert.equal(frost(-24,-412).snow,1);
+  assert.equal(frost(-24,-412).brush,'snow');
+  assert.equal(land.paint(-24,-412).snow,0);
+  assert.deepEqual(frost(-390,-512),land.paint(-390,-512));
 });
 
 test('ground is continuous everywhere, across every seam', ()=>{
@@ -159,11 +174,54 @@ test('the whole valley builds, and every trail and view stays open among its tre
   assert.ok(!walk([{ x:-17.7, z:-225 },{ x:e.x, z:e.z },{ x:e.x-3.2, z:e.z },{ x:e.x, z:e.z },{ x:-16.2, z:-244 }]).stuck);
 });
 
+test('a trunk carries the player above the water and its sides keep both feet on the wood',()=>{
+  const {x,z,half,y,width}=BRIDGE;
+  assert.ok(land.probe(x,z).y<y-18);
+  const mesh=full.valley.group.getObjectByName('fallen-giant');
+  mesh.updateWorldMatrix(true,true);
+  const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+  for (let dz=-half;dz<=half;dz+=.5) {
+    ray.ray.origin.set(x,y+1,z+dz);
+    const surface=ray.intersectObject(mesh)[0];
+    assert.ok(surface && abs(surface.point.y-terrain.height(x,z+dz))<.1,'deck at '+dz);
+    if (abs(dz)>10) continue;
+    for (const sign of [-1,1]) {
+      let p={x,z:z+dz};
+      for (let k=0;k<12;k++) p=terrain.constrain(p.x+sign*.16,p.z,p.x,p.z);
+      assert.ok(abs(p.x-x)<width && terrain.height(p.x,p.z)===y);
+    }
+  }
+});
+
+test('both stump openings and the cave entrance can be walked, while walls hold',()=>{
+  const {x,z}=CAVE;
+  assert.equal(caveShelter(x,z+9),false);
+  assert.equal(caveShelter(x,z),true);
+  assert.ok(!walk([{x,z:z+12},{x,z:z-3},{x,z:z+12}]).stuck);
+  assert.ok(walk([{x,z},{x:x+7,z}]).stuck);
+  assert.ok(walk([{x,z},{x,z:z-8}]).stuck);
+  assert.ok(!walk([{x:HOLLOW.x+8,z:HOLLOW.z},{x:HOLLOW.x-8,z:HOLLOW.z}]).stuck);
+  assert.ok(walk([HOLLOW,{x:HOLLOW.x,z:HOLLOW.z+6}]).stuck);
+});
+
+test('a 22 metre snowfield surrounds each hunt, with room for an 18 metre pursuit',()=>{
+  const beds=worldSites.filter(site=>site.kind==='snowkeel');
+  assert.ok(beds.length>=3);
+  for (const {x,z,id} of beds) for(let k=0;k<64;k++) for(let r=1;r<=22;r++) {
+    const u=x+r*Math.cos(k*2.4),v=z+r*Math.sin(k*2.4),p=land.probe(u,v);
+    assert.ok(p.snow>.7 && p.y>LAKE,id+' snow at '+[u,v]);
+    if (r<=18) {
+      const step=terrain.constrain(u,v);
+      assert.ok(hypot(step.x-u,step.z-v)<.04,id+' blocked at '+[u,v]);
+    }
+  }
+});
+
 test('every level of detail stops a walker in the same places', ()=>{
   assert.ok(full,'needs the finished valley');
   for (const name of ['high','phone']) {
     const own=circles(), laid=record(own);
-    const env={ parent:new THREE.Group(), land, solids:own, woodland:createWoodland(land), patch:homePatch(land.noise), noise:land.noise, Q:{ name }, seed:SEED, root:firstWalk(), mats:materials(), seasons:{}, bare:[] };
+    const env={ parent:new THREE.Group(), land, solids:own, reserved:reserveClearings(clearings), woodland:createWoodland(land), patch:homePatch(land.noise), noise:land.noise, Q:{ name }, seed:SEED, root:firstWalk(), mats:materials(), seasons:{}, bare:[] };
     finish(createLandmarks(env)); finish(plantForest(env));
     assert.equal(laid.length,full.laid.length,name);
     laid.forEach((c,i)=>assert.deepEqual(c,full.laid[i],name));

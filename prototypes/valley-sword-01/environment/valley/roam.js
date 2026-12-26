@@ -4,6 +4,7 @@ import { clamp, lerp } from '../../../valley-01/util.js';
 import { BOULDERS } from '../../../valley-01/layout.js';
 import { LAKE } from './geography.js';
 import { INNER, surveyLand } from './land.js';
+import { crossingRoom } from './gorge.js';
 
 const { abs, floor, hypot, max, min, sqrt } = Math;
 const BODY=.30, CLEAR=.6, CELL=8;
@@ -62,13 +63,14 @@ export function* chart(land) {
   for (let o=0; o<edge.length; o++) edge[o]=open[o] ? shut[o]-step/2 : step/2-min(free[o],400);
   return (x,z)=>{
     const u=clamp((x-x0)/step,0,nx-1.001), v=clamp((z-z0)/step,0,nz-1.001), i=floor(u), j=floor(v), s=u-i, t=v-j, o=j*nx+i;
-    return lerp(lerp(edge[o],edge[o+1],s),lerp(edge[o+nx],edge[o+nx+1],s),t);
+    const distance=lerp(lerp(edge[o],edge[o+1],s),lerp(edge[o+nx],edge[o+nx+1],s),t);
+    return land.paint ? crossingRoom(x,z,distance) : distance;
   };
 }
 
 // The lower grove's terrain with the rest of the valley joined on. Same calls, same units, no edges.
-export function* openValley(noise, lower) {
-  const land=yield* surveyLand(noise,lower), room=yield* chart(land), solids=circles();
+export function* openValley(noise, lower, options) {
+  const land=yield* surveyLand(noise,lower,options), room=yield* chart(land), solids=circles();
   const terrain={ ...lower, height:land.height, normal:land.normal, pathDist:land.pathDist, pond:land.pond,
     solid(x,z,r,tree) { lower.solid(x,z,r,tree); solids.add(x,z,r); },
     blocked:(x,z,pad=0)=>lower.blocked(x,z,pad) || solids.hits(x,z,pad),
