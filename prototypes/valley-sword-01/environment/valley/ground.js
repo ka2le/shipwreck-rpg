@@ -58,7 +58,8 @@ const COLOUR = far => /* glsl */`
   float stones = smoothstep(.34, .60, shore*.92 + (gEa.a - .47)*.95)*(1. - mosW*.5);
   cG = mix(cG, mix(vec3(.019,.018,.016), mix(vec3(.205,.18,.15), vec3(.185,.195,.19), gFar.b), gEa.r*gEa.r*1.2), stones);
   float steep = 1.-smoothstep(.66, .87, gN.y + (rk.a - .5)*.24 + (gMac.r - .5)*.20);
-  vec4 grain = texture2D(uNoise,gp*vec2(.69,1.67)+.12*gMac.rb);
+  vec2 wind = mat2(.31,.18,-.21,.43)*gp;
+  vec4 grain = texture2D(uNoise,wind + .86*gMac.rb + .45*rk.ar);
   float bed = vWP.y + .14*vWP.x - .21*vWP.z + 3.8*gFar.r + 1.47*gMac.b + .64*rk.a;
   vec4 seam = texture2D(uNoise, vec2(dot(gp,vec2(.032,.023)),bed*.14));
   float joint = (1.-smoothstep(.015,.055+fwidth(bed)*.17,abs(fract(bed*.38+seam.g*.47)-.5)))*smoothstep(.43,.64,seam.a);
@@ -94,7 +95,7 @@ const COLOUR = far => /* glsl */`
   // Packed snow keeps the path legible against fresh drifts even in direct sun.
   vec3 cS = mix(vec3(.24,.38,.55), vec3(.68,.77,.89), gMac.b)*(.82 + .28*drift + .16*(grain.a-.5));
   float packedPath = smoothstep(.04,1.03,vG.x + .45*drift + .25*(grain.b-.5));
-  cS = mix(cS, mix(vec3(.072,.11,.17), vec3(.23,.32,.45), grain.r), packedPath);
+  cS = mix(cS, mix(vec3(.072,.11,.17), vec3(.23,.32,.45), grain.r*.64+rk.a*.36), packedPath);
   diffuseColor.rgb = mix(cG, cS, cover);
   // What the light settles on where the one shadow map lets go of the woodland floor (see shade in leaf.js).
   float wooded = vL.w*(1. - cover*.45);`;
