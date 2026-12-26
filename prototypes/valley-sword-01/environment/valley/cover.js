@@ -12,7 +12,7 @@ import { rockGarden } from './rock-garden.js';
 import { surface } from './outcrop.js';
 import { AFAR, createUnderwood } from './underwood.js';
 
-const { abs, cos, sin, floor, hypot, max, round, sqrt }=Math, C=8;
+const { abs, cos, sin, floor, hypot, max, round, sqrt }=Math, C=8, GRAZED=32;
 
 // Footprint, how far it follows the slope, fewest and most in a family, metres a trail keeps clear of it.
 const KINDS={
@@ -70,7 +70,7 @@ class Meadow extends FlexField {
   }
 }
 
-export function* createCover({ parent, land, woodland, patch, solids, bare, Q, seed, root, seasons, flora, eachTrunk, shared, dense=false },flightStart) {
+export function* createCover({ parent, land, woodland, patch, solids, bare, grazed=[], Q, seed, root, seasons, flora, eachTrunk, shared, dense=false },flightStart) {
   const high=Q.name==='high', phone=Q.name==='phone', thick=high ? 1.3 : phone ? .5 : .92, far=high ? 1 : phone ? .72 : .86, n2=land.noise.n2;
   const group=new THREE.Group(); group.name='valley-cover'; parent.add(group);
   // Models come from the first walk, whichever of its two gardens grew them.
@@ -114,6 +114,9 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       return id;
     });
   }
+  // How tall each kind grows at size one.
+  const tall={};
+  for (const [name,ids] of Object.entries(stock)) tall[name]=max(...ids.map(id=>{ const g=models[id].geometry; g.boundingBox ?? g.computeBoundingBox(); return g.boundingBox.max.y; }));
   yield;
   const stand={ oat:'sedge', bramble:'bracken', hazel:'beech', tongue:'sorrel', silverwort:'sedge' };
   const widest=max(...slots.map(s=>s.reach)), cells=new Map(), key=(i,j)=>(i+2048)*8192+j+4096;
@@ -130,10 +133,15 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     const own=(i*73856093)^(j*19349663)^(seed*83492791), R=Rand(own>>>0), sets=[], x0=i*C, z0=j*C;
     let G=R; // whose luck a plant depends on: its cell's, or that of its family alone
     if (abs(x0+4)<40 && z0>-66 && z0<34) return sets;
-    const roofs=bare.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<b.r+6.5);
+    const roofs=bare.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<b.r+6.5), lawns=grazed.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<GRAZED+12);
     function set(name,x,z,s,facts,ledge) {
-      let id=stock[name]; if (!id) id=stock[stand[name]]; if (!id) return false;
+      const stem=stock[name] ? name : stand[name], id=stock[stem]; if (!id) return false;
       for (const b of roofs) if ((x-b.x)**2+(z-b.z)**2<b.r*b.r) return false;
+      // Round a big animal everything is kept short, so that it can be made out from the trail.
+      for (const b of lawns) {
+        const most=(.42+.03*hypot(x-b.x,z-b.z))/tall[stem];
+        if (s>most) { if (most<.36*s) return false; s=most; }
+      }
       const kind=KINDS[name], p=land.probe(x,z), d=p.trail-p.half;
       if (d<kind[4]+.28*s*kind[0] || z>-92 && patch(x,z)>-.4 || solids.hits(x,z,.02)) return false;
       const y=ledge ? (phoneTop ? land.beds.height(x,z,phoneTop) : ledge.y) : p.y;

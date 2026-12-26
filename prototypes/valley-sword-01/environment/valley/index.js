@@ -56,6 +56,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   if (land.paint) env.eachTrunk=forest.eachTrunk;
   // Keep the grazing grounds and snow beds clear of knee-high plants.
   env.bare.push(...clearings);
+  if (dense) env.grazed=clearings.filter(c=>c.kind).concat(camps.filter(c=>c.big));
   const cover=yield* createCover(env,flightStart), waters=yield* createWaters(env), weather=createAir(env); yield;
   const scree=land.paint && createScree(env,tiles.spacing);
   const start=flightStart || SPAWN;
