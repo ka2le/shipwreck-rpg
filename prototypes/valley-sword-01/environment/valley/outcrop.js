@@ -2,8 +2,8 @@
 // sits on the main bench. In local space X runs along the ridge and Y up.
 import * as THREE from 'three';
 import model from './outcrop.gltf.json' with { type: 'json' };
-import { SHADE_HEAD, shade } from '../leaf.js';
-import { swap, VALLEY_AIR } from './ground.js';
+import { SHADE_HEAD, letGo, shade } from '../leaf.js';
+import { AIR_AT, swap, VALLEY_AIR } from './ground.js';
 import { LAND } from './habitat.js';
 
 // Embedded glTF buffers let the survey access the mesh synchronously before
@@ -79,16 +79,22 @@ export function surface(_noise, level='near') {
   return survey;
 }
 
+// Where shelves end: how far any is drawn, and how far one of a metre is, on top of a stretch that all have.
+export const horizonOf = Q => Q.name==='phone' ? {end:400,span:26} : {end:580,span:38};
+export const CLOSE = 90;
+
 export function outcrop(env) {
   return {
     near: geometry(env.Q.name==='phone' ? 'light' : 'near'),
-    mid: geometry('mid'), far: geometry('far'), material: stone(env),
+    mid: geometry('mid'), far: geometry('far'), material: stone(env), distant: stone(env,horizonOf(env.Q)),
   };
 }
 
 // Carving and lamination travel with each stone. Surface grain, water and
 // colonisation are world-scaled, so even adjoining copies weather differently.
-const FACE = /* glsl */`
+// Far off, the grain of rock and moss has blurred to its average and the hairlines have closed. The distant
+// copy starts from there, at less than half the price.
+const FACE = far => /* glsl */`
   vec3 axis = normalize(vWN);
   vec3 dx = dFdx(vWP), dy = dFdy(vWP);
   vec3 plane = normalize(cross(dx,dy));
@@ -100,11 +106,12 @@ const FACE = /* glsl */`
   vec2 slope = vWP.xz + vWP.y*vec2(.52,-.68);
   vec4 cloud = texture2D(uNoise,slope*.042);
   vec4 grain = texture2D(uNoise,slope*.237+.081*cloud.rb);
+  ${far ? 'vec4 rk = textureLod(uRock,vec2(.5),12.);' : `
   vec3 p = vWP*.71 + .091*grain.gba;
   vec4 rx = texture2D(uRock,p.zy);
   vec4 ry = texture2D(uRock,p.xz+.36);
   vec4 rz = texture2D(uRock,p.xy+.73);
-  vec4 rk = rx*weight.x + ry*weight.y + rz*weight.z;
+  vec4 rk = rx*weight.x + ry*weight.y + rz*weight.z;`}
 
   // Fast horizontal changes in tone where the soft seams retreat.
   float relief = vRelief.w + .091*vLocal.x - .11*vLocal.y;
@@ -119,6 +126,7 @@ const FACE = /* glsl */`
   float shade = mix(.27,1.,vRelief.x)*(1.-.34*vRelief.z)*(1.-.31*undercut*face);
   float worn = clamp(vRelief.y*1.8 + .26*flake + .19*grain.g,0.,1.);
 
+  ${far ? 'float split = 0., mouth = 0.;' : `
   // Split along the two faults carved in the mesh, and in thinner leaves
   // parallel to the shale seam. Chipping breaks the ends of the hairlines.
   vec2 fault = vLocal + vLocal.yx*vec2(.24,-.36) + vRelief.w*vec2(.24,-.15);
@@ -132,7 +140,7 @@ const FACE = /* glsl */`
   vec3 open = (1.-smoothstep(vec3(.004),vec3(.028,.036,.061)+.47*width,edge))
              *(1.-smoothstep(vec3(.03),vec3(.23),width))*chips;
   float split = max(max(open.x,open.y),open.z);
-  float mouth = dot(1.-smoothstep(vec3(.02),vec3(.17),edge),chips);
+  float mouth = dot(1.-smoothstep(vec3(.02),vec3(.17),edge),chips);`}
   vec3 stone = mix(vec3(.073,.080,.086),vec3(.236,.183,.126),clay);
   stone = mix(stone,vec3(.249,.229,.191),worn*.68);
   stone *= mix(.39,1.56,rk.r)*mix(.53,1.49,seam.g)*(.75+.46*grain.b);
@@ -145,9 +153,10 @@ const FACE = /* glsl */`
   stone *= mix(vec3(1.),vec3(.33,.40,.41),wet);
   float lime = smoothstep(.58,.8,seam.b+(rk.a-.5)*.47)*smoothstep(.46,.65,wash);
   stone += lime*vec3(.083,.068,.051);
+  ${far ? 'vec4 moss = textureLod(uMoss,vec2(.5),12.);' : `
   vec3 turf = vWP*1.19+.106*grain.bgr;
   vec4 moss = texture2D(uMoss,turf.zy+.27)*weight.x + texture2D(uMoss,turf.xz)*weight.y
-            + texture2D(uMoss,turf.xy+.66)*weight.z;
+            + texture2D(uMoss,turf.xy+.66)*weight.z;`}
   float flecks = smoothstep(.68,.77,grain.g+.36*(moss.a-.5)+.58*(rk.r-.42));
   stone = mix(stone,mix(vec3(.31,.28,.18),vec3(.2,.25,.18),cloud.r),flecks*.49*shade);
   stone *= (1.-.71*split)*max(.46,1.-.32*mouth);
@@ -166,7 +175,9 @@ const FACE = /* glsl */`
   diffuseColor.rgb = mix(mix(stone,mat,green),drift,snow);
 `;
 
-const NORMAL = /* glsl */`
+const NORMAL = far => far ? /* glsl */`
+  normal = normalize(mat3(viewMatrix)*mix(N,normalize(N+(grain.rgb-.5)*.41),snow));
+` : /* glsl */`
   vec3 tooth = vec3(0.,rx.b-.5,rx.g-.5)*weight.x + vec3(ry.g-.5,0.,ry.b-.5)*weight.y
              + vec3(rz.g-.5,rz.b-.5,0.)*weight.z;
   tooth = mix(tooth,vec3(moss.g-.5,0.,moss.b-.5),green);
@@ -195,18 +206,18 @@ const LIGHT = /* glsl */`
   #endif
 `;
 
-function stone({shared,tex,seasons}) {
+function stone({shared,tex,seasons},far=false) {
   const material = new THREE.MeshLambertMaterial();
-  material.name = 'valley-shelf';
+  material.name = far ? 'valley-shelf-far' : 'valley-shelf';
   material.customProgramCacheKey = () => material.name;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,shared,seasons,{
       uUnder:{value:.4}, uRock:{value:tex.rock}, uMoss:{value:tex.moss},
     });
-    const varyings = 'varying vec3 vWP, vWN, vClimate; varying vec2 vLocal; varying vec4 vRelief;';
+    const varyings = 'varying vec3 vWP, vWN, vClimate; varying vec2 vLocal; varying vec4 vRelief, vAir;'+(far ? ' varying float vStay;' : '');
     swap(shader,'vertexShader','#include <common>',`#include <common>
       ${varyings}
-      attribute vec4 aRelief;`);
+      attribute vec4 aRelief; ${VALLEY_AIR} ${AIR_AT}`);
     // Three's stock instance normal assumes orthogonal axes. Bedding dip
     // shears the matrix, so transform normals by the full inverse transpose.
     swap(shader,'vertexShader','#include <defaultnormal_vertex>',`
@@ -218,19 +229,21 @@ function stone({shared,tex,seasons}) {
       vWP = (stoneWorld*vec4(transformed,1.)).xyz;
       vLocal = position.xz;
       vRelief = vec4(aRelief.xyz,position.y);
-      vClimate = instanceColor.rgb;`);
+      vClimate = instanceColor.rgb; vAir = airAt(vWP);${far ? `
+      { float size = 1.16*max(length(instanceMatrix[0].xz),length(instanceMatrix[2].xz));
+        float end = min(${far.end.toFixed(1)}, ${CLOSE.toFixed(1)} + ${far.span.toFixed(1)}*size);
+        vStay = 1. - smoothstep(end*.8,end*.98,distance(instanceMatrix[3].xyz,cameraPosition)); }` : ''}`);
     swap(shader,'fragmentShader','#include <common>',`#include <common>
       ${varyings}
       uniform sampler2D uRock, uMoss, uNoise;
       ${LAND}
-      ${SHADE_HEAD}
-      ${VALLEY_AIR}`);
-    swap(shader,'fragmentShader','#include <color_fragment>',FACE);
-    swap(shader,'fragmentShader','#include <normal_fragment_maps>',NORMAL);
+      ${SHADE_HEAD}`);
+    swap(shader,'fragmentShader','#include <color_fragment>',(far ? letGo('vStay') : '')+FACE(far));
+    swap(shader,'fragmentShader','#include <normal_fragment_maps>',NORMAL(far));
     swap(shader,'fragmentShader','#include <lights_fragment_begin>',shade('climate.b'));
     swap(shader,'fragmentShader','#include <lights_fragment_end>',LIGHT);
     swap(shader,'fragmentShader','#include <tonemapping_fragment>',`
-      gl_FragColor.rgb = valleyAir(gl_FragColor.rgb,vWP);
+      gl_FragColor.rgb = gl_FragColor.rgb*vAir.a + vAir.rgb;
       #include <tonemapping_fragment>`);
   };
   return material;

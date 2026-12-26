@@ -174,20 +174,23 @@ export function kin(base, { map, alphaTest, fade, near, whole, dodge, under, win
   return m;
 }
 
-// Wood and stone have no leaves to lose. Past their range they give way by the same fixed grain, coarser the
-// farther off they are. range is [from, to, spread] in metres, or a vector to share.
-export function melt(base, range) {
-  const m = base.clone(), key = base.customProgramCacheKey() + '-melt', uMelt = value(range.isVector3 ? range : new THREE.Vector3(...range));
+// What has no painted edge lets go by a grain that is fixed to the world and coarser the farther off it is.
+export const letGo = (keep) => /* glsl */`if (${keep} < 1.) {
+        float grain = exp2(floor(log2(420./max(distance(vWP, cameraPosition), 1.))));
+        if (fract(sin(dot(floor(vWP*grain), vec3(12.9898, 78.233, 37.719)))*43758.5453) >= ${keep}) discard;
+      }`;
+
+// Wood and stone have no leaves to lose. Past their range they give way by that grain. range is [from, to, spread] in metres, or a vector to share. Where sizes differ, sized
+// counts in lengths of the instance's own first axis instead, so that each goes at the same size in the picture.
+export function melt(base, range, sized = false) {
+  const m = base.clone(), key = base.customProgramCacheKey() + '-melt' + (sized ? '-sized' : ''), uMelt = value(range.isVector3 ? range : new THREE.Vector3(...range));
   m.onBeforeCompile = (shader, renderer) => {
     base.onBeforeCompile(shader, renderer);
     shader.uniforms.uMelt = uMelt;
-    swap(shader, 'vertexShader', 'vWP = gw.xyz;', 'vWP = gw.xyz; vMelt = 1. - smoothstep(uMelt.x, uMelt.y, distance(org.xz, cameraPosition.xz) + rnd*uMelt.z);', key);
+    swap(shader, 'vertexShader', 'vWP = gw.xyz;', `vWP = gw.xyz; vMelt = 1. - smoothstep(uMelt.x, uMelt.y, distance(org.xz, cameraPosition.xz)${sized ? '/length(instanceMatrix[0].xyz)' : ''} + rnd*uMelt.z);`, key);
     shader.vertexShader = 'uniform vec3 uMelt; varying float vMelt;\n' + shader.vertexShader;
     swap(shader, 'fragmentShader', '#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (vMelt < 1.) {
-        float grain = exp2(floor(log2(420./max(distance(vWP, cameraPosition), 1.))));
-        if (fract(sin(dot(floor(vWP*grain), vec3(12.9898, 78.233, 37.719)))*43758.5453) >= vMelt) discard;
-      }`, key);
+      ${letGo('vMelt')}`, key);
     shader.fragmentShader = 'varying float vMelt;\n' + shader.fragmentShader;
   };
   m.customProgramCacheKey = () => key;

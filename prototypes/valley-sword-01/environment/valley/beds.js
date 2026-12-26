@@ -5,7 +5,7 @@ import { Rand, clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { LAKE, PADS, PLACES, VIEWS, BASINS, TARNS } from './geography.js';
 import { BRIDGE, CAVE, HOLLOW } from './gorge.js';
 import { MELT, meltCourse } from './relief.js';
-import { outcrop, surface } from './outcrop.js';
+import { CLOSE, horizonOf, outcrop, surface } from './outcrop.js';
 
 const {abs,atan2,cos,floor,hypot,max,min,PI,sin}=Math;
 const CELL=12;
@@ -184,10 +184,9 @@ export function* layBeds(land,clearings) {
 export function drawBeds(env) {
   const {parent,land,Q}=env, {beds}=land, rock=outcrop(env);
   const phone=Q.name==='phone', high=Q.name==='high';
-  const horizon=phone ? 360 : high ? 560 : 425;
-  const angularRange=phone ? 24 : high ? 36 : 28;
+  const {end:horizon,span}=horizonOf(Q);
   const batches=['near','mid','far'].map((level,i)=>{
-    const m=new THREE.InstancedMesh(rock[level],rock.material,max(1,beds.count));
+    const m=new THREE.InstancedMesh(rock[level],i===2 ? rock.distant : rock.material,max(1,beds.count));
     m.name='bedded-rock-'+level;
     m.frustumCulled=m.matrixAutoUpdate=false;
     m.receiveShadow=true; m.castShadow=i===0;
@@ -216,7 +215,7 @@ export function drawBeds(env) {
           if (!view.intersectsSphere(bounds)) return;
         }
         const size=b.r;
-        if (d>min(horizon,size*angularRange+90)) return;
+        if (d>min(horizon,size*span+CLOSE)) return;
         const tier=d<max(18,size*(phone ? 1.45 : high ? 2.85 : 2.07)) ? 0 :
           d<max(46,size*(phone ? 4.2 : high ? 8.5 : 6.1)) ? 1 : 2;
         const m=batches[tier];
@@ -233,7 +232,7 @@ export function drawBeds(env) {
     },
     dispose() {
       for (const m of batches) {m.geometry.dispose();m.dispose();}
-      rock.material.dispose();
+      rock.material.dispose(); rock.distant.dispose();
     },
   };
 }

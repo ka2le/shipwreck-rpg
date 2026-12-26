@@ -92,13 +92,13 @@ export function stoneShape(noise,seed,rows,cols) {
 // A detached block, a shelf in its parent seam and two broken shoulders.
 // The spalls overlap the foot of the block. The shoulders remain clear of
 // the central ledges where the snails look for purchase.
-export function looseStone(noise,seed,Q,kind) {
-  const rows=Q.name==='phone' ? 9 : Q.name==='high' ? 18 : 13;
+export function looseStone(noise,seed,rows,kind) {
+  const [m,n]=rows>8 ? [6,9] : rows>5 ? [5,7] : [4,5];
   const g=new Geo({aFault:4}), R=Rand(seed*397);
   boulder(g,noise,seed,rows,rows*2);
   for (let i=0;i<kind%4;i++) {
     const a=R.range(-1,1)+i*2.35, r=R.range(.28,.58);
-    boulder(g,noise,seed+57+i,6,9,{
+    boulder(g,noise,seed+57+i,m,n,{
       x:cos(a)*.74,z:sin(a)*.74,y:-.09,rx:r,rz:r*R.range(.68,1.4),ry:r*R.range(.54,1.53),yaw:a+.4,
     });
   }
