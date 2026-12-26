@@ -2,7 +2,7 @@ import {Group, MathUtils} from 'three';
 import {clamp, lerp, smooth, wrapPi} from '../../../prototypes/valley-01/util.js';
 import {rig} from './rig.js';
 import {bank} from './bank.js';
-import {canPursue,stagger} from '../pursuit.js';
+import {canPursue,guard,stagger} from '../pursuit.js';
 
 const {sin,cos,hypot,atan2,abs,min,max,PI} = Math;
 const {damp} = MathUtils;
@@ -21,6 +21,7 @@ export function createEncounter(ctx,site) {
   const homeYaw = site.yaw+.32;
   let reach, spent, attempts, hits, alarm, distantTime;
 
+  target.guard=guard(a,lock);
   function enter(state) {
     a.state = target.state = state;
     target.engaged = state==='face' || state==='windup' || state==='lunge';
@@ -40,7 +41,7 @@ export function createEncounter(ctx,site) {
     update(0);
   }
 
-  function hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
     if (!target.hp || !ctx.hostile()) return 'miss';
     target.hp = max(0,target.hp-damage);
     a.side = side;
@@ -49,7 +50,7 @@ export function createEncounter(ctx,site) {
     a.pushZ = dz*knockback;
     alarm = 3.2;
     if (!target.hp) enter('dead');
-    else if ((heavy || !committed()) && stagger(ctx,a,heavy)) enter('flinch');
+    else if ((heavy || !committed()) && stagger(ctx,a,heavy,glancing)) enter('flinch');
     return 'hit';
   }
 
@@ -63,16 +64,16 @@ export function createEncounter(ctx,site) {
 
   function move(x,z) {
     const p = ctx.constrain(x,z,a.x,a.z);
-    const scale = max(1,range(p,site)/(ctx.fullWorld ? 11 : 1.8));
+    const scale = max(1,range(p,site)/(ctx.fullWorld ? 16 : 1.8));
     a.x = site.x+(p.x-site.x)/scale;
     a.z = site.z+(p.z-site.z)/scale;
   }
 
   function think(dt) {
-    const near = ctx.fullWorld ? canPursue(ctx,a,site,8,11,target.engaged||alarm>0) :
+    const near = ctx.fullWorld ? canPursue(ctx,a,site,8,16,target.engaged||alarm>0) :
       ctx.hostile() && range(site,player)<(alarm>0 ? 3.9 : 3.53)
       && ctx.clearPath(a.x,a.z,player.x,player.z);
-    const goal = heading(a,player);
+    const goal = heading(a,a.trail??player);
     if (target.engaged && (!ctx.hostile() || (!near && !committed()))) enter('retreat');
     if (a.state==='retreat' && near && ctx.fullWorld) enter('face');
     if (a.state==='dig') {
@@ -82,8 +83,8 @@ export function createEncounter(ctx,site) {
     if (a.state==='face') {
       turn(goal,dt);
       if (abs(wrapPi(goal-a.yaw))<.32) {
-        if(ctx.fullWorld && range(a,player)>3.05)
-          move(a.x+dt*2.7*sin(a.yaw),a.z+dt*2.7*cos(a.yaw));
+        if(ctx.fullWorld && (a.trail || range(a,player)>3.05))
+          move(a.x+dt*4.25*sin(a.yaw),a.z+dt*4.25*cos(a.yaw));
         else enter('windup');
       }
     } else if (a.state==='windup') {

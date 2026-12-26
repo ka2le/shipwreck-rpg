@@ -1,4 +1,4 @@
-// The same three cuts, buffer, step, grace and healing as Sword Island.
+// The same three cuts, buffer, step and grace as Sword Island.
 // The Grove has left-positive yaw and live targets at several different heights.
 import { clamp } from '../../../shared/walk.js';
 
@@ -108,10 +108,17 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     // A long frame can span several bodies. Resolve them in blade order.
     contacts.sort((a, b) => spec.from * (b.a - a.a) || a.d - b.d);
     for (const {target, a} of contacts) {
-      const heavy = !!spec.heavy;
-      const damage = Math.round(spec.damage * (struck.size ? (fullWorld ? .32 : .5) : 1));
-      const hit = {kind: 'sword', damage, heavy, side: spec.to, knockback: spec.push,
-        dx: Math.sin(a - p.yaw), dz: -Math.cos(a - p.yaw)};
+      // The follow-through can nick a second body but cannot stagger a
+      // whole group. A clean answer to a missed leap catches exposed flesh.
+      const dx=Math.sin(a-p.yaw),dz=-Math.cos(a-p.yaw);
+      const guarded=fullWorld && target.engaged && target.guard?.(dx,dz,spec.heavy);
+      const glancing=fullWorld && (guarded || !!struck.size || Math.abs(a)>.84);
+      const heavy = !!spec.heavy && !glancing;
+      const counter=fullWorld && !glancing && (target.state==='recover' || target.state==='reel');
+      const force=struck.size ? (fullWorld ? .32 : .5) : guarded ? .4 : glancing ? .55 : counter ? 1.5 : 1;
+      const damage = Math.round(spec.damage*force);
+      const hit = {kind:'sword',damage,heavy,glancing,dx,dz,side:spec.to,
+        knockback:spec.push*(glancing ? .3 : 1)};
       const outcome = target.hit(hit);
       if (outcome === 'miss') continue;
       struck.add(target.id);
@@ -135,7 +142,12 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       return;
     }
     calm = targets.some(hunting) || (fullWorld && (attack || swing)) ? 0 : calm + dt;
-    if (calm > quiet && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + recovery * dt);
+    if (calm > quiet && p.hp < p.maxHp) {
+      // Wounds carry into the next fight along a trail. Find cover and
+      // stand quietly to get full recovery between difficult hunts.
+      const rate=fullWorld && Math.hypot(p.vx,p.vz)>.6 ? 1.25 : recovery;
+      p.hp = Math.min(p.maxHp, p.hp + rate * dt);
+    }
     buffer = attack ? .22 : Math.max(0, buffer - dt);
     comboTime -= dt;
     if (swing) {
@@ -143,8 +155,10 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       swing.t += dt;
       cut(before);
       const {t, spec} = swing;
-      // Bring the heavy cut all the way back before the next combination.
-      if (t >= spec.time || (t >= spec.chain && buffer > 0 && !(fullWorld && spec.heavy))) swing = null;
+      // A missed swing has to finish its arc. Chaining on contact rewards
+      // closing the distance before committing to the first cut.
+      const chain=!fullWorld || (!spec.heavy && swing.struck.size);
+      if (t >= spec.time || (t >= spec.chain && buffer > 0 && chain)) swing = null;
     }
     if (!swing && buffer > 0) start();
   }

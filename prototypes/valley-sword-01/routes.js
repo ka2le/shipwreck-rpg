@@ -2,19 +2,37 @@ import {habitat, valleyTrail} from '../../game/wildlife/sites.js';
 import {duskcoilSites} from '../../game/wildlife/duskcoil/sites.js';
 import {VIEWS} from './environment/valley/geography.js';
 
-// Give the hunter room to cross the player's field of view. The compact
+// Give hunters room to close and casters a flight path. The compact
 // hostility study keeps its original approaches and one family per species.
 function approach(site) {
   const {kind,x,z,yaw,seed}=site;
   switch (kind) {
     case 'duskcoil': return habitat(kind,x,z,-.16,seed,{distance:12,pitch:-.32});
     case 'mantleback': return habitat(kind,x,z,yaw,seed,{distance:8.6,pitch:-.21});
+    case 'glassbrood':
+    case 'lanternwyrm':
+    case 'stormbell':
+    case 'veilspinner': return habitat(kind,x,z,yaw,seed,{distance:8.2,pitch:-.14});
+    case 'seedling': return habitat(kind,x,z,yaw,seed,{distance:7.3,pitch:-.25});
     default: return site;
   }
 }
 
 function den(kind, place, x, z, yaw) {
-  return {...habitat(kind,x,z,yaw,Math.abs(733*x+131*z)),id:kind+'-'+place};
+  return {...approach(habitat(kind,x,z,yaw,Math.abs(733*x+131*z))),id:kind+'-'+place};
+}
+
+// Woodland pairs split across the trail. The third adult at the den is
+// guarding its cave and the two outside hunters have room to overtake it.
+function pair(place,x,z,yaw) {
+  const site=den('thornprowler',place,x,z,yaw);
+  const pack=[-1,1].map(side=>{
+    const flank=side*(1.71+.38*Math.sin(site.seed+side));
+    const depth=side*.94*Math.cos(site.seed*.37)-.28;
+    return {side,x:x+flank*Math.cos(yaw)+depth*Math.sin(yaw),
+      z:z-flank*Math.sin(yaw)+depth*Math.cos(yaw)};
+  });
+  return {...site,pack,r:4.25};
 }
 
 // Additional families live on the connected trails. Each keeps its own
@@ -34,9 +52,35 @@ export const worldSites=[
     {x:-79.4,z:-200.2,side:1},
     {x:-82.65,z:-201.8,side:-1}
   ]},
-  den('thornprowler','amber',-351,-635,.44),
+  pair('amber',-351,-635,.44),
   den('tappinghunter','pass',299,-398,-.96),
-  den('tappinghunter','rime',422,-931,.58)
+  den('tappinghunter','rime',422,-931,.58),
+
+  // The grove exit stays clear. The beds lie off the narrow crossing
+  // and either side of the main forest path, leaving room to go around.
+  den('seedling','fork',-14,-152,.66),
+  den('singlewing','ledge',-54,-134,-2.26),
+  den('veilspinner','fern',-96,-203,-.82),
+  den('scavenger','winter',55,-336,-1.79),
+  den('barkjaw','shallows',-106,-595,2.79),
+  den('glassbrood','strand',-87,-399,-2),
+  den('singlewing','jaw',-142,-461,-1),
+  pair('oak',-298,-671,.02),
+  den('seedling','thicket',-395,-598,-.25),
+  den('veilspinner','arch',-289,-503,2.15),
+
+  // Winter herds follow the ridge. Hunters and silk casters cover the
+  // approach to the pools, where the brush opens into long sight lines.
+  den('rimeantler','pass',329,-444,-.16),
+  pair('cedars',298,-556,.56),
+  den('stormbell','pools',437,-666,-.49),
+  den('tappinghunter','cut',396,-809,.71),
+  den('rimeantler','east',447,-989,.05),
+  den('glassbrood','ice',295,-1207,.43),
+  den('tappinghunter','west',-369,-1062,-.85),
+  den('rimeantler','crown',-95,-1217,-1.89),
+  pair('thaw',-134,-1080,-2.29),
+  den('lanternwyrm','headwaters',172,-1281,.05)
 ];
 
 const overlooks=[

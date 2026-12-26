@@ -146,7 +146,7 @@ export function createPack(ctx, seed=237, camp=null) {
         const home=e.state==='home';
         if (home) {
           e.goal=e.home;
-          e.hp=Math.min(e.maxHp,e.hp+e.maxHp*.5*dt);
+          if(!ctx.fullWorld) e.hp=Math.min(e.maxHp,e.hp+e.maxHp*.5*dt);
         } else if (!e.goal && e.t<=0) {
           const a=random()*6.28;
           e.goal=constrain(e.home.x+Math.sin(a)*1.3,e.home.z+Math.cos(a)*1.3);
@@ -186,7 +186,10 @@ export function createPack(ctx, seed=237, camp=null) {
           const a=wrapPi(bearing-heading(player,o));
           if(Math.abs(a)<.9) crowd+=Math.sign(a||e.slot-o.slot)*(.9-Math.abs(a));
         }
-        const drift=Math.sin(e.pulse*.55+e.slot*2.1)*.25;
+        // While one hooks, the others cross to either side of the player's
+        // weapon. They only commit when their own line has opened.
+        const cutting=ctx.fullWorld && foes.some(o=>o!==e && active(o));
+        const drift=cutting ? (e.slot%2?-.74:.74) : Math.sin(e.pulse*.55+e.slot*2.1)*.25;
         const angle=bearing+drift+crowd*.7;
         const x=player.x+Math.sin(angle)*ring-e.x,z=player.z-Math.cos(angle)*ring-e.z;
         go(x,z,CINDER.speed*clamp(Math.hypot(x,z)/1.4,.12,1)*(d<ring ? .55 : 1));
@@ -240,9 +243,10 @@ export function createPack(ctx, seed=237, camp=null) {
     // Notice the western approach from either direction. A tree line
     // separates this hunt from the pool, and the nest is a separate fight.
     const range=camp ? distance(player,camp) : Math.hypot(player.x+9,player.z+41);
-    if(!engaged && foes.length && (camp || player.x<-2.9) && range<10.8 &&
-        foes.some(e=>distance(player,e)<9.5 && (!camp || clearPath(e.x,e.z,player.x,player.z)))) wake();
-    if(engaged && (range>14.1 || !camp && (player.x>.7 || player.z< -53.7))) {
+    const noise=ctx.fullWorld && camp ? (ctx.tracks?.noise??0) : 0;
+    if(!engaged && foes.length && (camp || player.x<-2.9) && range<10.8+noise &&
+        foes.some(e=>distance(player,e)<9.5+noise && (!camp || clearPath(e.x,e.z,player.x,player.z)))) wake();
+    if(engaged && (range>(ctx.fullWorld && camp ? 22 : 14.1) || !camp && (player.x>.7 || player.z< -53.7))) {
       engaged=false;
       for(const e of foes) {
         e.engaged=false; e.lunge=null; e.via=null; e.steer=0;

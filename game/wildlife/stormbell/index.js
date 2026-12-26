@@ -43,6 +43,7 @@ export function createEncounter(ctx,site) {
     flinch=heavy?1:.74;
     side=direction;
     push.set(dx,0,dz).multiplyScalar(heavy?1.12:.72);
+    if(ctx.fullWorld && target.hp && !heavy && locked) return 'hit';
     if(target.engaged) result='cut';
     enter(target.hp?'flinch':'dead');
     return 'hit';
@@ -92,7 +93,7 @@ export function createEncounter(ctx,site) {
     if(distance>13 && time-lastPose<.1 && target.state==='drift') return;
     lastPose=time;
     const enabled=ctx.hostile();
-    const within=distance<4.35 && Math.abs(player.y-pool.surface(site.x,site.z)-1.56)<1.95;
+    const within=distance<(ctx.fullWorld?8.6:4.35) && Math.abs(player.y-pool.surface(site.x,site.z)-1.56)<1.95;
     const clear=()=>ctx.clearPath(target.x,target.z,player.x,player.z);
     if(!enabled && target.engaged) enter('recover');
     if(target.state==='drift' && enabled && within && dt && clear()) {

@@ -4,12 +4,13 @@ import {sculpt} from './rig.js';
 
 const {sin,cos,hypot,min,max,atan2,PI}=Math;
 const {damp}=MathUtils;
-const detect=3.67, lock=.414, release=1.045, rest=1.59, speed=6.9;
+const lock=.414, release=1.045;
 const range=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 const heading=(a,b)=>atan2(b.x-a.x,b.z-a.z);
 
 export function createEncounter(ctx,site) {
   const {player,height}=ctx;
+  const detect=ctx.fullWorld?9.8:3.67, speed=ctx.fullWorld?11.2:6.9, rest=ctx.fullWorld?1.12:1.59;
   const root=new Group();
   const spider=sculpt(root,ctx,site), net=spider.net;
   const target={id:site.id+'-weaver',kind:'veilspinner',maxHp:67,radius:.58,bodyRadius:.53,hit};
@@ -33,14 +34,15 @@ export function createEncounter(ctx,site) {
     enter('collect');
     pose(true);
   }
-  function hit({damage,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
     if(!ctx.hostile()||!target.hp) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
     a.impact=1;
     a.pushX=knockback*dx*.087;
     a.pushZ=knockback*dz*.087;
-    enter(target.hp?'flinch':'dead');
+    if(!target.hp) enter('dead');
+    else if(!ctx.fullWorld || heavy || !target.engaged) enter('flinch');
     return 'hit';
   }
   function turn(goal,dt) {
@@ -82,14 +84,14 @@ export function createEncounter(ctx,site) {
       flight.y+flight.dy*t+.176*sin(u*PI)-.164*u**4,flight.z+flight.dz*t);
     net.scale.setScalar(radius);
     net.rotation.z=a.time*5.38;
-    if(!ctx.clearPath(x,z,p.x,p.z)||p.y<height(p.x,p.z)+.066) return enter('recover');
+    if(!ctx.clearPath(flight.x,flight.z,p.x,p.z)||p.y<height(p.x,p.z)+.066) return enter('recover');
     const dx=p.x-x,dz=p.z-z;
     const along=clamp(((player.x-x)*dx+(player.z-z)*dz)/(dx*dx+dz*dz||1),0,1);
     const cx=x+dx*along, cz=z+dz*along, cy=lerp(y,p.y,along);
     if(hypot(player.x-cx,player.z-cz)<.27+radius &&
         cy-radius<player.y+.097 && cy+radius>player.y-1.42 &&
         ctx.clearPath(cx,cz,player.x,player.z)) {
-      if(ctx.hurt({source:target,x,z,kind:'silk',damage:21,knockback:3.85})==='hit') hits++;
+      if(ctx.hurt({source:target,x,z,kind:'silk',damage:21,knockback:3.85,snare:ctx.fullWorld ? .72 : 0})==='hit') hits++;
       enter('recover');
     } else if(t>=flight.range) enter('recover');
   }

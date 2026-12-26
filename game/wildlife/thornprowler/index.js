@@ -2,7 +2,7 @@ import {Group,MathUtils,Vector3} from 'three';
 import {clamp,lerp,smooth,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {prowler} from './rig.js';
 import {brambles} from './brambles.js';
-import {canPursue,stagger} from '../pursuit.js';
+import {canPursue,guard,stagger} from '../pursuit.js';
 import {createPack} from './pack.js';
 
 const {atan2,abs,cos,sin,hypot,min,max,exp,PI}=Math;
@@ -45,12 +45,13 @@ function createWolf(ctx,site,pack,den) {
   root.add(rig.body);
   const texture=den?.side ? null : brambles(ctx,site,root);
   const touches=rake(rig.claw);
-  const home=den ?? site.point(-.32,-.12), facing=den ? -.34*den.side : site.yaw+.84;
+  const home=den ?? site.point(-.32,-.12), facing=den ? site.yaw-.34*den.side : site.yaw+.84;
   const warning=ctx.fullWorld ? .76 : .89, lock=ctx.fullWorld ? .36 : .29, rest=ctx.fullWorld ? .88 : 1.28;
   const id=site.id+'-wolf'+(den ? '-'+(den.side+2) : '');
   const target={kind:'thornprowler',id,maxHp:ctx.fullWorld?104:74,radius:.66,bodyRadius:.58,hit};
   const a={target},start={};
   let spent, attempts, hits, travel, aim;
+  if(!pack) target.guard=guard(a,lock);
   function enter(state) {
     a.state=target.state=state;
     target.engaged=['stalk','windup','lunge'].includes(state);
@@ -58,14 +59,14 @@ function createWolf(ctx,site,pack,den) {
     start.x=a.x;
     start.z=a.z;
   }
-  function hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
     a.vx=knockback*dx;
     a.vz=knockback*dz;
     if(!target.hp) enter('dead');
-    else if(stagger(ctx,a,heavy)) enter('flinch');
+    else if(stagger(ctx,a,heavy,glancing)) enter('flinch');
     else a.impact=1;
     return 'hit';
   }
@@ -121,12 +122,12 @@ function createWolf(ctx,site,pack,den) {
           }
           break;
         }
-        const offset=turn(bearing(a,player),dt);
-        if(offset<.62&&d>2.58&&(ctx.fullWorld||distance(home,a)<.81)) {
-          const pace=ctx.fullWorld ? min(4.6,.98+(d-2.58)*1.6) : .98;
+        const offset=turn(bearing(a,a.trail??player),dt);
+        if(offset<.62&&(a.trail||d>2.58)&&(ctx.fullWorld||distance(home,a)<.81)) {
+          const pace=ctx.fullWorld ? min(6.3,1.8+d*.89) : .98;
           move(a.x+dt*pace*sin(a.yaw),a.z+dt*pace*cos(a.yaw));
         }
-        if(offset<.06&&a.age>=.16&&(d<3.38||(!ctx.fullWorld&&a.age>=.62))) {
+        if(!a.trail&&offset<.06&&a.age>=.16&&(d<3.38||(!ctx.fullWorld&&a.age>=.62))) {
           lockOn();
           enter('windup');
         }

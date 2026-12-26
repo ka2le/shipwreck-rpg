@@ -108,7 +108,7 @@ export function discharge(root,ctx,target) {
       const spread=side*Math.min(.47,.13*distance);
       axis.set(aim.x+dz/distance*spread,aim.y,aim.z-dx/distance*spread);
       axis.sub(origin);
-      dart.range=Math.min(4.55,axis.length()+.67);
+      dart.range=Math.min(ctx.fullWorld?9.3:4.55,axis.length()+.67);
       axis.normalize();
       dart.progress=0;
       dart.active=ctx.clearPath(target.x,target.z,origin.x,origin.z);
@@ -125,7 +125,7 @@ export function discharge(root,ctx,target) {
     for(const dart of darts) {
       if(!dart.active) continue;
       const {point,origin,axis,range}=dart;
-      dart.progress=Math.min(range,dart.progress+dt*6.9);
+      dart.progress=Math.min(range,dart.progress+dt*(ctx.fullWorld?12:6.9));
       end.copy(origin).addScaledVector(axis,dart.progress);
       if(!ctx.clearPath(origin.x,origin.z,end.x,end.z) || end.y<ctx.height(end.x,end.z)+.018) {
         dart.active=false;

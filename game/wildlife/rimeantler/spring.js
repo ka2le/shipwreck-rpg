@@ -31,21 +31,28 @@ function surface() {
   };
 }
 
-// A spring, shallow enough to wade through. Tilt the sheet with the local
-// grade, then ease the snow all the way back into the real ground.
+// In the mountains a spring follows the contour across a slope, narrowing
+// to an exposed seam of water wherever the ground rises or falls quickly.
 export function spring(ctx,site,root) {
   const phone=ctx.quality==='phone',rng=Rand(site.seed),{n2,fbm}=Noise(site.seed);
   const centre=site.point(1.25,.67),{height:ground}=ctx;
   const {x:ox,z:oz}=centre;
   const sx=(ground(ox+.95,oz)-ground(ox-.95,oz))/1.9;
   const sz=(ground(ox,oz+.95)-ground(ox,oz-.95))/1.9;
-  const level=(x,z)=>centre.y+.052+(x-ox)*sx+(z-oz)*sz;
-  const bank=(x,z)=>1.048+n2(x*1.35,z*1.35)*.117+n2(x*4.32,z*4.32)*.055;
+  const level=(x,z)=>ctx.fullWorld ? centre.y+.063 :
+    max(centre.y+.052+(x-ox)*sx+(z-oz)*sz,ground(x,z)+.032);
+  const bank=(x,z)=>{
+    const span=1.048+n2(x*1.35,z*1.35)*.117+n2(x*4.32,z*4.32)*.055;
+    if(!ctx.fullWorld) return span;
+    const dx=x-ox,dz=z-oz;
+    const grade=abs(dx*sx+dz*sz)/max(.01,hypot(dx,dz));
+    return (span+.18*n2(.76*x,1.5*z))/(1+3.85*grade);
+  };
   const height=(x,z)=>{
     const r=hypot(x-ox,z-oz)-bank(x,z);
     const fade=hypot(x-site.x,z-site.z)+.24*n2(x*2,z*2)+.32*n2(x*.82,z*.82);
     const base=ground(x,z), h=.073+.044*n2(x,z)+.021*n2(x*4,z*4);
-    const water=max(level(x,z),base+.032);
+    const water=level(x,z);
     const ridge=h+.087*smooth(.37,.078,abs(r-.181))+.042*smooth(1.7,2.52,fade);
     return lerp(water,base+ridge*smooth(3.21,2.64,fade),smooth(-.02,.16,r));
   };
@@ -73,7 +80,7 @@ export function spring(ctx,site,root) {
         const x=ox+u*q,z=oz+v*q;
         const c=deep.clone().lerp(shallows,smooth(.46,.93,depth+.19*n2(x*6,z*6)));
         c.lerp(ochre,.27*smooth(.68,.92,depth)*rng());
-        pool.add(x,max(level(x,z),ground(x,z)+.032),z,c);
+        pool.add(x,level(x,z),z,c);
       }
     }
     snow.connect(i,n);
@@ -81,8 +88,9 @@ export function spring(ctx,site,root) {
   }
   // Broken basalt and rims of ochre moss separate water from snow.
   for(let i=0;i<(phone?47:72);i++) {
-    const a=TAU*i/54;
-    const r=rng.range(.99,1.31),x=ox+sin(a)*r,z=oz+cos(a)*r;
+    const a=ctx.fullWorld ? rng.pick([.6,2.2,2.8,4.24,5.51])+.31*rng.gauss() : TAU*i/54;
+    const radius=ctx.fullWorld ? bank(ox+sin(a),oz+cos(a)) : 1;
+    const r=radius+rng.range(-.01,ctx.fullWorld ? .46 : .31),x=ox+sin(a)*r,z=oz+cos(a)*r;
     const size=rng.range(.05,.218),d=size*rng.range(.49,1.22),rise=rng.range(.36,.79);
     const tint=rng.pick([0x665c50,0x899496,0x60615b,0x6a664a]);
     const y=height(x,z)-size*.18;

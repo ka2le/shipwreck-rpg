@@ -17,6 +17,7 @@ import { createVent } from './vent/index.js';
 import { createSkyEvent } from './sky-event.js';
 import { population } from './wildlife/population.js';
 import { hollowWildlife } from '../../game/wildlife/index.js';
+import { tracks } from '../../game/wildlife/pursuit.js';
 import { worldSites } from './routes.js';
 
 export async function encounters(options) {
@@ -31,6 +32,7 @@ export async function encounters(options) {
       return sword.hurt(hit);
     }
   };
+  ctx.tracks=tracks(ctx);
   const sword=createSword(ctx);
   function register(actor) {
     if(actor.target) targets.push(actor.target);
@@ -118,6 +120,7 @@ export async function encounters(options) {
         move(player,side*hollow.pace,forward*hollow.pace,dt,sword.attacking,bob);
       }
       sword.update(dt);
+      ctx.tracks.update(dt,sword.attacking);
       for (const actor of actors) actor.update(dt);
       approachNest();
       valley.update(dt);
@@ -128,6 +131,7 @@ export async function encounters(options) {
     before(dt){ sword.camera(dt); },
     after(dt){ sword.render(dt); },
     reset(retry) {
+      ctx.tracks.reset();
       sword.reset();
       valley.reset(retry);
       hollow.reset(retry);

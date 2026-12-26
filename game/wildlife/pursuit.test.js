@@ -1,0 +1,52 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {tracks,canPursue,guard,stagger} from './pursuit.js';
+
+test('footsteps carry but a hunter needs sight to start a chase and can lose the trail',()=>{
+  const player={x:7,z:0,vx:0,vz:0},home={x:0,z:0},hunter={...home,state:'watch'};
+  const ctx={player,fullWorld:true,hostile:()=>true,clearPath:(_x,_z,x)=>x<=7};
+  ctx.tracks=tracks(ctx);
+  const follow=alert=>canPursue(ctx,hunter,home,5,12,alert);
+  ctx.tracks.update(.1,false);
+  assert.ok(!follow(false));
+  player.vx=5;
+  ctx.tracks.update(.1,false);
+  assert.ok(follow(false));
+  player.x=8;
+  ctx.tracks.update(.2,true);
+  assert.ok(!follow(false));
+  assert.ok(follow(true));
+  assert.equal(hunter.trail.x,7);
+  hunter.state='windup';
+  assert.ok(!follow(true));
+  assert.equal(hunter.trail,null);
+  hunter.state='stalk';
+  player.vx=0;
+  ctx.tracks.update(2.5,false);
+  assert.ok(!follow(true));
+  player.x=6;
+  ctx.tracks.update(.3,true);
+  assert.ok(follow(false));
+  player.x=11;
+  ctx.tracks.update(.1,true);
+  assert.ok(!follow(true),'cannot follow a teleport');
+  ctx.tracks.reset();
+  assert.equal(ctx.tracks.noise,0);
+});
+
+test('the shoulders protect the front, expose the flank and commit on a fixed bearing',()=>{
+  const a={state:'windup',time:4,age:.1,yaw:Math.PI/2};
+  const braced=guard(a,.35),ctx={fullWorld:true};
+  assert.ok(braced(-1,0,false));
+  assert.ok(!braced(0,1,false));
+  assert.ok(!braced(-1,0,true));
+  a.age=.42;
+  assert.ok(braced(-1,0,true));
+  assert.ok(!stagger(ctx,a,false,true));
+  assert.ok(stagger(ctx,a,false,false));
+  a.time+=.4;
+  assert.ok(!stagger(ctx,a,false,false));
+  a.state='lunge';
+  assert.ok(!stagger(ctx,a,true,false));
+  assert.ok(stagger({},a,true,false),'the compact studies keep their original interruption rule');
+});

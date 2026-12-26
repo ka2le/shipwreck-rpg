@@ -47,7 +47,7 @@ function occlusion(site,root,stones,light) {
   };
 }
 
-export function roost(site, light, map) {
+export function roost(site, light, map, exposed=false) {
   const root=new Group();
   root.name='Singlewing • dripstone';
   root.position.set(site.x,site.point(0,0).y,site.z);
@@ -55,13 +55,13 @@ export function roost(site, light, map) {
   const floor=(x,z)=>site.point(x,z).y-root.position.y;
   const obstacles=[], stones=[];
   const stone=surface(), lamps=surface(), stems=surface(), water=surface();
-  const noise=Noise(2619), rand=Rand(site.seed);
+  const noise=Noise(exposed ? site.seed : 2619), rand=Rand(site.seed);
 
   // Shelves are wider at the drip line. Back wall and supports overlap
   // in plan so the pocket under the shelf is continuously blocked.
   function block(x,y,z,w,h,d,r,shadow=1,tilt=0) {
     const n=w>.85 ? (light ? 24 : 34) : w>.35 ? 16 : 10;
-    const k=rand.range(.48,.73), turn=rand()*.63;
+    const k=exposed ? rand.range(.83,1.21) : rand.range(.48,.73), turn=rand()*.63;
     const colour=dye(0x584e45).lerp(dye(0x878472),rand()*.71);
     const twist=rand.range(-.22,.22);
     if (r||w<=.35) stones.push({x,z,w:w+.13,d:d+.13});
@@ -76,6 +76,25 @@ export function roost(site, light, map) {
       const px=x+w*q, py=y+h*l, pz=z+d*g;
       const crag=noise.n3(px*1.94,py*2.7,pz*2.16);
       const grit=noise.n3(px*8.3,py*7,pz*9.84);
+      if(exposed) {
+        // The beds dip under the whole roost. Undercut their softer seams
+        // across adjacent ledges, vary the gullies around each support and
+        // leave its wet, sheltered face darker than the moss on the lip.
+        const bed=py+.21*px-.126*pz+.134*crag;
+        const wash=sin(17*bed+1.6*grit), seam=smooth(.42,1,wash);
+        const flute=sin(a*5+turn*19+2.1*t)*band;
+        const erosion=.31*crag+.11*grit+.107*flute-.094*seam;
+        const swell=1+erosion-.16*l+.083*q*g;
+        const p=v(x+w*(q*swell+tilt*l+.07*g),
+          y+h*(l*(1+.19*crag)+.11*q+.075*g+.057*grit),
+          z+d*(swell*g+.17*l-.089*q));
+        const moss=smooth(.19,1,l+.68*crag+grit-.38*seam);
+        const wet=smooth(-.21,.83,.3-l+.74*grit);
+        const tint=colour.clone().lerp(dye(0x334547),.64*wet)
+          .lerp(dye(0x68732f),.86*moss)
+          .multiplyScalar(max(.17,.79+.35*crag+.48*grit+.33*l-.31*seam)*shadow);
+        return [p,tint];
+      }
       const s=1+.168*crag+.043*grit;
       const p=v(x+w*(q*s+tilt*l),y+h*(l*(1+.095*crag)+.073*q+.039*grit),
         z+d*(s*g+.14*l));
@@ -99,7 +118,13 @@ export function roost(site, light, map) {
     [.15,-2.02,.084,1.19,.416,.654,.66,.59,-.08],
     [1.34,-1.62,.038,.73,.394,.57,.53,.72,-.03],
     [-1.06,-1.75,.081,.876,.47,.558,.61,.8,.03]
-  ]) block(x,floor(x,z)+rise,z,w,h,d,r,shade,tilt);
+  ]) {
+    // Keep the entire overhang on the same datum on steep forest slopes,
+    // so the hanging dripstone cannot detach from the rock above it.
+    const roof=exposed && !r;
+    const base=roof ? floor(-.27,-2.63)+.19*x : floor(x,z);
+    block(x,base+rise,z,w,h,d,r,shade,tilt);
+  }
 
   for(let i=0;i<42;i++) {
     const x=rand.range(-2.87,2.87), z=-1.38+rand.range(-.3,.77);

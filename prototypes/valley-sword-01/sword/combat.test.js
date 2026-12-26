@@ -98,6 +98,39 @@ test('the third cut has a full recovery and cleaving a pack loses force',()=>{
   assert.equal(sword.state().swings,4);
 });
 
+test('misses have recovery, braced cuts glance and an aimed reply punishes a missed charge',()=>{
+  const {player}=setup(),target=foe('stag');
+  const sword=combat({player,targets:[target],fullWorld:true});
+  const swing=()=>{ for(let i=0;i<60;i++) sword.update(1/120,true); };
+  target.z=-5;
+  swing();
+  assert.equal(sword.state().swings,1);
+  assert.equal(sword.state().hits,0);
+  target.z=-2;
+  target.guard=()=>true;
+  target.engaged=true;
+  swing();
+  assert.ok(target.hits[0].glancing);
+  assert.equal(target.hits[0].damage,8);
+  target.engaged=false;
+  target.state='recover';
+  swing();
+  assert.equal(target.hits[1].damage,51);
+  assert.ok(target.hits[1].heavy);
+});
+
+test('a wounded walker carries injuries farther than someone resting under cover',()=>{
+  const {player}=setup();
+  const sword=combat({player,targets:[],fullWorld:true});
+  player.hp=50;
+  player.vx=4;
+  for(let i=0;i<300;i++) sword.update(1/30,false);
+  assert.ok(player.hp>55 && player.hp<57);
+  player.vx=0;
+  for(let i=0;i<150;i++) sword.update(1/30,false);
+  assert.ok(player.hp>95 && player.hp<97);
+});
+
 test('a late sidestep or a burrowing target can evade a swing. Forward follows Grove yaw', () => {
   const target = foe(1, 2.5, 0);
   const {sword, player, advance} = setup(target);

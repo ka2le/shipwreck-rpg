@@ -33,8 +33,8 @@ export function ember(ctx,target) {
     p.copy(mouth);
     origin.copy(mouth);
     const x=aim.x-p.x,z=aim.z-p.z;
-    const t=max(.17,hypot(x,z)/speed);
-    v.set(x/t,clamp((aim.y-p.y)/t+.5*gravity*t,-3.6,6),z/t);
+    const t=max(.17,hypot(x,z)/(ctx.fullWorld?12.4:speed));
+    v.set(x/t,clamp((aim.y-p.y)/t+.5*gravity*t,-3.6,ctx.fullWorld?9:6),z/t);
     bolt.quaternion.setFromUnitVectors(forward,axis.copy(v).normalize());
     active=bolt.visible=true;
     age=0;

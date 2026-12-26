@@ -2,7 +2,7 @@ import {Group,MathUtils} from 'three';
 import {rig} from './rig.js';
 import {stores} from './stores.js';
 import {smooth,TAU} from './surfaces.js';
-import {canPursue,stagger} from '../pursuit.js';
+import {canPursue,guard,stagger} from '../pursuit.js';
 
 const {sin,cos,hypot,atan2,abs,min,max}=Math;
 const {damp,clamp}=MathUtils;
@@ -23,7 +23,7 @@ export function createEncounter(ctx,site) {
   const a={};
   const target={
     id:site.id+'-keeper',kind:'scavenger',radius:.514,bodyRadius:.343,maxHp:ctx.fullWorld?88:74,
-    hit({damage,heavy,side=1,dx=0,dz=0,knockback=2.4}) {
+    hit({damage,heavy,glancing,side=1,dx=0,dz=0,knockback=2.4}) {
       if (!ctx.hostile() || !target.hp) return 'miss';
       target.hp=max(0,target.hp-damage);
       a.side=side;
@@ -31,11 +31,12 @@ export function createEncounter(ctx,site) {
       a.hitZ=dz*knockback;
       a.startled=2.47;
       if (!target.hp) enter('dead');
-      else if((heavy||a.state!=='lunge')&&stagger(ctx,a,heavy)) enter('flinch');
+      else if((heavy||a.state!=='lunge')&&stagger(ctx,a,heavy,glancing)) enter('flinch');
       return 'hit';
     }
   };
 
+  target.guard=guard(a,.42);
   function enter(state) {
     a.state=target.state=state;
     target.engaged=threatening.has(state);
@@ -59,7 +60,7 @@ export function createEncounter(ctx,site) {
   }
   function move(dx,dz) {
     const next=ctx.constrain(a.x+dx,a.z+dz,a.x,a.z);
-    if(range(next,site)<(ctx.fullWorld ? 10 : 4.87)){
+    if(range(next,site)<(ctx.fullWorld ? 16 : 4.87)){
       a.x=next.x;
       a.z=next.z;
     }
@@ -131,8 +132,8 @@ export function createEncounter(ctx,site) {
   // the warning locks the line of the bite, before the back feet push off.
   function defend(dt) {
     if(a.state==='guard'){
-      walk(player,ctx.fullWorld ? 3.55 : 1.97,2.4,dt);
-      if(range(a,player)<=2.63 && abs(angle(bearing(a,player)-a.yaw))<.17 && a.age>.22)
+      walk(a.trail??player,ctx.fullWorld ? 5.3 : 1.97,a.trail ? .12 : 2.4,dt);
+      if(!a.trail && range(a,player)<=2.63 && abs(angle(bearing(a,player)-a.yaw))<.17 && a.age>.22)
         enter('windup');
     } else if(a.state==='windup'){
       if(a.age<.42) turn(player,dt);
@@ -149,7 +150,8 @@ export function createEncounter(ctx,site) {
       const close=side<.46 && forward>0;
       const distance=close ? min(step,max(0,forward-.78)) : step;
       move(distance*s,distance*c);
-      if(close && !a.struck && forward-distance<=1.047 && a.age>=.064) {
+      if(close && !a.struck && forward-distance<=1.047 && a.age>=.064 &&
+          ctx.clearPath(a.x,a.z,player.x,player.z)) {
         a.struck=true;
         ctx.hurt({source:target,kind:'rush',x:a.x+.48*s,z:a.z+.48*c,damage:24,knockback:5.25});
       }
@@ -168,7 +170,7 @@ export function createEncounter(ctx,site) {
     a.startled=max(0,a.startled-dt);
     const lastX=a.x,lastZ=a.z,lastYaw=a.yaw;
     const d=range(player,a);
-    const near=ctx.fullWorld ? canPursue(ctx,a,site,6.8,10,target.engaged||a.startled>0) :
+    const near=ctx.fullWorld ? canPursue(ctx,a,site,8.5,16,target.engaged||a.startled>0) :
       ctx.hostile() && (caches.some(site=>range(player,site)<2.06) ||
       (a.startled>0 && range(player,site)<3.54)) &&
       ctx.clearPath(a.x,a.z,player.x,player.z);

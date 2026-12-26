@@ -47,7 +47,7 @@ function contactShadow(top) {
   return {mesh,pose};
 }
 
-export function basalt(site,skin,phone) {
+export function basalt(site,skin,phone,eroded=false) {
   // Cache a small patch of terrain for planted claws and the trailing
   // tail. All measurements are site-local except the vertical axis.
   const height=[],rand=Rand(site.seed),geo=new Geo({color:3});
@@ -79,11 +79,24 @@ export function basalt(site,skin,phone) {
       const k=u*facets,idx=floor(k)%facets,A=points[idx],B=points[(idx+1)%facets];
       const edge=max(0,i-rings);
       const f=edge?[1.02,1.08,1.04][edge-1]:i/rings*.954+.001;
-      const dx=f*lerp(A[0],B[0],k%1),dz=f*lerp(A[1],B[1],k%1);
+      // Fractures break the lip of the high river ledges. Keep the centre
+      // plane continuous under the feet and tail as the wyrm turns.
+      const chip=eroded ? smooth(.71,.99,f)*(.091*sin(5*a+start)+.057*cos(12*a-start)+
+        .039*sin(24*a+start+edge*.43)) : 0;
+      const dx=(f+chip)*lerp(A[0],B[0],k%1),dz=(f+chip)*lerp(A[1],B[1],k%1);
       const px=x+dx,pz=z+dz;
-      const y=main?top(px,pz):bed+rise+dx*pitch-.08*abs(dz);
-      const bevel=[0,.082,.48,1.95][edge];
-      const light=(1-.63*bevel)*rand.range(.67,1.19)+.034*sin(k*231);
+      let y=main?top(px,pz):bed+rise+dx*pitch-.08*abs(dz);
+      if(eroded) {
+        if(main) y-=smooth(.69,1,f)*(.072+.032*sin(3*a+start));
+        else {
+          // A broken scree fan rests on the local slope. Sink the outer
+          // ring below it even when the terrain rises between samples.
+          const crest=1-.46*f*f+.11*sin(5*a+start)*f-.24*edge;
+          y=site.point(px,pz).y-base+rise*crest+dx*pitch-.037;
+        }
+      }
+      const bevel=[0,.082,.48,1.95][edge]*(1-1.63*chip);
+      const light=(1-.63*bevel+chip)*rand.range(.67,1.19)+.034*sin(k*231);
       const quartz=rand()<.034 && !main;
       const color=quartz?paint(0xa7885d):stone;
       const uv=main?[.75+.124*px,.75+.124*pz]:[patternX+.139*dx,patternY+.14*dz+.01*edge];
@@ -93,7 +106,7 @@ export function basalt(site,skin,phone) {
   rock(0,0,.252,1.665,phone?60:100,phone?12:21,true);
   const lit=geo.count;
   for(let i=0;i<16;i++){
-    const a=TAU*(i+.22*rand())/16,r=rand.range(1.71,1.98);
+    const a=TAU*(i+(eroded ? .92 : .22)*rand())/16,r=eroded ? rand.range(1.4,2.24) : rand.range(1.71,1.98);
     rock(r*sin(a),r*cos(a),rand.range(.052,.23),rand.range(.19,.42),12,2);
   }
   for(let i=0;i<(phone?48:103);i++){

@@ -1,6 +1,7 @@
 import {Group,MathUtils} from 'three';
 import {smooth, wrapPi} from '../../../prototypes/valley-01/util.js';
 import {rig, warning, leap} from './rig.js';
+import {guard} from '../pursuit.js';
 import {woodland} from './woodland.js';
 
 const {sin,cos,hypot,min,max,abs,atan2,PI}=Math;
@@ -31,18 +32,20 @@ export function createEncounter(ctx,site) {
     root.add(body.model);
     const target={
       kind:'seedling',id:site.id+'-'+i,maxHp:40,bodyRadius:.277*size,radius:.321*size,
-      hit({damage,knockback=2.4,side=1,dx=0,dz=0}) {
+      hit({damage,glancing,knockback=2.4,side=1,dx=0,dz=0}) {
         if(!ctx.hostile()||!target.hp) return 'miss';
         target.hp=max(0,target.hp-damage);
         a.side=side;
         a.pushX=dx*knockback;
         a.pushZ=dz*knockback;
-        pause=max(pause,.95);
+        if(ctx.fullWorld && glancing && target.hp) return 'hit';
+        if(!ctx.fullWorld) pause=max(pause,.95);
         enter(target.hp?'flinch':'dead');
         return 'hit';
       }
     };
-    const a={body,target,home,size,offset,facing:site.yaw+yaw,enter};
+    const a={body,target,home,size,offset,facing:site.yaw+yaw,flank:Math.sign(x),enter};
+    target.guard=guard(a,.36);
     function enter(state) {
       a.state=target.state=state;
       a.age=0;
@@ -66,7 +69,7 @@ export function createEncounter(ctx,site) {
 
   function move(a,dx,dz) {
     const next=ctx.constrain(a.x+dx,a.z+dz,a.x,a.z);
-    if(range(next,site)>3.02 || range(next,player)<a.target.bodyRadius+.272) return;
+    if(range(next,site)>(ctx.fullWorld?7.9:3.02) || range(next,player)<a.target.bodyRadius+.272) return;
     if(members.some(b=>a!==b && b.target.hp && range(next,b)<.77)) return;
     a.x=next.x;
     a.z=next.z;
@@ -75,7 +78,7 @@ export function createEncounter(ctx,site) {
   // The closest plant defends the disturbed bed. Its neighbours hesitate
   // until it has had time to land and back away.
   function challenge() {
-    if(pause>0 || targets.some(t=>t.engaged)) return;
+    if(pause>0 || (!ctx.fullWorld && targets.some(t=>t.engaged))) return;
     let best,distance=2.44;
     for(const a of members) {
       if(a.state!=='dig'||!a.target.hp) continue;
@@ -85,7 +88,10 @@ export function createEncounter(ctx,site) {
         distance=d;
       }
     }
-    best?.enter('windup');
+    if(best) {
+      best.enter('windup');
+      if(ctx.fullWorld) pause=.86;
+    }
   }
 
   function animate(a,dt,hostile) {
@@ -118,18 +124,31 @@ export function createEncounter(ctx,site) {
       const advance=a.rush*(smooth(0,.31,age)-smooth(0,.31,age-dt));
       move(a,sin(a.yaw)*advance,cos(a.yaw)*advance);
       if(age>=leap) {
-        pause=1.48;
+        if(!ctx.fullWorld) pause=1.48;
         a.enter('recover');
       }
     } else if(state==='recover' && age<.64) {
       // Hold the empty hands low for the answering cut.
+    } else if(ctx.fullWorld && hostile && range(site,player)<7.6 && ctx.clearPath(a.x,a.z,player.x,player.z)) {
+      // Alert the whole bed. The two outside sprouts come in at an angle
+      // while the first one leaps, then turn back at the edge of the roots.
+      if(state!=='dig') a.enter('dig');
+      const toward=bearing(a,player);
+      turn(toward,7);
+      if(d>2.16) {
+        const path=toward+a.flank*.36;
+        move(a,dt*3.86*sin(path),dt*3.86*cos(path));
+      }
+      target.engaged=true;
     } else if(range(a,a.home)>.028 && (state!=='dig'||d>1.3)){
+      target.engaged=false;
       const bearingHome=bearing(a,a.home);
       const step=min(range(a,a.home),.97*dt);
       turn(bearingHome+PI,4.6);
       move(a,step*sin(bearingHome),step*cos(bearingHome));
       if(state==='recover' && age>1.58) a.enter('dig');
     } else {
+      target.engaged=false;
       if(state==='recover') a.enter('dig');
       turn(d<4.2?bearing(a,player):a.facing,1.25);
     }

@@ -8,12 +8,19 @@ import { finish } from '../environment/valley/land.js';
 import { createHunt } from '../rat/behavior.js';
 import { createPack } from '../rivals/pack.js';
 import { ranges, settle } from './ranges.js';
+import { trailStart, worldSites } from '../routes.js';
 
 test('the branches, lake, woods and snow routes all have separated dry encounters', () => {
   const noise=Noise(17653);
   const {terrain}=finish(openValley(noise,lowerTerrain(makeTerrain(noise))));
   const spots=ranges().map(s=>settle(terrain,s)).filter(Boolean);
   const predators=spots.filter(s=>s.homes || s.kind==='vent');
+  for(const name of ['elder-door','hull','lantern','rimefold']) {
+    const p=trailStart(name);
+    for(const s of predators.filter(t=>t.kind==='rats')) {
+      assert.ok(Math.hypot(s.x-p.x,s.z-p.z)>11,name+' starts too close to '+s.id);
+    }
+  }
   for(const name of ['spur','lake','winter','amber','high','river','rime','wild']) {
     assert.ok(predators.some(s=>s.region===name),name);
   }
@@ -57,6 +64,55 @@ test('roaming rats search without a permanent fish, then find and leave a new fa
   assert.equal(rat.target.meal,null);
 });
 
+test('a scout calls the far side of the meal, then the pack lets go beyond its range',()=>{
+  const ctx=clearing();
+  const den={x:0,z:0},tracks={noise:0};
+  Object.assign(ctx,{fullWorld:true,tracks});
+  const rats=[2,-2].map(z=>createHunt(ctx,{x:0,z,id:'scout-'+z,camp:den}));
+  ctx.targets.push(...rats.map(r=>r.target));
+  const tick=()=>rats.forEach(r=>r.update(1/30));
+  tick();
+  assert.ok(ctx.targets.every(t=>!t.engaged));
+  tracks.noise=3.2;
+  tick();
+  assert.ok(ctx.targets.every(t=>t.engaged));
+  tracks.noise=0;
+  ctx.player.z=17;
+  tick();
+  assert.ok(ctx.targets.every(t=>t.engaged));
+  ctx.player.z=22;
+  tick();
+  assert.ok(ctx.targets.every(t=>!t.engaged));
+});
+
+test('the patrol on a steep shelf adapts when the full nest cannot fit',()=>{
+  const terrain={...clearing(),pond:()=>4,pathDist:()=>2,blocked:(_x,_z,r)=>r>3,normal:()=>({y:.98})};
+  const spot=settle(terrain,{id:'pass',x:3,z:-117,kind:'vent',region:'rime',seed:179});
+  assert.equal(spot.kind,'rats');
+  assert.equal(spot.homes.length,4);
+});
+
+test('extended trails mix specialist hunters with packs and leave room for a rest',()=>{
+  const noise=Noise(17653);
+  const {land,terrain}=finish(openValley(noise,lowerTerrain(makeTerrain(noise))));
+  const camps=ranges().map(s=>settle(terrain,s)).filter(s=>s && (s.homes || s.kind==='vent'));
+  const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  for(const trail of land.trails.filter(t=>t.pts.at(-1).s>300)) {
+    const kinds=new Set();
+    let breath=0,longest=0;
+    for(let i=1;i<trail.pts.length;i++) {
+      const p=trail.pts[i];
+      let near=false;
+      for(const s of worldSites) if(gap(p,s)<14) {kinds.add(s.kind);near=true;}
+      if(near || camps.some(c=>gap(p,c)<14)) breath=0;
+      else breath+=gap(p,trail.pts[i-1]);
+      longest=Math.max(longest,breath);
+    }
+    assert.ok(kinds.size>=2,trail.id+' needs more than one type of specialist');
+    assert.ok(longest>8 && longest<95,trail.id+' longest clear stretch '+Math.round(longest)+'m');
+  }
+});
+
 test('a reused Cinder trio remembers casualties and gives up when the player leaves', () => {
   const ctx=clearing();
   const camp={id:'east',x:0,z:0,homes:[{x:1,z:0},{x:-1,z:0},{x:0,z:2}]};
@@ -77,4 +133,20 @@ test('a reused Cinder trio remembers casualties and gives up when the player lea
   assert.equal(pack.state().alive,2);
   assert.equal(pack.targets[1].id,'lake-2');
   assert.equal(pack.targets[1].hp,47);
+});
+
+test('a regional Cinder hunt stays active beyond the old clearing and keeps its wounds',()=>{
+  const ctx={...clearing(),fullWorld:true,tracks:{noise:3.2}};
+  const camp={id:'ridge',x:0,z:0,homes:[{x:1,z:0},{x:-1,z:0},{x:0,z:2}]};
+  const pack=createPack(ctx,312,camp);
+  pack.update(1/30);
+  assert.ok(pack.state().engaged);
+  ctx.player.z=19;
+  pack.targets[0].hit({damage:20,dx:0,dz:1,knockback:2});
+  pack.update(1/30);
+  assert.ok(pack.state().engaged);
+  ctx.player.z=25;
+  for(let i=0;i<90;i++) pack.update(1/30);
+  assert.ok(!pack.state().engaged);
+  assert.equal(pack.targets[0].hp,pack.targets[0].maxHp-20);
 });

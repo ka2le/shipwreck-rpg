@@ -3,7 +3,7 @@ import {clamp,lerp,smooth,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {stag} from './rig.js';
 import {garden} from './garden.js';
 import {spring} from './spring.js';
-import {canPursue,stagger} from '../pursuit.js';
+import {canPursue,guard,stagger} from '../pursuit.js';
 
 const {sin,cos,hypot,min,max,atan2,abs,PI}=Math;
 const {damp}=MathUtils;
@@ -62,6 +62,7 @@ export function createEncounter(ctx,site) {
   const target={id:site.id+'-stag',kind:'rimeantler',radius:.69,bodyRadius:.55,maxHp:ctx.fullWorld?108:74,hit};
   const a={},start={};
   let spent, attempts,hits,aim,travel;
+  target.guard=guard(a,lock);
   function enter(state) {
     a.state=target.state=state;
     target.engaged=state==='approach'||state==='windup'||state==='lunge';
@@ -69,14 +70,14 @@ export function createEncounter(ctx,site) {
     start.x=a.x;
     start.z=a.z;
   }
-  function hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
     a.vx=dx*knockback;
     a.vz=dz*knockback;
     if(!target.hp) enter('dead');
-    else if(stagger(ctx,a,heavy)) enter('flinch');
+    else if(stagger(ctx,a,heavy,glancing)) enter('flinch');
     else a.impact=1;
     return 'hit';
   }
@@ -97,7 +98,7 @@ export function createEncounter(ctx,site) {
   }
   function move(x,z) {
     const p=ctx.constrain(x,z,a.x,a.z);
-    if(distance(p,home)<(ctx.fullWorld ? 13 : 1.17)) {a.x=p.x;a.z=p.z;}
+    if(distance(p,home)<(ctx.fullWorld ? 19 : 1.17)) {a.x=p.x;a.z=p.z;}
   }
   function open() {
     return ctx.clearPath(a.x,a.z,player.x,player.z);
@@ -132,11 +133,11 @@ export function createEncounter(ctx,site) {
       const push=.104*(1-Math.exp(-11*a.age));
       move(start.x+a.vx*push,start.z+a.vz*push);
       if(a.state==='flinch'&&a.age>.51) enter('return');
-    } else if(ctx.fullWorld && canPursue(ctx,a,home,9.5,13,target.engaged)) {
+    } else if(ctx.fullWorld && canPursue(ctx,a,home,10,19,target.engaged)) {
       if(a.state!=='approach') enter('approach');
-      aim=heading(a,player);
+      aim=heading(a,a.trail??player);
       if(turn(aim,dt)<.21) {
-        if(distance(a,player)>2.77) move(a.x+dt*3.8*sin(a.yaw),a.z+dt*3.8*cos(a.yaw));
+        if(a.trail || distance(a,player)>2.77) move(a.x+dt*5.7*sin(a.yaw),a.z+dt*5.7*cos(a.yaw));
         else enter('windup');
       }
     } else if(a.state==='approach') enter('return');

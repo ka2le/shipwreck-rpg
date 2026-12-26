@@ -131,7 +131,11 @@ export function population(ctx,{load,ratAt,nestAt}) {
         slots.set(site.kind,slot={});
         prepare(site,slot).catch(err=>ctx.fail(err,site.kind));
       }
-      if(!slot.next || distance(site)<distance(slot.next)) slot.next=site;
+      // Crossing the midpoint between two camps must not despawn a chase.
+      // Keep that rig until the hunters have actually given up.
+      if(slot.site && slot.rig?.targets?.some(t=>t.hp && t.engaged) && distance(slot.site)<28)
+        slot.next=slot.site;
+      else if(!slot.next || distance(site)<distance(slot.next)) slot.next=site;
     }
   }
   function update(dt) {

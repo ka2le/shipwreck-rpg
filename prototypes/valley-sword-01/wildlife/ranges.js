@@ -8,7 +8,7 @@ const camps = {
   // Moonbell descent and the branch through the fern wood.
   spur: {
     cinder:[[10,-118], [34,-273], [-91,-280], [10,-355]],
-    rats:[[-19,-184,3], [-112,-374,4], [-13,-249,4], [-19,-318,3], [-71,-221,3]],
+    rats:[[-19,-184,3], [-112,-374,4], [-5,-255,4], [-19,-318,3], [-71,-221,3]],
     bloom:[[-11,-92], [-26,-241], [-14,-330]],
     snails:[[38,-143], [55,-211], [41,-293], [2,-146], [-23,-213], [-104,-337]]
   },
@@ -32,7 +32,7 @@ const camps = {
   // The trail loops around the autumn wood before reaching the stone arch.
   amber: {
     cinder:[[-224,-507], [-324,-624], [-396,-555], [-328,-495], [-414,-773]],
-    rats:[[-283,-551,4], [-318,-716,3], [-375,-634,5], [-442,-820,3], [-375,-745,4], [-372,-514,3]],
+    rats:[[-283,-551,4], [-318,-716,3], [-375,-634,5], [-438,-813,3], [-375,-745,4], [-372,-514,3]],
     snails:[[-248,-521], [-400,-570], [-314,-645]],
     bloom:[[-196,-495], [-308,-672], [-380,-529], [-393,-611]],
   },
@@ -60,7 +60,7 @@ const camps = {
       [354,-1110,4], [484,-872,5]],
     bloom:[[321,-628]],
     cinder:[[351,-632], [441,-716], [492,-913], [390,-1082], [274,-1249], [241,-1305]],
-    vent:[[434,-1035]]
+    vent:[[423,-1051]]
   }
 };
 
@@ -117,6 +117,9 @@ export function settle(terrain,site) {
     if(score<best) { best=score; spot={...site,x,y,z}; }
     if(!guard && !still) break;
   }
+  // The broad nest needs level ground under the whole clutch. If snow or
+  // a new bluff removes that apron, smaller scavengers patrol the pass.
+  if(guard && !spot) return settle(terrain,{...site,kind:'rats',size:4,id:site.id+'-scouts'});
   if(!spot || guard || still) return spot;
   const count=kind==='rats'?site.size:3;
   const random=Rand(site.seed), bearing=random.range(0,6.28);

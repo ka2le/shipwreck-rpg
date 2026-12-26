@@ -2,6 +2,21 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Sixth walk · Danger along the trails
+
+Can you travel from the grove to the high country without stopping to recover? Moving quickly or swinging gives several hunters a longer warning. Lose them by leaving their territory or breaking sight around a trunk and waiting for your trail to go cold. Duskcoil follows motion across territories. Hold still and let the sword rest when you hear it hiss.
+
+- **First meal.** [Start in the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/). Walk straight for about two and a half seconds. Stop when the first rat charges and hold **Space** facing down the trail. Keep the others in front. You can also keep running past the meal.
+- **Shore.** [Walk toward the wreck](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Four rats share a catch. Advance a few metres, hold **Space** and back up with **S** as they leap. On the [west strand](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=glassbrood-strand), let the Glassbrood aim and then step across the spit.
+- **Woodland.** [Follow the amber trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). A Mantleback guards the first bend. Deeper among the [oaks](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-oak) and [cedars](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-cedars), two prowlers close from different sides. Circle as the nearer wolf crouches and turn to cut across its shoulder.
+- **High country.** Cross the [snow pass](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snow-pass) toward the [thermal pools](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell-pools). Sidestep when the bell lights up. Farther up the [cedar cut](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=tappinghunter-cut), wait until the hunter shows its hands, step right and turn left to answer.
+
+Several hunters brace as they close. Their front deflects light cuts. A heavy third cut can interrupt the early warning, while an aimed blow against a recovering animal deals half again as much damage. Miss and you must finish the swing. A slash loses most of its force after the first body.
+
+Get clear of pursuit and lower the sword for five seconds. Wounds then heal by eight health per second when resting, or just 1.25 while moving. Wounded Cinders keep their injuries when driven home.
+
+For comparison, see [the first pack revision](https://github.com/ka2le/shipwreck-rpg/tree/9630dc0/prototypes/valley-sword-01). Twenty further habitats now span the branches and high routes. The [route checks](wildlife/ranges.test.js) measure proximity along the actual trail centres. The [combat checks](../../game/wildlife/encounters.test.js) compare a straight sword rush with a sidestep and an aimed reply. Cover, angle and movement determine what wakes up in play.
+
 ## Fifth walk · The wolves at the crossing
 
 Can you read all three wolves in time to keep a way out? Walk through the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow) and follow the path to the [fallen trunk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge). Look left halfway across. The [falls](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls) break over ledges into the river. Take the bend to the cave on the far bank.
@@ -9,8 +24,6 @@ Can you read all three wolves in time to keep a way out? Walk through the [hollo
 1. [Start outside the den](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave). Walk to the ribs at the entrance. The sentry lowers its head while two more Thorn Prowlers fan out along the walls. Three slashes can kill you.
 2. Stop advancing. When the central wolf crouches, hold **Space** and take one short step back with **S** on each heavy third cut. Turn toward any wolf that slips around you. A sideways step just after its ears flatten can leave it striking empty ground.
 3. If surrounded, retreat up the approach. The wolves pursue beyond the cave mouth, then turn home. Press **R** to try all three again. [Compare the previous solitary wolf](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v4/?start=cave).
-
-Across Full world, the first cut can stagger several hunters. Repeated light blows still wound them while they press in. A slash loses most of its force after the first body, and a heavy cut takes longer to recover. Get clear of pursuit and lower the sword for five seconds to start recovering eight health per second.
 
 ## Fourth walk · Archive
 

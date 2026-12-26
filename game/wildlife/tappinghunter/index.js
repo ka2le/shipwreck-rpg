@@ -3,7 +3,7 @@ import {clamp,smooth,TAU} from '../../../prototypes/valley-01/util.js';
 import {bearing as playerBearing} from '../../../prototypes/valley-sword-01/sword/combat.js';
 import {hunter,cycle,rhythm} from './rig.js';
 import {snowbells} from './snowbells.js';
-import {canPursue,stagger} from '../pursuit.js';
+import {canPursue,guard,stagger} from '../pursuit.js';
 
 const {sin,cos,hypot,atan2,abs,min,max}=Math;
 const {damp}=MathUtils;
@@ -32,17 +32,18 @@ export function createEncounter(ctx,site) {
   const a={};
   const target={
     id:site.id+'-drummer',kind:'tappinghunter',radius:.551,bodyRadius:.379,maxHp:ctx.fullWorld?92:74,
-    hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
+    hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
       if(!ctx.hostile()||!target.hp) return 'miss';
       target.hp=max(0,target.hp-damage);
       a.side=side;
       a.hitX=dx*knockback;
       a.hitZ=dz*knockback;
       if(!target.hp) enter('dead');
-      else if((heavy||a.state!=='lunge')&&stagger(ctx,a,heavy)) enter('flinch');
+      else if((heavy||a.state!=='lunge')&&stagger(ctx,a,heavy,glancing)) enter('flinch');
       return 'hit';
     }
   };
+  target.guard=guard(a,.3);
   function enter(state) {
     a.state=target.state=state;
     target.engaged=threatening.has(state);
@@ -59,7 +60,7 @@ export function createEncounter(ctx,site) {
   }
   function move(dx,dz) {
     const p=ctx.constrain(a.x+dx,a.z+dz,a.x,a.z);
-    if(range(p,site)<(ctx.fullWorld ? 10 : 2.23)) {
+    if(range(p,site)<(ctx.fullWorld ? 18 : 2.23)) {
       a.x=p.x;
       a.z=p.z;
     }
@@ -85,9 +86,9 @@ export function createEncounter(ctx,site) {
   // both distance and bearing before the hands open, even on a miss.
   function defend(dt) {
     if(a.state==='listen') {
-      const error=turn(bearing(a,player),dt);
-      if(ctx.fullWorld && range(a,player)>2.64) {
-        if(error<.43 && a.age>.185) move(sin(a.yaw)*dt*3.1,cos(a.yaw)*dt*3.1);
+      const error=turn(bearing(a,a.trail??player),dt);
+      if(ctx.fullWorld && (a.trail || range(a,player)>2.64)) {
+        if(error<.43 && a.age>.185) move(sin(a.yaw)*dt*5.25,cos(a.yaw)*dt*5.25);
       } else if(a.age>.185&&error<.1) enter('windup');
     } else if(a.state==='windup') {
       if(a.age<.3) {
@@ -137,7 +138,7 @@ export function createEncounter(ctx,site) {
     a.time+=dt;
     const hostile=ctx.hostile();
     const distance=range(player,a);
-    const near=ctx.fullWorld ? canPursue(ctx,a,site,7.5,10,target.engaged) :
+    const near=ctx.fullWorld ? canPursue(ctx,a,site,9,18,target.engaged) :
       hostile&&distance<3.05&&range(player,site)<3.46&&
       ctx.clearPath(a.x,a.z,player.x,player.z);
     const committed=hostile&&(a.state==='lunge'||(a.state==='windup'&&a.age>=.3));

@@ -33,7 +33,7 @@ export function spit(ctx,rig,target) {
     flight=jet.visible=true;
     elapsed=0;
     const dx=aim.x-start.x,dz=aim.z-start.z;
-    const t=max(.065,hypot(dx,dz)/speed);
+    const t=max(.065,hypot(dx,dz)/(ctx.fullWorld?12.5:speed));
     velocity.set(dx/t,(aim.y-start.y)/t+gravity*t*.5,dz/t);
     jet.position.copy(origin);
     jet.scale.setScalar(1);

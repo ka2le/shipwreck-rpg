@@ -9,12 +9,13 @@ import {makeTerrain} from '../../prototypes/valley-01/terrain.js';
 import {lowerTerrain} from '../../prototypes/valley-sword-01/environment/terrain.js';
 import {openValley} from '../../prototypes/valley-sword-01/environment/valley/roam.js';
 import {finish} from '../../prototypes/valley-sword-01/environment/valley/land.js';
-import {combat} from '../../prototypes/valley-sword-01/sword/combat.js';
+import {bearing,combat} from '../../prototypes/valley-sword-01/sword/combat.js';
 import {walker, clearPath} from '../../prototypes/valley-sword-01/trail.js';
 import {worldSites, trailStart, paintStart} from '../../prototypes/valley-sword-01/routes.js';
 import {valleyTrail, meadowTrail, approach} from './sites.js';
 import {creatures, models} from './creatures.js';
 import {plantSnow} from './snow.js';
+import {tracks} from './pursuit.js';
 
 const noise=Noise(17653);
 const {terrain,land}=finish(openValley(noise,lowerTerrain(makeTerrain(noise))));
@@ -71,6 +72,56 @@ test('a painter can preview a hunt or approach a mark in deep water from shore',
   const lake=start('x=40&z=-640');
   assert.ok(terrain.height(lake.x,lake.z)>=land.LAKE-1);
   assert.equal(lake.yaw,Math.atan2(lake.x-40,lake.z+640));
+});
+
+test('side steps and aimed countercuts beat a straight sword rush on forest, shore and high trails',async()=>{
+  for(const id of ['thornprowler-oak','glassbrood-strand','tappinghunter-cut','seedling-thicket']) {
+    const site=worldSites.find(s=>s.id===id).ground(terrain.height);
+    const player={maxHp:100};
+    const ctx={...terrain,player,quality:'phone',fullWorld:true,
+      hostile:()=>player.hp>0,clearPath:(...p)=>clearPath(terrain,...p),hurt:e=>sword.hurt(e)};
+    ctx.tracks=tracks(ctx);
+    const actor=creatures[site.kind](ctx,site);
+    await actor.ready;
+    const {targets}=actor,move=walker(terrain,targets,actor.obstacles);
+    const sword=combat({...ctx,targets});
+    const distance=t=>Math.hypot(player.x-t.x,player.z-t.z);
+    function trial(evade) {
+      Object.assign(player,startPose(terrain,site.start));
+      ctx.tracks.reset();
+      sword.reset();
+      actor.reset();
+      let step=0,cooldown=0;
+      for(let i=0;i<450 && player.hp>0 && targets.some(t=>t.hp);i++) {
+        const dt=sword.timeStep(1/30);
+        const alive=targets.filter(t=>t.hp);
+        const nearest=alive.sort((a,b)=>distance(a)-distance(b))[0],gap=distance(nearest);
+        let forward=distance(site)>1.65 && player.walked<13 && gap>1.82,attack=true;
+        if(evade) {
+          player.yaw-=Math.max(-.13,Math.min(.13,bearing(player,nearest)));
+          player.pitch=Math.atan2(nearest.y-player.y,Math.max(1.25,gap));
+          const s=actor.state();
+          const committed=s.locked||s.members?.some(m=>m.locked)||(s.state==='windup' && s.age>.38);
+          if(committed && cooldown<=0) {step=.38;cooldown=1.14;}
+          forward=gap>2.65 && step<=0;
+          attack=gap<3 && step<=0;
+          cooldown-=dt;
+        }
+        move(player,+(step>0),+forward,dt,!!sword.swing,false);
+        step-=dt;
+        sword.update(dt,attack);
+        ctx.tracks.update(dt,!!sword.swing);
+        actor.update(dt);
+      }
+      return sword.state();
+    }
+    const straight=trial(false),counter=trial(true);
+    assert.ok(straight.taken>counter.taken,id);
+    assert.equal(counter.kills,targets.length,id);
+    assert.ok(counter.hp>0,id);
+    if(targets.length>1) assert.equal(straight.hp,0,id);
+    actor.dispose?.();
+  }
 });
 
 // Run the actual entrance, rig, paw sweeps, walker and sword on the den slope.

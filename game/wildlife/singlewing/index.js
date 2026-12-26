@@ -33,9 +33,11 @@ function maps() {
 
 export function createEncounter(ctx,site) {
   const {player,height}=ctx;
+  const notice=ctx.fullWorld ? 6.85 : 3.29;
+  const radius=notice+.67;
   const {scale,skin,ready}=maps();
   const root=new Group();
-  const den=roost(site,ctx.quality==='phone',scale);
+  const den=roost(site,ctx.quality==='phone',scale,ctx.fullWorld);
   const animal=bat(ctx.quality,skin);
   root.add(den.root,animal.model);
   const target={id:site.id+'-flier',kind:'singlewing',radius:.36,bodyRadius:0,maxHp:62,hit};
@@ -59,7 +61,7 @@ export function createEncounter(ctx,site) {
     // turns up beside one of the rock supports.
     const lift=max(0,-.478-depth({x,z}));
     const dx=x-site.x+s*lift,dz=z-site.z+c*lift;
-    const scale=max(1,hypot(dx,dz)/3.96);
+    const scale=max(1,hypot(dx,dz)/radius);
     a.x=site.x+dx/scale;
     a.z=site.z+dz/scale;
   }
@@ -72,7 +74,7 @@ export function createEncounter(ctx,site) {
     let reach=4;
     for (const angle of [yaw-spread,yaw,yaw+spread]) {
       const along=-x*cos(angle)+z*sin(angle);
-      const side=Math.sqrt(along*along+4.09**2-x*x-z*z)-along;
+      const side=Math.sqrt(along*along+(radius+.13)**2-x*x-z*z)-along;
       const rear=(z+1.33)/max(.001,-sin(angle));
       reach=min(reach,side,rear);
     }
@@ -94,20 +96,21 @@ export function createEncounter(ctx,site) {
     enter('circle');
     update(0);
   }
-  function hit({damage,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,glancing,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
     if (!ctx.hostile() || !target.hp || !open(player)) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
     a.hitX=knockback*dx;
     a.hitZ=knockback*dz;
-    enter(target.hp?'flinch':'dead');
+    if(!target.hp) enter('dead');
+    else if(!ctx.fullWorld || heavy || (!glancing && a.state!=='lunge')) enter('flinch');
     return 'hit';
   }
 
   // Pull up over the entrance and track the visitor with the ears.
   // Stop tracking before release, leaving a clear sidestep window.
   function windup(dt) {
-    if (a.age<=lock && range(player,site)<3.29) Object.assign(aim,{x:player.x,z:player.z});
+    if (a.age<=lock && range(player,site)<notice) Object.assign(aim,{x:player.x,z:player.z});
     const p=site.point(.147,-.053);
     const k=smooth(0,warning,a.age);
     a.x=lerp(launch.x,p.x,k)+.204*sin(PI*k)*c;
@@ -179,9 +182,9 @@ export function createEncounter(ctx,site) {
     } else {
       a.time+=dt;
       a.phase+=dt*(10.3+3.1*a.alert-5.9*a.dive);
-      const near=ctx.hostile() && range(player,site)<3.29 && open(player);
+      const near=ctx.hostile() && range(player,site)<notice && open(player);
       if (target.engaged && (!ctx.hostile() ||
-        (a.state==='windup' && (range(player,site)>3.74 || !open(player))))) enter('return');
+        (a.state==='windup' && (range(player,site)>notice+.45 || !open(player))))) enter('return');
       if (a.state==='windup') windup(dt);
       else if (a.state==='lunge') swoop(dt);
       else if (a.state==='recover') recover(dt);

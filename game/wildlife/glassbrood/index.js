@@ -7,9 +7,10 @@ import {spit} from './spit.js';
 
 const {abs,atan2,sin,hypot,max}=Math;
 const {damp,clamp}=MathUtils;
-const notice=3.63,retreat=4.21,lock=.49,release=1.112;
+const lock=.49,release=1.112;
 
 export function createEncounter(ctx,site) {
+  const notice=ctx.fullWorld?8.3:3.63,retreat=ctx.fullWorld?9.6:4.21;
   const body=rig(ctx,site),{player}=ctx;
   const a={muzzle:v(),egg:v(),aim:v()},home=site.yaw+resting;
   const target={
@@ -21,6 +22,7 @@ export function createEncounter(ctx,site) {
       a.side=side;
       a.force=heavy?1.39:1;
       if(!target.hp) jet.cancel();
+      if(ctx.fullWorld && target.hp && !heavy && target.engaged) return 'hit';
       enter(target.hp?'flinch':'dead');
       return 'hit';
     }
@@ -57,7 +59,7 @@ export function createEncounter(ctx,site) {
     if(target.engaged && !active) enter('recover');
     if(a.state==='flinch' && a.age>.432) enter('recover');
     if(a.state==='lunge' && a.age>.307) enter('recover');
-    if(a.state==='recover' && a.age>1.446) enter('tend');
+    if(a.state==='recover' && a.age>(ctx.fullWorld?1:1.446)) enter('tend');
     if(a.state==='tend' && active && d<notice && ctx.clearPath(site.x,site.z,player.x,player.z)){
       enter('turn');
     }

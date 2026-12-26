@@ -10,7 +10,7 @@ const angle = a => atan2(sin(a),cos(a));
 // All directions here follow the sculpt. Its nose is local +Z, yaw turns to +X.
 export function createHunt(ctx, home) {
   const { player, height, constrain, targets, carrion } = ctx;
-  const relay=ctx.fullWorld ? .94 : 1.07;
+  const relay=ctx.fullWorld ? (home.camp ? .77 : .94) : 1.07;
   let seed;
   const target = {id:home.id, kind:'rat', radius:.48, maxHp:48, hit};
   const motion = { target, update, reset };
@@ -53,7 +53,7 @@ export function createHunt(ctx, home) {
       time:Math.abs(seed%5), flinch:0, side:1, phase:0, ground:target.y-.24});
   }
 
-  function hit({damage,knockback,dx,dz,side,heavy}) {
+  function hit({damage,knockback,dx,dz,side,heavy,glancing}) {
     if (!target.hp) return 'miss';
     const alert=target.engaged;
     target.hp = max(0,target.hp-damage);
@@ -65,7 +65,7 @@ export function createHunt(ctx, home) {
     // A cut timed into the spring knocks it down. Light cuts to the
     // shoulders before takeoff make it flinch but don't cancel the bite.
     if (!target.hp) enter('dead');
-    else if (heavy || target.state==='leap' || target.state==='charge') enter('reel');
+    else if (!glancing && (heavy || target.state==='leap' || target.state==='charge')) enter('reel');
     else if (!alert) enter('alert');
     return 'hit';
   }
@@ -85,9 +85,15 @@ export function createHunt(ctx, home) {
       // a fresh approach to the meal to wake the pack again.
       if (!t.engaged && meal && !carrion.includes(meal)) forage();
       const range = distance(player,home.camp || firstMeal || home);
-      if (t.engaged && (!player.hp || d>17 || range>(home.camp ? 13 : 11.5))) forage();
-      else if (!t.engaged && player.hp && d<notice && range<(meal ? 8.9 : notice) &&
-          (!home.camp || ctx.clearPath(t.x,t.z,player.x,player.z)) &&
+      const outside=ctx.fullWorld && home.camp;
+      const hear=outside ? (ctx.tracks?.noise??0) : 0;
+      const called=outside && !t.engaged && targets.some(o=>o.denMeal===t.denMeal && o.engaged && o.hp);
+      // A pack hears its first scout. Others can join from the far side of
+      // the meal, but need their own clear approach before taking off.
+      const limit=outside ? 19 : home.camp ? 13 : 11.5;
+      if (t.engaged && (!player.hp || d>(outside?24:17) || range>limit)) forage();
+      else if (!t.engaged && player.hp && d<(called?limit:notice+hear) && range<(called?limit:(meal?8.9:notice)+hear) &&
+          (!home.camp || called || ctx.clearPath(t.x,t.z,player.x,player.z)) &&
           !targets.some(o=>(o.kind==='rival' || o.kind==='vent') && o.engaged)) {
         t.engaged = true;
         enter('alert');
@@ -141,6 +147,14 @@ export function createHunt(ctx, home) {
         if (age>.17) enter('charge');
         break;
       case 'charge': {
+        if(ctx.fullWorld && ctx.clearPath && !ctx.clearPath(t.x,t.z,player.x,player.z)) {
+          const point=ctx.tracks?.visibleFrom(t);
+          if(point) face=bearing(t,point);
+          else if(age>2.4) {forage(); break;}
+          tx=sin(face)*chase*.76;
+          tz=cos(face)*chase*.76;
+          break;
+        }
         // A single spring and a beat for the countercut. The others stalk
         // just outside the sword arc instead of crowding the landing.
         if (t.rest>0 && d<4.6) {

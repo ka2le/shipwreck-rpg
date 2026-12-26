@@ -78,6 +78,14 @@ function echo(mesh,plane,centre,uniforms,bell) {
 export function icePool(ctx,site,root,uniforms,bell,arms) {
   const {height}=ctx;
   const {x,z,seed}=site, {n2}=Noise(seed);
+  // Follow the existing water surface at a thermal spring. An ice mesh
+  // sitting halfway up the mineral rim can leave a sharp blue seam.
+  const water=ctx.world?.land?.probe(x,z).level;
+  if(ctx.fullWorld && water>height(x,z)) {
+    return {surface:()=>water,slopeX:0,slopeZ:0,reflect(distance) {
+      uniforms.uFade.value=clamp((42-distance)/11,0,1);
+    }};
+  }
   // A small sheet follows the average grade. The soft snow outside the
   // clear centre conforms to each sample, then tapers into the valley.
   const dx=(height(x+2,z)-height(x-2,z))*.25;

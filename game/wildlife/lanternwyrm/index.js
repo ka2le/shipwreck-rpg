@@ -15,7 +15,7 @@ export function createEncounter(ctx,site) {
   const root=new Group(),nest=new Group();
   const {skin,honey,ready}=surfaces(phone);
   const reduced=ctx.quality!=='high';
-  const ledge=basalt(site,skin,reduced);
+  const ledge=basalt(site,skin,reduced,ctx.fullWorld);
   const g=new Hide(reduced);
   const spine=backbone(g),face=visage(g,honey),stride=legs(g,spine.links);
   const body=g.mesh(skin);
@@ -55,7 +55,7 @@ export function createEncounter(ctx,site) {
     enter('bask');
     update(0);
   }
-  function hit({damage,side=1,knockback=2.4,dx=0,dz=0}){
+  function hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}){
     if(!ctx.hostile()||!target.hp)return 'miss';
     target.hp=max(0,target.hp-damage);
     const c=cos(site.yaw),s=sin(site.yaw);
@@ -63,6 +63,7 @@ export function createEncounter(ctx,site) {
     a.pushX=(c*dx-s*dz)*knockback;
     a.pushZ=(s*dx+c*dz)*knockback;
     if(!target.hp)shot.stop();
+    if(ctx.fullWorld && target.hp && !heavy && target.engaged) return 'hit';
     enter(target.hp?'flinch':'dead');
     return 'hit';
   }
@@ -166,11 +167,11 @@ export function createEncounter(ctx,site) {
     if(shot.update(dt)==='hit')hits++;
     if(target.state==='bask'){
       bask();
-      if(hostile && range<3.65 && clear())enter('windup');
+      if(hostile && range<(ctx.fullWorld?9:3.65) && clear())enter('windup');
     }
     if(target.state==='windup'){
       gather();
-      if(a.age<lock && (range>4.11||!clear()))enter('recover');
+      if(a.age<lock && (range>(ctx.fullWorld?10:4.11)||!clear()))enter('recover');
     } else if(target.state==='lunge'){
       recoil();
       if(!shot.active && a.age>.3) enter('recover');

@@ -27,17 +27,21 @@ export function createEncounter(ctx, site) {
       lookout:site.point(side*1.36,-.77), hide:site.point(side*2.35,-2.61)};
     a.target = {
       id:site.id+'-'+(i+1), kind:'barkjaw', maxHp:155, radius:.93, bodyRadius:.8,
-      hit({damage,heavy}) {
+      hit({damage,heavy,glancing}) {
         if (!ctx.hostile() || a.target.hp<=0) return 'miss';
         a.target.hp = max(0,a.target.hp-damage);
         alarm = 5.3;
         a.pain = heavy ? 1 : .72;
         a.shock += damage;
-        if (a.shock > 53 || a.target.hp < 60) flee = 6.4;
+        if (ctx.fullWorld) {
+          // A badly wounded animal falls back. Its mate stays to defend
+          // the willow instead of abandoning the entire feeding ground.
+          if(a.shock>84) {a.withdraw=2.1;a.shock=0;}
+        } else if (a.shock > 53 || a.target.hp < 60) flee = 6.4;
         const committed=a.state==='lunge' || (a.state==='windup' && a.age>=.44);
         if (!a.target.hp) enter(a,'dead');
-        else if (flee>0) enter(a,'retreat');
-        else if (heavy || !committed) enter(a,'recoil');
+        else if (flee>0 || a.withdraw>0) enter(a,'retreat');
+        else if (!glancing && (heavy || !committed && (!ctx.fullWorld || a.shock<=20))) enter(a,'recoil');
         return 'hit';
       }
     };
@@ -59,7 +63,7 @@ export function createEncounter(ctx, site) {
       const p = watch ? a.lookout : a.home;
       a.target.hp = a.target.maxHp;
       Object.assign(a,{x:p.x,z:p.z,yaw:watch ? site.yaw-a.side*.69 : a.heading,
-        state:watch?'lookout':'strip', age:0, pain:0, shock:0, struck:false,
+        state:watch?'lookout':'strip', age:0, pain:0, shock:0, struck:false,withdraw:0,
         phase:a.i*1.3, drive:0, stride:0, sideStep:0, gaze:0,
         brace:+!watch, unfurl:+!watch, close:+!watch});
     }
@@ -87,7 +91,7 @@ export function createEncounter(ctx, site) {
       z+=dz*shift;
     }
     const next=ctx.constrain(x,z,a.x,a.z);
-    if (range(next,site)<3.89) {
+    if (range(next,site)<(ctx.fullWorld?10.3:3.89)) {
       a.x=next.x;
       a.z=next.z;
     }
@@ -95,15 +99,19 @@ export function createEncounter(ctx, site) {
 
   function selectDefender() {
     if (!ctx.hostile() || flee>0) return null;
-    if (defender && (defender.state==='lunge' || defender.state==='recover' ||
+    if (defender && (defender.state==='lunge' || (!ctx.fullWorld && defender.state==='recover') ||
         (defender.state==='windup' && defender.age>=.44))) return defender;
-    const near = pair.some(a=>a.target.hp && (range(a,player)<2.33 ||
+    const near = pair.some(a=>a.target.hp && (range(a,player)<(ctx.fullWorld?6.6:2.33) ||
       (a.state==='strip' && range(a.tree,player)<1.55)));
-    if (!near && (!alarm || range(player,site)>4.4)) {
+    if(ctx.fullWorld && (range(player,site)>10 || !pair.some(a=>a.target.hp&&ctx.clearPath(a.x,a.z,player.x,player.z))))
+      return null;
+    if (!near && (!alarm || range(player,site)>(ctx.fullWorld?10:4.4))) {
       return null;
     }
-    if (defender?.target.hp && defender.state!=='recoil') return defender;
-    const awake = pair.filter(a=>a.target.hp && a.state!=='recoil');
+    const available=a=>a.target.hp && a.state!=='recoil' && !a.withdraw &&
+      (!ctx.fullWorld || a.state!=='recover' || a.age>1.41);
+    if (defender && available(defender)) return defender;
+    const awake = pair.filter(available);
     return awake.find(a=>!['strip','brace','unfold'].includes(a.state)) ||
       awake.find(a=>a.age>.69) || null;
   }
@@ -111,6 +119,7 @@ export function createEncounter(ctx, site) {
   function updateOne(a,dt) {
     if (a.state==='dead' && a.age>=.9) return;
     a.age+=dt;
+    a.withdraw=max(0,a.withdraw-dt);
     a.shock=max(0,a.shock-dt*7);
     a.pain=max(0,a.pain-dt*2.41);
     const x=a.x, z=a.z, yaw=a.yaw;
@@ -119,7 +128,7 @@ export function createEncounter(ctx, site) {
     // The alarm is shared, but there is only one sweep at a time.
     if (!a.target.hp) {
       enter(a,'dead');
-    } else if (flee>0) {
+    } else if (flee>0 || a.withdraw>0) {
       enter(a,'retreat');
       walk(a,a.hide,2.1,dt);
       turn(a,range(a,a.hide)>.65 ? facing(a,a.hide) : towards,dt);
@@ -131,9 +140,10 @@ export function createEncounter(ctx, site) {
       if (!guard.has(a.state)) enter(a,'defend');
       if (a.state==='defend') {
         turn(a,towards,dt);
-        if (d>2.02) walk(a,player,1.88,dt,2.02);
+        if (d>2.02) walk(a,player,ctx.fullWorld?3.72:1.88,dt,2.02);
         unfurl=.31;
-        if (d<2.22 && abs(angle(towards-a.yaw))<.24 && a.age>.22) enter(a,'windup');
+        if (d<2.22 && abs(angle(towards-a.yaw))<.24 && a.age>.22 &&
+            (!ctx.fullWorld || ctx.clearPath(a.x,a.z,player.x,player.z))) enter(a,'windup');
       } else if (a.state==='windup') {
         // Commit the aim before striking. Stepping sideways or backing out
         // now clears the actual animated hooks.
@@ -154,6 +164,13 @@ export function createEncounter(ctx, site) {
         brace=unfurl=k;
         if (a.age>1.41) enter(a,'defend');
       }
+    } else if(ctx.fullWorld && a.state==='recover' && a.age<1.41) {
+      brace=unfurl=1-smoothstep(a.age,0,.65);
+    } else if(ctx.fullWorld && defender) {
+      enter(a,'cover');
+      turn(a,towards,dt);
+      walk(a,{x:player.x+2.55*a.side*cos(site.yaw),z:player.z-2.55*a.side*sin(site.yaw)},3.1,dt,.5);
+      unfurl=.27;
     } else {
       const cycle=(time+3.45+9*a.i)%18;
       const feeding=cycle<8.5;

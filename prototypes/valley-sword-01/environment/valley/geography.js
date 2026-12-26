@@ -88,7 +88,7 @@ export const TRAILS = [
 // Places that ask a walker to stop, with the direction worth facing. Used by the notes and the tests.
 export const VIEWS = [
   { id:'overlook', x:-8.35, z:-69.5, yaw:-.12 }, { id:'elder-door', x:-15.5, z:-245, yaw:-.24 },
-  { id:'hull', x:38, z:-391, yaw:-.82 }, { id:'lake-south', x:110, z:-438, yaw:.25 },
+  { id:'hull', x:34.5, z:-383, yaw:-.64, pitch:-.07 }, { id:'lake-south', x:110, z:-438, yaw:.25 },
   { id:'bones', x:-132, z:-446, yaw:.9 }, { id:'amber', x:-300, z:-572, yaw:.5 },
   { id:'lantern', x:-444, z:-826, yaw:-2.55 }, { id:'nest', x:-54, z:-1294, yaw:3.1 },
   { id:'vents', x:96, z:-1100, yaw:.2 }, { id:'fall', x:206, z:-1336, yaw:-.6 },

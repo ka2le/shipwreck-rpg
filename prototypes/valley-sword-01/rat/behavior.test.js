@@ -6,7 +6,7 @@ import { makeTerrain } from '../../valley-01/terrain.js';
 import { lowerTerrain } from '../../living-grove-01/landscape/terrain.js';
 import { createHunt } from './behavior.js';
 import { createRat } from './index.js';
-import { groundPoint, nests, remains, walker } from '../trail.js';
+import { groundPoint, nests, remains, walker, clearPath } from '../trail.js';
 import { combat } from '../sword/combat.js';
 
 function setup(hz=60) {
@@ -43,6 +43,34 @@ test('a fight on the west ridge prevents new chases but leaves existing ones int
   rival.engaged=true;
   rat.update(.02);
   assert.equal(rat.target.engaged,true);
+});
+
+test('a new walker can pass the first meal or stop on the trail and defend it',()=>{
+  const terrain=lowerTerrain(makeTerrain(Noise(17653)));
+  const carrion=remains.map(site=>groundPoint(terrain,site));
+  for(const defend of [false,true]) {
+    const player={x:.15,z:15.6,y:1.62,maxHp:100,vx:0,vz:0,yaw:-.03,pitch:.045,walked:0,bob:0};
+    const targets=[],ctx={...terrain,carrion,targets,player,fullWorld:true,
+      clearPath:(...p)=>clearPath(terrain,...p)};
+    const sword=combat(ctx),move=walker(terrain,targets);
+    ctx.hurt=sword.hurt;
+    const rats=nests.slice(0,3).map((home,i)=>{
+      const rat=createHunt(ctx,{...groundPoint(terrain,home),id:'first-'+i});
+      targets.push(rat.target);
+      return rat;
+    });
+    for(let i=0;i<420 && player.hp>0 && player.z>-19 && sword.state().kills<3;i++) {
+      const dt=sword.timeStep(1/30);
+      const stop=defend && player.walked>=12;
+      move(player,0,stop?0:1,dt,!!sword.swing,false);
+      sword.update(dt,stop);
+      for(const rat of rats) rat.update(dt);
+      if(player.walked<7) assert.ok(!targets.some(t=>t.engaged));
+    }
+    assert.ok(player.hp>0);
+    if(defend) assert.equal(sword.state().kills,3);
+    else assert.ok(player.z<=-19);
+  }
 });
 
 test('packs share two distant meals, take turns springing and let a retreating player heal',()=>{

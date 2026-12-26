@@ -1,4 +1,5 @@
 import { Group, MathUtils, Matrix3, Matrix4, Mesh, Raycaster, Vector3 } from 'three';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Noise } from '../../valley-01/util.js';
 import { makeHabitats } from '../../living-grove-01/wildlife/habitats.js';
 import { inGrove, release } from '../../living-grove-01/wildlife/index.js';
@@ -8,6 +9,41 @@ import turquoise from '../../reef-snail-01/model/reef-snail-turquoise.glb?url';
 
 const up=new Vector3(0,1,0);
 const shells=['amber','turquoise'];
+
+// Keep the algae and the two grazing fronts level. The old flat rim made
+// the same plinth at every stream. Wear down its shoulders and the loose
+// stones together, leaving a different split lip at each crossing.
+function ledgeShape(pad) {
+  const surfaces=pad.children.map(mesh=>{
+    const cap=mesh.name==='snails ground';
+    if(!cap) {
+      const old=mesh.geometry;
+      mesh.geometry=toCreasedNormals(old,1.48);
+      if(mesh.geometry!==old) old.dispose();
+    }
+    const {geometry}=mesh;
+    const position=geometry.attributes.position;
+    return {geometry,position,cap,source:position.array.slice()};
+  });
+  return seed=>{
+    const {n2}=Noise(seed);
+    for(const {geometry,position,cap,source} of surfaces) {
+      for(let i=0;i<position.count;i++) {
+        const x=source[i*3],y=source[i*3+1],z=source[i*3+2];
+        const rim=MathUtils.smoothstep(Math.hypot(x/1.13,z/.77),.6,1.19);
+        const seam=n2(x*4.6-.7*y,z*5.1+1.6*y);
+        const slope=n2(x*1.72,z*2.15);
+        const wear=rim*(.25+.21*slope+.13*seam);
+        const loose=cap ? 0 : MathUtils.smoothstep(-y,.1,.79);
+        const width=1+rim*(.061+.11*slope+.067*seam)-.11*loose;
+        position.setXYZ(i,x*width+.074*y,y-wear-.18*loose,z*width);
+      }
+      position.needsUpdate=true;
+      if(cap) geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+    }
+  };
+}
 
 // Sample the actual stone once per sculpt. A grazing pair rests on opposite
 // shoulders. A solitary snail feeds closer to the crest.
@@ -67,6 +103,7 @@ export function stoneGrazers(ctx,load) {
     const bed=makeHabitats({...ctx,scene:base,habitats:{snails:{x:0,y:0,z:0}},
       noise:Noise(17653),residentPads:['snails']});
     const pad=bed.pads.snails;
+    const shape=ledgeShape(pad);
     const pair=models?[mount(0,pad),mount(1,pad)]:[];
     for(const [i,{shell}] of pair.entries()) {
       shell.position.set(i?.54:-.51,0,i?-.079:.14);
@@ -76,6 +113,7 @@ export function stoneGrazers(ctx,load) {
     return {
       root:base, obstacle,
       place({x,y,z,seed}) {
+        shape(seed);
         base.position.set(x,y-.04,z);
         base.quaternion.setFromUnitVectors(up,terrain.normal(x,z));
         pad.rotation.y=seed%6.28;

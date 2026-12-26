@@ -78,7 +78,7 @@ export function createPack(ctx,site,createWolf) {
     const circle=side && d<4.2;
     const curve=circle ? side*min(1.48,.9+cooldown*.6) : 0;
     const wing=side*min(2.12,max(0,d-1.8));
-    const x=quarry.x+wing, z=quarry.z;
+    const x=quarry.x+wing*cos(site.yaw), z=quarry.z-wing*sin(site.yaw);
     const face=atan2(x-a.x,z-a.z);
     const ready=!lost && !cooldown && d<3.88;
     const offset=turn(ready || circle || d<3 ? angle : face,dt);
