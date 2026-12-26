@@ -1,142 +1,226 @@
 import * as THREE from 'three';
-import { TAU, Rand, Geo, clamp, lerp, place, smooth, wrapPi } from '../../../valley-01/util.js';
-import { still, weathered } from './relics.js';
+import { TAU, Rand, Geo, lerp, place, smooth, sweep } from '../../../valley-01/util.js';
+import { leafBlade, twig } from '../../../valley-01/foliage.js';
+import { still } from './relics.js';
 import { once, tier, furnish, settle, limb, sliver, snapped } from './deadwood.js';
-import { dice } from './timber.js';
+import { HOLLOW } from './gorge.js';
+import { swap } from './ground.js';
+import { husk } from './hollow-wall.js';
 
-const V=THREE.Vector3, UP=new V(0,1,0), { abs, asin, atan2, cos, sin, exp, floor, hypot, max, min, round, sqrt, PI }=Math;
-const heartwood=mats=>once(mats.bark,'heart',b=>weathered(b,{ dark:[.028,.019,.012], light:[.300,.205,.122], moss:.6 }));
+const V=THREE.Vector3, UP=new V(0,1,0), { abs, atan2, cos, sin, max, min, round }=Math;
 
-// ======== the stump ========
-// What stands is one wall in two halves that part for a way through and close again above it. Bark, heartwood,
-// the two jambs and the broken crest share their edges point for point, so there is no gap to look into.
-const APEX=4.25, DOOR=1.74, SOLE=-1.1; // top of both arches, half their width at the ground, how deep the wall goes
-
-// Two halves meet above an arch. Give both sides of the seam the same normal.
-function knit(geo, a, b, cols, from, rows) {
-  const n=geo.n, share=(p,q)=>{ p*=3; q*=3; const x=n[p]+n[q], y=n[p+1]+n[q+1], z=n[p+2]+n[q+2], l=hypot(x,y,z)||1; n[p]=n[q]=x/l; n[p+1]=n[q+1]=y/l; n[p+2]=n[q+2]=z/l; };
-  for (let i=from; i<rows; i++) { share(a+i*cols,b+i*cols+cols-1); share(a+i*cols+cols-1,b+i*cols); }
+// aBark holds loss of bark, open sky, moss and depth of rot. The softer
+// parts have gone first, exposing streaks of amber wood beside dark checks.
+function punkwood(base) {
+  const m=base.clone(), key=base.customProgramCacheKey()+'-punkwood';
+  m.customProgramCacheKey=()=>key;
+  m.onBeforeCompile=(shader,renderer)=>{
+    base.onBeforeCompile(shader,renderer);
+    swap(shader,'fragmentShader','diffuseColor.rgb = mix(cB, cM, mw);',`
+      vec4 grain = texture2D(uNoise,vUv0*vec2(1.6,.47));
+      vec4 pits = texture2D(uNoise,vUv0*vec2(8.7,3.8));
+      vec4 pores = texture2D(uBark,vUv0*vec2(7.14,3.15)+grain.gb*.026);
+      float streak = (grain.g-.5)*.81 + (pits.r-.5)*.29;
+      float stripped = smoothstep(.44,.77,vB.x + streak - (b1.a-.42)*.32);
+      float stain = smoothstep(.21,.79,vB.w + streak*.71 + (bz.r-.5)*.48);
+      float rot = smoothstep(.19,.62,grain.a*.61 + pits.g*.39 + (streak-.22)*.45);
+      vec3 heart = mix(vec3(.073,.028,.012),vec3(.409,.216,.088),rot);
+      heart = mix(heart,vec3(.245,.159,.098),.69*smoothstep(.27,.78,bz.b));
+      heart *= .11 + .59*fiber.r + grain.r*.58 + .53*pits.b;
+      heart *= .47 + .59*smoothstep(.08,.51,b2.r + (pits.b-.5)*.53);
+      vec3 wood = mix(cB*vec3(1.36,1.1,.94),heart,stripped);
+      wood *= .58 + .43*pores.a + .59*pores.r;
+      float fissure = 1.-smoothstep(.085,.24,b1.a+.23*(pits.r-.5)+.28*(pores.a-.5));
+      wood *= 1.-.69*fissure;
+      wood = mix(wood,vec3(.183,.18,.112),.63*smoothstep(.69,.84,bz.b+.21*(grain.r-.5)+.18*(pores.a-.5)));
+      wood *= mix(vec3(1.),vec3(.21,.16,.13),stain);
+      mw = smoothstep(.39,.76,bWN.y*.31 + vB.z + (bz.g-.5)*1.12 + (bm.a-.48)*.74 + (pits.g-.5)*.27);
+      diffuseColor.rgb = mix(wood,cM*vec3(1.18,1.24,1.07),mw) * mix(.43,1.,vB.y);
+      bk.gb = mix(b1.gb+.33*(fiber.gb-.5),vec2(.5)+(fiber.gb-.5)*.48,stripped)+.19*(pores.gb-.5);
+      bk.a = mix(b1.a,.34+.53*rot,stripped);`);
+    swap(shader,'fragmentShader','#include <lights_fragment_end>',`#include <lights_fragment_end>
+      reflectedLight.directDiffuse *= mix(.18,1.,vB.y);`);
+  };
+  return m;
 }
 
-export function hollow(env) {
-  const { noise:{ n3 }, Q, seed, mats }=env, R=Rand(seed*109+31), die=dice(seed*109+37), group=new THREE.Group(); group.name='hollow-stump';
-  const bark=new Geo({aBark:4}), wood=new Geo({aBark:4}), lower=tier(Q,27,18,11), rows=lower+tier(Q,27,18,11), cols=tier(Q,84,54,30), seg=tier(Q,11,7,5);
-  const FINS=[-.66,-.08,.56,PI-.62,PI+.06,PI+.70], BURLS=[[.55,3.1,.50,.26],[2.75,1.5,.42,.22],[3.50,4.7,.60,.30],[-.50,5.8,.45,.22]]; // angle, height, size, swell
-
-  // The ways through look along z. x = cos, z = sin.
-  const arch=h=>sqrt(1-clamp(h/APEX,0,1)**4.5), gape=(h,jamb)=>(DOOR+.05+.05*sin(h*2.3+jamb*1.9))*arch(h);
-  const callus=(a,h)=>{ const x=abs(cos(a))*3.4, d=h<APEX ? max(0,x-DOOR*arch(h)) : hypot(x,h-APEX); return exp(-((d/.34)**2)); };
-  const outer=(a,h)=>{
-    const c=cos(a), s=sin(a), up=max(0,h); let fin=0, burl=0;
-    for (const q of FINS) fin=max(fin,exp(-((wrapPi(a-q-.05*h)/.20)**2)));
-    for (const [q,y,w,p] of BURLS) { const d=hypot(wrapPi(a-q)*3.4,h-y)/w; if (d<2.4) burl+=p*exp(-d*d); }
-    return 3.42-.018*up+.11*n3(c*1.8+3,h*.24,s*1.8)+.055*sin(a*13+h*.16+2*n3(c*2,h*.2,s*2))+.05*n3(c*6,h*1.1,s*6)
-      +exp(-up/1.25)*(.10+.85*fin)+.16*fin*exp(-up/4.5)+burl+.18*callus(a,h);
-  };
-  const inner=(a,h)=>{ const c=cos(a), s=sin(a); return 2.5+.025*max(0,h-4)+.075*sin(a*11+h*.35)+.10*n3(c*2.2,h*.3+9,s*2.2); };
-  // It broke over slowly. One side kept its long fibres, the other tore off short, and two splits run down.
-  const LANES=34, crest=a=>{
-    const t=((a%TAU)+TAU)%TAU, u=t/TAU*LANES, k=floor(u); let h=5.9+2.7*(.5+.5*cos(t-.35))**1.5+.5*n3(cos(t)*1.7,3,sin(t)*1.7)+.95*die(k,5)*(1-u+k);
-    for (const [q,w,d] of [[2.50,.10,2.2],[-.92,.07,2.1],[4.02,.15,1.5]]) h-=d*exp(-((wrapPi(t-q)/w)**2));
-    return clamp(h,5.2,9.7);
-  };
-  const crestIn=a=>crest(a)-.24-.16*(1+n3(cos(a)*5,2,sin(a)*5));
-  const at=(a,h,r)=>new V(cos(a)*r,h,sin(a)*r);
-
-  // ---- both faces of the wall ----
-  // Rows are level up to the arch and fan out to the crest above it. Each half turns about 0 or about PI.
-  function face(geo, radius, top, within, uv, ex) {
-    const halves=[0,1].map(k=>{
-      const mid=k*PI, P=[], A=[];
-      for (let i=0; i<rows; i++) {
-        const h0=SOLE+(APEX-SOLE)*(1-(1-min(1,i/lower))**1.3), ends=[1,-1].map(s=>{
-          let e=0; if (i<lower) for (let q=0; q<4; q++) e=asin(min(.95,gape(h0,k*2+(s>0 ? 0 : 1))/radius(mid+s*(PI/2-e),h0)));
-          return mid+s*(PI/2-e);
-        });
-        if (within) ends.reverse();
-        for (let j=0; j<cols; j++) { const a=lerp(...ends,j/(cols-1)), h=i<=lower ? h0 : lerp(APEX,top(a),(i-lower)/(rows-1-lower)), r=radius(a,h); P.push(cos(a)*r,h,sin(a)*r); A.push(a); }
-      }
-      const base=geo.count, of=(i,j)=>[A[i*cols+j],P[(i*cols+j)*3+1]];
-      geo.surface(rows,cols,P,false,(i,j)=>uv(...of(i,j)),(i,j)=>[ex(...of(i,j))]);
-      return { base, A, point:(i,j)=>new V().fromArray(P,(i*cols+j)*3) };
-    });
-    knit(geo,halves[0].base,halves[1].base,cols,lower,rows);
-    return halves;
-  }
-  const shell=face(bark,outer,crest,false,(a,h)=>[a/TAU*17,h/2.3],(a,h)=>[.15+.45*smooth(2.4,0,h),lerp(.46,1,smooth(-.1,1.9,h)),.42*smooth(6.5,0,h)+.12*cos(a-2.4)+.04,.42]);
-  const heart=face(wood,inner,crestIn,true,(a,h)=>[a/TAU*13,h/2.6],(a,h)=>{ // light comes down from the top and in at both ways
-    const door=h<APEX ? exp(-max(0,abs(cos(a))*2.5-DOOR*arch(h))/.7) : 0;
-    return [.60,min(1,lerp(.30,.96,smooth(2.2,8,h))*(.88+.12*sin(a*11))+.34*door),.30*smooth(2.4,-.2,h)+.18*door-.12,.45];
+// The root crowns start high in the flutes and divide as they reach the
+// ground. A few have lifted clear of the soil. Others run under the path.
+const ROOTS=[
+  [.64,[[-2.2,3.54,1.99],[-2.56,2.52,2.22],[-2.55,1.68,2.65],[-2.92,.93,3.23],[-3.61,.46,3.72],[-4.23,.12,4.52],[-5.72,-.38,4.91]]],
+  [.43,[[-2.42,2.1,2.03],[-2.1,1.46,2.72],[-2.08,.82,3.38],[-1.85,.45,4.13],[-2.22,.19,4.92],[-1.75,-.26,6.51]]],
+  [.57,[[1.98,3.37,2.11],[2.43,2.01,2.37],[2.64,1.17,2.99],[2.41,.63,3.86],[2.67,.24,4.64],[3.77,-.32,5.63]]],
+  [.64,[[2.91,2.95,.11],[3.38,1.71,.66],[3.94,.97,.99],[4.54,.48,.51],[5.18,.19,.4],[6.88,-.39,.88]]],
+  [.47,[[-2.85,3.51,.60],[-3.36,2.22,.51],[-3.66,1.06,-.22],[-4.5,.49,-.56],[-5.1,.18,-1.47],[-6.43,-.31,-1.54]]],
+  [.59,[[-1.92,2.73,-2.14],[-2.54,1.66,-2.39],[-2.72,1.19,-3.15],[-3.11,.48,-4.12],[-3.26,.09,-5.22],[-4.48,-.4,-5.88]]],
+  [.61,[[2.37,3.13,-1.65],[2.36,2.21,-2.41],[2.14,1.4,-2.88],[2.41,.61,-3.66],[3.08,.27,-4.04],[3.27,-.35,-5.94]]],
+];
+// Lopped leaders and the last crooked bough. A few broken rests remain
+// where the branch forked. All of these grow clear of the walker.
+const LIMBS=[
+  [.68,.27,[[-2.24,3.19,1.89],[-2.87,3.89,2.09],[-3.79,4.16,2.21],[-4.59,4.81,2.03],[-4.88,5.57,1.59],[-5.58,6.42,1.36]]],
+  [.29,.093,[[-4.21,4.7,2.18],[-4.39,5.42,2.37],[-4.21,6.05,2.62],[-4.39,6.77,2.9]]],
+  [.23,.052,[[-4.58,4.79,1.98],[-5.49,4.97,2.37],[-6.04,5.46,2.31],[-6.79,5.4,2.1]]],
+  [.47,.33,[[2.32,3.81,1.88],[2.61,4.42,2.34],[2.85,4.72,2.82],[2.97,5.04,3.06]]],
+  [.54,.21,[[2.11,4.51,-1.85],[2.78,5.31,-2.11],[3.03,6.02,-2.91],[3.64,6.79,-3.05],[3.77,7.88,-3.43]]],
+  [.38,.16,[[-2.5,3.31,-1.64],[-2.84,3.69,-2.26],[-3.41,4.35,-2.63]]],
+];
+const line=(pts,n)=>new THREE.CatmullRomCurve3(pts.map(p=>new V(...p))).getPoints(n);
+// Start the cross section buried in the sapwood. A flared cylinder
+// extending all the way through would leave an open end inside the stump.
+function flare(geo,path,base,end,seg,moss) {
+  sweep(geo,path,(t,a)=>{
+    const start=lerp(.08,1.08,smooth(0,.27,t))*(1+.11*sin(t*16)*sin(t*3.14));
+    return lerp(base,end,t)*start*(1+.11*sin(3*a+5*t)+.079*sin(7*a-7*t));
+  },seg,(t,u,l)=>[u*round(base*6)+.072*sin(t*7),l/2.1],(t,a)=>{
+    const top=.5+.5*cos(a);
+    return [[.14+.09*sin(a*4+t*8),(.61+.39*top)*lerp(.53,1,smooth(0,.39,t)),moss*(.57+.43*top),.09]];
   });
+}
+const sideOf=n=>new V(-n.z,0,n.x).normalize();
 
-  // ---- jambs ---- up one side, over and down the other; the wound has closed a little
-  // Which end of which half stands at the right and at the left of each way.
-  for (const [front,right,left] of [[true,[0,1],[1,-1]],[false,[0,-1],[1,1]]]) {
-    const path=[]; for (let i=0; i<=lower; i++) path.push([...right,i]); for (let i=lower-1; i>=0; i--) path.push([...left,i]);
-    const O=path.map(([k,s,i])=>shell[k].point(i,s>0 ? 0 : cols-1)), I=path.map(([k,s,i])=>heart[k].point(i,s>0 ? cols-1 : 0)), n=tier(Q,7,5,4), last=path.length-1, P=[], run=[0];
-    const depth=d=>front ? 1-d/(n-1) : d/(n-1);
-    O.forEach((p,q)=>{
-      const a=O[max(0,q-1)], b=O[min(last,q+1)], l=hypot(b.x-a.x,b.y-a.y)||1; if (q) run.push(run[q-1]+p.distanceTo(a));
-      for (let d=0; d<n; d++) { const t=depth(d), c=p.clone().lerp(I[q],t), swell=sin(PI*t)*(.045+.03*n3(run[q]*1.4,t*3,front ? 2 : 7)); P.push(c.x-(b.y-a.y)/l*swell,c.y+(b.x-a.x)/l*swell,c.z); }
-    });
-    wood.surface(path.length,n,P,false,(i,j)=>[depth(j)*1.05,run[i]/2.6],(i,j)=>[[.75,lerp(.96,.58,depth(j))*lerp(.6,1,smooth(-.1,.8,O[i].y)),lerp(.30,-.05,depth(j))+.16*smooth(1.2,0,O[i].y),.5]]);
-  }
+export function hollow(env) {
+  const {Q,seed,mats,land,solids}=env, group=new THREE.Group(), R=Rand(seed*109+31);
+  group.name='hollow-stump';
+  const bark=new Geo({aBark:4}), wood=new Geo({aBark:4}), ivy=new Geo({aFx:4});
+  const wall=husk(env,bark,wood,R), seg=tier(Q,11,8,6), steps=tier(Q,17,13,9);
+  const hanging=[], ferns=[], shelves=[], cushions=[], litter=[];
+  const hang=(p,length)=>hanging.push(place(p.x,p.y,p.z,R()*TAU,R.range(1.05,1.74),null,0,length));
+  const fern=(p,size)=>ferns.push(place(p.x,p.y-.03,p.z,R()*TAU,size));
+  const moss=(p,n,size)=>cushions.push(place(p.x,p.y,p.z,R()*TAU,size,n,1,size*.83));
+  // Local +z runs up the trail, toward the approach.
+  const ground=(x,z)=>land.height(HOLLOW.x+z,HOLLOW.z-x)-HOLLOW.y;
 
-  // ---- the broken crest ----
-  { const deep=[0,.32,.68,1], bases=[0,1].map(k=>{
-      const P=[], A=shell[k].A, last=(rows-1)*cols;
-      for (const t of deep) for (let j=0; j<cols; j++) { const a=A[last+j], p=shell[k].point(rows-1,j).lerp(heart[k].point(rows-1,cols-1-j),t); P.push(p.x,p.y+sin(PI*t)*(.06+.30*n3(cos(a)*9,t*4,sin(a)*9)),p.z); }
-      const base=wood.count; wood.surface(4,cols,P,false,(i,j)=>[A[last+j]/TAU*20,deep[i]*.5],i=>[[1,[.95,1,.9,.8][i],.06,.6]]); return base;
-    });
-    knit(wood,bases[0],bases[1],cols,0,4);
-  }
-
-  // ---- torn fibre ----
-  const tangent=a=>new V(-sin(a),0,cos(a));
-  for (let i=0; i<tier(Q,110,60,24); i++) { // along the crest
-    const a=R()*TAU, h=crest(a), r=lerp(inner(a,h),outer(a,h),R.range(.22,.85));
-    sliver(wood,at(a,h-.55,r),at(a+R.range(-.05,.05),min(10.1,h+.12+1.3*R()**2.4),r+R.range(-.10,.20)),tangent(a),R.range(.035,.13),R.range(.015,.045));
-  }
-  const wall=()=>(R()<.5 ? 0 : PI)+R.range(-.58,.58); // clear of both ways
-  for (let i=0; i<tier(Q,56,28,8); i++) { // lifting off the inner wall, where a hand would find them
-    const a=wall(), h=R.range(.2,4.6), L=R.range(.4,1.5); sliver(wood,at(a,h,inner(a,h)+.03),at(a+R.range(-.03,.03),h+L,inner(a,h+L)-R.range(.03,.12)),tangent(a),R.range(.020,.065),.012,{ light:lerp(.5,.8,h/5), moss:-.1 });
-  }
-  for (let i=0; i<tier(Q,26,15,6); i++) { // strips of bark that let go at the lower end
-    const a=wall()*1, h=R.range(2.4,5.0), L=R.range(.7,1.9), r=outer(a,h); sliver(bark,at(a,h,r-.02),at(a,h-L,outer(a,h-L)+R.range(.02,.10)),tangent(a),R.range(.07,.17),.020,{ light:.9, moss:.12, bow:.08 });
-  }
-  for (const z of [1,-1]) for (let i=0; i<tier(Q,9,6,3); i++) { // a few still hang in each arch, over head height
-    const x=R.range(-.75,.75), a=z*(PI/2-asin(x/3.2)), y=APEX*(1-abs(x/DOOR)**2)**.222; if (y>3.55) sliver(wood,at(a,y+.12,3.0+R.range(-.35,.35)),at(a,max(3.14,y-R.range(.15,.7)),3.0+R.range(-.35,.35)),tangent(a),R.range(.02,.05),.012,{ light:.7 });
-  }
-
-  // ---- roots, and limbs that went before the crown did ----
-  const strands=[], ferns=[], shelves=[], cushions=[];
-  for (const q of FINS) {
-    const n=tier(Q,10,7,5), L=R.range(1.7,2.4), w=R.range(.34,.48), ph=R()*TAU, line=[];
-    for (let i=0; i<=n; i++) { const t=i/n; line.push(at(q+.16*sin(t*4+ph)*t,lerp(.55,-.80,t**.85)+.10*sin(t*8+ph)*t*(1-t),3.15+L*t)); }
-    limb(bark,line,w,.10,seg,{ moss:.6 });
-    const p=line[round(n*.45)], b=q+R.sign()*R.range(.5,.8), kid=[0,.35,.7,1].map(t=>new V(p.x+cos(b)*1.3*t,p.y-.62*t-.1*t*t,p.z+sin(b)*1.3*t)); limb(bark,kid,w*.5,.04,max(4,seg-3),{ moss:.5 });
-    for (let k=0; k<tier(Q,5,3,1); k++) { const i=1+floor(R()*(n*.45)), e=line[i], r=lerp(w,.10,i/n); ferns.push(place(e.x+R.gauss()*.08,e.y+r*.82,e.z+R.gauss()*.08,R()*TAU,R.range(.8,1.7))); cushions.push(place(e.x,e.y+r*.95,e.z,R()*TAU,R.range(1.3,2.4),UP,1)); }
-  }
-  for (const [a,h,L,r] of [[-.35,6.2,1.5,.30],[2.95,4.6,1.1,.24],[.90,6.9,.8,.18]]) {
-    const n=tier(Q,7,5,4), line=[]; for (let i=0; i<=n; i++) { const t=i/n; line.push(at(a+.10*t*t,h+L*(.42*t-.12*t*t),2.95+(L+.45)*t)); }
-    limb(bark,line,r,r*.68,seg,{ moss:.45, flare:.6 }); snapped(wood,R,line[n],line[n].clone().sub(line[n-1]).normalize(),r*.68,tier(Q,10,7,5),.5);
-    strands.push(place(line[n-1].x,line[n-1].y-r*.5,line[n-1].z,R()*TAU,1.3,null,0,R.range(.9,1.9)));
+  for (const [w,pts] of ROOTS) {
+    const path=line(pts.map(([x,h,z])=>[x,h+ground(x,z)*smooth(1.06,0,h),z]),steps);
+    flare(bark,path,w,.07,seg,.69);
+    // Only the high projecting knees extend the solid arcs in landmarks.js.
+    // Use fixed control points for collision, independent of tessellation.
+    for (const [x,h,z] of pts) {
+      if (h>.35 && h<1.6) solids.add(HOLLOW.x+z,HOLLOW.z-x,min(w*.85,h*.72));
+    }
+    for (const sign of [-1,1]) {
+      const t=sign<0?.59:.71, p=path[round(steps*t)], a=atan2(p.z,p.x)+sign*R.range(.54,1.02);
+      const points=[p];
+      for (const u of [.22,.48,.73,1]) {
+        const x=p.x+u*cos(a)*2.21+.19*sin(u*6.28), z=p.z+u*sin(a)*1.98-.14*sin(u*7.6);
+        points.push(new V(Math.sign(p.x)*max(1.39,abs(x)),lerp(p.y,ground(x,z)-.23,u**.76)+.09*sin(8*u),z));
+      }
+      limb(bark,points,w*.35,.026,seg-2,{moss:.51});
+    }
+    for (let k=0;k<tier(Q,6,4,3);k++) {
+      const i=round(steps*R.range(.41,.83)), p=path[i].clone(), r=lerp(w,.07,i/steps);
+      p.y+=r*.83;
+      if (k<2) fern(p,R.range(1.14,1.93));
+      moss(p,UP,R.range(1.71,2.62));
+    }
   }
 
-  // ---- what has moved in ----
-  for (let i=0; i<tier(Q,30,16,6); i++) { // over both ways, never lower than a raised arm
-    const a=(i&1 ? 1 : -1)*PI/2+R.range(-.42,.42), h=R.range(4.45,5.1), l=min(R.range(.4,1.6),h-3.15), p=at(a,h,outer(a,h)-.02); strands.push(place(p.x,p.y,p.z,R()*TAU,R.range(.9,1.5),null,0,l));
-  }
-  for (let i=0; i<tier(Q,20,10,4); i++) { const a=R()*TAU, h=R.range(4.5,crestIn(a)-.3), p=at(a,h,inner(a,h)-.05); if (h>4.3) strands.push(place(p.x,p.y,p.z,R()*TAU,R.range(.9,1.7),null,0,min(R.range(.7,2.6),h-3.15))); }
-  for (let i=0; i<tier(Q,12,7,3); i++) { // flights of fungus at hand and eye height, inside and out
-    const within=i%3>0, a=wall(), h=R.range(.5,1.9);
-    for (let k=0; k<3+floor(R()*3); k++) { const b=a+R.range(-.07,.07), y=h+k*R.range(.18,.30), p=at(b,y,within ? inner(b,y)+.03 : outer(b,y)-.05), s=within ? -1 : 1; shelves.push(place(p.x,p.y,p.z,atan2(cos(b)*s,sin(b)*s)+R.range(-.2,.2),R.range(.10,.32))); }
-  }
-  for (let i=0; i<tier(Q,70,32,8); i++) { // moss thickens on the fins
-    const a=R.pick(FINS)+R.gauss()*.12, h=R.range(.15,1.5), p=at(a,h,outer(a,h)-.01), n=at(a+.02,h,outer(a+.02,h)).sub(at(a-.02,h,outer(a-.02,h))).cross(at(a,h-.05,outer(a,h-.05)).sub(at(a,h+.05,outer(a,h+.05)))).normalize();
-    if (n.dot(at(a,0,1))<0) n.negate(); cushions.push(place(p.x,p.y,p.z,R()*TAU,R.range(1,2.2),n,1));
+  for (const [base,end,pts] of LIMBS) {
+    const path=line(pts,steps), tip=path.at(-1), d=tip.clone().sub(path.at(-2)).normalize();
+    if (base>.3) flare(bark,path,base,end,seg,.51);
+    else limb(bark,path,base,end,seg,{moss:.47});
+    snapped(wood,R,tip,d,end,tier(Q,11,8,5),end*2.7);
+    for(let i=0;i<tier(Q,7,5,3);i++) {
+      const j=round(steps*R.range(.25,.89)), p=path[j].clone(), r=lerp(base,end,j/steps);
+      hang(p,R.range(.76,2.45));
+      if (base<.3) continue;
+      p.y+=r*.9;
+      if(i<2) fern(p,R.range(.84,1.73));
+      moss(p,UP,R.range(1.55,2.52));
+    }
   }
 
-  still(group,bark.build(),mats.bark,'stump-bark'); still(group,wood.build(),heartwood(mats),'stump-heartwood');
-  return settle(group,1100,furnish(env,group,{ hanging:strands, 'limb-ferns':ferns, fungus:shelves, 'moss-cushions':cushions }));
+  // Delaminating heartwood. The split runs down the grain and curves
+  // free of the wall at its lower end, leaving a short fan of splinters.
+  for (const [inside,side,t,h,len,w] of [
+    [false,-1,.082,4.81,2.52,.23],[false,1,.083,5.24,2.46,.27],
+    [false,1,.18,4.1,1.52,.21],[false,-1,.93,3.98,1.46,.16],
+    [true,-1,.32,4.79,2.84,.22],[true,-1,.51,4.2,1.7,.14],
+    [true,1,.43,4.57,2.11,.27],[true,1,.91,4.36,1.77,.16],
+  ]) {
+    const {p,n}=wall(inside,side,h,t), q=wall(inside,side,h-len,t), across=sideOf(n);
+    p.addScaledVector(n,-.17);
+    for(let i=0;i<tier(Q,8,6,4);i++) {
+      const along=R.range(-1,1)*w, a=p.clone().addScaledVector(across,along);
+      const b=q.p.clone().addScaledVector(sideOf(q.n),along).addScaledVector(q.n,R.range(.08,.27));
+      b.y=max(inside?2.27:1.55,b.y+R.range(-.36,.5));
+      sliver(i%3?wood:bark,a,b,across,w*R.range(.33,.86),.062,{light:inside?.72:.87,bow:R.range(-.1,.17)});
+    }
+  }
+
+  // Tufts grow in the same cracks as old bracket fungi. Use the mesh
+  // normals for placement so even the phone mesh supports every shelf.
+  for(const [inside,s,t,h,size] of [
+    [false,-1,.065,1.64,.35],[false,1,.12,2.18,.27],[false,-1,.82,1.29,.29],
+    [true,-1,.77,1.26,.33],[true,1,.21,1.81,.27],[true,1,.61,.53,.29],
+  ]) {
+    for(let i=0;i<tier(Q,7,5,3);i++) {
+      const {p,n}=wall(inside,s,h+i*.156,t+.028*sin(i*1.58));
+      const yaw=atan2(n.x,n.z)+R.range(-.17,.17), r=size*R.range(.62,1.14);
+      shelves.push(place(p.x,p.y,p.z,yaw,r,null,0,r*.75));
+      if(i===2 && !inside) fern(p,1.14);
+      moss(p,n,2.14);
+    }
+  }
+
+  // Ivy trails off the upper lip in loose, overlapping colonies. A few
+  // tufts catch on the splintered inner face, out of the walking line.
+  for(const [inside,s,t,h,len] of [
+    [false,-1,.035,3.96,2.08],[false,-1,.097,5.24,2.63],[false,1,.07,4.03,1.24],
+    [false,1,.166,4.22,1.87],[true,-1,.92,3.51,.94],[true,1,.91,4.12,1.47],
+    [false,-1,.9,4.85,1.38],[false,1,.97,4.48,1.18],[true,-1,.24,4.73,2.41],
+    [true,1,.73,5.21,2.25],[true,-1,.64,4.24,1.63],
+  ]) {
+    const {p,n}=wall(inside,s,h,t), cross=sideOf(n);
+    if (!inside || h>3.7) fern(p,R.range(.86,1.77));
+    if(!inside && s<0) fern(p,R.range(.65,1.46));
+    for(let k=0;k<tier(Q,5,4,3);k++) {
+      const root=p.clone().addScaledVector(cross,R.gauss()*.14);
+      hang(root,min(p.y-2.27,len*R.range(.46,1.13)));
+      moss(root,n,R.range(1.4,2.74));
+      if (k>=tier(Q,4,3,2)) continue;
+      const vine=[], length=min(p.y-2.42,len*R.range(.71,1.12)), count=max(5,round(length*7)), drift=R.gauss()*.41;
+      for(let j=0;j<=count;j++) {
+        const u=j/count, q=p.clone().lerp(root,min(1,u*7));
+        q.addScaledVector(cross,u*drift+.063*sin(u*7+k)).addScaledVector(n,.22*smooth(0,.3,u));
+        q.y-=length*u; vine.push(q);
+        if (!j) continue;
+        const dir=cross.clone().multiplyScalar((j%2?1:-1)*R.range(.23,.94)).addScaledVector(n,.47);
+        dir.y=R.range(-1.1,-.28);
+        const size=R.range(.121,.22)*(1-.32*u), tone=R();
+        leafBlade(ivy,R.pick(['ivyA','ivyB']),q,dir,size,size,1,{face:n,droop:.12,roll:R.gauss()*.42},v=>[[(u+v)*.19,tone,.71+.29*v,0]]);
+      }
+      twig(ivy,vine,.012,.004,3,u=>[[u*.19,.28,.66,0]]);
+    }
+  }
+
+  // Inside, piles of leaves and shed wood collect against the roots.
+  for (const s of [-1,1]) {
+    const path=line(s<0
+      ? [[-1.42,-.33,-3.61],[-1.85,.034,-1.86],[-2.09,.29,-.77],[-2.65,.17,.1],[-2.05,.11,1.16],[-1.53,-.25,2.68]]
+      : [[1.87,-.31,-3.2],[1.92,.17,-1.26],[2.24,-.11,-.33],[2.14,.28,.8],[1.95,.1,1.43],[1.61,-.27,3.08]],steps);
+    limb(bark,path,.31,.14,seg,{moss:.64});
+    for(let k=0;k<tier(Q,40,25,14);k++) {
+      const t=R.range(.16,.84), p=path[round(t*steps)].clone();
+      p.x-=s*R.range(.18,.92);
+      p.y=ground(p.x,p.z)+.018;
+      litter.push(place(p.x,p.y,p.z,R()*TAU,R.range(.89,1.24)));
+      if(k%3===0) {
+        const q=p.clone().add(new V(s*R.range(.13,.46),R.range(-.025,.11),R.range(-.42,.58)));
+        sliver(wood,p,q,new V(.37,0,.91),R.range(.048,.16),.055,{light:.56,moss:.22});
+      }
+      if(k%6===0) {
+        p.x+=s*.31;
+        fern(p,R.range(.79,1.75)); moss(p,UP,2.33);
+      }
+    }
+  }
+
+  const material=once(mats.bark,'punkwood',punkwood);
+  still(group,bark.build(),material,'stump-bark');
+  still(group,wood.build(),material,'stump-heartwood');
+  const small=furnish(env,group,{ hanging, 'limb-ferns':ferns, fungus:shelves, 'moss-cushions':cushions, 'fallen-leaves':litter });
+  small.push(still(group,ivy.build(),mats.ivy,'stump-ivy',{cast:false,order:1}));
+  return settle(group,1100,small);
 }
