@@ -1,6 +1,6 @@
-// Trees seen from afar. Each is one upright card that wears portraits of its own model (see plates.js), sorted
-// into blocks so that whole hillsides can be skipped. Air, sunlight and tint are worked out at its four corners,
-// because a wood that fills the picture has millions of pixels and only a few thousand trees.
+// Trees and plants seen from afar. Each is one upright card that wears portraits of its own model (see plates.js),
+// sorted into blocks so that whole hillsides can be skipped. Air, sunlight and tint are worked out at its four
+// corners, because a wood that fills the picture has millions of pixels and only a few thousand trees.
 import * as THREE from 'three';
 import { AIR_AT, VALLEY_AIR } from './ground.js';
 import { SNOW, TURN, seasonAt } from './habitat.js';
@@ -11,21 +11,24 @@ const { abs, atan2, floor, hypot, max, min, round, PI }=Math;
 // Leaves shade each other. Past the shadow map this is how much sun a spray gets by its depth in the crown and
 // by the wood around it. Models and portraits both use it, so they agree where one takes over from the other.
 export const CROWN=/* glsl */`float crownSun(float open, float wood){ return mix(.32, .95, smoothstep(.15, 1., open))*mix(1., .80, wood); }`;
-// The two kinds of foliage, in the numbers that both of them share.
-export const BROAD={ tintA:[.78,.86,.80], tintB:[1.2,1.1,.88], trans:[1.5,1.32,.5,2.7], amb:1.48 }, FIR={ tintA:[.60,.78,.78], tintB:[1.0,1.03,.78], trans:[.95,1,.5,1.3], amb:1.3 };
+// The two kinds of tree foliage, in the numbers that model and portrait share.
+export const BROAD={ tintA:[.78,.86,.80], tintB:[1.2,1.1,.88], trans:[1.5,1.32,.5,2.7], amb:1.48, under:.8 }, FIR={ tintA:[.60,.78,.78], tintB:[1.0,1.03,.78], trans:[.95,1,.5,1.3], amb:1.3, under:.8 };
 // A small tree gives way to its card nearer than a tall one, so that all of them do it at one size in the picture.
 export const grade=s=>min(1.2,max(.55,s));
 export const GRADE='clamp(length(instanceMatrix[0].xyz), .55, 1.2)';
 
 // An instance keeps its own numbers where a matrix has its axes:
-//   width, turn, broad leaf, snow | lean x, height, lean z, autumn | tone, grade, kind, woodland | place
+//   width, turn, where it ends, snow | lean x, height, lean z, autumn | tone, grade, kind, woodland | place
+// A kind of foliage has two tints, the light that passes through it, how much sky it sees (tint a, w) and how much
+// sun reaches it in a deep wood (tint b, w).
 const VERTEX=/* glsl */`
 #define VIEWS ${VIEWS_OF_TREE}.
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
-uniform vec2 uShow; uniform float uKinds; uniform vec3 uTintA, uTintB, uTintC, uTintD; uniform vec4 uTransA, uTransC; uniform vec3 uAmbs;
+uniform vec2 uShow, uGone; uniform vec4 uTintA[KINDS], uTintB[KINDS], uTrans[KINDS];
 ${VALLEY_AIR} ${AIR_AT}
 void main(){
-  vec3 o = instanceMatrix[3].xyz; float turn = instanceMatrix[0].y, broad = instanceMatrix[0].z, sy = instanceMatrix[1].y, wood = instanceMatrix[2].w;
+  vec3 o = instanceMatrix[3].xyz; float turn = instanceMatrix[0].y, sy = instanceMatrix[1].y, wood = instanceMatrix[2].w;
+  int kind = int(instanceMatrix[2].z + .5); vec4 a = uTintA[kind], b = uTintB[kind], tr = uTrans[kind];
   float rnd = fract(sin(dot(o.xz, vec2(12.9898,78.233)))*43758.5453), far = distance(o.xz, cameraPosition.xz);
   vec3 f = normalize(cameraPosition - o - vec3(0., .5*sy, 0.) + vec3(1e-4, 0., 1e-4)), side = normalize(cross(vec3(0.,1.,0.), f));
   // Seen from above a card leans back, enough to keep its crown.
@@ -42,23 +45,28 @@ void main(){
   #endif
   vec2 both = mod(vec2(k, next), 2.*VIEWS), row = mod(both, VIEWS), over = 1. - 2.*step(VIEWS, both);
   vec3 at = vec3(instanceMatrix[2].z + .5, position.x*.99, .004 + .992*position.y);
-  vUv = vec4((at.x + at.y*over.x)/uKinds, (row.x + at.z)/VIEWS, (at.x + at.y*over.y)/uKinds, (row.y + at.z)/VIEWS);
+  vUv = vec4((at.x + at.y*over.x)/float(KINDS), (row.x + at.z)/VIEWS, (at.x + at.y*over.y)/float(KINDS), (row.y + at.z)/VIEWS);
   vBoth = vec4(over, smoothstep(.34, .66, u - k), smoothstep(uShow.x, uShow.y, far/instanceMatrix[2].y));
+  #ifdef LOWLY
+    vBoth.w *= 1. - smoothstep(uGone.x, uGone.y, far/instanceMatrix[0].z);
+  #endif
 
   // The light of three's Lambert model and of the leaves (valley-01/materials.js). The card's own axes are
   // enough to say how the sun and the sky stand to every spray on it.
   vec3 toward = vec3(to.x, 0., to.y), sky = vec3(.2104,.8417,.5050);
   vL = vec3(dot(side, uSunDir), uSunDir.y, dot(toward, uSunDir)); vH = vec3(dot(side, sky), sky.y, dot(toward, sky));
-  vec3 a = mix(uTintA, uTintC, broad), b = mix(uTintB, uTintD, broad); float tone = instanceMatrix[2].x;
-  vT0 = (a + (b - a)*.6*rnd)*tone; vT1 = (b - a)*.4*tone;
-  vec4 tr = mix(uTransA, uTransC, broad); float VL = max(dot(normalize(p - cameraPosition), uSunDir), 0.);
+  float tone = instanceMatrix[2].x, VL = max(dot(normalize(p - cameraPosition), uSunDir), 0.);
+  vT0 = (a.rgb + (b.rgb - a.rgb)*.6*rnd)*tone; vT1 = (b.rgb - a.rgb)*.4*tone;
   vThrough = vec4(tr.rgb*tr.a, .10 + .80*VL*VL*VL);
-  // Beyond the shadow map a wood is dark between its stems and light on top.
-  float low = mix(1., .12 + .88*position.y, .72*wood*smoothstep(46., 120., far));
-  vLight = vec2(mix(1., .80, wood)*low, 2.9*mix(uAmbs.x, uAmbs.y, broad)*(.42 + .58*low))*.3183099;
+  #ifdef LOWLY
+    vLight = vec2(mix(1., b.w, wood), 2.9*a.w)*.3183099;
+  #else
+    // Beyond the shadow map a wood is dark between its stems and light on top.
+    float low = mix(1., .12 + .88*position.y, .72*wood*smoothstep(46., 120., far));
+    vLight = vec2(mix(1., b.w, wood)*low, 2.9*a.w*(.42 + .58*low))*.3183099;
+  #endif
   // Across a valley a snowy wood shows the dark beneath its boughs more than the white on top of them.
-  float snow = instanceMatrix[0].w*mix(1., .85, broad)*(.72 + .5*fract(rnd*7.3))*mix(1., .58, smoothstep(140., 480., far));
-  vOwn = vec3(rnd, snow, instanceMatrix[1].w*mix(uAmbs.z, 1., broad));
+  vOwn = vec3(rnd, instanceMatrix[0].w*(.72 + .5*fract(rnd*7.3))*mix(1., .58, smoothstep(140., 480., far)), instanceMatrix[1].w);
   vAir = airAt(p);
   gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);
   if (vBoth.w <= 0.) gl_Position = vec4(2., 2., 2., 1.);
@@ -77,6 +85,8 @@ void main(){
     vec2 give = clamp((min(vec2(1.), 1.6*vec2(1. - vBoth.z, vBoth.z))*1.14 - vec2(q.a, q2.a))/.14, 0., 1.);
     t.a *= give.x; t2.a *= give.y;
     float k = step(t.a, t2.a); t = mix(t, t2, k); q = mix(q, q2, k);
+  #endif
+  #if !defined(ONE_VIEW) || defined(LOWLY)
     if (vBoth.w < 1.) t.a = min(t.a, 1.)*mix(.3, 1., clamp((vBoth.w*1.14 - q.a)/.14, 0., 1.));
   #endif
   #ifdef SOFT_EDGE
@@ -94,7 +104,12 @@ void main(){
     c = turned(c, fract(own*.45 + vOwn.x*1.7), vOwn.z*(1. - wood));
     c = snowOn(c, tone, snowLies(vOwn.y, own, N.y, tone, open));
   #endif
-  vec3 lit = uSunC*(crownSun(open, 0.)*vLight.x)*(max(NL, 0.) + vThrough.rgb*((1. - wood)*(vThrough.a + .22*max(-NL, 0.))));
+  #ifdef LOWLY
+    float sun = vLight.x;
+  #else
+    float sun = crownSun(open, 0.)*vLight.x;
+  #endif
+  vec3 lit = uSunC*sun*(max(NL, 0.) + vThrough.rgb*((1. - wood)*(vThrough.a + .22*max(-NL, 0.))));
   lit += mix(vec3(.23,.245,.13), vec3(.6,.75,.9), .5 + .5*dot(N, vH))*(vLight.y*mix(.32, 1., open));
   gl_FragColor = vec4(c*lit*vAir.a + vAir.rgb, 1.);
   #include <tonemapping_fragment>
@@ -104,26 +119,27 @@ void main(){
   #endif
 }`;
 
-// kinds are the tree models. show is the range [from, to] in metres over which a card of full size fills in.
-export function* createCards({ parent, kinds, Q, shared, seasons, painted, show }) {
+// kinds are the models, each with the traits of its foliage: tintA, tintB, trans, amb, under. show is the range
+// [from, to] in metres over which a card of full size fills in. Undergrowth also has a range over which it goes.
+export function* createCards({ parent, name='valley-cards', kinds, Q, shared, seasons, painted, show, gone=null, pixels }) {
   const phone=Q.name==='phone', high=Q.name==='high', BLOCK=phone ? 164 : 104;
   const quad=new THREE.BufferGeometry();
   quad.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3)); quad.setIndex([0,1,2,1,3,2]);
-  const { frames, colour, relief }=yield* portraits(kinds,high ? [256,384] : phone ? [128,192] : [192,256]);
+  const { frames, colour, relief }=yield* portraits(kinds,pixels);
   if (!phone) colour.anisotropy=high ? 4 : 1;
-  const vec=v=>({ value:v.length>3 ? new THREE.Vector4(...v) : new THREE.Vector3(...v) }), uSunC=shared.uSunC ?? { value:new THREE.Color(7,5.95,4.48) };
-  const uniforms={ ...Object.fromEntries(['uSunDir','uFogCool','uFogWarm','uFogP'].map(n=>[n,shared[n]])), uSunC, uPlate:{value:colour}, uRelief:{value:relief}, uKinds:{value:kinds.length},
-    uTintA:vec(FIR.tintA), uTintB:vec(FIR.tintB), uTransA:vec(FIR.trans), uTintC:vec(BROAD.tintA), uTintD:vec(BROAD.tintB), uTransC:vec(BROAD.trans), uAmbs:vec([FIR.amb,BROAD.amb,painted ? .19 : 1]) };
+  const each=f=>({ value:kinds.map(k=>new THREE.Vector4(...f(k.traits))) }), uSunC=shared.uSunC ?? { value:new THREE.Color(7,5.95,4.48) };
+  const uniforms={ ...Object.fromEntries(['uSunDir','uFogCool','uFogWarm','uFogP'].map(n=>[n,shared[n]])), uSunC, uPlate:{value:colour}, uRelief:{value:relief},
+    uTintA:each(t=>[...t.tintA,t.amb]), uTintB:each(t=>[...t.tintB,t.under]), uTrans:each(t=>t.trans), uGone:{ value:new THREE.Vector2(...(gone ?? [1e5,2e5])) } };
   const soft=high && Q.a2c;
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({
-    name:'valley-cards'+(far ? '-far' : '')+(turning ? '-season' : ''), side:THREE.DoubleSide, alphaToCoverage:soft,
-    defines:{ ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }) },
+    name:name+(far ? '-far' : '')+(turning ? '-season' : ''), side:THREE.DoubleSide, alphaToCoverage:soft,
+    defines:{ KINDS:kinds.length, ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }), ...(gone && { LOWLY:1 }) },
     uniforms:{ ...uniforms, uShow:{ value:range } }, vertexShader:VERTEX, fragmentShader:FRAGMENT,
   });
   const range=new THREE.Vector2(...show), mats=[false,true].map(far=>[false,true].map(turning=>plate(range,far,turning)));
-  const spare=[], group=new THREE.Group(); group.name='valley-cards'; parent.add(group);
+  const spare=[], group=new THREE.Group(); group.name=name; parent.add(group);
   // Where only one portrait is worn. By then a tree is a few dozen pixels tall.
-  const FAR=high ? 420 : phone ? 170 : 260;
+  const FAR=gone ? -1 : high ? 420 : phone ? 170 : 260;
   const blocks=[], season=[0,0,0,0];
 
   // One block. Rows of 16 numbers stay in planting order and are dealt out anew as the eye goes round.
@@ -135,7 +151,7 @@ export function* createCards({ parent, kinds, Q, shared, seasons, painted, show 
       x0=min(x0,from[o+12]-r); x1=max(x1,from[o+12]+r); z0=min(z0,from[o+14]-r); z1=max(z1,from[o+14]+r); y0=min(y0,from[o+13]); y1=max(y1,from[o+13]+from[o+5]*1.1);
       turning ||= from[o+3]>.004 || from[o+7]>.004;
     }
-    b.name='valley-card-block'; b.renderOrder=3; b.matrixAutoUpdate=false; b.instanceMatrix.setUsage(THREE.DynamicDrawUsage); b.instanceMatrix.array.set(from);
+    b.name=name+'-block'; b.renderOrder=3; b.matrixAutoUpdate=false; b.instanceMatrix.setUsage(gone ? THREE.StaticDrawUsage : THREE.DynamicDrawUsage); b.instanceMatrix.array.set(from);
     b.boundingSphere=new THREE.Sphere(new THREE.Vector3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),hypot(x1-x0,y1-y0,z1-z0)/2+1);
     const own=away && plate(new THREE.Vector2(...away),false,turning); if (own) { spare.push(own); b.material=own; }
     group.add(b);
@@ -162,8 +178,9 @@ export function* createCards({ parent, kinds, Q, shared, seasons, painted, show 
         const k=model(trees.kind[i]), { half, low, high:top }=frames[k], [s,tall]=size(trees,i), x=trees.x[i], z=trees.z[i];
         if (trees.snow) { season[0]=trees.snow[i]; season[1]=trees.autumn[i]; season[2]=trees.wood[i]; } else seasonAt(seasons,x,z,season);
         const sy=(top-low)*tall, tone=trees.tone ? trees.tone[i] : 1;
-        E[0]=2*half*s; E[1]=trees.a[i]; E[2]=kinds[k].broad ? 1 : 0; E[3]=season[0];
-        E[4]=trees.leanX[i]*sy; E[5]=sy; E[6]=trees.leanZ[i]*sy; E[7]=season[1];
+        const { broad }=kinds[k];
+        E[0]=2*half*s; E[1]=trees.a[i]; E[2]=1; E[3]=season[0]*(broad ? .85 : 1);
+        E[4]=trees.leanX[i]*sy; E[5]=sy; E[6]=trees.leanZ[i]*sy; E[7]=season[1]*(broad || !painted ? 1 : .19);
         E[8]=tone; E[9]=grade(s); E[10]=k; E[11]=season[2];
         E[12]=x; E[13]=trees.y[i]+low*tall; E[14]=z; E[15]=1;
         const wide=trees.snow ? 420 : BLOCK, a=away ? 0 : floor(x/wide), b=away ? 0 : floor(z/wide), key=a*4096+b;
@@ -182,9 +199,12 @@ export function* createCards({ parent, kinds, Q, shared, seasons, painted, show 
       blocks.push(...made.map(m=>m.b));
       return made.map(m=>m.b.mesh);
     },
+    // One block that comes and goes with the walker, its rows of 16 numbers filled in already.
+    put(rows) { const b=block(rows); blocks.push(b); return b; },
+    drop(b) { blocks.splice(blocks.indexOf(b),1); group.remove(b.mesh); b.mesh.dispose(); },
     // Ground and woods are drawn together from the nearest on, so that each hides what the other need not draw.
     update(x, z) {
-      let turns=phone ? 1 : 3;
+      let turns=gone ? 0 : phone ? 1 : 3;
       for (const b of blocks) {
         const { mesh, box }=b, cx=(box[0]+box[1])/2, cz=(box[2]+box[3])/2;
         const d=b.d=hypot(max(box[0]-x,0,x-box[1]),max(box[2]-z,0,z-box[3])), close=d<60;

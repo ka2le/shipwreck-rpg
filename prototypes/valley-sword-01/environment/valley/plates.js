@@ -9,12 +9,13 @@ const { abs, ceil, floor, hypot, max, min, round }=Math, CUT=102; // the same cu
 // The sides are an eighth of a turn apart, from +z towards +x. Turned over, each serves the opposite side too.
 export const VIEWS_OF_TREE=4;
 
-// How much room a tree takes, in metres of the model.
-export function frame({ wood, leaves }) {
-  let r=.5, top=1;
+// How much room a tree or a plant takes, in metres of the model.
+export function frame({ wood, leaves, plant }) {
+  let r=plant ? .12 : .5, top=plant ? .2 : 1;
   for (const g of [wood,leaves]) if (g) { const p=g.attributes.position; for (let i=0; i<p.count; i++) { r=max(r,abs(p.getX(i)),abs(p.getZ(i))); top=max(top,p.getY(i)); } }
-  return { half:r*1.02, low:-.35, high:top*1.01 };
+  return { half:r*1.02, low:plant ? -.04 : -.35, high:top*1.01 };
 }
+const srgb=v=>255*(v<.0031308 ? 12.92*v : 1.055*v**(1/2.4)-.055);
 
 // Smaller copies of an atlas to draw from, because a whole bough is only a few dozen pixels wide here.
 const pages=new WeakMap();
@@ -26,7 +27,7 @@ function pagesOf(map) {
 
 // One geometry into one cell. view 0 looks from +z, view 2 from +x.
 function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, levels, plain) {
-  const P=g.attributes.position.array, N=g.attributes.normal.array, U=g.attributes.uv?.array, F=g.attributes.aFx?.array, B=g.attributes.aBark?.array, I=g.index?.array;
+  const P=g.attributes.position.array, N=g.attributes.normal.array, U=g.attributes.uv?.array, F=g.attributes.aFx?.array, B=g.attributes.aBark?.array, K=g.attributes.aCol?.array, I=g.index?.array;
   const n=I ? I.length : P.length/3, kx=w/(2*half), ky=h/(high-low), { colour, relief, W }=sheet, turn=view*Math.PI/VIEWS_OF_TREE, C=Math.cos(turn), S=Math.sin(turn);
   const px=[0,0,0], py=[0,0,0], pz=[0,0,0], v=[0,0,0];
   for (let t=0; t<n; t+=3) {
@@ -49,6 +50,7 @@ function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, leve
       const near=wa*pz[0]+wb*pz[1]+wc*pz[2], at=y*w+x;
       if (near<=depth[at]) continue;
       let r=plain?.[0], gr=plain?.[1], bl=plain?.[2];
+      if (K) { r=srgb(wa*K[a*3]+wb*K[b*3]+wc*K[c*3]); gr=srgb(wa*K[a*3+1]+wb*K[b*3+1]+wc*K[c*3+1]); bl=srgb(wa*K[a*3+2]+wb*K[b*3+2]+wc*K[c*3+2]); }
       if (page) {
         const s=min(page.width-1,max(0,floor((wa*U[a*2]+wb*U[b*2]+wc*U[c*2])*page.width))), q=min(page.height-1,max(0,floor((wa*U[a*2+1]+wb*U[b*2+1]+wc*U[c*2+1])*page.height))), o=(q*page.width+s)*4;
         if (page.data[o+3]<CUT) continue;
@@ -57,7 +59,7 @@ function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, leve
       depth[at]=near;
       let nx=wa*N[a*3]+wb*N[b*3]+wc*N[c*3], ny=wa*N[a*3+1]+wb*N[b*3+1]+wc*N[c*3+1], nz=wa*N[a*3+2]+wb*N[b*3+2]+wc*N[c*3+2]; const l=hypot(nx,ny,nz)||1;
       let open=.8, own=.5;
-      if (F && page) { open=wa*F[a*4+2]+wb*F[b*4+2]+wc*F[c*4+2]; own=F[a*4+1]; }
+      if (F && (page || K)) { open=wa*F[a*4+2]+wb*F[b*4+2]+wc*F[c*4+2]; own=F[a*4+1]; }
       else if (B) { const ao=wa*B[a*4+1]+wb*B[b*4+1]+wc*B[c*4+1]; open=.35+.5*ao; }
       const o=((y0+y)*W+x0+x)*4;
       colour[o]=r; colour[o+1]=gr; colour[o+2]=bl; colour[o+3]=255;
@@ -87,7 +89,7 @@ export function* portraits(kinds, [w,h]) {
   for (let k=0; k<kinds.length; k++) for (let view=0; view<VIEWS_OF_TREE; view++) {
     const { wood, leaves, map }=kinds[k], cell={ x0:k*w, y0:view*h, w, h, depth:new Float32Array(w*h).fill(-1e9) }, sheet={ colour, relief, W };
     if (wood) draw(wood,sheet,cell,frames[k],view,null,[70,61,51]);
-    if (leaves) draw(leaves,sheet,cell,frames[k],view,pagesOf(map),null);
+    if (leaves) draw(leaves,sheet,cell,frames[k],view,leaves.attributes.aCol ? null : pagesOf(map),null);
     cells.push([k/kinds.length,view/VIEWS_OF_TREE,1/kinds.length,1/VIEWS_OF_TREE]);
     yield;
   }

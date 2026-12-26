@@ -312,7 +312,8 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
   }
 
   // ---- cards ----
-  const cards=yield* createCards({ parent, kinds, Q, shared, seasons, painted, show:[reach-band,reach-band*.52] });
+  for (const k of kinds) k.traits=k.broad ? BROAD : FIR;
+  const cards=yield* createCards({ parent, kinds, Q, shared, seasons, painted, show:[reach-band,reach-band*.52], pixels:high ? [256,384] : phone ? [128,192] : [192,256] });
   const bounds=cards.frames.map(({half,high})=>({centre:high*.5,radius:hypot(half,half,high*.65)+1}));
   const size=(list,i)=>[list.s[i],list.s[i]*heightScale(list.h[i])];
   cards.sow(trees,model,size); yield;
