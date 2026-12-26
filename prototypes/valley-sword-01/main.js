@@ -10,6 +10,7 @@ import { landingPoint, setFlight } from './flight.js';
 import { createBites } from './wildlife/bites.js';
 import { clearings, paintStart, trailStart } from './routes.js';
 import { STROKES } from './environment/valley/brushes.js';
+import { createEdges } from './edges.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
@@ -23,7 +24,7 @@ function save(key,value) { try{localStorage.setItem(namespace+key,value);}catch{
 const forest=new Forest(read('mute')==='yes');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch=matchMedia('(pointer:coarse)').matches;
-let renderer,world,scene,camera,input,combat,route,active=false,ready=false,starting=false;
+let renderer,edges,world,scene,camera,input,combat,route,active=false,ready=false,starting=false;
 const pose={debugFlight:false};
 const flight=byId('debug-flight'),flightHud=byId('flight-hud');
 const bites=createBites(forest,()=>input?.clear());
@@ -254,6 +255,7 @@ function draw(now){
   world.update(elapsed,active?dt:frameTime,camera,undefined,pose.debugFlight);
   renderer.render(scene,camera);
   combat.after(viewDt);
+  edges?.draw();
   if(seconds>0){
     if(active && args.has('debug')) {
       frames.push(1000*seconds);
@@ -278,9 +280,15 @@ function report(){
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
     wildlife:world.interactions.wildlife(),bloom:bites.state(),combat:combat.state(),gpu:gpu(),errors};
 }
-function gpu(){
-  const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
+function gpu(gl=renderer.getContext()){
+  const ext=gl?.getExtension('WEBGL_debug_renderer_info');
   return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'Unknown';
+}
+// How edges are smoothed is settled when a canvas starts. Ask a spare one what it runs on first.
+function probe(){
+  const gl=document.createElement('canvas').getContext('webgl2'), name=gpu(gl);
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
 }
 async function boot(){
   starting=true;started=performance.now();
@@ -293,8 +301,9 @@ async function boot(){
     ]);
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
-    renderer=new THREE.WebGLRenderer({canvas,antialias:!touch && requested!=='phone',powerPreference:'high-performance'});
-    if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
+    if(!qualities.includes(requested)) quality.value=defaultQuality(touch,probe());
+    renderer=new THREE.WebGLRenderer({canvas,antialias:!touch && quality.value==='high',powerPreference:'high-performance'});
+    if(!touch && quality.value==='low') edges=createEdges(renderer);
     resize();
     let terrain,shared,tex;
     world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,beds:{clearings},

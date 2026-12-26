@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 import { clamp, smooth } from '../../../valley-01/util.js';
 import { LAKE } from './geography.js';
-import { floorMaterial } from './ground.js';
+import { FLOORS, floorMaterial } from './ground.js';
 import { homePatch, sink } from './relief.js';
 
-const { hypot, max } = Math;
+const { hypot, max, min } = Math;
 const SIZE=24, TOP=5, X0=-2304, Z0=-2688, NX=6, NZ=5;
 
 // Leave the surveyed walk unchanged. On the closed side of its boundary,
@@ -32,7 +32,12 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
   const N=Q.name==='high' ? 64 : Q.name==='low' ? 48 : 32, near=Q.name==='high' ? 44 : Q.name==='low' ? 37 : 33;
   const W=N+1, verts=W*W+4*W, RANGE=Array.from({length:TOP+1},(_,l)=>near*2**l), noise=land.noise, n2=noise.n2, patch=homePatch(noise);
   const group=new THREE.Group(); group.name='valley-ground'; parent.add(group);
-  const mats=RANGE.map((r,l)=>floorMaterial({tex,shared},{ far:l>2, fine:Q.name==='high', morph:l===TOP ? [1e6,2e6] : [r*.72,r*.98] }));
+  const mats=RANGE.map((r,l)=>Object.fromEntries(Object.keys(FLOORS).map(kind=>[kind,
+    floorMaterial({tex,shared},{ far:l>2, fine:Q.name==='high', morph:l===TOP ? [1e6,2e6] : [r*.72,r*.98], kind })])));
+
+  // One unseen scrap of every kind, so that all of them are compiled while the game loads.
+  const scrap=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(9,3)).setAttribute('normal',new THREE.Float32BufferAttribute(9,3));
+  for (const l of [0,TOP]) for (const m of Object.values(mats[l])) { const s=new THREE.Mesh(scrap,m); s.name='valley-tile-kind'; s.visible=false; group.add(s); }
 
   // Every tile shares one index: the grid, then a strip hanging from each side.
   const index=[];
@@ -59,7 +64,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
     add('position',new Float32Array(verts*3),3); add('normal',new Int16Array(verts*4),4,true); add('aMorph',new Float32Array(verts),1);
     add('aGround',new Uint8Array(verts*4),4,true); add('aLand',new Uint8Array(verts*4),4,true);
     g.setIndex(shape); g.boundingSphere=new THREE.Sphere();
-    const m=new THREE.Mesh(g,mats[0]);
+    const m=new THREE.Mesh(g,mats[0].full);
     m.name='valley-tile'; m.receiveShadow=true; m.renderOrder=2; m.matrixAutoUpdate=false; m.visible=false;
     group.add(m);
     return m;
@@ -72,7 +77,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
     const byte=v=>v<=0 ? 0 : v>=1 ? 255 : (v*255+.5)|0;
     const roofs=level<3 ? bare.filter(b=>b.shade && b.x+b.r>x0 && b.x-b.r<x0+size && b.z+b.r>z0 && b.z-b.r<z0+size) : [];
     const sky=(x,z)=>{ let s=1; for (const b of roofs) s*=1-b.shade*smooth(b.r,b.r*.55,hypot(x-b.x,z-b.z)); return s; };
-    let lo=1e9, hi=-1e9;
+    let lo=1e9, hi=-1e9, snowy=0, stony=0, flat=1, buried=9;
     for (let j=-1; j<=N+1; j++) {
       const z=z0+j*step;
       for (let i=-1; i<=N+1; i++) {
@@ -90,6 +95,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
         A[o+3]=byte((1-.34*wood)*sky(x,z));
         L[o]=byte(snow); L[o+1]=byte(q.autumn); L[o+2]=byte(.5+.5*q.mineral-.5*q.hot); L[o+3]=byte(wood);
         if (y<lo) lo=y; if (y>hi) hi=y;
+        snowy=max(snowy,snow); stony=max(stony,q.mineral,q.hot);
       }
       if ((j&3)===3) yield;
     }
@@ -97,6 +103,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
       const o=j*W+i, h=(j+1)*G+i+1, y=H[h], nx=H[h-1]-H[h+1], nz=H[h-G]-H[h+G], ny=2*step, l=32767/hypot(nx,ny,nz);
       P[o*3]=i*step; P[o*3+1]=y; P[o*3+2]=j*step;
       V[o*4]=nx*l; V[o*4+1]=ny*l; V[o*4+2]=nz*l;
+      const up=ny*l/32767; flat=min(flat,up); buried=min(buried,L[o*4]<84 ? 0 : L[o*4]*1.14/255+(up-.74)*1.75-A[o*4]*.14/255);
       const a=i&1, b=j&1;
       M[o]=a ? b ? (H[h+1-G]+H[h-1+G])/2 : (H[h-1]+H[h+1])/2 : b ? (H[h-G]+H[h+G])/2 : y;
     }
@@ -109,7 +116,9 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
     }
     for (const a of Object.values(g.attributes)) a.needsUpdate=true;
     g.boundingSphere.center.set(size/2,(lo+hi)/2,size/2); g.boundingSphere.radius=hypot(size*.7072,(hi-lo)/2+drop);
-    mesh.material=mats[level]; mesh.matrix.makeTranslation(x0,0,z0); mesh.matrixWorldNeedsUpdate=true;
+    // Leave out what this tile does not hold (see FLOORS). The limits allow for what the noise can add.
+    const kind=buried>(level>2 ? 1.36 : 1.15) ? 'snow' : stony>.02 ? 'full' : snowy>.01 ? 'mixed' : flat<.955 ? 'rocky' : 'soil';
+    mesh.material=mats[level][kind]; mesh.matrix.makeTranslation(x0,0,z0); mesh.matrixWorldNeedsUpdate=true;
     tile.mesh=mesh; tile.seen=frame; live.set(tile.key,tile); stats.built++;
   }
 
@@ -172,6 +181,6 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
       if (far>45 && !hidden) { for (const s=this.prepare(x,z); !s.next().done;); return; }
       if (far>1.5 || queue.length || job) { lastX=x; lastZ=z; select(x,z); work(performance.now()+(hidden ? 5 : 2.4)); }
     },
-    dispose() { for (const m of mats) m.dispose(); },
+    dispose() { for (const m of mats.flatMap(Object.values)) m.dispose(); },
   };
 }
