@@ -106,7 +106,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       }
       const id=slots.length;
       models[id]={ name, geometry, material, reach, evergreen:evergreen || name==='spruce' || name==='snowjuniper' };
-      const s=slot(name,geometry,material,reach,round((caps[name] ?? 420)/source.length*(phone ? .7 : 1)),cast,evergreen);
+      const s=slot(name,geometry,material,reach,round((caps[name] ?? (carries ? 640 : 420))/source.length*(phone ? .7 : 1)),cast,evergreen);
       if (name==='grass') {
         const to=high ? 55 : phone ? 38 : 46;
         s.short=slot('short-grass',skirt,kin(material,{fade:[to*.58,to,6]}),to,high ? 13000 : phone ? 4200 : 7200);
@@ -148,7 +148,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       const rng=ledge?.rng || G;
       const bx=ay*u.z-az*u.y, by=az*u.x-ax*u.z, bz=ax*u.y-ay*u.x, t=s*rng.range(.85,1.14), slot=id[floor(rng()*id.length)];
       // Check the actual steepness too. An upright shrub can otherwise hang off a cut bank.
-      if (land.paint && gx*gx+gz*gz>2*k*k) return false;
+      if (land.paint && gx*gx+gz*gz>(name==='hummock' && facts.cold ? .4 : 2*k*k)) return false;
       // The centre tangent is a poor fit across a gully. Check both ends of a fallen limb.
       if (land.paint && name==='windfall') {
         const gap=d=>y+ay*d-land.probe(x+ax*d,z+az*d).y;
@@ -169,15 +169,16 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       set('grass',x,z,tall*(mid.up<9 ? 1.15 : .92)*(land.paint ? 1.18 : 1),mid);
     }
     // Then families. Each reads its own spot, so a seam can run through the middle of a cell.
-    const families=round((land.paint ? 11.6 : 6.4)*thick*(1+.5*mid.w+.7*mid.autumn));
-    for (let k=0; k<families; k++) {
+    // A second round brings only what stands high enough to be seen from afar.
+    const families=round((land.paint ? 11.6 : 6.4)*thick*(1+.5*mid.w+.7*mid.autumn)), all=carries ? round(families*1.6) : families;
+    for (let k=0; k<all; k++) {
       if (carries) G=Rand((own^Math.imul(k+1,0x9e3779b1))>>>0);
       const x=x0+G()*C, z=z0+G()*C, f=read(x,z);
       let life, chance=1;
       if (f.depth>.03) { if (f.depth>.38) continue; life='shallows'; f.wade=true; chance=.55; }
       else if (f.depth>-.55 || f.wet<1.9) { life='reeds'; f.wade=true; }
       else if (f.mineral>.45) { life='stone'; chance=.16; }
-      else if (f.snow>.5) { life='winter'; f.cold=true; chance=land.paint ? .17+.46*f.w : .26; }
+      else if (f.snow>.5) { life='winter'; f.cold=true; chance=land.paint ? (k<families ? .17 : .42)+.46*f.w : .26; }
       else if (f.hot>.5) { life='stone'; chance=.4; }
       else if (f.hot>.03 || f.snow>.04 && f.up<60) life='thaw';
       else if (f.autumn>.42) life='amber';
@@ -192,7 +193,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
         if (DRIFTS[district] && G()<(f.cold ? .81 : .51)+.57*cluster) list=DRIFTS[district];
       }
       let q=G()*list.reduce((a,b)=>a+b[1],0); const [name,,lo,hi]=list.find(b=>(q-=b[1])<0) || list[0], kind=KINDS[name];
-      if (distant && !AFAR.has(stock[name] ? name : stand[name])) continue;
+      if ((distant || k>=families) && !AFAR.has(stock[name] ? name : stand[name])) continue;
       const n=max(1,round(G.range(kind[2],kind[3])*(TINY.has(name) ? thick : 1))), spread=sqrt(n)*kind[0]*.95, turn=G()*TAU;
       for (let m=0; m<n; m++) {
         const a=G.gauss()*1.3, b=G.gauss()*.8, out=clamp(hypot(a,b)*.6,0,1);

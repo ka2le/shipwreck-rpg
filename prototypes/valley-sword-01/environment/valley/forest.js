@@ -117,18 +117,21 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
     for (let j=floor(-1470/FINE); j<floor(-60/FINE); j++) {
       for (let i=floor(-632/FINE); i<floor(632/FINE); i++) {
         const pick=roll(i,j,60);
-        if (pick>.86) continue;
+        if (pick>.94) continue;
         const x=(i+.06+.88*roll(i,j,61))*FINE, z=(j+.06+.88*roll(i,j,62))*FINE;
         if (settled(x,z)) continue;
         const p=land.probe(x,z), y=p.y, trail=p.trail-p.half;
         if (y-LAKE<1 || trail<4.2 || p.wet<1.5) continue;
-        const open=.86*smooth(4.2,19,trail);
-        if (pick>open || solids.hits(x,z,1.15) || camp(x,z) || pick>open*smooth(.10,.62,woodland(x,z,y)) || steep(x,z)>1.2 || occupied(x,z,2.2)) continue;
+        const open=.94*smooth(4.2,19,trail);
+        if (pick>open || solids.hits(x,z,1.15) || camp(x,z)) continue;
+        // Where no wood stands, single trees still climb the slopes. Only firs hold on to a bank.
+        const bank=steep(x,z), lone=.30*smooth(6,16,y-LAKE)*smooth(16,40,trail);
+        if (bank>1.65 || pick>open*max(smooth(.10,.62,woodland(x,z,y)),lone)*smooth(1.75,1.2,bank) || occupied(x,z,2.2)) continue;
         const s=lerp(.44,.88,roll(i,j,63)**1.25)*stature(x,z,y,.5);
         const { snow }=p, fall=land.season(x,z,snow).autumn, needles=clamp(.20+.74*smooth(7,52,y-LAKE)+.42*snow+.34*land.noise.n2(x*.013+4,z*.013)-1.05*fall,0,1);
-        const base=roll(i,j,64)<needles ? 2+(roll(i,j,65)>.5?1:0) : roll(i,j,65)>.5?1:0, kind=species(land.paint(x,z).brush,base,roll(i,j,66));
+        const base=roll(i,j,64)<needles || bank>1.2 ? 2+(roll(i,j,65)>.5?1:0) : roll(i,j,65)>.5?1:0, kind=bank>1.2 ? base : species(land.paint(x,z).brush,base,roll(i,j,66));
         if (kind===4 || inStone(land,x,y,z,.3+GIRTH[kind]*s)) continue;
-        wild.x.push(x); wild.y.push(y-.09*s); wild.z.push(z); wild.s.push(s); wild.a.push(roll(i,j,67)*TAU); wild.kind.push(kind); wild.h.push(.35+.65*roll(i,j,68));
+        wild.x.push(x); wild.y.push(y-(.09+.3*max(0,bank-1.1))*s); wild.z.push(z); wild.s.push(s); wild.a.push(roll(i,j,67)*TAU); wild.kind.push(kind); wild.h.push(.35+.65*roll(i,j,68));
         wild.leanX.push(.08*(2*roll(i,j,69)-1)); wild.leanZ.push(.08*(2*roll(i,j,70)-1));
         solids.add(x,z,GIRTH[kind]*s);
       }

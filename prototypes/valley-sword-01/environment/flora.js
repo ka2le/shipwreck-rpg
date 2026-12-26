@@ -240,7 +240,7 @@ function hummock(R, cols) {
   const g=new Geo({aBark:4}), prof=[[1.08,-.5],[.97,.12],[.76,.56],[.45,.87],[.02,1]], P=[], ph=R()*TAU;
   for (const [q,y] of prof) for (let j=0; j<cols; j++) {
     const a=j/cols*TAU, w=q*(1+.16*Math.sin(a*2+ph)+.1*Math.sin(a*3+ph*2.3)+.05*Math.sin(a*7+q*5));
-    P.push(Math.cos(a)*w*.36, y*(1+.16*Math.sin(a*2+q*4+ph))*.13, -Math.sin(a)*w*.36);
+    P.push(Math.cos(a)*w*.36, y*(1+.16*Math.sin(a*2+q*4+ph)*Math.min(1,q*2.4))*.13, -Math.sin(a)*w*.36); // calm at the very top, or it pinches
   }
   g.surface(prof.length,cols,P,true,(i,j)=>[j/cols*2,i*.1],i=>[[0,[.3,.55,.86,1,1][i],.6+.07*i,.5]]);
   return g.build();
