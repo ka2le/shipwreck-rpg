@@ -2,11 +2,36 @@
 // skyline at its far end, and the crests, shelves and basins set by hand in geography.js.
 import { clamp, curve, lerp, smooth } from '../../../valley-01/util.js';
 import { SPAWN, GAP } from '../../../valley-01/layout.js';
-import { LAKE, RANGE, PEAKS, BEHIND, FLOOR, PLACES, RIDGES, PADS } from './geography.js';
+import { LAKE, RANGE, PEAKS, BEHIND, FLOOR, PLACES, RIDGES, PADS, TARNS } from './geography.js';
 
 const { hypot, abs, min, max, floor } = Math;
 export const smax = (a,b,k) => { const h=k-abs(a-b); return max(a,b)+(h>0 ? h*h/(4*k) : 0); };
 export const smin = (a,b,k) => -smax(-a,-b,k);
+
+// One contour for the bed, the water and the travertine that grows where
+// it wells over the edge. u and v are the direction in the pool's axes.
+export function rimScale(p,u,v,n2) {
+  const broad=n2(u*1.63+p.x,v*1.63+p.z);
+  const lobe=n2(u*4.82+p.z,v*4.82-p.x);
+  const ledge=n2(u*11.7+p.x,v*11.7+.17);
+  return 1+clamp(.19*broad+.098*lobe+.042*ledge,-.17,.145);
+}
+
+export function basinDistance(x,z,p,n2) {
+  const u=(x-p.x)/p.rx, v=(z-p.z)/p.rz, r=hypot(u,v);
+  if (r<.28 || r>1.55) return r;
+  const scale=rimScale(p,u/r,v/r,n2);
+  return lerp(r,r/scale,smooth(.28,.85,r)*smooth(1.55,1.15,r));
+}
+
+// A runnel crosses both shelves above the head of the river. Width and
+// course also determine where the trees stop and where the snow retreats.
+const plunge=TARNS.find(p=>p.id==='plunge');
+export const MELT={ x:plunge.x, source:plunge.z-2*PLACES.fall.r, impact:plunge.z-.71*plunge.rz, pool:plunge.y };
+export function meltCourse(z,n2) {
+  const s=z-MELT.source;
+  return { x:MELT.x+2.2*Math.sin(s*.11)+1.2*n2(s*.071,3), width:4.6+1.31*n2(s*.12,5) };
+}
 
 // Evenly spaced points on a smooth line through the given ones. Further values ride along. marks holds
 // where each given point ended up. Centripetal spacing keeps short and long legs free of loops.

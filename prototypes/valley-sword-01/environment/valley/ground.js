@@ -34,9 +34,13 @@ const COLOUR = far => /* glsl */`
   vec4 gLit = texture2D(uLitter, gp*.416), gLN = texture2D(uLitterN, gp*.416), gMs = texture2D(uMoss, gp*1.21 + .37), gEa = texture2D(uEarth, gp*.71);`}
   vec4 gMac = texture2D(uNoise, gp*.047), gFar = texture2D(uNoise, gp*.0063 + .21);
   vec3 gN = normalize(vWN), gA = abs(gN);
-  vec3 gX = dFdx(vWP), gY = dFdy(vWP); bool gE = gA.x > gA.z;
-  float gR = ${far ? '.035' : '.27'};
-  vec4 rT = texture2D(uRock, gp*gR), rS = textureGrad(uRock, (gE ? vWP.zy : vWP.xy)*gR, (gE ? gX.zy : gX.xy)*gR, (gE ? gY.zy : gY.xy)*gR);
+  vec3 gX = dFdx(vWP), gY = dFdy(vWP);
+  // Rock exposed along switchbacks and stream cuts blends through corners.
+  // The bedding dips across all three planes, including a vertical wall.
+  vec3 stoneP = vWP*${far ? '.054' : '.64'} + .21*(gMac.rgb-.5);
+  stoneP.y += .14*stoneP.x - .21*stoneP.z;
+  float faceX = smoothstep(-.4,.4,gA.x-gA.z);
+  vec4 rT = texture2D(uRock,stoneP.xz), rS = mix(texture2D(uRock,stoneP.xy+.39),texture2D(uRock,stoneP.zy+.73),faceX);
   float top = smoothstep(.45, .8, gA.y); vec4 rk = mix(rS, rT, top);
 
   float fall = vL.y, lime = clamp(vL.z*2. - 1., 0., 1.), hot = clamp(1. - vL.z*2., 0., 1.);
@@ -53,15 +57,22 @@ const COLOUR = far => /* glsl */`
   float shore = smoothstep(.60, .84, vG.y);
   float stones = smoothstep(.34, .60, shore*.92 + (gEa.a - .47)*.95)*(1. - mosW*.5);
   cG = mix(cG, mix(vec3(.019,.018,.016), mix(vec3(.205,.18,.15), vec3(.185,.195,.19), gFar.b), gEa.r*gEa.r*1.2), stones);
-  float steep = smoothstep(.83, .64, gN.y + (rk.a - .5)*.20 + (gMac.r - .5)*.16);
-  vec3 cR = mix(vec3(.024,.025,.029), vec3(.215,.206,.198), rk.r)*mix(.68, 1.16, gMac.r);
+  float steep = 1.-smoothstep(.66, .87, gN.y + (rk.a - .5)*.24 + (gMac.r - .5)*.20);
+  vec4 grain = texture2D(uNoise,gp*vec2(.69,1.67)+.12*gMac.rb);
+  float bed = vWP.y + .14*vWP.x - .21*vWP.z + 3.8*gFar.r + 1.47*gMac.b + .64*rk.a;
+  vec4 seam = texture2D(uNoise, vec2(dot(gp,vec2(.032,.023)),bed*.14));
+  float joint = (1.-smoothstep(.015,.055+fwidth(bed)*.17,abs(fract(bed*.38+seam.g*.47)-.5)))*smoothstep(.43,.64,seam.a);
+  vec3 cR = mix(vec3(.024,.025,.029), vec3(.215,.206,.198), rk.r)*mix(.57, 1.32, seam.r);
+  cR *= mix(vec3(.65,.76,.88),vec3(1.37,1.17,.92),seam.b)*(1.-.57*joint);
   cR = mix(cR, cM*.9, smoothstep(.54, .76, gMac.g - (rk.a - .5)*.5)*smoothstep(.25, .6, gN.y)*.72);
   cG = mix(cG, cR, steep);
 
   // Lime lays thin steps along each level and stains where the water runs slowest.
   float limeW = smoothstep(.28, .62, lime + (rk.a - .5)*.45);
-  vec3 cT = mix(vec3(.60,.52,.385), vec3(.56,.29,.095), smoothstep(.40, .78, gMac.g + .11*sin(vWP.y*11. + gMac.r*9.)));
-  cT = mix(cT, vec3(.80,.775,.69), smoothstep(.42, .74, gFar.r + (rk.r - .5)*.35))*(.50 + .62*rk.r);
+  float runoff = smoothstep(.44,.77,gMac.g + .16*sin(vWP.y*23. + rk.a*3. + gMac.r*9.) + .18*(grain.a-.5));
+  vec3 cT = mix(vec3(.51,.42,.29), vec3(.43,.17,.047), runoff);
+  cT = mix(cT, vec3(.74,.725,.64), smoothstep(.46, .74, gFar.r + (rk.r - .5)*.5 - shore*.09))*(.34 + .92*rk.r);
+  cT *= mix(vec3(1.),vec3(.60,.75,.66),shore*runoff)*(.76+.46*grain.g);
   cG = mix(cG, cT, limeW);
   float hotW = smoothstep(.30, .66, hot + (rk.a - .5)*.5);
   vec3 cB = mix(vec3(.017,.0155,.0155), vec3(.150,.130,.115), rk.r);
@@ -70,13 +81,20 @@ const COLOUR = far => /* glsl */`
   steep = max(steep, max(limeW, hotW)*.8);
 
   float damp = clamp(vG.y*1.1 + (gMac.r - .5)*.5 + vG.x*.3, 0., 1.), dampW = damp*(1. - mosW*.65)*(1. - steep*.55);
-  float cover = smoothstep(.40, .62, vL.x*1.22 + (gN.y - .74)*1.35 + (gMac.a - .5)*.26 + (gEa.a - .5)*.14 - .08 - vG.x*.14);
+  // At mountain scale the snow hangs in sheltered gullies below the skyline.
+  // Do not magnify near-field detail or repeat one texture up a whole slope.
+  vec4 snowFlow = texture2D(uNoise,gp*vec2(.0087,.0049)+vWP.y*vec2(.0013,-.00087));
+  float drift = (grain.g-.5)*.28 + (gMac.a-.5)*.46 + (seam.b-.5)*.37 + (snowFlow.r-.5)*.34;
+  float mountain = smoothstep(128.,390.,gd)*smoothstep(8.,104.,vWP.y);
+  drift=mix(drift,(snowFlow.r-.5)*1.04+(gFar.b-.5)*.41+.36*(gMac.g-.5)-.12,mountain);
+  float cover = smoothstep(.36, .62, vL.x*1.14 + (gN.y - .74)*1.75 + drift - .08 - vG.x*.14)*smoothstep(.0,.32,vL.x);
   dampW *= 1. - cover;
   // Broad patches differ a little and the packed middle of a trail stays paler, as in the wood above.
   cG *= mix(vec3(.80,.85,.90), vec3(1.17,1.10,.98), gFar.a*.4 + gMac.r*.6)*(1. + .20*vG.x*(1. - dampW))*mix(1., .56, dampW);
   // Packed snow keeps the path legible against fresh drifts even in direct sun.
-  vec3 cS = mix(vec3(.39,.54,.72), vec3(.75,.83,.94), gMac.b)*(.86 + .24*(gEa.a - .5));
-  cS = mix(cS, mix(vec3(.085,.12,.17), vec3(.25,.33,.41), gEa.r), vG.x*(.96 + .08*gMac.g));
+  vec3 cS = mix(vec3(.24,.38,.55), vec3(.68,.77,.89), gMac.b)*(.82 + .28*drift + .16*(grain.a-.5));
+  float packedPath = smoothstep(.04,1.03,vG.x + .45*drift + .25*(grain.b-.5));
+  cS = mix(cS, mix(vec3(.072,.11,.17), vec3(.23,.32,.45), grain.r), packedPath);
   diffuseColor.rgb = mix(cG, cS, cover);
   // What the light settles on where the one shadow map lets go of the woodland floor (see shade in leaf.js).
   float wooded = vL.w*(1. - cover*.45);`;
@@ -106,9 +124,9 @@ export function floorMaterial({ tex, shared }, { far, morph, fine }) {
     swap(shader,'fragmentShader','#include <map_fragment>',COLOUR(far));
     swap(shader,'fragmentShader','#include <normal_fragment_maps>',`
       vec2 gN2 = mix(mix(mix(gEa.gb, gLN.gb, litW), gMs.gb, mosW), gEa.gb, stones)*2. - 1.;
-      gN2 = mix(mix(gN2, (rT.gb*2. - 1.)*1.25, steep*top), (gEa.gb - .5)*(.76 + .42*vG.x) + (gMac.gb - .5)*.4, cover);
+      gN2 = mix(mix(gN2, (rT.gb*2. - 1.)*.95, steep*top), (grain.gb - .5)*(.24 + .21*packedPath) + (gMac.gb - .5)*.32, cover);
       vec3 gNw = gN + vec3(gN2.x, 0., gN2.y)*1.1;
-      ${far ? '' : `{ vec2 w = (rS.gb*2. - 1.)*steep*(1. - top)*(1. - cover)*1.2; gNw += gE ? vec3(0., w.y, w.x) : vec3(w.x, w.y, 0.); }`}
+      ${far ? '' : `{ vec2 w = (rS.gb*2. - 1.)*steep*(1. - top)*(1. - cover); gNw += vec3(w.x*(1.-faceX), w.y, w.x*faceX); }`}
       gNw = normalize(gNw);
       normal = normalize((viewMatrix*vec4(gNw, 0.)).xyz);`);
     swap(shader,'fragmentShader','#include <lights_fragment_begin>',`${shade('wooded')}
@@ -128,10 +146,10 @@ export function floorMaterial({ tex, shared }, { far, morph, fine }) {
       ${far ? `
       { float reach = smoothstep(430., 900., distance(vWP.xz, cameraPosition.xz));
         if (reach > 0.) {
-          vec2 uv = vWP.xz*.0035 + vWP.y*vec2(.0057,.004);
+          vec2 uv = vWP.xz*.0035 + vWP.y*vec2(.0057,.004)+.19*(snowFlow.rb-.5);
           vec2 ux = gX.xz*.0035 + gX.y*vec2(.0057,.004), uy = gY.xz*.0035 + gY.y*vec2(.0057,.004);
-          vec4 a = textureGrad(uRock, uv, ux, uy), b = textureGrad(uRock, uv*3.7 + .3, ux*3.7, uy*3.7);
-          float vy = (vWP.y + 3.)/3.; vec2 k = (a.gb - .5)*1.7 + (b.gb - .5)*.9;
+          vec4 a = textureGrad(uNoise,uv,ux,uy), b = textureGrad(uNoise,uv*3.7 + .3,ux*3.7,uy*3.7);
+          float vy = (vWP.y + 3.)/3.; vec2 k = (a.gb - .5)*1.2 + (b.gb - .5)*.56;
           vec3 N = normalize(gN + vec3(k.x, 0., k.y)*smoothstep(-20., 24., vy));
           float ice = max(cover*.9, smoothstep(.02, .30, (vy - 58.)/120. + (gN.y - .56)*1.25 + (a.r - .5)*.6 + (b.r - .5)*.25));
           float wood = (1. - smoothstep(16., 60., vy + (a.r - .5)*56.))*(1. - ice);

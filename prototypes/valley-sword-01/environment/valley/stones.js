@@ -7,6 +7,7 @@ import { SUN } from '../../../valley-01/layout.js';
 import { kin } from '../leaf.js';
 import { PLACES, TARNS, VIEWS, WARM } from './geography.js';
 import { crag, still } from './relics.js';
+import { swap } from './ground.js';
 import { boulder, mineral } from './mineral.js';
 
 const V=THREE.Vector3, { abs, atan2, cos, sin, hypot, max, min, floor, sqrt, PI }=Math;
@@ -24,13 +25,64 @@ function column(rows) {
   return g.build();
 }
 
+// Cooling basalt keeps its long sides. A split across the weaker joint and
+// a broken sloping cap vary independently of the size of the column.
+function basalt(seed,phone) {
+  const R=Rand(seed), g=new Geo({aFault:4}), count=R.pick([5,6,6,7]), ring=[], P=[], fault=[];
+  const notch=R.range(.33,.67), tilt=R.range(-.087,.085), dip=R.range(-.061,.059);
+  const levels=phone ? [[0,1.28],[.62,1.04],[.91,1],[.96,.79],[1,.52]] :
+    [[0,1.28],[notch-.04,1],[notch,.87],[notch+.027,1.04],[.86,1.03],[.96,.82],[1,.57]];
+  for (let k=0;k<count;k++) {
+    const a=-(k+R.gauss()*.15)*TAU/count;
+    ring.push([cos(a)*R.range(.79,1.14),sin(a)*R.range(.82,1.16),R.range(-.048,.021)]);
+  }
+  for (const [t,w] of levels) for (const [x,z,chip] of ring) {
+    const r=w+R.range(-.089,.091), h=t+(tilt*x+dip*z+chip)*t;
+    P.push(x*r+.14*t,h,z*r-.063*t);
+    fault.push([h*3.4,t===notch ? .82 : 0,.27*(1-t),.53+.46*t]);
+  }
+  g.surface(levels.length,count,P,true,()=>[0,0],(i,j)=>[fault[i*count+j%count]]);
+  const cap=g.v(.14,1.008,-.06,0,1,0,0,0,[3.4,0,0,1]);
+  // Give the cap its own normals so the break reads as a plane even on a tall spire.
+  for (let i=0;i<=count;i++) {
+    const o=((levels.length-1)*count+i%count)*3;
+    const j=g.v(P[o],P[o+1],P[o+2],0,1,0,0,0,[3.4,0,.03,.94]);
+    if (i) g.tri(j-1,j,cap);
+  }
+  return g.build();
+}
+
+// Condensate runs down the vertical joints. Sheltered corners retain some
+// of the rust and sulphur that has washed off the cap.
+function basaltSurface(stone) {
+  const m=stone.clone();
+  m.customProgramCacheKey=()=>stone.customProgramCacheKey()+'-vents';
+  m.onBeforeCompile=(shader,renderer)=>{
+    stone.onBeforeCompile(shader,renderer);
+    swap(shader,'fragmentShader','diffuseColor.rgb = mix(mix(cR, cH, heat), cM, mw);',`
+      float iron=smoothstep(.55,.82,stain*.64+bz.r*.23+rk.r*.24);
+      float lime=smoothstep(.48,.72,bz.g+.11*rk.g+.23*(strata.a-.5))*smoothstep(.0,.48,rWN.y);
+      cH=mix(cH,vec3(.31,.094,.035)*(.4+rk.r),iron*.73);
+      cH=mix(cH,vec3(.46,.31,.14)*rk.r,lime*.71);
+      cH*=mix(.9,1.56,strata.r)*(1.-.69*max(crack,rift))*(1.-joint*.87);
+      diffuseColor.rgb=mix(mix(cR,cH,heat),cM,mw);`);
+  };
+  return m;
+}
+
 function* columns({ land, solids, noise, Q, seed, bare, reserved }, group, stone) {
   const R=Rand(seed*79+5), D=1.04, wide=D/sqrt(3), n2=noise.n2, list=[], hot=PLACES.vents; // the same columns at every detail
   const stand=(x,z,H,lean=.025)=>{
     if (H<.3 || reserved?.(x,z,wide) || VIEWS.some(v=>hypot(v.x-x,v.z-z)<3.6)) return;
     const t=land.trail(x,z), y=land.height(x,z); if (t.d<t.w+wide+.55) return;
     const wear=land.paint ? n2(x*.85,z*.85) : 0;
-    list.push(place(x,y-.7,z,PI/6+.19*wear,wide*(.975+.13*wear),new V(R.gauss()*lean,1,R.gauss()*lean).normalize(),1,H+.7));
+    const up=new V(R.gauss()*lean,1,R.gauss()*lean);
+    if (land.paint) {
+      // Neighbours share the broad lean of the flow, then part at the lip.
+      up.x+=.21*n2(x*.08,z*.08); up.z+=.26*n2(x*.08+5,z*.08);
+      H*=1+.34*wear;
+    }
+    list.push(place(x,y-.7,z,PI/6+.47*wear,wide*(land.paint ? 1.17+.42*wear : .975),up.normalize(),1,H+.7));
     solids.add(x,z,wide*.94);
   };
   const lattice=(cx,cz,r,height)=>{
@@ -41,7 +93,11 @@ function* columns({ land, solids, noise, Q, seed, bare, reserved }, group, stone
   // The north side of the warm ground is one long broken wall, set in steps like an organ.
   lattice(hot.x,hot.z,29,(dx,dz,d)=>{
     const north=(dx*-.22+dz*-.975)/max(d,1), arc=smooth(.30,.72,north+.16*n2(dx*.09,dz*.09)), front=smooth(14.5,26,d+3.6*n2(dx*.13+7,dz*.13));
-    if (arc*front>.04) return arc*(.5+8.6*front)*(.70+.42*n2(dx*.21,dz*.21+4))+R.range(-.45,.45);
+    if (arc*front>.04) {
+      const shoulder=land.paint ? lerp(1,.26,smooth(23,29,d+1.6*n2(dx*.37,dz*.37))) : 1;
+      const height=arc*(.5+8.6*front)*(.70+.42*n2(dx*.21,dz*.21+4))+R.range(-.45,.45);
+      return height<.3 ? height : max(.3,height*shoulder);
+    }
     const heap=n2(dx*.24+30,dz*.24); return d>7 && heap>.46 ? (heap-.40)*R.range(1.6,4.2) : 0;
   });
   yield;
@@ -50,8 +106,13 @@ function* columns({ land, solids, noise, Q, seed, bare, reserved }, group, stone
     for (let k=0; k<9; k++) { const a=k/9*TAU+x, r=(1.05+.25*R())*s; stand(x+cos(a)*r,z+sin(a)*r,R.range(.32,.85)*s,.08); }
     bare.push({ x, z, r:1.5*s, shade:.8 });
   }
-  const m=new THREE.InstancedMesh(column(Q.name==='high' ? 3 : 2),stone,list.length); list.forEach((q,i)=>m.setMatrixAt(i,q));
-  m.name='basalt-columns'; m.castShadow=m.receiveShadow=true; m.matrixAutoUpdate=false; m.computeBoundingSphere(); group.add(m);
+  const kinds=land.paint ? 8 : 1, piles=Array.from({length:kinds},()=>[]), pick=Rand(seed*71);
+  for (const q of list) piles[floor(pick()*kinds)].push(q);
+  piles.forEach((pile,i)=>{
+    const shape=land.paint ? basalt(seed+71*i,Q.name==='phone') : column(Q.name==='high' ? 3 : 2);
+    const m=new THREE.InstancedMesh(shape,stone,pile.length); pile.forEach((q,i)=>m.setMatrixAt(i,q));
+    m.name='basalt-columns'; m.castShadow=m.receiveShadow=true; m.matrixAutoUpdate=false; m.computeBoundingSphere(); group.add(m);
+  });
 }
 
 // The last steps to the Lantern lead through a stone arch. Seen back through it lie the wood, the lake, the
@@ -126,6 +187,31 @@ function crown({ land, solids, noise, Q, seed }, group, stone) {
   still(group,g.build(),stone,'summit-ring');
 }
 
+// A sheltered blue core, a ragged crest facing the sun, and the remains
+// of shorter ridges where the surrounding snow has started to thaw.
+function bladeGeometry(seed,kind) {
+  const R=Rand(seed), g=new Geo({aFx:4,aCol:3}), cols=8;
+  const deep=[.084,.24,.41], pale=[.69,.84,.93];
+  const shard=(x,z,h,w,lean)=>{
+    const level=[[-.29,1.93],[.045,1.44],[.112,.91],[.24,.79],[.54,.56],[.79,.44],[.91,.36],[1,0]];
+    const pos=[], side=R.sign();
+    for (const [t,f] of level) for (let j=0;j<cols;j++) {
+      const a=-j/cols*TAU, u=cos(a), v=sin(a), r=f*w*R.range(.84,1.14);
+      const cut=smooth(.56,1,t)*min(1,8*(1-t))*(.11*side*u+.052*v);
+      pos.push(x+u*r+lean*t,h*(t+cut),z+v*r*.47+.083*h*t*t);
+    }
+    g.surface(level.length,cols,pos,true,()=>[0,0],(i,j)=>{
+      const t=max(0,level[i][0]), face=.54+.42*abs(sin(j/cols*TAU));
+      const tint=deep.map((c,k)=>lerp(c,pale[k],max(.85*smooth(.17,.015,t),smooth(.05,1,t)*face)));
+      return [[0,.21+.16*face,lerp(.43,.93,t),.05],tint];
+    });
+  };
+  shard(0,0,R.range(.73,1),R.range(.18,.28),R.range(-.17,.17));
+  if (kind!==1) shard(-.18,.023,R.range(.28,.61),.13,-.11);
+  if (kind%2===0) shard(.18,-.034,R.range(.28,.57),.158,.06);
+  return g.build();
+}
+
 function blades({ land, solids, noise, Q, seed, mats, reserved }, group) {
   const R=Rand(seed*89+3), g=new Geo({aFx:4,aCol:3}), cols=6, P=[], T=[[-.12,1.1],[.10,.82],[.42,.46],[.76,.22],[1,.015]];
   const deep=[.20,.40,.56], pale=[.80,.88,.95];
@@ -141,18 +227,22 @@ function blades({ land, solids, noise, Q, seed, mats, reserved }, group) {
   }
   if (!list.length) return null;
   const ice=kin(mats.solid,{ wind:[0,1,0,0], tintA:[.90,.97,1.02], tintB:[1.02,1.02,1.02], trans:[.75,1.05,1.3,1.5], amb:1.15, gloss:.10, field:0 });
-  const m=new THREE.InstancedMesh(g.build(),ice,list.length); list.forEach((q,i)=>m.setMatrixAt(i,q));
-  m.name='sun-blades'; m.castShadow=m.receiveShadow=true; m.matrixAutoUpdate=false; m.computeBoundingSphere(); group.add(m);
-  return m;
+  const countKinds=land.paint ? 5 : 1;
+  for (let k=0;k<countKinds;k++) {
+    const shape=land.paint ? bladeGeometry(113*seed+17*k,k) : g.build();
+    const batch=list.filter((_,i)=>i%countKinds===k);
+    if (!batch.length) continue;
+    const m=new THREE.InstancedMesh(shape,ice,batch.length); batch.forEach((q,i)=>m.setMatrixAt(i,q));
+    m.name='sun-blades'; m.castShadow=m.receiveShadow=true; m.matrixAutoUpdate=false; m.computeBoundingSphere(); group.add(m);
+  }
 }
 
 export function* raiseStones(env) {
-  const stone=crag(env.mats.rock,env.seasons), sites=[];
+  const stone=crag(env.land.paint ? mineral(env.mats.rock) : env.mats.rock,env.seasons), sites=[];
   const site=(name,at,reach)=>{ const group=new THREE.Group(); group.name=name; env.parent.add(group); sites.push({ group, x:at.x, z:at.z, reach, near:[] }); return group; };
-  yield* columns(env,site('warm-stones',PLACES.vents,900),stone); yield;
-  const ridge=env.land.paint ? crag(mineral(env.mats.rock),env.seasons) : stone;
-  gate(env,site('lantern',PLACES.lantern,1700),ridge);
-  crown(env,site('nest',PLACES.nest,2200),ridge); yield;
+  yield* columns(env,site('warm-stones',PLACES.vents,900),env.land.paint ? basaltSurface(stone) : stone); yield;
+  gate(env,site('lantern',PLACES.lantern,1700),stone);
+  crown(env,site('nest',PLACES.nest,2200),stone); yield;
   blades(env,site('frozen-hollow',PLACES.hollow,190));
   return sites;
 }

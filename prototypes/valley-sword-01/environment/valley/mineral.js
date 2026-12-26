@@ -113,7 +113,7 @@ export function seatedStones(rocks,land) {
     const x=rocks.x[i], z=rocks.z[i], r=rocks.r[i], h=rocks.h[i], a=rocks.a[i];
     const n=land.normal(x,z,undefined,max(.32,.54*r)), bank=smooth(.98,.55,n.y);
     const angle=lerp(a,Math.atan2(n.x,n.z)+.37*sin(a),bank);
-    const y=rocks.y[i]-h*(.09+.35*bank);
+    const y=rocks.y[i]-h*(.09+.32*bank+.83*smooth(.74,.37,n.y));
     place(x,y,z,angle,r,n,.38+.44*bank,h,r*lerp(.72,1.08,h%1)).toArray(out,i*16);
   }
   return out;

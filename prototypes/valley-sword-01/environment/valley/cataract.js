@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Geo, Rand, TAU, clamp, smooth } from '../../../valley-01/util.js';
 import { FALLS } from './gorge.js';
+import { MELT, meltCourse } from './relief.js';
 import { VALLEY_AIR } from './ground.js';
 import { boulder, mineral } from './mineral.js';
 import { crag, still } from './relics.js';
@@ -90,7 +91,7 @@ const fallVertex=/* glsl */`
     // displaces the mesh as well as the streaks, especially at the fringes.
     vec2 k=vec2(uv.x+aFilm.x*22.,uv.y-uTime);
     vec3 n=texture2D(uNoise,k*vec2(.13,.25)).rgb-.5;
-    float f=max(uv.y,0.);
+    float f=clamp(uv.y,0.,3.5);
     vP=position;
     vP.xz+=n.xz*(.09+f*(.57+.53*abs(aFilm.y)));
     vP.y+=n.y*.38;
@@ -100,6 +101,7 @@ const fallVertex=/* glsl */`
 
 const fallFragment=/* glsl */`
   ${WATER}
+  uniform vec3 uImpact; uniform vec2 uAcross;
   varying vec2 vRun; varying vec3 vFilm, vP, vN;
   void main(){
     float t=vFilm.x, broken=smoothstep(.35,2.86,t), weight=vFilm.z;
@@ -116,9 +118,9 @@ const fallFragment=/* glsl */`
     float foam=smoothstep(-.05,.60,air+.43*smoothstep(.07,1.62,t)+.12*side);
     float thickness=weight-.39*broken-.19*side*side+air*(.61+.62*broken);
     float alpha=edge*smoothstep(.02,.77,thickness)*(.43+.56*weight);
-    alpha*=smoothstep(.04,3.15,vP.y-foot.y);
+    alpha*=smoothstep(.04,3.15,vP.y-uImpact.y);
     // Air catches the outermost streams and scatters them into spindrift.
-    alpha*=1.-.72*broken*smoothstep(4.5,8.7,abs(vP.z-foot.z));
+    alpha*=1.-.72*broken*smoothstep(4.5,8.7,abs(dot(vP.xz-uImpact.xz,uAcross)));
     vec3 V=normalize(cameraPosition-vP);
     vec3 N=normalize(vN+vec3((w.g-.5)*.84,(w.b-.5)*.68,threads*.97));
     float glint=pow(max(dot(reflect(-V,N),uSunDir),0.),32.);
@@ -267,10 +269,54 @@ const sprayFragment=/* glsl */`
     ${OUT}
   }`;
 
-export function gorgeWater(env,uDay) {
-  const {shared,tex,px,mats,seasons}=env, group=new THREE.Group();
-  const uniforms={uDay,uTime:shared.uTime,uNoise:shared.uNoise,uWater:{value:tex.water},uPx:px,
+function waterUniforms({shared,tex,px},uDay,impact,across) {
+  return {uDay,uTime:shared.uTime,uNoise:shared.uNoise,uWater:{value:tex.water},uPx:px,
+    uImpact:{value:impact},uAcross:{value:across},
     uSunDir:shared.uSunDir,uFogCool:shared.uFogCool,uFogWarm:shared.uFogWarm,uFogP:shared.uFogP};
+}
+
+// Upstream the drop is a staircase. Survey the bed under each filament,
+// carrying its vertical velocity through gaps until the next impact.
+export function meltWater(env,uDay) {
+  const {land,noise,Q}=env, {source,impact,pool}=MELT, phone=Q.name==='phone';
+  const g=new Geo({aFilm:3}), rows=phone ? 78 : 134, dz=(impact-source)/(rows-1);
+  const foot=new THREE.Vector3(MELT.x,pool,impact);
+  const course=Array.from({length:rows},(_,i)=>meltCourse(source+dz*i,noise.n2));
+  function pour(seed,offset,radius,speed,weight) {
+    const cols=Math.ceil(radius*(phone ? 9 : 15))+4, dt=dz/speed, pos=[];
+    const side=j=>1-j*2/(cols-1), time=i=>i*dt-11/speed;
+    const y=[], vy=[];
+    for (let i=0;i<rows;i++) for (let j=0;j<cols;j++) {
+      const {x:centre,width}=course[i], s=side(j), d=offset+radius*s;
+      const x=centre+d*width, z=source+dz*i;
+      const depth=(.37+.31*weight)*(1-.69*d*d)*smooth(0,6,i*dz);
+      const bed=land.height(x,z)+depth;
+      const free=i ? y[j]-vy[j]*dt-4.905*dt*dt : bed;
+      const h=max(bed,free);
+      vy[j]=i ? max(0,(y[j]-h)/dt+4.905*dt) : 0;
+      y[j]=h;
+      pos.push(x,h,z);
+    }
+    g.surface(rows,cols,pos,false,(i,j)=>[side(j)*radius*4.6,time(i)],
+      (i,j)=>[[seed,side(j),weight*smooth(0,6,i*dz)]]);
+  }
+  pour(.72,0,1.08,4.7,.77);
+  pour(.48,-.62,.35,5.3,.81);
+  pour(.25,.55,.49,5.8,.89);
+  pour(.86,-.24,.52,6.2,1.04);
+  pour(.39,.20,.27,6.8,.91);
+  const material=new THREE.ShaderMaterial({name:'valley-fall',
+    uniforms:waterUniforms(env,uDay,foot,new THREE.Vector2(1,0)),vertexShader:fallVertex,fragmentShader:fallFragment,
+    transparent:true,depthWrite:false,forceSinglePass:true,side:THREE.DoubleSide});
+  const fall=new THREE.Mesh(g.build(),material);
+  fall.geometry.boundingSphere.radius+=2;
+  fall.name='far-fall'; fall.renderOrder=7; fall.matrixAutoUpdate=false;
+  return {fall,foot,lip:{x:course[0].x,z:source}};
+}
+
+export function gorgeWater(env,uDay) {
+  const {mats,seasons}=env, group=new THREE.Group();
+  const uniforms=waterUniforms(env,uDay,new THREE.Vector3(X,pool,Z),new THREE.Vector2(0,1));
   function add(name,order,geometry,vertexShader,fragmentShader,Kind=THREE.Mesh) {
     const material=new THREE.ShaderMaterial({name,uniforms,vertexShader,fragmentShader,
       transparent:true,depthWrite:false,forceSinglePass:true,side:THREE.DoubleSide});

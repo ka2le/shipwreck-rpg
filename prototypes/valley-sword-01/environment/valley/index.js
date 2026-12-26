@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lerp, smooth } from '../../../valley-01/util.js';
 import { SPAWN } from '../../../valley-01/layout.js';
 import { createTiles } from './tiles.js';
+import { createScree } from './scree.js';
 import { createWoodland, paintLand } from './habitat.js';
 import { plantForest, createForest } from './forest.js';
 import { createCover } from './cover.js';
@@ -43,6 +44,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   // Keep the grazing grounds and snow beds clear of knee-high plants.
   env.bare.push(...clearings);
   const cover=yield* createCover(env,flightStart), waters=yield* createWaters(env), weather=createAir(env); yield;
+  const scree=land.paint && createScree(env,tiles.spacing);
   const start=flightStart || SPAWN;
   yield* tiles.prepare(start.x,start.z);
   forest.update(flightStart?.x ?? 0,flightStart?.z ?? -40);
@@ -60,6 +62,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
       if (!group.visible) { tiles.update(eye.x,eye.z,{ hidden:true }); return; } // ready before it is seen again
       tiles.update(eye.x,eye.z);
       forest.update(eye.x,eye.z,land.paint ? camera : null);
+      if (scree) scree.update(eye.x,eye.z);
       cover.update(eye,camera,ahead);
       waters.update(time,dt,eye);
       marks.update(time,dt,eye);

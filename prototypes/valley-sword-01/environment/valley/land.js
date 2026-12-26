@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { LAKE, PLACES, PADS, SNOWFIELDS, WARM, CRUST, BASINS, TARNS, STREAMS, TRAILS } from './geography.js';
-import { createRelief, survey, smin } from './relief.js';
+import { basinDistance, createRelief, MELT, meltCourse, survey, smin } from './relief.js';
 import { network, layStreams, layTrails } from './paths.js';
 import { paintDistricts } from './brushes.js';
 import { BRIDGE, EXCURSIONS, FALLS, SHELVES, gorge, onBridge } from './gorge.js';
@@ -102,6 +102,17 @@ export function* surveyLand(noise, home, {strokes}={}) {
       P.level=s.y; P.wet=o;
     }
     if (x>276 && x<450 && z>-694 && z<-626) y=terraces(x,z,y);
+    if (paint && z>MELT.source && z<MELT.impact && abs(x-MELT.x)<14) {
+      const course=meltCourse(z,n2), bank=abs(x-course.x)-course.width;
+      const thaw=smooth(MELT.source,MELT.source+7,z)*smooth(MELT.impact,MELT.impact-4,z);
+      if (bank<3 && thaw>0) {
+        const depth=.56*thaw*smooth(1.4,-2,bank);
+        y-=depth;
+        P.wet=min(P.wet,bank);
+        P.snow*=1-thaw*smooth(2,0,bank);
+        if (bank<1) P.level=max(P.level,y+depth);
+      }
+    }
     P.y=paint ? gorge(x,z,y,n2) : y;
     if (paint && x>FALLS.x-4 && x<-43 && abs(z-FALLS.z)<11 && P.y<FALLS.pool+.25) {
       P.level=FALLS.pool;
@@ -111,7 +122,8 @@ export function* surveyLand(noise, home, {strokes}={}) {
   }
   // A level pool, its rim, and a short apron that returns to the slope.
   function basin(x,z,y,p) {
-    const q=hypot((x-p.x)/p.rx,(z-p.z)/p.rz)+.075*n2(x*.16+p.x,z*.16)+.03*n2(x*.5,z*.5);
+    const q=paint && p.id!=='plunge' ? basinDistance(x,z,p,n2) :
+      hypot((x-p.x)/p.rx,(z-p.z)/p.rz)+.075*n2(x*.16+p.x,z*.16)+.03*n2(x*.5,z*.5);
     if (q>=1.55) return y;
     P.pool=q;
     if (q<1.05) { P.level=p.y; P.wet=(q-1)*p.rx; }

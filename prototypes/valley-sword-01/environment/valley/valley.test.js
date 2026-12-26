@@ -9,7 +9,8 @@ import { LAKE, PLACES, VIEWS } from './geography.js';
 import { finish, GRADE, INNER } from './land.js';
 import { circles, openValley } from './roam.js';
 import { steepest } from './paths.js';
-import { homePatch } from './relief.js';
+import { homePatch, MELT, meltCourse } from './relief.js';
+import { footing } from './scree.js';
 import { createWoodland } from './habitat.js';
 import { createLandmarks } from './landmarks.js';
 import { plantForest } from './forest.js';
@@ -174,6 +175,37 @@ test('the whole valley builds, and every trail and view stays open among its tre
   assert.ok(!walk([{ x:-17.7, z:-225 },{ x:e.x, z:e.z },{ x:e.x-3.2, z:e.z },{ x:e.x, z:e.z },{ x:-16.2, z:-244 }]).stuck);
 });
 
+test('the headwater stays in its surveyed channel and reaches the plunge pool',()=>{
+  const {source,impact,pool}=MELT, {n2}=land.noise;
+  for (let z=source+8; z<impact-5; z+=.71) {
+    const {x}=meltCourse(z,n2), {y,level,wet,snow}=land.probe(x,z);
+    assert.ok(wet<0 && level>y && snow===0,'water channel at '+z);
+  }
+  const {position,uv}=full.valley.group.getObjectByName('far-fall').geometry.attributes;
+  let high=-Infinity, low=Infinity, wet=0, contacts=0;
+  for (let i=0;i<position.count;i++) {
+    const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
+    const gap=y-land.height(x,z);
+    assert.ok(Number.isFinite(gap) && gap>-.01,'water below the bed at '+[x,z]);
+    if (uv.getY(i)>0) { wet++; if (gap<1) contacts++; }
+    high=max(high,y); low=Math.min(low,y);
+  }
+  assert.ok(high-low>65 && low<pool+.4);
+  assert.ok(contacts>.36*wet,'the falling sheets have lost contact with the shelves');
+});
+
+test('mineral rims, eroded banks and basalt have complete, finite geometry',()=>{
+  const {group}=full.valley;
+  for (const name of ['rimstone','plunge-bank','ice-bank','sun-blades','basalt-columns']) {
+    const mesh=group.getObjectByName(name), {attributes,index}=mesh.geometry;
+    for (const [k,v] of Object.entries(attributes)) {
+      assert.equal(v.count,attributes.position.count,name+' '+k);
+      assert.ok(v.array.every(Number.isFinite),name+' '+k);
+    }
+    assert.ok(index.array.every(i=>i<attributes.position.count),name);
+  }
+});
+
 test('a trunk carries the player above the water and its sides keep both feet on the wood',()=>{
   const {x,z,half,y,width}=BRIDGE;
   assert.ok(land.probe(x,z).y<y-18);
@@ -237,7 +269,12 @@ test('the drawn ground carries the walker and leaves no hole to the horizon', t=
     const drawn=(X,Z)=>{ ray.set(from.set(X,900,Z),down); return ray.intersectObjects(shown,false)[0]?.point.y; };
     for (let i=0; i<50; i++) {
       const a=i*2.4, r=22*Math.sqrt((i+.5)/50), X=x+Math.cos(a)*r, Z=z+Math.sin(a)*r;
-      worst=max(worst,abs(drawn(X,Z)-terrain.height(X,Z)));
+      const top=drawn(X,Z);
+      worst=max(worst,abs(top-terrain.height(X,Z)));
+      if (world.room(X,Z)>1) {
+        const n=new THREE.Vector3(), bed=footing(land,X,Z,tiles.spacing,n);
+        assert.ok(abs(top-bed)<.0001 && abs(n.length()-1)<1e-6,'scree bed at '+[X,Z]);
+      }
     }
     assert.ok(worst<.25,`ground is off by ${worst.toFixed(2)} m near ${x}, ${z}`);
     for (let i=0; i<60; i++) {

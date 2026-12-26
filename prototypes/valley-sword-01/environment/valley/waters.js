@@ -4,10 +4,12 @@
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { SPAWN } from '../../../valley-01/layout.js';
-import { LAKE, PLACES } from './geography.js';
+import { LAKE } from './geography.js';
 import { FALLS } from './gorge.js';
-import { gorgeWater } from './cataract.js';
+import { gorgeWater, meltWater } from './cataract.js';
 import { VALLEY_AIR } from './ground.js';
+import { MELT, rimScale } from './relief.js';
+import { ledges, cutbanks } from './basins.js';
 
 const { cos, sin, hypot, max, min }=Math;
 
@@ -47,30 +49,41 @@ function surfaceMaterial({ tex, shared, hz, uDay }) {
       void main(){
         vec3 V = cameraPosition - vP; float r = length(V); V /= max(r, .001);
         float stream = step(.5, vT.a)*(1. - step(1.5, vT.a)), ice = step(1.5, vT.a), rush = vF.z;
-        vec2 still = vP.xz*.115, flow = vec2(vF.x*.62, vF.y*.13);
+        vec4 drift=texture2D(uNoise,vP.xz*.087+uTime*vec2(.007,-.009));
+        vec2 still = vP.xz*.115+.044*drift.rb, flow = vec2(vF.x*.62, vF.y*.13)+.18*drift.gb;
         vec2 q1 = mix(still + uTime*vec2(.012,.008), flow - vec2(0., uTime*(.16 + rush*.55)), stream);
         vec2 q2 = mix(still*2.35 - uTime*vec2(.017,.022) + .37, flow*vec2(1.7,1.5) + .31 - vec2(0., uTime*(.24 + rush*.8)), stream);
         vec4 a = texture2D(uWater, q1), b = texture2D(uWater, q2), wide = texture2D(uNoise, vP.xz*.0071 + uTime*.0015);
-        float calm = smoothstep(.35, .68, wide.r), amp = mix(.20 + .34*calm, .85 + rush*.8, stream)*(1. - .82*smoothstep(12., 260., r))*(1. - ice*.94);
+        float calm = smoothstep(.35, .68, wide.r), amp = mix(.15 + .29*calm, .56 + rush*.62, stream)*(1. - .82*smoothstep(12., 260., r))*(1. - ice*.94);
+        amp*=.54+.46*smoothstep(.02,.4,vF.w);
         vec3 N = normalize(vec3((a.g + b.g - 1.)*amp, 1., (a.b + b.b - 1.)*amp));
         float NV = max(dot(N, V), 0.), F = min(.02 + .98*pow(1. - NV, 5.), .9);
         vec3 R = reflect(-V, N); R.y = abs(R.y) + .004;
         vec3 sky = mirror(R)*mix(uDay, 1., .35);
         float depth = max(vF.w, 0.);
         // Shallow water shows its bed. Deeper down the colour of the water itself takes over.
-        vec3 body = mix(vec3(.060,.080,.052), vT.rgb, smoothstep(.05, 1.5, depth))*(.55 + .75*uDay)*(1. + .25*(a.r - .5));
+        float mineral=smoothstep(.085,.15,max(vT.r,vT.g))*(1.-ice);
+        float boundary=1.-smoothstep(.0,.42,depth);
+        vec3 body = mix(vec3(.045,.080,.057), vT.rgb, smoothstep(.02, mix(1.45,.82,mineral), depth))*(.45 + .76*uDay)*(.73 + .33*drift.g + .22*a.r);
+        float threads=1.-smoothstep(.0,.067,abs(a.r-b.r));
+        body+=vec3(.11,.145,.105)*threads*boundary*drift.a;
         vec3 c = mix(body, sky, F);
         float glint = pow(max(dot(R, uSunDir), 0.), 190.)*(1. - .7*smoothstep(80., 700., r));
         c += vec3(1.,.85,.62)*glint*2.6*uDay;
-        float alpha = clamp(mix(.20, .985, smoothstep(0., 1.7, depth)) + F*.75, 0., 1.);
-        float foam = stream*smoothstep(.50, .78, a.r*.62 + b.r*.46 + rush*.50 - .16 + .16*smoothstep(.55, 1., abs(vF.x)))*(.35 + .65*smoothstep(.06, .30, rush));
+        float alpha = clamp(mix(.22, .985, smoothstep(0., mix(1.64,.86,mineral), depth)) + F*.75, 0., 1.);
+        float foam = stream*smoothstep(.54, .81, a.r*.62 + b.r*.46 + rush*.42 - .21 + .25*boundary+.33*(drift.b-.5))*(.27 + .73*smoothstep(.06, .30, rush));
         foam = max(foam, (1. - stream)*(1. - ice)*clamp(rush, 0., 1.)*smoothstep(.35, .75, a.r*.6 + b.r*.5));
         c = mix(c, vec3(.86,.93,.96)*(.38 + .62*uDay), foam*.88); alpha = max(alpha, foam*.94);
+        alpha *= smoothstep(-.046,.078,vF.w+(drift.r-.5)*.064);
         if (ice > .5) {
           vec4 k = texture2D(uRock, vP.xz*.16), k2 = texture2D(uRock, vP.xz*.47 + .2);
           vec3 clear = mix(vec3(.17,.29,.36), vec3(.52,.66,.75), k.r);
           clear = mix(clear, vec3(.84,.90,.95), max(smoothstep(.56, .72, k2.r + (k.a - .5)*.5)*.55, 1. - smoothstep(.1, .85, vF.w + (k.r - .5)*.7)));
-          c = mix(clear*(.45 + .55*uDay), sky, F*.62); alpha = smoothstep(-.02, .16, vF.w + (k2.r - .5)*.2);
+          vec4 fissure=texture2D(uNoise,vP.xz*vec2(.047,.094)+.019*k.rb);
+          float line=abs(fissure.r-.49+.022*(k2.a-.5));
+          float split=(1.-smoothstep(.004,.012+fwidth(line),line))*smoothstep(.36,.68,fissure.g);
+          clear=mix(clear*vec3(.49,.74,.87),vec3(.73,.88,.95),split*.82+.17*k2.g);
+          c = mix(clear*(.35 + .57*uDay), sky, F*.48); alpha = smoothstep(-.02, .16, vF.w + (k2.r - .5)*.2);
         }
         gl_FragColor = vec4(valleyAir(c, vP), alpha);
         #include <tonemapping_fragment>
@@ -96,7 +109,7 @@ export function* createWaters(env) {
   const add=(sheet,name)=>{ if (!sheet.n) return null; const m=new THREE.Mesh(sheet.build(),water); m.name=name; m.renderOrder=6; m.matrixAutoUpdate=false; group.add(m); sheets.push(m); return m; };
 
   // ---- everything that lies level with the lake ----
-  { const step=5, x0=-300, z0=-980, nx=130, nz=134, D=new Float32Array(nx*nz), s=new Sheet(), id=new Int32Array(nx*nz).fill(-1);
+  { const step=land.paint ? 3.6 : 5, x0=-300, z0=-980, nx=Math.ceil(645/step)+1, nz=Math.ceil(665/step)+1, D=new Float32Array(nx*nz), s=new Sheet(), id=new Int32Array(nx*nz).fill(-1);
     for (let j=0,o=0; j<nz; j++) { for (let i=0; i<nx; i++,o++) D[o]=LAKE-land.height(x0+i*step,z0+j*step); if (j%30===29) yield; }
     const at=o=>{ if (id[o]<0) { const i=o%nx, j=(o-i)/nx; id[o]=s.v(x0+i*step,LAKE,z0+j*step,[0,0,0,clamp(D[o],-.5,12)],[.010,.047,.052,0]); } return id[o]; };
     for (let j=0; j<nz-1; j++) for (let i=0; i<nx-1; i++) { const o=j*nx+i; if (max(D[o],D[o+1],D[o+nx],D[o+nx+1])>-.35) s.quad(at(o),at(o+nx),at(o+1),at(o+nx+1)); }
@@ -105,12 +118,24 @@ export function* createWaters(env) {
 
   // ---- streams ----
   for (const line of land.streams) {
-    const s=new Sheet(), P=line.pts, across=[-1,-.55,0,.55,1];
+    const s=new Sheet(), P=line.pts.slice(), across=land.paint ? [-1,-.82,-.67,-.39,0,.39,.67,.82,1] : [-1,-.55,0,.55,1];
+    // Let the first row sink inside the tarn. At the opposite end the
+    // lake takes over as the current dies away.
+    if (land.paint && line.id==='river') {
+      const [a,b]=P;
+      P.unshift({...a,x:lerp(a.x,b.x,-.82),z:lerp(a.z,b.z,-.82),s:-.82*b.s});
+    }
     P.forEach((p,k)=>{
       const a=P[max(0,k-1)], b=P[min(P.length-1,k+1)], l=hypot(b.x-a.x,b.z-a.z)||1, nx=-(b.z-a.z)/l, nz=(b.x-a.x)/l, fall=clamp((a.y-b.y)/l,0,1.2), w=p.w*1.17+.35, still=smooth(.35,.02,p.y-LAKE);
-      for (const u of across) s.v(p.x+nx*w*u,p.y-.012*u*u,p.z+nz*w*u,[u*w*.42,p.s,clamp(fall*2.1,.03,1)*(1-still),(.26+.05*p.w)*(1-u*u*.8)],[.020,.062,.060,1]);
+      for (const u of across) {
+        const x=p.x+nx*w*u, z=p.z+nz*w*u;
+        const y=(land.paint ? land.stream(x,z).y : p.y)-.012*u*u;
+        const depth=land.paint ? min(y-land.height(x,z),2*(1-Math.abs(u)),p.s<0 || p.y<=LAKE+.012 ? -.08 : 4) : (.26+.05*p.w)*(1-u*u*.8);
+        s.v(x,y,z,[u*w*.42,p.s,clamp(fall*2.1,.03,1)*(1-still),depth],[.020,.062,.060,1]);
+      }
       // Past that level the lake has already met it.
-      if (k && a.y>LAKE+.012) for (let u=0; u<4; u++) { const c=s.n-5+u; s.quad(c-5,c-4,c,c+1); }
+      const n=across.length;
+      if (k && a.y>LAKE+.012) for (let u=0; u<n-1; u++) { const c=s.n-n+u; s.quad(c-n,c-n+1,c,c+1); }
     });
     add(s,line.id);
   }
@@ -118,24 +143,48 @@ export function* createWaters(env) {
   // ---- basins, the plunge pool and the ice ----
   const pools=new Sheet(), ice=new Sheet(), deep=[[.02,.21,.23],[.03,.28,.25],[.06,.27,.17],[.23,.20,.05],[.02,.17,.25],[.10,.29,.19],[.27,.14,.04]];
   const disc=(sheet,p,tint,kind,rush=()=>0,lift=0)=>{
-    const c=sheet.v(p.x,p.y+lift,p.z,[0,0,rush(p.x,p.z),kind===2 ? 1 : max(.3,p.depth*1.7)],[...tint,kind]), rings=[.55,.86,1.09], n=30; let last=c;
+    const c=sheet.v(p.x,p.y+lift,p.z,[0,0,rush(p.x,p.z),kind===2 ? 1 : p.depth],[...tint,kind]);
+    const rings=land.paint ? [.41,.69,.83,.94,1,1.11] : [.55,.86,1.09], n=land.paint ? 68 : 30;
+    let last=c;
     rings.forEach((q,r)=>{
       const first=sheet.n;
       for (let k=0; k<n; k++) {
-        const a=k/n*TAU, x=p.x+cos(a)*p.rx*q, z=p.z+sin(a)*p.rz*q;
-        sheet.v(x,p.y+lift,z,[0,0,rush(x,z),kind===2 ? (1.0-q)*2.2 : max(.02,p.depth*1.7*(1-q*q))],[...tint,kind]);
+        const a=k/n*TAU, r=land.paint && p.id!=='plunge' ? rimScale(p,cos(a),sin(a),land.noise.n2)*q : q;
+        const x=p.x+cos(a)*p.rx*r, z=p.z+sin(a)*p.rz*r;
+        const depth=land.paint ? clamp(p.y-land.height(x,z),-.24,p.depth) : max(.02,p.depth*1.7*(1-q*q));
+        sheet.v(x,p.y+lift,z,[0,0,rush(x,z),kind===2 ? (1.0-q)*2.2 : depth],[...tint,kind]);
       }
       for (let k=0; k<n; k++) { const b=(k+1)%n; if (r===0) sheet.i.push(c,first+b,first+k); else sheet.quad(last+k,last+b,first+k,first+b); }
       last=first;
     });
   };
   land.pools.forEach((p,i)=>disc(pools,p,deep[i%deep.length],0));
-  for (const t of land.tarns) if (t.id==='ice') disc(ice,t,[.3,.45,.55],2,()=>0,.02); else disc(pools,t,[.018,.075,.080],0,(x,z)=>smooth(11,1.5,hypot(x-219,z+1385)));
+  for (const t of land.tarns) if (t.id==='ice') disc(ice,t,[.3,.45,.55],2,()=>0,.02); else disc(pools,t,[.018,.075,.080],0,(x,z)=>smooth(11,1.5,hypot(x-MELT.x,z-MELT.impact)));
   add(pools,'mineral-basins'); add(ice,'frozen-tarn');
+  if (land.paint) {
+    ledges(env,group);
+    yield;
+    cutbanks(env,group);
+  }
   yield;
 
   // ---- the fall, and the thread that feeds it from the snows ----
-  const f=PLACES.fall, lip={ x:222, z:-1403 }, foot={ x:219, z:-1385.5 }, U=[], pos=[], idx=[];
+  const {fall,foot,lip}=land.paint ? meltWater(env,uDay) : distantFall(land,shared,uDay);
+  group.add(fall);
+  const cataract=land.paint && gorgeWater(env,uDay);
+  if (cataract) group.add(cataract);
+
+  return {
+    group, foot, lip,
+    update(time,dt,eye) { if (cataract) cataract.visible=hypot(eye.x-FALLS.x,eye.z-FALLS.z)<435; },
+    day(v) { uDay.value=v; },
+    dispose() { hz.dispose(); water.dispose(); fall.material.dispose(); if (cataract) for (const m of cataract.children) m.material.dispose(); },
+  };
+}
+
+// Keep the long glint on the original flight skyline.
+function distantFall(land,shared,uDay) {
+  const lip={ x:222, z:-1403 }, foot={ x:219, z:-1385.5 }, U=[], pos=[], idx=[];
   const strip=(rows,row)=>{ const base=pos.length/3; for (let i=0; i<=rows; i++) { const p=row(i/rows); for (let k=0; k<=4; k++) { const u=k/2-1; pos.push(p.x+u*p.w*p.nx,p.y+(p.bow||0)*(1-u*u),p.z+u*p.w*p.nz+(p.belly||0)*(1-u*u)); U.push(k/4,p.v,p.a,p.seed); } } for (let i=0; i<rows; i++) for (let k=0; k<4; k++) { const a=base+i*5+k; idx.push(a,a+1,a+5,a+1,a+6,a+5); } };
   const top=land.height(lip.x,lip.z)+.7, low=3.4;
   for (const [seed,dx,w0,w1,out] of [[.1,0,2.4,5.4,0],[.53,-1.9,1.1,2.8,1.1],[.81,2.2,.9,2.4,1.5]]) strip(26,t=>{
@@ -165,14 +214,6 @@ export function* createWaters(env) {
         #include <colorspace_fragment>
       }`,
   });
-  const fall=new THREE.Mesh(g,fallMat); fall.name='far-fall'; fall.renderOrder=7; fall.matrixAutoUpdate=false; group.add(fall);
-  const cataract=land.paint && gorgeWater(env,uDay);
-  if (cataract) group.add(cataract);
-
-  return {
-    group, foot:{ x:foot.x, y:low, z:foot.z }, lip,
-    update(time,dt,eye) { if (cataract) cataract.visible=hypot(eye.x-FALLS.x,eye.z-FALLS.z)<435; },
-    day(v) { uDay.value=v; },
-    dispose() { hz.dispose(); water.dispose(); fallMat.dispose(); if (cataract) for (const m of cataract.children) m.material.dispose(); },
-  };
+  const fall=new THREE.Mesh(g,fallMat); fall.name='far-fall'; fall.renderOrder=7; fall.matrixAutoUpdate=false;
+  return {fall,foot:{...foot,y:low},lip};
 }

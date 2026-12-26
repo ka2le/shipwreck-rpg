@@ -10,7 +10,25 @@ import { homePatch, sink } from './relief.js';
 const { hypot, max } = Math;
 const SIZE=24, TOP=5, X0=-2304, Z0=-2688, NX=6, NZ=5;
 
-export function createTiles({ parent, land, woodland, Q, tex, shared, bare }) {
+// Leave the surveyed walk unchanged. On the closed side of its boundary,
+// project resistant shelves out of the continuous ground. Never pull it away
+// from tree roots. The same world coordinates feed every level of detail.
+function ledge(x,z,p,room,n2,base) {
+  if (p.y<LAKE+1 || p.home>0 || p.trail<5 || z>-88 || p.level>p.y-1) return 0;
+  const closed=smooth(-.15,-3.3,room(x,z));
+  if (closed===0) return 0;
+  const dip=n2(x*.078+7,z*.08), seam=n2(x*.273,z*.29);
+  const bed=(p.y+.14*x-.21*z+2.7*dip+.78*seam)/4.3;
+  const q=bed-Math.floor(bed);
+  const face=smooth(.04,.31,q)*smooth(1,.64,q);
+  const buttress=smooth(-.48,.21,n2(x*.132,z*.113+7)+.42*dip);
+  const steep=smooth(5.2,21,hypot(base(x-4,z)-base(x+4,z),base(x,z-4)-base(x,z+4)));
+  const spur=smooth(-.23,.52,n2(x*.057,z*.051)+.27*dip+.18*seam);
+  const scale=closed*(.30+buttress+steep*spur*2.7);
+  return scale*(.63+.78*face+.41*seam+.22*n2(x*.79,z*.83))+steep*closed*spur*5.4;
+}
+
+export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room }) {
   const N=Q.name==='high' ? 64 : Q.name==='low' ? 48 : 32, near=Q.name==='high' ? 44 : Q.name==='low' ? 37 : 33;
   const W=N+1, verts=W*W+4*W, RANGE=Array.from({length:TOP+1},(_,l)=>near*2**l), noise=land.noise, n2=noise.n2, patch=homePatch(noise);
   const group=new THREE.Group(); group.name='valley-ground'; parent.add(group);
@@ -52,14 +70,15 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare }) {
     const { level, x:x0, z:z0 }=tile, size=SIZE*2**level, step=size/N, G=N+3;
     const mesh=vacant(), g=mesh.geometry, P=g.attributes.position.array, V=g.attributes.normal.array, M=g.attributes.aMorph.array, A=g.attributes.aGround.array, L=g.attributes.aLand.array;
     const byte=v=>v<=0 ? 0 : v>=1 ? 255 : (v*255+.5)|0;
-    const roofs=level<3 ? bare.filter(b=>b.x+b.r>x0 && b.x-b.r<x0+size && b.z+b.r>z0 && b.z-b.r<z0+size) : [];
+    const roofs=level<3 ? bare.filter(b=>b.shade && b.x+b.r>x0 && b.x-b.r<x0+size && b.z+b.r>z0 && b.z-b.r<z0+size) : [];
     const sky=(x,z)=>{ let s=1; for (const b of roofs) s*=1-b.shade*smooth(b.r,b.r*.55,hypot(x-b.x,z-b.z)); return s; };
     let lo=1e9, hi=-1e9;
     for (let j=-1; j<=N+1; j++) {
       const z=z0+j*step;
       for (let i=-1; i<=N+1; i++) {
         const x=x0+i*step, p=land.probe(x,z), inner=i>=0 && j>=0 && i<=N && j<=N;
-        const s=x<56 && x>-56 && z>-90 && z<54 ? patch(x,z) : -9, y=p.y-sink(s);
+        const s=x<56 && x>-56 && z>-90 && z<54 ? patch(x,z) : -9;
+        const y=p.y-sink(s)+(land.paint ? ledge(x,z,p,room,n2,land.base) : 0);
         H[(j+1)*G+i+1]=y;
         if (!inner) continue;
         const o=(j*W+i)*4, d=p.trail, wet0=max(1+1.1*(LAKE-p.y+.28),p.level>-900 ? 1+1.1*(p.level-p.y+.22) : 0);
@@ -138,7 +157,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare }) {
   }
   let lastX=1e9, lastZ=1e9;
   return {
-    group, stats, patch,
+    group, stats, patch, spacing: SIZE/N,
     // Everything the eye needs from here, now. For the first frame, returns and resumes.
     *prepare(x,z) {
       for (let pass=0; pass<TOP+3; pass++) {
