@@ -1,5 +1,10 @@
 [
   {
+    "slug": "valley-v8",
+    "title": "Full world – Eighth walk",
+    "commit": "23a4cd5720ad3bab431bf4f918b8a1dc9c7fc6d5"
+  },
+  {
     "slug": "valley-v4",
     "title": "Full world – Fourth walk",
     "commit": "b79ae85276c7d757c8a6f86566b16454db01b6f6"
