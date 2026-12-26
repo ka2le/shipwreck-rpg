@@ -1,11 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+import {Scene} from 'three';
 import {startPose} from '../../../shared/walk.js';
 import {walker} from '../../../prototypes/valley-sword-01/trail.js';
 import {combat} from '../../../prototypes/valley-sword-01/sword/combat.js';
 import {createEncounter} from './index.js';
+import {habitat} from '../sites.js';
 
-function visit() {
+function visit(fullWorld=false,distance=4.65) {
   const height=(x,z)=>.054*x-.067*z;
   const terrain={height,constrain:(x,z)=>({x,z})};
   const yaw=.72,c=Math.cos(yaw),s=Math.sin(yaw);
@@ -13,8 +16,8 @@ function visit() {
     const x=this.x+c*u+s*v,z=this.z+c*v-s*u;
     return {x,z,y:height(x,z)};
   }};
-  const player={...startPose(terrain,{...site.point(0,4.65),yaw,pitch:-.31}),maxHp:100};
-  const ctx={...terrain,player,quality:'phone',clearPath:()=>true,
+  const player={...startPose(terrain,{...site.point(0,distance),yaw,pitch:-.31}),maxHp:100};
+  const ctx={...terrain,player,fullWorld,quality:'phone',clearPath:()=>true,
     hostile:()=>true,hurt:event=>sword.hurt(event)};
   const animal=createEncounter(ctx,site);
   const sword=combat({player,targets:animal.targets});
@@ -44,7 +47,7 @@ test('Duskcoil telegraphs, locks the bite line, and only connects inside the jaw
     assert.equal(sword.state().taken,action==='stay'?1:0,action);
     if(action==='stay') {
       assert.equal(sword.state().lastHurt.kind,'bite');
-      assert.equal(sword.state().lastHurt.damage,28);
+      assert.equal(sword.state().lastHurt.damage,68);
     }
     assert.equal(target.engaged,false);
     if(action==='quiet') assert.equal(target.hit({damage:20}),'miss');
@@ -59,7 +62,7 @@ test('A sword cut to the rising head breaks the strike and a kill survives a ret
   assert.equal(target.state,'flinch');
   walk(.91);
   assert.equal(sword.state().taken,0);
-  assert.equal(target.hit({damage:54,heavy:true}),'hit');
+  assert.equal(target.hit({damage:target.hp,heavy:true}),'hit');
   assert.equal(target.state,'dead');
   assert.equal(target.engaged,false);
   walk(1.15);
@@ -83,7 +86,7 @@ test('The counter can land on the head after a sidestep without taking a return 
   walk(.28,0,0,true);
   assert.equal(sword.state().taken,0);
   assert.equal(sword.state().hits,1);
-  assert.equal(animal.state().hp,54);
+  assert.equal(animal.state().hp,target.maxHp-20);
 });
 
 test('Leaving before the lock cancels the ambush and it never pursues into the refuge',()=>{
@@ -99,4 +102,80 @@ test('Leaving before the lock cancels the ambush and it never pursues into the r
   walk(1.85);
   assert.equal(animal.state().attempts,0);
   assert.equal(sword.state().taken,0);
+});
+
+test('A step wakes the hunter. Freezing and looking around lets it pass, moving again recalls it',()=>{
+  const {animal,player,target,walk,sword}=visit(true,17);
+  walk(.15,1);
+  walk(.73);
+  assert.equal(target.state,'hunt');
+  assert.ok(animal.state().travel>7);
+  player.yaw+=1.38;
+  walk(3.2);
+  assert.equal(target.state,'withdraw');
+  assert.equal(sword.state().taken,0);
+  const range=()=>Math.hypot(target.x-player.x,target.z-player.z);
+  const before=range();
+  walk(1.2);
+  assert.ok(range()>before+4);
+  walk(.28,0,1);
+  assert.equal(target.engaged,true);
+  assert.ok(animal.root.getObjectByName('Copper rings').geometry.attributes.position.array.every(Number.isFinite));
+});
+
+test('Two bites kill a fleeing player, while standing still after one lets the hunter go',()=>{
+  for(const flee of [false,true]) {
+    const {walk,sword,player,animal}=visit(true,12);
+    walk(.5,1);
+    walk(1.3);
+    assert.equal(player.hp,32);
+    walk(3.4,flee?-1:0);
+    assert.equal(sword.state().taken,flee?2:1);
+    if(flee) assert.equal(player.hp,0);
+    else assert.equal(animal.state().state,'withdraw');
+  }
+});
+
+test('Repeated cuts cannot stun the roamer indefinitely or finish it with one combo',()=>{
+  const {walk,target,player,sword}=visit(true,12);
+  walk(.5,1,0,true);
+  walk(5.5,0,0,true);
+  assert.ok(sword.state().hits>3 && target.hp>0);
+  assert.equal(player.hp,0);
+});
+
+test('A roamer can follow the walker over a full streaming radius, then withdraw and stay cleared on retry',async()=>{
+  // The shared renderer imports other species' assets through Vite. Resolve
+  // those URL imports without the bundler while exercising the real streamer.
+  const hook=registerHooks({load(url,options,next) {
+    if(url.endsWith('.glb?url')) return {format:'module',shortCircuit:true,source:'export default import.meta.url'};
+    return next(url,options);
+  }});
+  const {hollowWildlife}=await import('../index.js').finally(()=>hook.deregister());
+  const start=habitat('duskcoil',0,0,0,1234);
+  const player={x:0,z:16,y:1.62,hp:100};
+  const ctx={player,fullWorld:true,quality:'phone',scene:new Scene(),targets:[],obstacles:[],
+    height:(x,z)=>Math.sin(z*.37)+.15*x,constrain:(x,z)=>({x,z}),active:()=>true,
+    clearPath:()=>true,hurt:()=> 'miss'};
+  const stream=hollowWildlife(ctx,[start]);
+  await stream.prepare();
+  for(let i=0;i<30*14;i++) {
+    player.z+=5.1/30;
+    player.y=ctx.height(player.x,player.z)+1.62;
+    player.vz=5.1;
+    stream.update(1/30);
+  }
+  const [snake]=stream.state();
+  assert.ok(snake.travel>70 && snake.attempts>=3);
+  assert.ok(Math.abs(snake.z-player.z)<12);
+  assert.ok(ctx.scene.children.length);
+  for(let i=0;i<120;i++) stream.update(1/30);
+  assert.equal(stream.state()[0].state,'withdraw');
+  ctx.targets[0].hit({damage:500});
+  player.z=start.start.z;
+  stream.reset(true);
+  assert.equal(stream.state()[0].state,'dead');
+  stream.reset(false);
+  assert.equal(stream.state()[0].hp,440);
+  stream.dispose();
 });

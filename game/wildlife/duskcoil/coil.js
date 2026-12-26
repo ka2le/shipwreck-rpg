@@ -3,10 +3,11 @@ import {
   Mesh, MeshStandardMaterial, RepeatWrapping, Sphere, SRGBColorSpace, Texture, TextureLoader, Vector3
 } from 'three';
 import {clamp,curve,smooth,TAU} from '../../../prototypes/valley-01/util.js';
+import {spine} from './spine.js';
 
 const {cos,sin,exp,max}=Math;
 
-export function scales(phone) {
+export function scales(phone,roaming) {
   const pending=[];
   function layer(url,pixel,srgb=false) {
     if(typeof document==='undefined') return null;
@@ -34,7 +35,7 @@ export function scales(phone) {
   const map=layer(new URL('./color.webp',import.meta.url),[68,44,74],true);
   const normalMap=layer(new URL('./normal.webp',import.meta.url),[128,128,255]);
   const metals=layer(new URL('./orm.webp',import.meta.url),[255,130,38]);
-  const leaf=layer(new URL('./alder.webp',import.meta.url),[194,179,161],true);
+  const leaf=!roaming && layer(new URL('./alder.webp',import.meta.url),[194,179,161],true);
   const skin=new MeshStandardMaterial({
     name:'Duskcoil hide',map,normalMap,metalnessMap:metals,roughnessMap:metals,
     vertexColors:true,metalness:1,roughness:1
@@ -57,7 +58,7 @@ const rest=[
   [-.436,.014,1.64,.003]
 ];
 
-export function coil(site,phone,skin) {
+export function coil(site,phone,skin,height) {
   const samples=phone?5:9, rows=(rest.length-1)*samples, cols=phone?16:28;
   const points=rest.map(([x,h,z])=>new Vector3(x,site.point(x,z).y+h,z));
   const base=points.map(p=>p.clone());
@@ -101,9 +102,10 @@ export function coil(site,phone,skin) {
   const mesh=new Mesh(g,skin);
   mesh.name='Copper rings';
   mesh.castShadow=!phone;
+  const trail=height && spine(site,height,sections,samples);
   const tangent=new Vector3(),right=new Vector3(),up=new Vector3();
-  function pose(a,eyeX,eyeY,eyeZ) {
-    const {x,y,z,yaw,ready,out,time,down}=a;
+  function planted(a) {
+    const {x,y,z,yaw,ready,out,time}=a;
     const X=sin(yaw), Z=cos(yaw);
     points[0].set(x,y,z);
     for(let i=1;i<points.length;i++) points[i].copy(base[i]);
@@ -134,6 +136,14 @@ export function coil(site,phone,skin) {
     points.at(-3).x+=.014*sin(time*.78);
     points.at(-2).x+=.028*sin(time*.78-.65);
     points.at(-1).x+=.043*sin(time*.78-1.15);
+  }
+  function pose(a,eyeX,eyeY,eyeZ,anchor) {
+    const {ready,out,time,down}=a;
+    if(trail) {
+      trail.bend(points,a,anchor);
+      g.boundingSphere.setFromPoints(points);
+      g.boundingSphere.radius+=.7;
+    } else planted(a);
     // A short-lived contraction runs from the outer turn to the skull.
     // The scales tilt towards the light as the contracting muscle rises.
     for(let i=0;i<=rows;i++) {
@@ -170,5 +180,5 @@ export function coil(site,phone,skin) {
     }
     position.needsUpdate=normal.needsUpdate=color.needsUpdate=true;
   }
-  return {mesh,pose};
+  return {mesh,pose,trail};
 }
