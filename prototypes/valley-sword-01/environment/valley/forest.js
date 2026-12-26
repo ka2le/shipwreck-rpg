@@ -13,6 +13,7 @@ import { LAND, SNOW, TURN, seasonal } from './habitat.js';
 import { portraits } from './plates.js';
 import { GIRTH, timber, dice } from './timber.js';
 import { districtTrees } from './crowns.js';
+import { looseStone, mineral } from './mineral.js';
 
 const { abs, floor, hypot, max, min }=Math, BLOCK=164;
 
@@ -167,7 +168,9 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     const b=batch(k.shade,veil,true,shadeCap,'valley-shade'); b.visible=false; return b;
   });
   const rockCap=high ? 230 : phone ? 70 : 140, rockReach=high ? 92 : phone ? 44 : 64;
-  const stone=melt(seasonal(mats.rock,seasons,{snow:.95}),[rockReach-9,rockReach,6]), piles=stones.map(g=>batch(g,stone,true,rockCap,'valley-stones'));
+  const debris=land.paint ? [0,1,2].map(k=>looseStone(land.noise,seed+7*k,Q)) : stones;
+  const rock=land.paint ? mineral(mats.rock) : mats.rock;
+  const stone=melt(seasonal(rock,seasons,{snow:.95}),[rockReach-9,rockReach,6]), piles=debris.map(g=>batch(g,stone,true,rockCap,'valley-stones'));
 
   const M=new THREE.Matrix4(), E=M.elements;
   function matrix(x,y,z,a,sx,sy,sz) {
@@ -306,6 +309,7 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     counts:{ trees:count, rocks:rocks.x.length },
     dispose() {
       for (const m of [bark,broad,needle,stone,card,grove,colour,relief,quad]) m.dispose();
+      if (land.paint) for (const g of debris) g.dispose();
       for (const b of shades) b.material.dispose();
       for (const [i,k] of kinds.entries()) { k.leaves?.dispose(); k.shade.dispose(); if (i>=borrowed) k.wood.dispose(); }
     },

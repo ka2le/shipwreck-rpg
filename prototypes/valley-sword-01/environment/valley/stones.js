@@ -7,6 +7,7 @@ import { SUN } from '../../../valley-01/layout.js';
 import { kin } from '../leaf.js';
 import { PLACES, TARNS, VIEWS, WARM } from './geography.js';
 import { crag, still } from './relics.js';
+import { boulder, mineral } from './mineral.js';
 
 const V=THREE.Vector3, { abs, atan2, cos, sin, hypot, max, min, floor, sqrt, PI }=Math;
 // Where the ground breathes: x, z, strength.
@@ -28,7 +29,8 @@ function* columns({ land, solids, noise, Q, seed, bare, reserved }, group, stone
   const stand=(x,z,H,lean=.025)=>{
     if (H<.3 || reserved?.(x,z,wide) || VIEWS.some(v=>hypot(v.x-x,v.z-z)<3.6)) return;
     const t=land.trail(x,z), y=land.height(x,z); if (t.d<t.w+wide+.55) return;
-    list.push(place(x,y-.7,z,PI/6,wide*.975,new V(R.gauss()*lean,1,R.gauss()*lean).normalize(),1,H+.7));
+    const wear=land.paint ? n2(x*.85,z*.85) : 0;
+    list.push(place(x,y-.7,z,PI/6+.19*wear,wide*(.975+.13*wear),new V(R.gauss()*lean,1,R.gauss()*lean).normalize(),1,H+.7));
     solids.add(x,z,wide*.94);
   };
   const lattice=(cx,cz,r,height)=>{
@@ -62,21 +64,61 @@ function gate({ land, solids, noise, Q, seed }, group, stone) {
     const a=PI*t, side=-cos(a)*(4.7+.35*sin(t*5)), off=.55*sin(t*7+1), x=p.x+ox*side+oz*off, z=p.z+oz*side-ox*off;
     return new V(x,lerp(min(p.y,land.height(x,z))-2.2,p.y+7.9+.7*t,Math.pow(max(0,sin(a)),.6)),z);
   };
-  for (let k=0; k<=n; k++) pts.push(span(k/n));
+  const rows=land.paint ? n*3 : n;
+  for (let k=0; k<=rows; k++) pts.push(span(k/rows));
   for (let k=0; k<=28; k++) { const c=span(k/28); if (c.y-min(p.y,land.height(c.x,c.z))<2.6) solids.add(c.x,c.z,thick(k/28)*1.18); }
-  // Blocky where the beds part, with the soft layers worn back.
-  sweep(g,pts,(t,a)=>{ const c=cos(a)*1.5, s=sin(a)*1.5, y=pts[Math.round(t*n)].y, f=(y*.62+.5*n3(c,t*4,s))%1; return thick(t)*(1+.26*n3(t*5+rough,c,s)+.11*n3(t*17,c*2.7,s*2.7)-.11*smooth(.30,.0,abs(((f+1)%1)-.5)*2)); },seg,()=>[0,0],()=>[]);
-  still(group,g.build(),stone,'lantern-arch');
+  sweep(g,pts,(t,a)=>{
+    const c=cos(a)*1.5, s=sin(a)*1.5, y=pts[Math.round(t*rows)].y, f=(y*.62+.5*n3(c,t*4,s))%1;
+    return thick(t)*(1+.26*n3(t*5+rough,c,s)+.11*n3(t*17,c*2.7,s*2.7)-.11*smooth(.30,.0,abs(((f+1)%1)-.5)*2));
+  },land.paint ? seg*2 : seg,()=>[0,0],()=>[]);
+  const geometry=g.build();
+  if (land.paint) {
+    // The arch is a remnant of a tilted bed. Cut one continuous fold across
+    // both piers and let the thicker cap project over the footpath.
+    const {position,normal}=geometry.attributes, fault=[];
+    for (let i=0;i<position.count;i++) {
+      const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
+      const bed=y+.22*x+.13*z+.3*n3(x*.6,y*.48,z*.6), split=smooth(.23,0,abs(sin(bed*1.45)));
+      const offset=.18*n3(x*1.6,y*1.8,z*1.6)-.28*split;
+      position.setXYZ(i,x+normal.getX(i)*offset,y+normal.getY(i)*offset,z+normal.getZ(i)*offset);
+      fault.push(bed,split,.07,.63+.34*smooth(p.y,p.y+5,y)-.27*split);
+    }
+    geometry.setAttribute('aFault',new THREE.Float32BufferAttribute(fault,4));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+  }
+  still(group,geometry,stone,'lantern-arch');
+}
+
+// A joint at the crest splits each fin into a tall windward blade and
+// two shorter splinters. The spalls at its foot sit inside the same footing.
+function fin(g,noise,seed,seg,x,y,z,a,w,d,H) {
+  const R=Rand(seed), yaw=-a-PI/2;
+  const shard=(along,out,width,depth,h,n)=>{
+    const cx=x-sin(a)*along+cos(a)*out, cz=z+cos(a)*along+sin(a)*out;
+    boulder(g,noise,seed+R()*7000,n,seg+4,{
+      x:cx, y:y+.34*h-.14, z:cz, rx:width, ry:.68*h, rz:depth, yaw:yaw+R.gauss()*.23,
+    });
+  };
+  const side=R.sign();
+  shard(-.23*w*side,.06,w*.82,d,H,2*seg);
+  shard(.54*w*side,-.11,w*.51,d*.82,H*R.range(.46,.93),seg+4);
+  shard(-.77*w*side,.12,w*.37,d*.72,H*R.range(.32,.68),seg+2);
+  for (let i=0;i<6;i++) {
+    const r=R.range(.22,.62);
+    shard(R.range(-1,1)*w,-.46*d+R.gauss()*.33,r,r*.87,r*R.range(1.05,2.1),6);
+  }
 }
 
 // Slabs around the summit, tallest to the north. From the valley floor they show as a small dark crown.
 function crown({ land, solids, noise, Q, seed }, group, stone) {
-  const at=PLACES.nest, R=Rand(seed*83+31), g=new Geo({}), seg=Q.name==='phone' ? 7 : 12;
+  const at=PLACES.nest, R=Rand(seed*83+31), g=new Geo(land.paint ? {aFault:4} : {}), seg=Q.name==='phone' ? 7 : 12;
   const rise=[0,.18,.38,.58,.76,.90,1,1.002], girth=[1.12,1,.96,.90,.80,.64,.40,.02];
   for (let k=0; k<9; k++) {
     const a=2.98+k*.50+R.range(-.07,.07), r=R.range(6.1,7.6), x=at.x+cos(a)*r, z=at.z+sin(a)*r, H=lerp(2.1,6.4,smooth(-.3,1,-sin(a)))*R.range(.82,1.1), w=R.range(.85,1.3), d=w*R.range(.42,.6), lean=R.range(.03,.15), y=land.height(x,z);
     if (land.trail(x,z).d<2.6) continue;
-    sweep(g,rise.map(t=>new V(x+cos(a)*lean*H*t,y-1.1+(H+1.1)*t,z+sin(a)*lean*H*t)),(t,b)=>{ // thin across the ring, broad along it
+    if (land.paint) fin(g,noise,seed*33+k,seg,x,y,z,a,w,d,H);
+    else sweep(g,rise.map(t=>new V(x+cos(a)*lean*H*t,y-1.1+(H+1.1)*t,z+sin(a)*lean*H*t)),(t,b)=>{ // thin across the ring, broad along it
       const f=b+a, i=Math.round(t*7); return girth[i]/hypot(cos(f)/d,sin(f)/w)*(1+.17*noise.n3(cos(b)*1.6+k*7,rise[i]*H*.8,sin(b)*1.6));
     },seg,()=>[0,0],()=>[]);
     solids.add(x,z,d*1.15); solids.add(x-sin(a)*w*.5,z+cos(a)*w*.5,d); solids.add(x+sin(a)*w*.5,z-cos(a)*w*.5,d);
@@ -108,8 +150,9 @@ export function* raiseStones(env) {
   const stone=crag(env.mats.rock,env.seasons), sites=[];
   const site=(name,at,reach)=>{ const group=new THREE.Group(); group.name=name; env.parent.add(group); sites.push({ group, x:at.x, z:at.z, reach, near:[] }); return group; };
   yield* columns(env,site('warm-stones',PLACES.vents,900),stone); yield;
-  gate(env,site('lantern',PLACES.lantern,1700),stone);
-  crown(env,site('nest',PLACES.nest,2200),stone); yield;
+  const ridge=env.land.paint ? crag(mineral(env.mats.rock),env.seasons) : stone;
+  gate(env,site('lantern',PLACES.lantern,1700),ridge);
+  crown(env,site('nest',PLACES.nest,2200),ridge); yield;
   blades(env,site('frozen-hollow',PLACES.hollow,190));
   return sites;
 }
