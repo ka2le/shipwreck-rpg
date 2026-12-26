@@ -177,7 +177,7 @@ export function createEncounter(ctx,site) {
     const before=a.beat;
     if(a.state==='drum') a.beat=(a.beat+dt)%cycle;
     patch.update(a,dt);
-    const pose=body.pose(a,patch.height,distance);
+    const pose=body.pose(a,patch.height,distance/(ctx.sight ?? 1));
     Object.assign(target,pose.centre);
     if(a.state==='lunge') rake(pose);
     if(a.state==='drum') for(const {points,side,contact} of pose.hands) {

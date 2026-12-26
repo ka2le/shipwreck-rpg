@@ -154,7 +154,7 @@ export function createEncounter(ctx,site) {
   function update(dt){
     const hostile=ctx.hostile();
     const range=hypot(player.x-site.x,player.z-site.z);
-    ledge.shadow.mesh.visible=range<19;
+    ledge.shadow.mesh.visible=range<19*(ctx.sight ?? 1);
     const clear=()=>ctx.clearPath(site.x,site.z,player.x,player.z);
     a.age+=dt;
     if(target.hp||a.age<.5)a.time+=dt;

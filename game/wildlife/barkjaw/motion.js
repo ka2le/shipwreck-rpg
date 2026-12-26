@@ -133,7 +133,7 @@ export function rigBarkjaw(model, variant) {
     model.position.y += down*.28;
     const d = hypot(ctx.player.x-a.x,ctx.player.z-a.z);
     plant(0,0,0,.03,(1-smoothstep(d,16,24))*max(0,1-down*11));
-    for (const detail of details) detail.visible = d < (ctx.quality==='phone' ? 8 : 16);
+    for (const detail of details) detail.visible = d < (ctx.quality==='phone' ? 8 : 16)*(ctx.sight ?? 1);
     Loin.position.copy(base);
     Loin.position.x += .026*sin(phase)*stride+.048*swing;
     Loin.position.y += .012*breath + .03*cos(phase*2)*stride-.086*brace-.038*flinch-.15*down;

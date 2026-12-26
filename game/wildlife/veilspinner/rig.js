@@ -55,7 +55,7 @@ export function sculpt(root,ctx,site) {
     body(a);
     walk(a,ctx,reset);
     wings.pose(a);
-    const range=Math.hypot(x-ctx.player.x,z-ctx.player.z);
+    const range=Math.hypot(x-ctx.player.x,z-ctx.player.z)/(ctx.sight ?? 1);
     const near=range<(phone?7:12);
     hairs.visible=near;
     beads.visible=range<17;

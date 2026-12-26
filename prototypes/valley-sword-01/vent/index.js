@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import { animate } from './motion.js';
+import { farther } from '../../../game/wildlife/distant.js';
 
 const { clamp, damp, smoothstep }=MathUtils;
 const { hypot, cos, sin, atan2, abs }=Math;
@@ -16,7 +17,8 @@ export function createVent(ctx,site) {
   const eggs=clutch.localToWorld(new Vector3(1.97,0,1.68));
   eggs.yaw=clutch.rotation.y;
   const stops=[{x:x-1.6,z:z-1.09},{x:x-1.27,z:z+1.6}];
-  const rig=animate(root,gltf);
+  const rig=animate(root,gltf), reach=site.sight ?? (site.regional ? 46 : 32);
+  const far=site.steps && [root,clutch].map(o=>farther(o,site.steps));
   // The held sword lands about 50 damage/s including the heavy third cut.
   const target={id,kind:'vent',maxHp:3900,bodyRadius:0,hit};
   const body={target,eggs,y:ctx.height(x,z),height:site.regional?ctx.height:null};
@@ -47,7 +49,7 @@ export function createVent(ctx,site) {
     if(!target.hp) body.age=1;
     rig.reset(body);
     present();
-    root.visible=clutch.visible=distance(player,site)<(site.regional?46:32);
+    root.visible=clutch.visible=distance(player,site)<reach;
   }
   function hit({damage,heavy,side}) {
     if (!target.hp) return 'miss';
@@ -174,8 +176,9 @@ export function createVent(ctx,site) {
   }
   function update(dt) {
     const range=distance(player,site);
-    root.visible=clutch.visible=range<(site.regional?46:32);
-    if(site.coverage) site.coverage.value=1-smoothstep(range,37,46);
+    root.visible=clutch.visible=range<reach;
+    if(site.coverage) site.coverage.value=1-smoothstep(range,site.sight ? reach*.78 : 37,site.sight ? reach : 46);
+    if(far) for(const f of far) f.at(range);
     if ((!root.visible && !target.engaged) || !dt) return;
     if (target.hp || body.age<1) {
       body.clock+=dt;
@@ -200,5 +203,5 @@ export function createVent(ctx,site) {
       attacks,hits,visible:root.visible,tusks:rig.tusks.toArray()};
   }
 
-  return {target,update,reset,state,dispose:rig.dispose};
+  return {target,update,reset,state,dispose() { if(far) for(const f of far) f.dispose(); rig.dispose(); }};
 }

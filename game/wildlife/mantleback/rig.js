@@ -118,11 +118,16 @@ export function rig(ctx,site) {
   finish('carry','Windfall',.53,maps.horn,.002,{side:DoubleSide});
   finish('eyes','Amber',.19,null,0,{side:DoubleSide});
   const detail=model.children.filter(m=>m.isMesh);
-  const far=parts.far=surface(true);
-  const simple={...parts,distant:true,light:true,horn:far,hide:far,caps:far,stems:far};
-  anatomy(simple);
-  distantGarden(simple,caps);
-  const silhouette=finish('far','Distant garden',.68,maps.horn,0,{side:DoubleSide});
+  // Where animals are seen from afar, distant.js thins out these very meshes. Elsewhere one plain dome does.
+  const whole=ctx.sight>1;
+  let silhouette;
+  if(!whole) {
+    const far=parts.far=surface(true);
+    const simple={...parts,distant:true,light:true,horn:far,hide:far,caps:far,stems:far};
+    anatomy(simple);
+    distantGarden(simple,caps);
+    silhouette=finish('far','Distant garden',.68,maps.horn,0,{side:DoubleSide});
+  }
 
   function reset() {
     for(const l of legs) l.x0=l.beat=undefined;
@@ -189,11 +194,11 @@ export function rig(ctx,site) {
       bones[id].rotation.set(sway*size,-.004*i,(.49*impact*side+step*.059+down*side*.17+.12*rock)*size);
     }
     // The nest stays behind when its owner gives chase.
-    const nest=a.nest??d,range=light?12:18,near=d<range;
+    const nest=a.nest??d,range=light?12:18,near=whole||d<range;
     for(const mesh of detail) mesh.visible=near;
-    bed.detail(nest<range);
-    bed.root.visible=nest<31;
-    silhouette.visible=!near;
+    bed.detail(whole||nest<range);
+    bed.root.visible=whole||nest<31;
+    if(silhouette) silhouette.visible=!near;
     if(attack) skullBone.localToWorld(a.strike.set(0,-.038,.251));
     bones[caps[1].id].localToWorld(a.gills.set(0,.269,0));
     return floor+back.position.y;

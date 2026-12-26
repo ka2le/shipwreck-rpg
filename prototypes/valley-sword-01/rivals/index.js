@@ -5,6 +5,7 @@ import {release} from '../../living-grove-01/wildlife/index.js';
 import {smooth} from '../../valley-01/util.js';
 import {createPack} from './pack.js';
 import {Rootknife} from './motion.js';
+import {farther} from '../../../game/wildlife/distant.js';
 import modelUrl from './rootknife.glb?url';
 
 export function createRivals(ctx,camp=null) {
@@ -20,6 +21,7 @@ export function createRivals(ctx,camp=null) {
       const rig=new Rootknife(clone(scene),ctx.shared);
       rig.root.name=e.id;
       parent.add(rig.root,rig.shade.mesh);
+      if(camp?.steps) rig.far=farther(rig.root,camp.steps);
       models.push(rig);
     }
     reset();
@@ -41,7 +43,7 @@ export function createRivals(ctx,camp=null) {
     for(const e of pack.targets) {
       const rig=models[e.slot],d=Math.hypot(e.x-ctx.player.x,e.z-ctx.player.z);
       const gone=e.hp?0:-e.t;
-      const far=camp ? 32 : 20;
+      const far=camp?.sight ?? (camp ? 32 : 20);
       rig.root.visible=d<far && gone<9;
       rig.shade.mesh.visible=rig.root.visible && d<11;
       if(!rig.root.visible) continue;
@@ -49,7 +51,8 @@ export function createRivals(ctx,camp=null) {
         rig.struck(e.struck.side,e.struck.heavy);
         e.struck=null;
       }
-      rig.coverage.value=smooth(far,far-6,d)*smooth(9,6,gone);
+      rig.far?.at(d);
+      rig.coverage.value=smooth(far,camp?.sight ? far*.78 : far-6,d)*smooth(9,6,gone);
       rig.update(e,dt,e.x,e.z,ctx.height,pack.clock+e.slot*3.1);
       if(rig.shade.mesh.visible) rig.shade.pose(rig.bones,ctx.height,smooth(11,8,d)*rig.coverage.value);
     }
@@ -57,6 +60,6 @@ export function createRivals(ctx,camp=null) {
   return {
     targets:pack.targets, update, reset, root:parent,
     state:()=>({...pack.state(),ready:models.length===pack.targets.length}),
-    dispose() {disposed=true; release(parent);}
+    dispose() {disposed=true; for(const rig of models) rig.far?.dispose(); release(parent);}
   };
 }

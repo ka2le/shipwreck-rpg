@@ -64,7 +64,7 @@ export function createEncounter(ctx, site) {
     const dx = player.x-site.x, dz = player.z-site.z;
     const x = c*dx-s*dz, z = s*dx+c*dz;
     const near = dx*dx+dz*dz < 13*13;
-    tree.details.visible = near;
+    tree.details.visible = dx*dx+dz*dz < (13*(ctx.sight ?? 1))**2;
     if (!near && state==='rest') {
       latched = false;
       loading = pressure = 0;

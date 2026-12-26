@@ -221,7 +221,7 @@ export function stag(ctx,height) {
           .27*s+.12*sin(2.4*t+s)+s*.49*max(0,sin(1.87*t+s))**16,
           s*(.12-.33*brace+.35*impact-.19*down),'YXZ');
       }
-      const d=hypot(ctx.player.x-a.x,ctx.player.z-a.z);
+      const d=hypot(ctx.player.x-a.x,ctx.player.z-a.z)/(ctx.sight ?? 1);
       skins.Guard.visible=d<(ctx.quality==='phone'?5:10);
       skins.Gloss.visible=d<16;
     }

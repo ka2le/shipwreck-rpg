@@ -153,7 +153,7 @@ export function rig(ctx,root) {
     });
   }
 
-  function pose(a,dt,close) {
+  function pose(a,dt,close,coat=close) {
     const {x,z,yaw,time,age,state,pain,side,phase,work,drive,turn,brace,raise,thrust}=a;
     const down=a.down=state==='dead' ? smooth(.04,.84,age) : 0;
     const sway=drive*sin(phase), bounce=drive*sin(phase*2);
@@ -189,7 +189,7 @@ export function rig(ctx,root) {
       a.footZ=z;
       return;
     }
-    shag.visible=close;
+    shag.visible=coat;
     Loins.position.set(-lean*.48,.98+rear+.012*breathe-.035*bounce-.064*brace-.505*down,
       -.61-.07*brace-.066*pain);
     Loins.rotation.set(slope-.026*bounce,-.052*sway-.04*turn,.047*sway-.22*down);

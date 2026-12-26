@@ -44,7 +44,7 @@ export function createBoulders({ rocks, land, Q, seed, rock, seasons, parent, ne
       const visit=i=>{
         const r=rocks.r[i], d=hypot(rocks.x[i]-x,rocks.z[i]-z), slack=STEP+.1, [close,...away]=tiers;
         // The snails look for a seat among all the stones close by, seen or not.
-        if (d-slack<max(20,r*close.to)) send(close.batches[shape(i)],i);
+        if (d-slack<max(35,r*close.to)) send(close.batches[shape(i)],i);
         if (d-slack>r*reach || view && !view.includes(rocks.x[i],rocks.y[i],rocks.z[i],r*1.5)) return;
         for (const t of away) if (d+slack>r*t.from && d-slack<r*t.to) send(t.batches[shape(i)],i);
       };

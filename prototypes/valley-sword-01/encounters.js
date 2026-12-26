@@ -21,6 +21,14 @@ import { tracks } from '../../game/wildlife/pursuit.js';
 import { worldSites } from './routes.js';
 import { fly } from './flight.js';
 
+// How far off the animals of the valley can be made out, and from where plainer copies of the same models are
+// enough: [from, size of the smallest thing on it], all in metres.
+const SIGHT={
+  high:{view:160,steps:[[44,.045],[84,.09],[126,.14]]},
+  low:{view:125,steps:[[28,.06],[56,.12],[90,.19]]},
+  phone:{view:70,steps:[[16,.1],[34,.2]]},
+};
+
 export async function encounters(options) {
   const {world, player, scene, camera, quality, shared, renderer, fail}=options;
   const loader=new GLTFLoader(), targets=[], actors=[], rats=[], placed=[];
@@ -109,7 +117,7 @@ export async function encounters(options) {
   }
   approachNest();
   const valley=population(ctx,{load,ratAt,nestAt});
-  const hollow=hollowWildlife(ctx,worldSites,load);
+  const hollow=hollowWildlife(ctx,worldSites,load,SIGHT[quality]);
   await hollow.prepare();
 
   return {

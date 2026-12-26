@@ -57,7 +57,7 @@ function sculpt(root,ctx,site) {
     a.slope=clamp((ctx.height(a.x-dx,a.z-dz)-ctx.height(a.x+dx,a.z+dz))/1.38,-.29,.29);
     body.pose(a);
     walk.pose(a,ctx,tip,reset);
-    const d=range(a,ctx.player);
+    const d=range(a,ctx.player)/(ctx.sight ?? 1);
     hairs.visible=d<(phone?6:11);
     enamel.visible=d<15;
     shadow(a,d<9);

@@ -239,7 +239,7 @@ export function sculpt(root,quality,floor) {
     jaw.set(0,.099,0).multiply(nose.scale).applyQuaternion(nose.quaternion).add(nose.position);
     saddle.copy(bones[12].position);
     saddle.y+=.264*bones[12].scale.y;
-    studs.visible=a.distance<(phone?9:15);
+    studs.visible=(a.range ?? a.distance)<(phone?9:15);
     bulbs.material.emissiveIntensity=(.831+.175*sin(time*3.1)+1.85*charge)*life;
     bulbs.material.color.setScalar(1-.84*down);
     mantle.material.color.setRGB(.83+.414*impact,.847-.36*impact-.19*down,.85-.241*down);

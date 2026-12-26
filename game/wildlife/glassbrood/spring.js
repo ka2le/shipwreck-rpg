@@ -223,8 +223,8 @@ export function spring(ctx,site,map) {
   root.add(bank,poolMesh,vapour,nodule,contact.mesh);
   function update(time,offset,roll,d,yaw,palms) {
     uniforms.seconds.value=time;
-    root.visible=d<(phone?16:21);
-    vapour.visible=d<(phone?9:15);
+    root.visible=ctx.sight>1 || d<(phone?16:21);
+    vapour.visible=d<(phone?9:15)*(ctx.sight ?? 1);
     nodule.position.copy(world(offset,1.549+roll));
     nodule.position.y=floor(nodule.position.x,nodule.position.z)+.142;
     nodule.rotation.set(roll/.159,site.yaw+resting,-offset/.159,'YXZ');

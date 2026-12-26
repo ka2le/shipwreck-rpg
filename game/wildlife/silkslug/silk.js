@@ -76,7 +76,7 @@ export function silk(root,floor,body,phone) {
   function draw(a) {
     const {bones,jaw}=body;
     const drawOut=smooth(.22,.91,sin(a.yaw));
-    const near=a.distance<(phone?9:16);
+    const range=a.range ?? a.distance, near=range<(phone?9:16);
     shine(a);
     shade.mesh.visible=near;
     if(near) {
@@ -92,8 +92,8 @@ export function silk(root,floor,body,phone) {
       }
       shade.pos.needsUpdate=true;
     }
-    mat.mesh.visible=a.distance<23;
-    mat.mesh.material.opacity=smooth(23,9,a.distance);
+    mat.mesh.visible=range<23;
+    mat.mesh.material.opacity=smooth(23,9,range);
     for(let i=0;i<count&&mat.mesh.visible;i++) {
       const {x:x0,spread,wave,phase,radius,bulb,source,side,stray}=ribbons[i];
       end.set(stray?side*.371:-spread*.879,stray?.201:.027,0).multiply(source.scale)

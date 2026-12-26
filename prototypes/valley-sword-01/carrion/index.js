@@ -49,8 +49,8 @@ export function createCarrion({scene,height,player,targets,shared},sites) {
     for (const p of piles) {
       const {site,fish,stain,position,first,rest}=p;
       const dx=player.x-site.x,dz=player.z-site.z,d2=dx*dx+dz*dz;
-      fish.visible=d2<20*20;
-      stain.visible=d2<13*13;
+      fish.visible=d2<40*40;
+      stain.visible=d2<26*26;
       const rat=dt && fish.visible ? feeder(site) : null;
       if(!rat && !p.rat) continue;
       // The jaw dips at 15 rad/s. Lift a strip of meat toward the animal

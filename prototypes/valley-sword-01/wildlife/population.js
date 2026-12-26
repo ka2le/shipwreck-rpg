@@ -6,9 +6,10 @@ import { createCarrion } from '../carrion/index.js';
 import { ranges, settle } from './ranges.js';
 import { residents } from './residents.js';
 import { stoneGrazers } from './stone-grazers.js';
+import { CROWD, SIGHT } from './sight.js';
 
-function cinders(ctx,site) {
-  const camp={...site};
+function cinders(ctx,site,eye) {
+  const camp={...site,...eye};
   const pack=createRivals(ctx,camp);
   return {...pack,place(next) {
     Object.assign(camp,next);
@@ -16,7 +17,7 @@ function cinders(ctx,site) {
   }};
 }
 
-function scavengers(ctx,ratAt) {
+function scavengers(ctx,ratAt,eye) {
   const root=new Group(), rats=[], targets=[];
   let meal,carcass;
   function place(site) {
@@ -27,7 +28,7 @@ function scavengers(ctx,ratAt) {
     }
     const camp={x:site.x,z:site.z,meal};
     for(let i=0;i<site.size;i++) {
-      const home={...site.homes[i],camp,id:site.id+'-'+(i+1),hp:site.hp?.[i]};
+      const home={...site.homes[i],...eye,camp,id:site.id+'-'+(i+1),hp:site.hp?.[i]};
       if(!rats[i]) {
         const spawn=ratAt(home.id,{...home,y:ctx.height(home.x,home.z)});
         root.add(spawn.root);
@@ -62,11 +63,10 @@ function scavengers(ctx,ratAt) {
   };
 }
 
-async function guardian(ctx,site,nestAt) {
+async function guardian(ctx,site,nestAt,eye) {
   const root=new Group();
-  const den=await nestAt(site);
+  const den=Object.assign(await nestAt(site),eye,{regional:true});
   root.add(den.root,den.clutch);
-  den.regional=true;
   const guard=createVent(ctx,den);
   return {
     root,targets:[guard.target],state:guard.state,update:guard.update,dispose:guard.dispose,
@@ -80,20 +80,22 @@ async function guardian(ctx,site,nestAt) {
 // Reuse the combat rigs and restore each site's own survivors. Small grazers
 // share a separate pool so several stones can be inhabited at the same time.
 export function population(ctx,{load,ratAt,nestAt}) {
-  const {scene,targets,player,obstacles}=ctx;
-  const sites=ranges(), memory=new Map(), slots=new Map();
-  const snails=stoneGrazers(ctx,load);
+  const {scene,targets,player,obstacles,quality}=ctx;
+  const sites=ranges(), memory=new Map(), slots=[];
+  const snails=stoneGrazers(ctx,load), sight=SIGHT[quality] ?? SIGHT.low, crowd=CROWD[quality] ?? CROWD.low;
+  // A camp takes its place well before it can be seen.
+  const around=Math.max(70,...Object.keys(crowd).map(kind=>sight[kind]+16),sight.vent+16);
   let ox=Infinity,oz=Infinity,disposed=false;
   const distance=site=>Math.hypot(site.x-player.x,site.z-player.z);
   async function prepare(site,slot) {
-    const {kind}=site;
+    const {kind}=site, eye={sight:sight[kind],steps:kind==='rats'?sight.small:sight.large};
     // Do not save an unloaded pack's temporary zero HP as a cleared fight.
     if(kind==='cinder') await ctx.cinderModel;
     if(disposed) return;
-    const rig=kind==='rats'?scavengers(ctx,ratAt):
-      kind==='cinder'?cinders(ctx,site):
-      kind==='vent'?await guardian(ctx,site,nestAt):
-      kind==='snails'?await snails.ledge():await residents(ctx,kind,load);
+    const rig=kind==='rats'?scavengers(ctx,ratAt,eye):
+      kind==='cinder'?cinders(ctx,site,eye):
+      kind==='vent'?await guardian(ctx,site,nestAt,eye):
+      kind==='snails'?await snails.ledge(eye.sight):await residents(ctx,kind,load,eye);
     if(disposed) return rig.dispose();
     slot.rig=rig;
     rig.root.visible=false;
@@ -116,32 +118,43 @@ export function population(ctx,{load,ratAt,nestAt}) {
     rig.root.visible=false;
     slot.site=null;
   }
+  // Crossing the midpoint between two camps must not despawn a chase.
+  // Keep that rig until the hunters have actually given up.
+  const chasing=({site,rig})=>site && rig?.targets?.some(t=>t.hp && t.engaged) && distance(site)<28;
   function nearby() {
     ox=player.x; oz=player.z;
-    for(const slot of slots.values()) slot.next=null;
+    for(const slot of slots) slot.next=null;
     if(oz>-48) return;
+    const wanted=new Map();
     for(const point of sites) {
-      if(Math.abs(point.x-ox)>70 || Math.abs(point.z-oz)>70) continue;
-      if(distance(point)>70) continue;
+      if(Math.abs(point.x-ox)>around || Math.abs(point.z-oz)>around) continue;
+      if(distance(point)>around) continue;
       if(!('spot' in point)) point.spot=settle(ctx.terrain,point);
       const site=point.spot;
       if(!site) continue;
-      let slot=slots.get(site.kind);
-      if(!slot) {
-        slots.set(site.kind,slot={});
-        prepare(site,slot).catch(err=>ctx.fail(err,site.kind));
+      if(!wanted.has(site.kind)) wanted.set(site.kind,[]);
+      wanted.get(site.kind).push(site);
+    }
+    for(const [kind,list] of wanted) {
+      const mine=slots.filter(s=>s.kind===kind), most=crowd[kind] ?? 1;
+      const chosen=list.sort((a,b)=>distance(a)-distance(b)).slice(0,most);
+      while(mine.length<chosen.length) {
+        const slot={kind,site:null,next:null};
+        const site=chosen[mine.length];
+        mine.push(slot); slots.push(slot);
+        prepare(site,slot).catch(err=>ctx.fail(err,kind));
       }
-      // Crossing the midpoint between two camps must not despawn a chase.
-      // Keep that rig until the hunters have actually given up.
-      if(slot.site && slot.rig?.targets?.some(t=>t.hp && t.engaged) && distance(slot.site)<28)
-        slot.next=slot.site;
-      else if(!slot.next || distance(site)<distance(slot.next)) slot.next=site;
+      for(const slot of mine) if(chasing(slot) && !chosen.includes(slot.site)) chosen.splice(-1,1,slot.site);
+      // Whoever already lives at one of them stays there. The free rigs settle the others.
+      for(const slot of mine) if(chosen.includes(slot.site)) slot.next=slot.site;
+      const free=mine.filter(s=>!s.next);
+      for(const site of chosen) if(!mine.some(s=>s.next===site) && free.length) free.shift().next=site;
     }
   }
   function update(dt) {
     snails.update(dt);
     if((ox-player.x)**2+(oz-player.z)**2>2.25) nearby();
-    for(const slot of slots.values()) {
+    for(const slot of slots) {
       const {rig,next}=slot;
       if(!rig) continue;
       if(slot.site!==next) {
@@ -153,21 +166,27 @@ export function population(ctx,{load,ratAt,nestAt}) {
         if(rig.obstacle) obstacles.push(rig.obstacle);
         rig.root.visible=true;
       }
-      if(slot.site) rig.update(dt,distance(slot.site));
+      if(!slot.site) continue;
+      // Far off, nobody can tell ten steps in a second from sixty.
+      const d=distance(slot.site);
+      slot.wait=(slot.wait ?? 0)+dt;
+      if(dt && d>40 && slot.wait<.09 && !rig.targets?.some(t=>t.engaged)) continue;
+      rig.update(slot.wait,d);
+      slot.wait=0;
     }
   }
   return {
     update,
     snails:snails.state,
     reset(retry) {
-      for(const slot of slots.values()) leave(slot,retry);
+      for(const slot of slots) leave(slot,retry);
       if(!retry) memory.clear();
       ox=Infinity;
       update(0);
     },
     state() {
       const nearby=[];
-      for(const {site,rig} of slots.values()) {
+      for(const {site,rig} of slots) {
         if(!site) continue;
         const {kind,id,x,y,z}=site;
         nearby.push({id,kind,x,y,z,distance:distance(site),...rig.state()});
@@ -177,7 +196,7 @@ export function population(ctx,{load,ratAt,nestAt}) {
     dispose() {
       disposed=true;
       snails.dispose();
-      for(const slot of slots.values()) {
+      for(const slot of slots) {
         leave(slot);
         slot.rig?.dispose();
         slot.rig?.root.removeFromParent();

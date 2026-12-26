@@ -157,7 +157,7 @@ export function rig(ctx,site) {
     for(const [i,id] of young.entries()) {
       bones[id].rotation.set(.059*sin(time*2.62+i)+.081*snap,.239*sin(time*1.87+i*2.03),.17*sin(time*1.62+i));
     }
-    const near=d<(phone?11:16);
+    const near=ctx.sight>1 || d<(phone?11:16);
     adult.visible=detail.visible=cluster.visible=near;
     distant.visible=!near;
     skull.localToWorld(a.muzzle.copy(mouth).sub(shoulder));

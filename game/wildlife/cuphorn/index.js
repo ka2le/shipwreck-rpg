@@ -149,7 +149,7 @@ export function createEncounter(ctx,site) {
     a.brace = damp(a.brace,tell ? smooth(.24,.74,a.age) : strike ? 1-smooth(.06,.32,a.age) : 0,17,dt);
     a.thrust = damp(a.thrust,strike ? smooth(.03,.24,a.age) : 0,18,dt);
 
-    animal.pose(a,dt,close);
+    animal.pose(a,dt,close,range(a,player) < (ctx.quality==='phone' ? 8 : 15)*(ctx.sight ?? 1));
     shore.update(a,close);
     target.x = a.x+.47*sin(a.yaw);
     target.z = a.z+.47*cos(a.yaw);

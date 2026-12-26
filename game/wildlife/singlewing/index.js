@@ -224,7 +224,7 @@ export function createEncounter(ctx,site) {
     const gaze=tell?aim:player;
     a.look=damp(a.look,strike||range(gaze,a)>5?0:clamp(wrapPi(heading(a,gaze)-a.yaw),-.42,.42),8,dt);
     animal.model.position.set(a.x,a.y,a.z);
-    const details=range(a,player)<(ctx.quality==='phone'?9:13);
+    const details=range(a,player)<(ctx.quality==='phone'?9:13)*(ctx.sight ?? 1);
     animal.pose(a,down,details);
     den.pose(a,down,details);
     if (strike) {

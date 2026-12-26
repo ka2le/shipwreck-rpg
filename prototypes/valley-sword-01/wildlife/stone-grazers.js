@@ -5,6 +5,8 @@ import { makeHabitats } from '../../living-grove-01/wildlife/habitats.js';
 import { inGrove, release } from '../../living-grove-01/wildlife/index.js';
 import { createMotion as graze } from '../../living-grove-01/motion-snail/index.js';
 import amber from '../../reef-snail-01/model/reef-snail.glb?url';
+import { SIGHT, dissolve } from './sight.js';
+import { farther } from '../../../game/wildlife/distant.js';
 import turquoise from '../../reef-snail-01/model/reef-snail-turquoise.glb?url';
 
 const up=new Vector3(0,1,0);
@@ -68,7 +70,7 @@ export function stoneGrazers(ctx,load) {
     piles.push(m);
   });
   const matrix=new Matrix4(), normal=new Matrix3();
-  const cap=quality==='phone'?2:3, far=quality==='phone'?12:17;
+  const cap=quality==='phone'?2:3, far=quality==='phone'?12:32, {small}=SIGHT[quality] ?? SIGHT.low;
   const pool=[[],[]];
   let models,disposed=false,ox=Infinity,oz=Infinity,revision=-1;
   const ready=Promise.all([amber,turquoise].map(load)).then(data=>{
@@ -90,19 +92,24 @@ export function stoneGrazers(ctx,load) {
     });
     const anim=graze({gltf:{...source,scene:body},variant:shells[type]});
     parent.add(shell); shell.add(body);
+    let plain;
     return {shell,state:anim.state,update(dt,d,limit){
-      coverage.value=1-MathUtils.smoothstep(d,limit-4,limit);
+      coverage.value=1-MathUtils.smoothstep(d,limit*.78,limit);
+      // Its size is only known once it sits on its stone.
+      (plain ??= farther(shell,small)).at(d);
       for(const mat of details) mat.visible=d<9;
       anim.update(dt,d);
-    }};
+    },dispose(){ plain?.dispose(); }};
   }
 
-  async function ledge() {
+  async function ledge(sight=24) {
     await ready;
     const base=new Group(), obstacle={bodyRadius:1.26};
     const bed=makeHabitats({...ctx,scene:base,habitats:{snails:{x:0,y:0,z:0}},
       noise:Noise(17653),residentPads:['snails']});
-    const pad=bed.pads.snails;
+    const pad=bed.pads.snails, coverage={value:1}, coats=new Set();
+    pad.traverse(o=>{ if(o.isMesh) coats.add(o.material); });
+    for(const coat of coats) dissolve(coat,coverage);
     const shape=ledgeShape(pad);
     const pair=models?[mount(0,pad),mount(1,pad)]:[];
     for(const [i,{shell}] of pair.entries()) {
@@ -120,11 +127,12 @@ export function stoneGrazers(ctx,load) {
         Object.assign(obstacle,{x,z});
       },
       update(dt,d) {
-        pad.visible=d<24;
-        if(pad.visible) for(const snail of pair) snail.update(dt,d,24);
+        pad.visible=d<sight;
+        coverage.value=1-MathUtils.smoothstep(d,sight*.78,sight);
+        if(pad.visible) for(const snail of pair) snail.update(dt,d,sight);
       },
       state:()=>({visible:pad.visible,motion:pair.map(s=>s.state())}),
-      dispose(){ bed.dispose(); release(base); }
+      dispose(){ for(const snail of pair) snail.dispose(); bed.dispose(); release(base); }
     };
   }
 
@@ -191,6 +199,6 @@ export function stoneGrazers(ctx,load) {
     state:()=>pool.flatMap(list=>list.filter(s=>s.shell.visible).map(({seat,state})=>({
       ...seat.p,rock:seat.rock,variant:shells[seat.type],motion:state()
     }))),
-    dispose(){ disposed=true; release(root); }
+    dispose(){ disposed=true; for(const list of pool) for(const s of list) s.dispose(); release(root); }
   };
 }

@@ -243,7 +243,7 @@ export function prowler(ctx) {
           s*(-.27*brace-.34*impact-.37*down)+.053*sin(3*t+s),'YXZ');
         bones['Eye'+k].scale.y=1-blink*.965;
       }
-      const d=hypot(ctx.player.x-x,ctx.player.z-z);
+      const d=hypot(ctx.player.x-x,ctx.player.z-z)/(ctx.sight ?? 1);
       const phone=ctx.quality==='phone';
       skins.Wire.visible=d<(phone?6:11);
       skins.Soft.visible=skins.Amber.visible=d<(phone?10:17);

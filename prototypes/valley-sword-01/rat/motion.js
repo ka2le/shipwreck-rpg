@@ -32,7 +32,7 @@ function bind(model) {
   return skeleton;
 }
 
-export function animateRat({height,quality}, {root,gltf}, motion) {
+export function animateRat({height,quality}, {root,gltf,sight}, motion) {
   const model=gltf.scene, skeleton=bind(model), {bones}=skeleton;
   const [hips,chest,head]=bones, mats=[];
   const plane=new Group();
@@ -45,7 +45,7 @@ export function animateRat({height,quality}, {root,gltf}, motion) {
     const material=o.material;
     const detail=['Gold guard hairs','Tactile whiskers'].includes(material.name);
     const far=detail ? (quality==='phone' ? 3.8 : 6) : material.name==='Suction rims' ? 10 : 19;
-    mats.push({material,far,emission:material.emissive.clone()});
+    mats.push({material,far:sight ? (far===19 ? Infinity : far*2) : far,emission:material.emissive.clone()});
   });
   const t=motion.target;
   let cycle, drive, sx, sz, spin, c, s;

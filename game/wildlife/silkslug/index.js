@@ -85,6 +85,7 @@ export function createEncounter(ctx,site) {
   function update(dt) {
     const x=player.x-site.x,z=player.z-site.z;
     a.distance=hypot(x,z);
+    a.range=a.distance/(ctx.sight ?? 1); // for what is drawn, not for what it does
     elapsed+=dt;
     const distant=a.state==='crawl'&&target.hp&&a.distance>13;
     const still=a.state==='dead'&&a.age>1.3;
