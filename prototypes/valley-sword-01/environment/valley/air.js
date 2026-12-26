@@ -85,7 +85,7 @@ export function createAir({ parent, land, Q, seed, tex, shared, seasons, px }) {
   for (const [x,z,s] of VENTS) for (let i=0; i<some(6,4,2); i++) { const X=x+R.gauss()*.4*s, Z=z+R.gauss()*.4*s; sheet(X,land.height(X,Z)-.2,Z,R.range(2.2,4.4)*s,R.range(5,13)*s,R.range(.42,.62)*some(1,1.15,1.5),1,1.2); }
   { const f=PLACES.fall; for (let i=0; i<some(12,7,3); i++) sheet(f.x+1+R.gauss()*4.5,3.1,-1385+R.range(-1.5,7),R.range(7,15),R.range(5,14),R.range(.34,.55),.55,3); }
   if (land.paint) for (let i=0;i<some(23,16,8);i++) {
-    sheet(FALLS.x+11+R.range(-3,15),FALLS.pool-1,FALLS.z+R.gauss()*4,R.range(12,22),R.range(11,22),R.range(.43,.88),.78,1.5);
+    sheet(FALLS.x+12+R.range(-1,7),FALLS.pool-1,FALLS.z+R.gauss()*6,R.range(9,17),R.range(9,18),R.range(.24,.57),.48,1.5);
   }
   for (let i=0; i<some(10,6,3); i++) { // on the lake, thickest under the far shore
     const a=i*2.4, q=sqrt(R())*.95, x=64+cos(a)*128*q, z=-560+sin(a)*92*q; sheet(x,LAKE-.4,z,R.range(55,115),R.range(4,9.5),R.range(.34,.55),0,26);

@@ -6,6 +6,7 @@ import { TAU, clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { SPAWN } from '../../../valley-01/layout.js';
 import { LAKE, PLACES } from './geography.js';
 import { FALLS } from './gorge.js';
+import { gorgeWater } from './cataract.js';
 import { VALLEY_AIR } from './ground.js';
 
 const { cos, sin, hypot, max, min }=Math;
@@ -88,7 +89,8 @@ class Sheet { // growable water surface
   }
 }
 
-export function* createWaters({ parent, land, Q, tex, shared }) {
+export function* createWaters(env) {
+  const { parent, land, tex, shared }=env;
   const group=new THREE.Group(); group.name='valley-waters'; parent.add(group);
   const uDay={ value:1 }, hz=horizon(land), water=surfaceMaterial({ tex, shared, hz, uDay }), sheets=[]; yield;
   const add=(sheet,name)=>{ if (!sheet.n) return null; const m=new THREE.Mesh(sheet.build(),water); m.name=name; m.renderOrder=6; m.matrixAutoUpdate=false; group.add(m); sheets.push(m); return m; };
@@ -130,18 +132,6 @@ export function* createWaters({ parent, land, Q, tex, shared }) {
   land.pools.forEach((p,i)=>disc(pools,p,deep[i%deep.length],0));
   for (const t of land.tarns) if (t.id==='ice') disc(ice,t,[.3,.45,.55],2,()=>0,.02); else disc(pools,t,[.018,.075,.080],0,(x,z)=>smooth(11,1.5,hypot(x-219,z+1385)));
   add(pools,'mineral-basins'); add(ice,'frozen-tarn');
-  if (land.paint) {
-    // Sample the bed below the timber. It is the colour of the rock that
-    // shows through the shallows, with white water beneath each cataract.
-    const channel=new Sheet();
-    for (let x=FALLS.x-3;x<=-44;x++) for (let dz=-11;dz<=11;dz++) {
-      const z=FALLS.z+dz, depth=FALLS.pool-land.probe(x,z).y;
-      const spray=smooth(14,3,hypot(x-FALLS.x-12,dz*.8));
-      const i=channel.v(x,FALLS.pool,z,[0,0,spray,depth],[.013,.11,.14,0]);
-      if (x>FALLS.x-3 && dz>-11) channel.quad(i-24,i-23,i-1,i);
-    }
-    add(channel,'gorge-pool');
-  }
   yield;
 
   // ---- the fall, and the thread that feeds it from the snows ----
@@ -176,63 +166,13 @@ export function* createWaters({ parent, land, Q, tex, shared }) {
       }`,
   });
   const fall=new THREE.Mesh(g,fallMat); fall.name='far-fall'; fall.renderOrder=7; fall.matrixAutoUpdate=false; group.add(fall);
-  const cataract=land.paint && fallingVeils(Q,shared,tex,uDay);
+  const cataract=land.paint && gorgeWater(env,uDay);
   if (cataract) group.add(cataract);
 
   return {
     group, foot:{ x:foot.x, y:low, z:foot.z }, lip,
     update(time,dt,eye) { if (cataract) cataract.visible=hypot(eye.x-FALLS.x,eye.z-FALLS.z)<435; },
     day(v) { uDay.value=v; },
-    dispose() { hz.dispose(); water.dispose(); fallMat.dispose(); cataract && cataract.material.dispose(); },
+    dispose() { hz.dispose(); water.dispose(); fallMat.dispose(); if (cataract) for (const m of cataract.children) m.material.dispose(); },
   };
-}
-
-// Each pair of vertices across a sheet leaves the lip at a slightly different
-// speed. The texture travels in seconds of free fall, stretching as it descends.
-function fallingVeils(Q,shared,tex,uDay) {
-  const xyz=[], uv=[], indices=[], rows=Q.name==='phone' ? 23 : 42, across=12;
-  for (const [seed,offset,width,speed] of [[.11,0,5.8,14],[.24,-5.3,1.54,16],[.45,4.7,1.72,16],[.73,-1.8,2.1,18],[.85,.76,.72,17],[.96,-5.2,.72,19]]) {
-    for (let j=0;j<=rows;j++) for (let i=0;i<=across;i++) {
-      const t=j/rows, u=i/across, acrossLip=u*2-1;
-      const flow=sin(seed*47+u*14)*.45+cos(u*29+seed)*.22;
-      const x=FALLS.x-3.85+(speed+flow*1.6)*t;
-      const y=lerp(FALLS.top+1.1,FALLS.pool-1,t*t);
-      const z=FALLS.z+offset+acrossLip*width*(1+.44*t)+flow*t;
-      const p=xyz.length/3, n=across+1;
-      xyz.push(x,y,z); uv.push(u,t*3.31,seed,width);
-      if (i && j) indices.push(p-n-1,p-n,p,p-n-1,p,p-1);
-    }
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
-  g.setAttribute('aFilm',new THREE.Float32BufferAttribute(uv,4));
-  g.setIndex(indices); g.computeBoundingSphere();
-  const material=new THREE.ShaderMaterial({
-    name:'gorge-falls', transparent:true, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true,
-    uniforms:{uDay,uTime:shared.uTime,uNoise:shared.uNoise,uWater:{value:tex.water},uSunDir:shared.uSunDir,uFogCool:shared.uFogCool,uFogWarm:shared.uFogWarm,uFogP:shared.uFogP},
-    vertexShader:`
-      attribute vec4 aFilm; varying vec4 vFilm; varying vec3 vP;
-      void main(){ vFilm=aFilm; vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-    fragmentShader:`
-      uniform float uTime, uDay; uniform sampler2D uNoise, uWater;
-      varying vec4 vFilm; varying vec3 vP; ${VALLEY_AIR}
-      void main(){
-        float s=vFilm.x, f=vFilm.y, seed=vFilm.z, w=vFilm.w;
-        vec2 q=vec2((s-.5)*w*.17+seed*3., (f-uTime)*.19);
-        float clouds=texture2D(uNoise,q).r;
-        float rib=texture2D(uNoise,q*vec2(4.4,1.9)+clouds*.044).g;
-        float froth=texture2D(uWater,q*vec2(3.1,1.1)+rib*.081).r;
-        float churn=clouds*.6+rib*.6+froth*.62+.032*f-.19;
-        float edge=smoothstep(.0,.21,min(s,1.-s)+.13*(rib-.54));
-        float thick=mix(.06,.91,smoothstep(.51,.91,churn))*(.69+.08*w);
-        float foam=smoothstep(.64,1.04,churn);
-        vec3 c=mix(vec3(.053,.21,.26),vec3(.85,1.,1.16),foam)*(.32+.68*uDay);
-        c*=.71+.63*froth;
-        gl_FragColor=vec4(valleyAir(c,vP),clamp(edge*thick,0.,.97));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const m=new THREE.Mesh(g,material); m.name='gorge-falls'; m.renderOrder=7; m.matrixAutoUpdate=false;
-  return m;
 }
