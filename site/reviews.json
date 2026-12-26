@@ -1,5 +1,10 @@
 [
   {
+    "slug": "valley-v3",
+    "title": "Full world – Third walk",
+    "commit": "79e6aeabfbfe478a041cdca79de470b58540fdd9"
+  },
+  {
     "slug": "valley-v1",
     "title": "Valley exploration – Test 1",
     "commit": "0788f9a6649035777abde5542dbbe450483e26a2"

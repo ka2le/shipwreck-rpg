@@ -59,7 +59,8 @@ export function setupStudies(dialog, scene, close) {
     archive.id = 'reviews';
     add(archive,'h3','Earlier versions');
     if (published !== root) add(archive,'a','Current studies').href = published+'#studies';
-    for (const {slug,title} of versions) add(archive,'a',title).href = published+'reviews/'+slug+'/';
+    // Vite serves static snapshots by filename. Pages also accepts the directory URL.
+    for (const {slug,title} of versions) add(archive,'a',title).href = published+'reviews/'+slug+'/index.html';
   }
   dialog.querySelector('#close').onclick = close;
   dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
