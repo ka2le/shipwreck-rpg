@@ -325,10 +325,11 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     }
     slot.bank.setXY(slot.n,banks[j],banks[j+1]);
   }
-  let lx=1e9, lz=1e9;
+  let lx=1e9, lz=1e9, replaced, changed=false;
   function gather(x,z,cull) {
     for (const s of slots) s.n=0;
     nearTree(x,z,reach*1.2+STEP,i=>{
+      if (replaced?.has(i)) return;
       const k=model(trees.kind[i]), s=slots[k], far=reach*grade(trees.s[i])+STEP;
       if (s.n>=cap || (trees.x[i]-x)**2+(trees.z[i]-z)**2>far*far) return;
       // The light has its own complete copy. Only send the detailed model
@@ -360,6 +361,7 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     const sx=U.y*V.z-U.z*V.y, sy=U.z*V.x-U.x*V.z, sz=U.x*V.y-U.y*V.x, up=sy>0 ? 1 : -1;
     boulders && boulders.stage(lx,lz,(x,y,z,r)=>abs(x*U.x+y*U.y+z*U.z-at[0])<half[0]+r && abs(x*V.x+y*V.y+z*V.z-at[1])<half[1]+r);
     nearTree(lx,lz,104,i=>{
+      if (replaced?.has(i)) return;
       const x=trees.x[i], y=trees.y[i], z=trees.z[i], s=trees.s[i], u=x*U.x+y*U.y+z*U.z-at[0], v=x*V.x+y*V.y+z*V.z-at[1];
       if (abs(u)>half[0]+5 || v>half[1]+4 || v+(4+19*s)*V.y<-half[1]) return;
       fallen[model(trees.kind[i])].push({ i, w:up*(x*sx+(y+9*s)*sy+z*sz), far:(x-lx)**2+(z-lz)**2>leafy*leafy });
@@ -386,7 +388,13 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
   if (stand) stand.visible=false;
 
   return {
-    group, cards:cards.group, reach, stage,
+    group, cards:cards.group, reach, stage, canopy:broad,
+    // Let a study substitute close models and their shadows. The walk keeps
+    // the same collisions, distant trees and ground cover in both views.
+    eachModel(x,z,r,visit) {
+      nearTree(x,z,r,i=>visit(i,trees.kind[i],new THREE.Matrix4().fromArray(treeMatrix(i))));
+    },
+    replaceModels(indices) { replaced=indices; changed=true; },
     // The ground cover shares the planting index, independent of which trunks are in view.
     eachTrunk(x,z,r,visit) {
       nearTree(x,z,r,i=>visit(trees.x[i],trees.z[i],GIRTH[trees.kind[i]]*trees.s[i],trees.kind[i]));
@@ -396,7 +404,8 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     standIn(distance) { if (stand) stand.visible=distance>149; },
     update(x,z,camera) {
       cards.update(x,z);
-      if (camera ? !view.update(camera.position,camera) : hypot(x-lx,z-lz)<1.5) return false;
+      if (camera ? !view.update(camera.position,camera,changed) : !changed && hypot(x-lx,z-lz)<1.5) return false;
+      changed=false;
       lx=x; lz=z; gather(x,z,!!camera); return true;
     },
     day(v) { if (!shared.uSunC) cards.sunC.value.setRGB(7*v,5.95*v,4.48*v); }, // else the sun itself tells the cards

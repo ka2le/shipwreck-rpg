@@ -61,6 +61,7 @@ try{
   const livingUrl=await page.locator('#studies a[href*="living-grove-01"]').evaluate(a=>a.href);
   const swordUrl=await page.locator('#studies a[href*="grove-sword-01"]').evaluate(a=>a.href);
   const valleyUrl=await page.locator('#studies a[href*="valley-sword-01"]').evaluate(a=>a.href);
+  const treeUrl=await page.locator('#studies a[href*="treegen-01"]').evaluate(a=>a.href);
   await page.click('#studies a[href*="combat-01"]');
   // The static canvas arrives before the script and key handlers on a cold network.
   await page.waitForSelector('#distance:not(:empty)');
@@ -269,6 +270,26 @@ try{
   assert.equal(landed.position.hp,100);
   await valley.close();
   console.log('Full world first pack, restart, debug flight and landing passed');
+  const trees=await open();
+  await trees.goto(treeUrl+'?quality=phone&debug',{waitUntil:'domcontentloaded'});
+  await trees.locator('#play:visible,#error:visible').waitFor({timeout:110000});
+  assert.equal(await trees.isVisible('#error'),false,await trees.locator('#error').textContent());
+  const treeStart=await report(trees);
+  assert.equal(await trees.getAttribute('#treegen','aria-pressed'),'true');
+  await trees.click('#original');
+  assert.equal(await trees.getAttribute('#original','aria-pressed'),'true');
+  await trees.keyboard.press('Enter');
+  await trees.waitForSelector('body.walking #pause');
+  await trees.keyboard.press('t');
+  assert.equal(await trees.getAttribute('#treegen','aria-pressed'),'true');
+  assert.deepEqual((await report(trees)).position,treeStart.position);
+  await trees.keyboard.down('w');
+  await trees.waitForFunction(()=>window.groveReport().position.walked>1);
+  await trees.keyboard.up('w');
+  await trees.keyboard.press('r');
+  await trees.waitForFunction(()=>window.groveReport().position.walked===0);
+  await trees.close();
+  console.log('Lake trail tree comparison, walk and reset passed');
   const clearing=await open();
   await clearing.goto(base+'prototypes/all-creatures-01/?start=cuphorn&quality=phone',
     {waitUntil:'domcontentloaded'});
