@@ -228,6 +228,7 @@ async function boot(){
     const walks={
       'treegen-01':()=>import('../prototypes/treegen-01/trail.js'),
       'treegen-02':()=>import('../prototypes/treegen-02/trail.js'),
+      'treegen-03':()=>import('../prototypes/treegen-03/trail.js'),
       '':()=>import('../prototypes/valley-01/grove.js')
     };
     const {createGrove}=await walks[study]();
@@ -235,7 +236,7 @@ async function boot(){
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
     // Match Full world's edge pass on the detailed trail. Choose the
     // default before creating the canvas so Balanced never pays for MSAA.
-    const probe=study==='treegen-02' && !touch && !qualities.includes(requested);
+    const probe=(study==='treegen-02' || study==='treegen-03') && !touch && !qualities.includes(requested);
     if(probe) {
       const gl=document.createElement('canvas').getContext('webgl2');
       quality.value=defaultQuality(false,gpu(gl));

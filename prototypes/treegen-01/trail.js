@@ -79,6 +79,7 @@ export async function lakeWalk({scene,renderer,quality,seed,touch,read,save},spa
         if(away || e.repeat || e.altKey || e.ctrlKey || e.metaKey ||
            e.target.matches('input,select') || document.querySelector('dialog[open]')) return;
         if(e.code==='KeyT') show(selected===preferred?choices.at(-2).id:preferred);
+        else if(e.code==='KeyO' && preferred==='optimized') show('original');
         else if(e.code==='KeyO' && preferred==='detailed') show(selected==='original' ? preferred : 'original');
         else return;
         e.preventDefault();
