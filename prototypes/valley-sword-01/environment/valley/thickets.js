@@ -1,6 +1,5 @@
-// Eight species for the dense places of the valley. Each has a leaf, an outline and a flower or fruit that no other
-// plant here has, so that a bank of them is known by its shape before its colour. One sheet is painted for all of
-// them. Leaves are strips of it. Bells, petals, seed heads and berries are modelled and take their skin from it.
+// Flowers and shrubs for the dense places of the valley. Leaves are strips of a
+// shared sheet. Bells, petals, seed heads and berries are modelled and take their skin from it.
 import * as THREE from 'three';
 import { TAU, Rand, Geo, clamp, lerp, smooth, sweep } from '../../../valley-01/util.js';
 import { along } from '../../../valley-01/foliage.js';
@@ -477,6 +476,32 @@ function snowjuniper(R,{ limbs, rows, forks, sticks, cones, sides }) {
   return g.build();
 }
 
+// Woody canes arc out over the lip (+X) before hanging in front of the rock.
+// The shorter sprays grow back toward the light from the same knot at the rim.
+function cragvine(R,canes,sprays,rows,spreading) {
+  const g=new Geo({aFx:4}), p=new V();
+  for (let i=0;i<canes;i++) {
+    const side=(i%2 ? 1 : -1)*(.035+.088*i)*(spreading ? 1.4 : .84);
+    const reach=R.range(.4,.55), drop=(i ? R.range(.35,1.13) : 1.18)*(spreading ? .74 : 1);
+    const bend=R.range(-.17,.17), lift=R.range(.1,.27);
+    const pts=[new V(0,-.09,0),new V(.11,.15,side*.33),new V(reach*.7,lift,side*.72),
+      new V(reach,-.04,side),new V(reach+.03,-.39*drop,side*1.04+bend),
+      new V(reach-.04,-.73*drop,side*1.2+bend*.8),new V(reach+.02,-drop,side*1.16+bend*.54)];
+    // Keep a cane and its leaves together through the distance fade.
+    const sway=t=>.39*t*t, tone=R();
+    tube(g,pts,.015,.003,'bark',t=>[sway(t),tone,.36+.33*t,0]);
+    for (let j=0;j<sprays;j++) {
+      const t=lerp(.16,.98,(j+R.range(-.12,.12))/(sprays-1)), L=R.range(.49,.67)*(1-.32*t), up=t<.36;
+      along(pts,t,p);
+      ribbon(g,spreading ? 'juniper' : 'guelder',{x:p.x,y:p.y,z:p.z,yaw:(j%2 ? -1 : 1)*R.range(.39,1.56),
+        L,W:L,p0:up ? R.range(.4,1.33) : R.range(-1.11,-.05),curl:R.range(.39,.92),
+        rows,fold:rows>1 ? -.09 : 0,twist:R.range(-.65,.65),flip:R()<.5,tone,root:sway(t),
+        flex:sway(t)+.21,shade:.38,light:up ? 1 : R.range(.68,.92)});
+    }
+  }
+  return g.build();
+}
+
 // One flush, from a spreading, wavy cap to the small buttons coming up beside it.
 // The cap closes at its centre, then doubles back under the rim to meet the stem.
 function woodcaps(R,count,cols) {
@@ -510,7 +535,7 @@ function woodcaps(R,count,cols) {
   return g.build();
 }
 
-// The same record as growFlora(): name -> { reach, cell, cast, variants }. One model a species in every tier.
+// The same record as growFlora(): name -> { reach, cell, cast, variants }.
 export function districtFlora({ Q, seed, mats, tex }) {
   const high=Q.name==='high', phone=Q.name==='phone', n=(h,l,p)=>high?h:phone?p:l, far=n(1.35,1,.74), wide=phone?1.5:1, out={};
   // Kept with the other sheets, so that whoever disposes of those takes this one along. Without a page to paint on,
@@ -540,5 +565,9 @@ export function districtFlora({ Q, seed, mats, tex }) {
   const evergreen=cloth(mats.leaf,{ fade:fade(26,34,6), wind:[.024,.8,.01,.002], dodge:[.3,1.2], field:.3, tintA:[.78,.88,.92], tintB:[1.1,1.06,.94], trans:[.95,1,.66,1.1], amb:1.2, gloss:.012 });
   add('snowjuniper',34,18,evergreen,snowjuniper(R(8),{ limbs:n(16,12,9), rows:n(3,2,2), forks:n(2,2,1), sticks:n(6,5,3), cones:n(12,8,4), sides:n(4,3,3) }));
   add('mushrooms',17,12,mats.solid,woodcaps(R(9),n(4,3,3),n(13,9,7)));
+  const vine=cloth(mats.leaf,{wind:[.045,.92,.017,.007],field:0,tintA:[.53,.73,.68],tintB:[1.6,1.18,.56],trans:[...warm,2.1],amb:1.23,gloss:.019});
+  const cascade=(k,wide)=>cragvine(R(k),n(5,4,4),n(10,9,8),n(3,2,1),wide);
+  add('cragvine',43,18,vine,cascade(10,false),true);
+  out.cragvine.variants.push({geometry:cascade(11,true),material:vine,evergreen:true});
   return out;
 }

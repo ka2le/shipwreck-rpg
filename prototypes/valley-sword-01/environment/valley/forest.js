@@ -14,6 +14,7 @@ import { portraits } from './plates.js';
 import { GIRTH, timber, dice } from './timber.js';
 import { districtTrees } from './crowns.js';
 import { looseStone, mineral, seatedStones } from './mineral.js';
+import { inStone } from './rock-garden.js';
 
 const { abs, floor, hypot, max, min }=Math, BLOCK=164;
 
@@ -59,6 +60,7 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
       const size=land.paint ? lerp(.62,1.27,roll(i,j,6)**.85) : lerp(.66,1.2,roll(i,j,6)**.8);
       const s=size*lerp(1,.48,smooth(34,82,y))*(fall>.5 ? 1.06 : 1);
       const rooted=land.paint && trees===wild, tilt=rooted ? .06 : 0;
+      if (rooted && inStone(land,x,y,z,.42+GIRTH[kind]*s)) continue;
       trees.x.push(x); trees.y.push(rooted ? y-.09*s : y-.16-.25*steep(x,z)*s); trees.z.push(z); trees.s.push(s); trees.a.push(roll(i,j,7)*TAU); trees.kind.push(kind); trees.h.push(roll(i,j,8));
       trees.leanX.push(tilt*(2*roll(i,j,10)-1)); trees.leanZ.push(tilt*(2*roll(i,j,11)-1));
     }
@@ -79,6 +81,7 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
       const g=land.probe(X,Z);
       if (g.trail-g.half<r+.75 || g.wet<r*.2 || solids.hits(X,Z,r+.3) || occupied(X,Z,r+.3) || VIEWS.some(v=>hypot(v.x-X,v.z-Z)<r+2.6)) continue;
       const h=r*lerp(.55,1.05,roll(i,j,42+k));
+      if (inStone(land,X,g.y,Z,r*.69)) continue;
       rocks.x.push(X); rocks.y.push(g.y+.10*h); rocks.z.push(Z); rocks.r.push(r); rocks.h.push(h); rocks.a.push(roll(i,j,48+k)*TAU); rocks.v.push(roll(i,j,54+k));
       if (h>.42) heavy.push([X,Z,r*.86]);
     }

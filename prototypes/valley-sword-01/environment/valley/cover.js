@@ -8,6 +8,8 @@ import { kin } from '../leaf.js';
 import { plantView, shortGrass, STEP } from '../vegetation.js';
 import { LAKE } from './geography.js';
 import { seasonal } from './habitat.js';
+import { rockGarden } from './rock-garden.js';
+import { surface } from './outcrop.js';
 
 const { abs, cos, sin, floor, hypot, max, round, sqrt }=Math, C=8;
 
@@ -19,7 +21,7 @@ const KINDS={
   shrub:[.7,.2,1,4,.9], hazel:[.9,.06,1,2,1.1], beech:[.9,.06,1,2,1.1], spruce:[.8,.04,1,3,1], moonbell:[.16,.4,5,11,.1], windfall:[.5,1,1,1,.7], bramble:[.8,.35,1,3,.8], mushrooms:[.16,.6,2,5,0],
   foxglove:[.33,.16,3,7,.46], fireweed:[.3,.16,5,11,.4], cattail:[.34,.08,4,8,.35],
   heather:[.45,.42,4,8,.23], frostrose:[.3,.55,3,7,.14], swordfern:[.85,.22,2,5,.88],
-  berrybush:[.75,.12,2,4,.86], snowjuniper:[.63,.24,2,4,.64],
+  berrybush:[.75,.12,2,4,.86], snowjuniper:[.63,.24,2,4,.64], cragvine:[.5,.04,1,1,.75],
 };
 // Species, share, smallest and largest size.
 const LIFE={
@@ -79,8 +81,8 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     fern:42*far, shrub:43*far, silverwort:32*far, moonbell:32*far, mushrooms:17 };
   const caps={ grass:high ? 6000 : phone ? 2500 : 3200, sorrel:900, 'raked-leaves':900, 'fallen-leaves':800, bilberry:900, anemone:900, oat:700, sedge:800, fern:620, violet:600 };
   const skirt=shortGrass();
-  function slot(name,geometry,material,reach,cap,cast=false) {
-    const autumn=!land.paint ? 1 : name==='mushrooms' ? 0 : name==='spruce' || name==='snowjuniper' ? .16 : 1;
+  function slot(name,geometry,material,reach,cap,cast=false,evergreen=false) {
+    const autumn=!land.paint ? 1 : name==='mushrooms' ? 0 : evergreen || name==='spruce' || name==='snowjuniper' ? .16 : 1;
     const mesh=new THREE.InstancedMesh(geometry,seasonal(material,seasons,{snow:.8,autumn}),cap);
     mesh.name='valley-'+name; mesh.castShadow=cast; mesh.receiveShadow=true; mesh.renderOrder=1; mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.count=0; mesh.visible=false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(mesh);
@@ -89,10 +91,11 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     return s;
   }
   for (const name of Object.keys(KINDS)) {
+    if (name==='cragvine' && !land.beds) continue;
     const source=flora[name] ? flora[name].variants : own(name==='fern' ? (phone ? 'fern-far' : 'fern') : name).slice(0,2);
     if (!source.length) continue;
     const cast=!phone && ((land.paint && flora[name]?.cast) || ['fern','shrub','shuttlecock','butterbur','bracken','hazel','beech','spruce'].includes(name));
-    stock[name]=source.map(({geometry,material})=>{
+    stock[name]=source.map(({geometry,material,evergreen})=>{
       // Use the same outer edge for the shader and the draw list. In
       // particular the tall saplings on High still have leaves past 44 m.
       let reach=flora[name]?.reach ?? reachOf[name] ?? 24;
@@ -101,7 +104,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
         material=kin(material,{fade:[reach*.62,reach,reach*.14]});
       }
       const id=slots.length;
-      const s=slot(name,geometry,material,reach,round((caps[name] ?? 420)/source.length*(phone ? .7 : 1)),cast);
+      const s=slot(name,geometry,material,reach,round((caps[name] ?? 420)/source.length*(phone ? .7 : 1)),cast,evergreen);
       if (name==='grass') {
         const to=high ? 55 : phone ? 38 : 46;
         s.short=slot('short-grass',skirt,kin(material,{fade:[to*.58,to,6]}),to,high ? 13000 : phone ? 4200 : 7200);
@@ -116,23 +119,30 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
   // The flying route thaws the winter meadow in its ground and season map.
   // Plant those same banks in spring without changing the walking world.
   const snowAt=p=>flightStart ? 0 : p.snow;
+  // The phone's closest mesh smooths a few ridges. Keep the same seed sites
+  // as on desktop but place their stems on the visible surface.
+  const phoneTop=phone && land.beds && surface(land.noise,'light').sample;
   const u={ x:0, y:0, z:0 };
   function grow(i,j) {
     const R=Rand(((i*73856093)^(j*19349663)^(seed*83492791))>>>0), sets=[], x0=i*C, z0=j*C;
     if (abs(x0+4)<40 && z0>-66 && z0<34) return sets;
     const roofs=bare.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<b.r+6.5);
-    function set(name,x,z,s,facts) {
+    function set(name,x,z,s,facts,ledge) {
       let id=stock[name]; if (!id) id=stock[stand[name]]; if (!id) return false;
       for (const b of roofs) if ((x-b.x)**2+(z-b.z)**2<b.r*b.r) return false;
-      const kind=KINDS[name], p=land.probe(x,z), y=p.y, d=p.trail-p.half;
+      const kind=KINDS[name], p=land.probe(x,z), d=p.trail-p.half;
       if (d<kind[4]+.28*s*kind[0] || z>-92 && patch(x,z)>-.4 || solids.hits(x,z,.02)) return false;
+      const y=ledge ? (phoneTop ? land.beds.height(x,z,phoneTop) : ledge.y) : p.y;
+      if (ledge ? y<p.y+.015 || abs(y-ledge.y)>.2 : land.beds && land.beds.height(x,z)>y-.03) return false;
       const depth=max(LAKE,p.level)-y; if (depth>(facts.wade ? .42 : -.03) || snowAt(p)>.6 && !facts.cold) return false;
       // Lean with the slope by the plant's own habit.
-      const a=R()*TAU, k=land.paint && name==='mushrooms' ? .94 : kind[1], e=.22, gx=(y-land.probe(x+e,z).y)/e*k, gz=(y-land.probe(x,z+e).y)/e*k, l=1/hypot(gx,1,gz);
+      const a=ledge ? ledge.angle : R()*TAU, k=land.paint && name==='mushrooms' ? .94 : kind[1], e=.22;
+      const gx=(ledge ? ledge.gx : (y-land.probe(x+e,z).y)/e)*k, gz=(ledge ? ledge.gz : (y-land.probe(x,z+e).y)/e)*k, l=1/hypot(gx,1,gz);
       u.x=gx*l; u.y=l; u.z=gz*l;
       if (l<.55) return false;
       const fx=sin(a), fz=cos(a); let ax=u.y*fz, ay=u.z*fx-u.x*fz, az=-u.y*fx; const m=1/hypot(ax,ay,az); ax*=m; ay*=m; az*=m;
-      const bx=ay*u.z-az*u.y, by=az*u.x-ax*u.z, bz=ax*u.y-ay*u.x, t=s*R.range(.85,1.14), slot=id[floor(R()*id.length)];
+      const rng=ledge?.rng || R;
+      const bx=ay*u.z-az*u.y, by=az*u.x-ax*u.z, bz=ax*u.y-ay*u.x, t=s*rng.range(.85,1.14), slot=id[floor(rng()*id.length)];
       // Check the actual steepness too. An upright shrub can otherwise hang off a cut bank.
       if (land.paint && gx*gx+gz*gz>2*k*k) return false;
       // The centre tangent is a poor fit across a gully. Check both ends of a fallen limb.
@@ -140,7 +150,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
         const gap=d=>y+ay*d-land.probe(x+ax*d,z+az*d).y;
         if (abs(gap(-.8*s))>.09*s || abs(gap(.8*s))>.09*s) return false;
       }
-      (sets[slot] ||= []).push(ax*s,ay*s,az*s,0,u.x*t,u.y*t,u.z*t,0,bx*s,by*s,bz*s,0,x,y-.025*s,z,1);
+      (sets[slot] ||= []).push(ax*s,ay*s,az*s,0,u.x*t,u.y*t,u.z*t,0,bx*s,by*s,bz*s,0,x,y-(ledge ? .053 : .025)*s,z,1);
       return true;
     }
     const read=(x,z)=>{
@@ -201,6 +211,9 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
         set(name,u,v,name==='hummock' ? R.range(1.09,1.81)*(cold ? .68 : 1) : R.range(.56,1.18),f);
       }
     });
+    if (land.beds) rockGarden(land,seed,x0,z0,C,phone,high,
+      (name,x,y,z,s,slope,angle,rng)=>set(name,x,z,s,{cold:true},{...slope,y,angle,rng}),
+      (name,x,z,s)=>set(name,x,z,s,mid));
     return sets.map(a=>a && new Float32Array(a));
   }
 
