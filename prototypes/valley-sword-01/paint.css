@@ -1,0 +1,116 @@
+#return-map {
+  position:fixed; z-index:2; top:var(--top); right:calc(var(--side) + 60px);
+  min-height:48px; padding:0 16px; font-size:14px;
+}
+#return-map kbd { color:var(--gold); font:inherit }
+body:not(.walking) #return-map { right:auto; left:calc(var(--side) + 135px) }
+@media(max-width:500px){
+  body:not(.walking) #return-map { left:auto; right:var(--side); top:calc(var(--top) + 60px) }
+}
+#painter {
+  --pad:clamp(10px,2vw,30px);
+  inset:0; width:100%; height:100dvh; max-width:none; max-height:none;
+  margin:0; border:0; border-radius:0; overflow:hidden; backdrop-filter:none;
+  background:radial-gradient(ellipse at 60% 48%,#25433d,#0c2120 72%,#091918);
+  padding:max(8px,env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right))
+    max(8px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));
+  font-size:15px;
+}
+#painter[open] {
+  display:grid; grid-template-columns:196px minmax(0,1fr) auto;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-areas:"edits edits destination" "palette map map" "radius map map";
+}
+#painter button,#painter a { border-radius:22px; min-height:44px; padding:0 12px }
+#painter a { display:inline-flex; align-items:center; gap:9px; margin-right:auto }
+#painter a>span,#walk>span { font-size:22px; line-height:1 }
+#painter :is(a,button):hover,#return-map:hover { color:var(--gold); background-color:#f7d89313 }
+#painter :focus-visible { outline-offset:-2px }
+#painter .edits,#painter .destination { display:flex; align-items:center }
+#painter .edits { grid-area:edits }
+#painter #export { gap:4px }
+#painter .destination { grid-area:destination; gap:10px; margin-left:clamp(12px,2.4vw,36px) }
+#painter #set-start { gap:6px; min-width:110px }
+#painter #set-start svg { color:var(--gold) }
+#painter #set-start[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--gold); color:var(--gold) }
+#painter #walk { background:var(--gold); color:var(--ink); font-weight:600; padding:0 20px; gap:16px }
+#painter #walk:hover { background:#ffeac4 }
+#painter #walk:focus-visible { outline-color:var(--ink); outline-offset:-4px }
+#painter #walk:disabled { opacity:.5; cursor:default }
+#painter .palette {
+  grid-area:palette; display:grid; align-content:center; align-content:safe center;
+  grid-auto-rows:minmax(43px,auto); overflow:auto;
+}
+#painter .palette button {
+  min-height:43px; justify-content:start; text-align:left; line-height:1.2; gap:12px;
+}
+#painter .palette button::before {
+  content:""; flex:none; width:24px; height:24px; border-radius:100%;
+  background:var(--swatch); box-shadow:inset 0 0 0 1px #fff3da59;
+}
+#painter .palette [aria-pressed=true] { color:var(--gold); background:#f7d89314 }
+#painter .palette [aria-pressed=true]::before { outline:2px solid var(--gold); outline-offset:3px }
+#painter .palette span+span { display:none }
+#painter .radius {
+  grid-area:radius; display:grid; grid-template-columns:auto 1fr; align-items:center;
+  padding:12px 12px 0; border-top:1px solid #fff3c526;
+}
+#painter output { justify-self:end; color:var(--gold); font-variant-numeric:tabular-nums }
+#painter input { grid-column:1/-1; width:100%; max-width:none; height:40px }
+#paint-map {
+  grid-area:map; position:static; width:100%; height:100%; min-width:0; min-height:0;
+  cursor:crosshair; -webkit-touch-callout:none;
+}
+#paint-map:focus-visible { outline:1px solid #f0d7a28a; border-radius:10px }
+#painter .notice {
+  position:absolute; bottom:max(10px,env(safe-area-inset-bottom)); left:55%; transform:translateX(-50%);
+  width:max-content; max-width:80%; background:#0b1c19f7; border-radius:12px; padding:10px 15px;
+  display:flex; align-items:center; font-size:14px;
+}
+#painter .notice button { color:var(--gold) }
+@media(max-height:660px),(max-width:760px) {
+  #painter { font-size:14px; --pad:10px }
+  #painter .palette { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:minmax(40px,auto) }
+  #painter .palette button { padding:0 7px; min-height:40px; gap:8px }
+  #painter .palette button::before { width:18px; height:18px }
+  #painter .palette [aria-pressed=true]::before { outline-offset:2px }
+  #painter .palette span:first-child { display:none }
+  #painter .palette span+span { display:inline }
+  #painter[open] { grid-template-columns:248px minmax(0,1fr) auto }
+  #painter button,#painter a { padding:0 8px }
+  #painter .radius { grid-template-columns:auto 1fr auto; gap:8px; padding:3px 6px }
+  #painter .radius output { grid-column:3; grid-row:1 }
+  #painter input { grid-column:2; grid-row:1 }
+  #painter #walk { padding:0 15px; gap:9px }
+  #painter .destination { gap:5px; margin-left:8px }
+  #painter #set-start { min-width:98px }
+  #painter #export span { display:none }
+}
+@media(max-width:600px) and (min-height:500px),(max-width:900px) and (orientation:portrait) {
+  #painter[open] {
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto minmax(0,1fr) auto auto;
+    grid-template-areas:"edits edits" "map map" "palette palette" "radius destination";
+  }
+  #painter .palette { grid-template-columns:repeat(4,minmax(0,1fr)); max-height:34dvh }
+  #painter .radius { border:0 }
+  #painter .notice { bottom:auto; top:60px; left:50% }
+}
+@media(max-width:520px) and (orientation:portrait) {
+  #painter[open] { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr) auto auto auto;
+    grid-template-areas:"edits" "map" "palette" "radius" "destination" }
+  #painter .palette { grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:minmax(43px,auto) }
+  #painter .palette button { padding:0 6px; font-size:13px }
+  #painter .radius { gap:14px }
+  #painter .destination { justify-content:space-between; margin:0 }
+  #painter #walk { padding:0 24px; gap:24px }
+  #painter .edits>* { padding:0 5px; gap:3px }
+}
+@media(max-width:700px) and (orientation:landscape) {
+  #painter { --pad:5px; padding-block:4px }
+  #painter[open] { grid-template-columns:212px minmax(0,1fr) auto }
+  #painter .palette button { font-size:12px; padding-inline:5px; gap:6px }
+  #painter .edits>* { padding:0 4px; gap:3px }
+  #painter .destination { margin-left:3px }
+  #painter #walk { padding:0 10px; gap:6px }
+}
