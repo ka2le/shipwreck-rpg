@@ -3,6 +3,7 @@ import { Geo, TAU, lerp, smooth } from '../../../valley-01/util.js';
 import { swap } from './ground.js';
 import { crag, still } from './relics.js';
 import { boulder, mineral } from './mineral.js';
+import { mound } from './crag.js';
 
 const { cos,sin,min,abs }=Math;
 
@@ -90,6 +91,8 @@ export function cutbanks({land,noise,Q,mats,seasons,room},parent) {
       faults.push([bed,joint*.73,.64*(1-t),.52+.44*t+.12*grain]);
     }
     g.surface(rows,cols,pos,true,()=>[0,0],(i,j)=>[faults[i*cols+j%cols]]);
-    still(parent,g.build(),stone,p.id+'-bank',{cast:false});
+    const rock=g.build();
+    still(parent,rock,stone,p.id+'-bank',{cast:false});
+    land.crags?.push(mound(rock));
   }
 }

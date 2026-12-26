@@ -41,7 +41,7 @@ export function createSword(ctx) {
   const inverse = new THREE.Quaternion(), sun = new THREE.Vector3();
   const intensity = reduced ? .2 : 1, fov = camera.fov;
   const states = new Map();
-  let yaw, pitch, kick, roll, shake, punch, clock, fall;
+  let yaw, pitch, kick, roll, shake, punch, clock, fall, rush = 0, rushing = 0;
 
   const rules = combat(ctx, {
     swing(n) { audio.swing(n); },
@@ -76,7 +76,7 @@ export function createSword(ctx) {
     rules.reset(); hud.reset(); fx.reset(); arm.reset(); drinking?.reset(); states.clear();
     yaw = player.yaw;
     pitch = player.pitch;
-    kick = roll = shake = punch = clock = fall = 0;
+    kick = roll = shake = punch = clock = fall = rush = rushing = 0;
   }
   reset();
 
@@ -101,6 +101,7 @@ export function createSword(ctx) {
     kick *= Math.exp(-9 * dt); roll *= Math.exp(-9 * dt);
     shake *= Math.exp(-5 * dt); punch *= Math.exp(-11 * dt);
     fall += ((player.hp ? 0 : 1) - fall) * (1 - Math.exp(-3.2 * dt));
+    rush += (rushing - rush) * (1 - Math.exp(-(rushing > rush ? 5 : 11) * dt));
     const {smoothstep} = THREE.MathUtils;
     const cut = s ? smoothstep(s.t, 0, s.spec.hit[0]) * (1 - smoothstep(s.t, s.spec.hit[1], s.spec.time)) : 0;
     const way = s ? s.spec.from : 0, tremor = shake * shake * .028;
@@ -108,7 +109,7 @@ export function createSword(ctx) {
     camera.rotation.x += (kick + Math.sin(clock * 31) * tremor - (s?.spec.heavy ? cut * .022 : 0)) * intensity;
     camera.rotation.y += (Math.sin(clock * 40) * tremor + way * cut * .012) * intensity;
     camera.rotation.z += (roll + way * cut * .012 + fall * .46) * intensity;
-    const next = fov - punch * 2.2 * intensity;
+    const next = fov + (rush * 11 - punch * 2.2) * intensity;
     if (camera.fov !== next) { camera.fov = next; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
   }
@@ -124,6 +125,12 @@ export function createSword(ctx) {
     arm.scene.environmentRotation.setFromQuaternion(inverse);
     const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0};
     arm.update(pose, dt, look, sun, speed, side * intensity);
+    // Arms go up on the way down.
+    if (rush > .001) {
+      arm.arm.position.y += rush * .13;
+      arm.arm.position.x += rush * .05;
+      arm.arm.rotation.z -= rush * .3 + Math.sin(clock * 23) * rush * .02;
+    }
     drinking?.update(dt, camera.aspect);
     if (ctx.bites) {
       const lower=ctx.bites.lowerArm;
@@ -153,6 +160,8 @@ export function createSword(ctx) {
     hud: hud.root, refuse: hud.refuse, drinking,
     // The ground trembles under something heavy. strength 1 is a blow to the walker.
     quake(strength) { shake = Math.max(shake, strength); },
+    // How fast the walker is falling, 0 to 1.
+    hurl(speed) { rushing = speed; },
     get attacking() { return !!rules.swing; },
     state() { return {...rules.state(), held: controls.held}; }
   };

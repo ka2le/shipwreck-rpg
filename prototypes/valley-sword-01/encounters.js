@@ -6,7 +6,9 @@ import ratUrl from '../octo-rat-02/model/octo-rat-game.glb?url';
 import moleUrl from '../wreck-mole-01/model/wreck-mole.glb?url';
 import parentUrl from '../ventback-02/model/ventback.glb?url';
 import clutchUrl from '../ventback-02/model/clutch.glb?url';
-import { groundPoint, nests, remains, walker, clearPath } from './trail.js';
+import { groundPoint, nests, remains, clearPath } from './trail.js';
+import { createFooting, EYE } from './footing.js';
+import { tumble } from './tumble.js';
 
 import { createSword } from './sword/index.js';
 import { createSatchel } from './satchel/index.js';
@@ -38,17 +40,21 @@ const SIGHT={
 export async function encounters(options) {
   const {world, player, scene, camera, quality, shared, renderer, fail}=options;
   const loader=new GLTFLoader(), targets=[], actors=[], rats=[], placed=[];
-  const obstacles=[], move=walker(world,targets,obstacles);
+  const obstacles=[];
   const carrion=remains.map(site=>groundPoint(world,site));
   const stock=goods({size:quality==='phone' ? 512 : 1024});
   const ctx={...options,stock,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
     clearPath:(...p)=>clearPath(world,...p),
     hurt(hit) {
       if(!options.active() || ctx.bites?.captured || !clearPath(world,player.x,player.z,hit.x,hit.z)) return 'miss';
+      // Nobody bites from the foot of a cliff, or down from its edge.
+      if(Math.abs(world.height(hit.x,hit.z)-player.y+EYE)>3.2+.8*Math.hypot(hit.x-player.x,hit.z-player.z)) return 'miss';
       return sword.hurt(hit);
     },
+    bruise(fall) { return options.active() ? sword.bruise(fall) : 'miss'; },
     quake(strength) { sword.quake(strength); }
   };
+  const footing=createFooting(ctx,tumble(ctx));
   ctx.tracks=tracks(ctx);
   const sword=createSword(ctx);
   const satchel=ctx.satchel=createSatchel({...options,captured:()=>!!ctx.bites?.captured},sword);
@@ -147,8 +153,9 @@ export async function encounters(options) {
           const rise=input.held('KeyE')-input.held('KeyQ');
           const boost=input.held('ShiftLeft') || input.held('ShiftRight');
           fly(world,player,side,forward,rise,boost,realDt);
-        } else move(player,side*hollow.pace,forward*hollow.pace,dt,sword.attacking,bob);
+        } else footing.move(player,side*hollow.pace,forward*hollow.pace,dt,sword.attacking,bob);
       }
+      sword.hurl(player.debugFlight ? 0 : footing.rush);
       sword.update(dt);
       ctx.tracks.update(dt,sword.attacking);
       for (const actor of actors) actor.update(dt);
@@ -178,7 +185,7 @@ export async function encounters(options) {
     clear(){ sword.clear(); sky.clearForecast?.(); },
     state() {
       return {
-        sword:sword.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
+        sword:sword.state(), footing:footing.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
         rivals:rivals.state(),loot:loot?.state(),drops:drops.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
         snails:valley.snails(),hollow:hollow.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Rand, clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { LAKE, PADS, PLACES, VIEWS, BASINS, TARNS } from './geography.js';
-import { BRIDGE, CAVE, HOLLOW } from './gorge.js';
+import { BRIDGE, CAVE, FALLS, HOLLOW, SLIDE } from './gorge.js';
 import { MELT, meltCourse } from './relief.js';
 import { CLOSE, horizonOf, outcrop, surface } from './outcrop.js';
 
@@ -17,6 +17,7 @@ function reservations(clearings) {
   const zones=[...PADS.map(([x,z,r])=>({x,z,r:r+2})),...BASINS.map(([x,z,w,d])=>({x,z,r:max(w,d)+1})),
     ...TARNS.map(({x,z,rx})=>({x,z,r:rx+2})),...VIEWS.map(({x,z})=>({x,z,r:4})),
     {...PLACES.hull,r:29},{...PLACES.bones,r:26},{...BRIDGE,r:16},{...CAVE,r:11},{...HOLLOW,r:6}];
+  for (let x=SLIDE.foot;x<=SLIDE.head+2;x+=2.5) zones.push({x,z:FALLS.z,r:2.6});
   for (const {x,z,r,start,kind} of clearings) {
     zones.push({x,z,r:kind==='snowkeel' ? max(23,r) : r+2});
     if (start) {

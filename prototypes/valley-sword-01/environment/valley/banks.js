@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { Geo, Rand, TAU, clamp, lerp, place, smooth } from '../../../valley-01/util.js';
 import { copies, crag, still } from './relics.js';
 import { boulder, mineral } from './mineral.js';
-import { BRIDGE, FALLS } from './gorge.js';
+import { X, Y, Z, sheet, walls } from './crag.js';
+import { BRIDGE, FALLS, SLIDE, slideAt } from './gorge.js';
 
 const { abs, sin, max, ceil }=Math;
 const CREST=[0,.07,.17,.34,.49,.65,.82,1];
@@ -110,17 +111,24 @@ function wall(g,env,side,beds,step,ledges,footings) {
 }
 
 export function escarpment(env) {
-  const {parent,root,mats,seasons,seed,Q,bare,noise}=env;
+  const {parent,root,mats,seasons,seed,Q,bare,noise,land}=env;
   const R=Rand(seed*71+23), g=new Geo({aFault:4}), group=new THREE.Group(), hanging=[], ferns=[];
   group.name='ravine'; parent.add(group);
   const phone=Q.name==='phone', step=phone ? 1.03 : Q.name==='high' ? .43 : .65;
-  const beds=breaks(Rand(seed*17),-79,8,step), ledges=[], footings=[];
-  for (const side of [-1,1,0]) wall(g,env,side,beds,step,ledges,footings);
+  const beds=breaks(Rand(seed*17),-79,8,step), ledges=[], footings=[], parts=[];
+  for (const side of [-1,1,0]) { const from=g.i.length; wall(g,env,side,beds,step,ledges,footings); parts.push([from,g.i.length]); }
   // Angular debris rests against the cliff, half buried in the pool.
   for (let k=0;k<34 && footings.length;k++) {
     const [x,side,d]=R.pick(footings), r=R.range(.44,2.4);
     boulder(g,noise,k+seed,phone ? 6 : 9,phone ? 9 : 15,{
       x,y:FALLS.pool-.42,z:FALLS.z+side*(d-.35*r),rx:r,ry:r*R.range(.66,1.64),rz:r*.77,yaw:R()*TAU,damp:.75,
+    });
+  }
+  // More of it lines the slide, clear of the middle where one climbs.
+  for (let x=SLIDE.foot-1.5,k=0;x<SLIDE.head-4;x+=R.range(1.1,2.9),k++) {
+    const r=R.range(.35,1.25), side=k&1 ? 1 : -1, z=FALLS.z+side*(1.75+r+R.range(0,.9));
+    boulder(g,noise,k+seed+90,phone ? 5 : 8,phone ? 8 : 13,{
+      x,y:max(land.probe(x,z).y,FALLS.pool-1)-.2*r,z,rx:r,ry:r*R.range(.55,.95),rz:r*R.range(.7,1),yaw:R()*TAU,damp:.62-.5*smooth(0,9,slideAt(x)),
     });
   }
   const geometry=g.build();
@@ -137,7 +145,15 @@ export function escarpment(env) {
     if (R()<.47) hanging.push(place(x,y+.01,z-side*.08,R()*TAU,size*.74,null,0,R.range(1.3,4.2)));
   }
   still(group,geometry,crag(mineral(mats.rock),seasons),'gorge-cliff');
+  // Whoever falls past the walls meets the same rock.
+  const [south,north,head]=parts, solid={position:geometry.attributes.position,index:geometry.index};
+  land.crags?.push(walls(sheet(solid,[X,Z,Y]),[
+    {face:sheet(solid,[X,Y,Z],1,...south),axis:Z,way:1},
+    {face:sheet(solid,[X,Y,Z],-1,...north),axis:Z,way:-1},
+    {face:sheet(solid,[Z,Y,X],1,...head),axis:X,way:1},
+  ],(x,z)=>x<FALLS.x-4 || abs(z-FALLS.z)>9+4.1*smooth(48,24,x-FALLS.x)));
   const plants=[copies(root,group,'hanging',hanging),copies(root,group,'limb-ferns',ferns)].filter(Boolean);
-  for (let x=FALLS.x;x<=-49;x+=6) bare.push({x,z:FALLS.z,r:9.5,shade:.65});
+  for (let x=FALLS.x;x<=-49;x+=6) bare.push({x,z:FALLS.z,r:9.5,shade:x<-66 ? .65 : .17});
+  for (let x=-46;x<=SLIDE.head;x+=3) bare.push({x,z:FALLS.z,r:3.1,shade:.1});
   return {group,x:BRIDGE.x,z:BRIDGE.z,reach:430,near:[[plants,60]]};
 }

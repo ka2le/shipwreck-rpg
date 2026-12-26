@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Noise} from '../valley-01/util.js';
+import {makeTerrain} from '../valley-01/terrain.js';
+import {lowerTerrain} from './environment/terrain.js';
+import {finish} from './environment/valley/land.js';
+import {openValley} from './environment/valley/roam.js';
+import {BRIDGE,FALLS,SLIDE} from './environment/valley/gorge.js';
+import {createFooting,EYE,fallen,toll} from './footing.js';
+import {clearings,trailStart} from './routes.js';
+import {walker} from './trail.js';
+
+const noise=Noise(17653), {land,terrain,loose,solids}=finish(openValley(noise,lowerTerrain(makeTerrain(noise)),{beds:{clearings}}));
+const world={...terrain,land,loose}, {hypot,max,min,sin,cos,PI}=Math;
+
+function stand(x,z,yaw=0,y=loose.floor(x,z,world.height(x,z))) {
+  const p={x,z,yaw,pitch:0,y:y+EYE,vx:0,vz:0,walked:0,bob:0,hp:100,maxHp:100}, heard=[];
+  const ctx={world,targets:[],obstacles:[],bruise({damage}) { p.hp=max(0,p.hp-damage); }};
+  const felt=Object.fromEntries(['land','plunge','climb'].map(name=>[name,what=>heard.push([name,what])]));
+  const footing=createFooting(ctx,felt);
+  footing.move(p,0,0,1/90,false,false);
+  return {p,ctx,footing,heard,feet:()=>footing.state().feet,mode:()=>footing.state().mode,
+    go(seconds,forward=1,side=0,fps=60,until) {
+      for(let t=0;t<seconds;t+=1/fps) { footing.move(p,side,forward,1/fps,false,false); if(until?.()) return t; }
+    }};
+}
+
+test('three metres are a jump, ten cost half a life and seventeen are the end',()=>{
+  assert.equal(toll(3),0);
+  assert.ok(toll(10)>=45 && toll(10)<=55);
+  assert.ok(toll(18)>=100);
+  assert.ok(toll(21,3)<30,'deep water catches a fall from the bridge');
+  for(let h=0,last=0;h<40;h+=.5) { assert.ok(toll(h)>=last && toll(h,2)<=toll(h)); last=toll(h); }
+  assert.ok(Math.abs(fallen(Math.sqrt(2*13*7))-7)<1e-9);
+});
+
+test('open ground carries the walker exactly as it did, at any frame rate',()=>{
+  for(const id of ['overlook','shelves','snow-pass','bones']) {
+    const start=trailStart(id);
+    for(const fps of [20,60]) for(let k=0;k<6;k++) {
+      const yaw=(start.yaw??0)+k*PI/3, a=stand(start.x,start.z,yaw), b=stand(start.x,start.z,yaw), old=walker(world,[],[]);
+      a.p.y=b.p.y=world.height(start.x,start.z)+EYE;
+      for(let i=0;i<fps;i++) {
+        // Only as long as the old walk keeps to the open, where neither feels an edge.
+        old(b.p,0,1,1/fps,false,true);
+        if(!loose.beaten(b.p.x,b.p.z) || Math.abs(loose.floor(b.p.x,b.p.z,b.p.y-EYE)-world.height(b.p.x,b.p.z))>.01) break;
+        a.footing.move(a.p,0,1,1/fps,false,true);
+        if(a.mode()!=='walk') break;
+        assert.ok(hypot(a.p.x-b.p.x,a.p.z-b.p.z)<.02,`${id} ${k} ${fps}: ${hypot(a.p.x-b.p.x,a.p.z-b.p.z)}`);
+        assert.ok(Math.abs(a.p.y-b.p.y)<.05,`${id} ${k} ${fps}: ${a.p.y-b.p.y}`);
+      }
+    }
+  }
+});
+
+test('landing after flight puts the feet back on the same ground',()=>{
+  const {x,z}=trailStart('overlook'), w=stand(x,z);
+  w.go(.5,0);
+  const y=w.p.y;
+  w.p.y=y+30; w.p.x+=9;                    // the plane, or anything else that moves the walker
+  w.p.y=world.height(w.p.x,w.p.z)+EYE;
+  w.go(.1,0);
+  assert.equal(w.p.y,world.height(w.p.x,w.p.z)+EYE);
+  assert.equal(w.mode(),'walk');
+  assert.equal(w.p.hp,100);
+});
+
+test('a low shelf is a step down, a high one hurts, and nothing holds the walker back',()=>{
+  const low=stand(107.39,-864.17,-2.36), from=low.feet();
+  low.go(2);
+  assert.ok(from-low.feet()>2,'went over the edge');
+  assert.equal(low.p.hp,100);
+  const high=stand(-421.01,-1000.46,-1.57), top=high.feet();
+  high.go(3);
+  assert.ok(top-high.feet()>8,'went over the edge');
+  assert.ok(high.p.hp<80 && high.p.hp>30,`${high.p.hp} left`);
+  assert.equal(high.heard.filter(([name,{damage}])=>name==='land' && damage>0).length,1);
+});
+
+test('the way up a rock face is still closed, until somebody has fallen down it',()=>{
+  const w=stand(107.39,-864.17,-2.36), top=w.feet();
+  w.go(1.6); w.go(.6,0);
+  const {x,z}=w.p, back=w.p.yaw+PI;
+  assert.ok(w.feet()<top-2);
+  assert.equal(w.footing.state().astray,true);
+  w.p.yaw=back; w.go(6);
+  assert.ok(w.heard.some(([name])=>name==='climb'));
+  assert.ok(Math.abs(w.feet()-top)<1,'back on the shelf');
+  // The same face, met on a walk.
+  const again=stand(x,z,back);
+  again.go(6);
+  assert.equal(again.heard.length,0);
+  assert.ok(again.feet()<top-2);
+});
+
+test('off the log bridge into the river, and out through the cleft',()=>{
+  const w=stand(BRIDGE.x,BRIDGE.z,-PI/2,BRIDGE.y);
+  assert.ok(Math.abs(w.feet()-BRIDGE.y)<.01,'on the trunk');
+  w.go(6,1,0,60,()=>w.mode()==='swim');
+  assert.ok(w.p.hp>60 && w.p.hp<95,`${w.p.hp} left`);
+  assert.ok(w.feet()<FALLS.pool);
+  const t=w.go(30,1,0,60,()=>w.p.x>SLIDE.head+1);
+  assert.ok(t,`stopped at ${w.p.x.toFixed(1)}, ${w.p.z.toFixed(1)}`);
+  assert.ok(Math.abs(w.feet()-world.height(w.p.x,w.p.z))<.5);
+});
+
+test('cliffs all over the valley can be walked off, and every fall ends on ground that can be left',()=>{
+  let seed=11, over=0, dead=0, tried=0;
+  const R=()=>(seed=seed*16807%2147483647)/2147483647;
+  for(let n=0;n<300000 && tried<70;n++) {
+    const x=-600+1200*R(), z=-1440+1330*R(), yaw=R()*2*PI, dx=-sin(yaw), dz=-cos(yaw);
+    if(!loose.beaten(x,z) || land.trail(x,z).d>25 || solids.hits(x,z,.5)) continue;
+    const y=loose.floor(x,z,world.height(x,z)), drop=y-loose.floor(x+dx*5,z+dz*5,y);
+    if(drop<5 || loose.level(x+dx*5,z+dz*5)>y-drop+.5 || Math.abs(loose.floor(x+dx*.5,z+dz*.5,y)-y)>.6) continue;
+    tried++;
+    const w=stand(x,z,yaw,y);
+    w.p.hp=1e6;
+    w.go(5);
+    for(let i=0;i<10 && w.mode()!=='walk';i++) w.go(1,0);
+    if(y-w.feet()>3) over++;
+    if(w.p.hp<1e6-99) dead++;
+    assert.ok([w.p.x,w.p.y,w.p.z,w.feet()].every(Number.isFinite));
+    assert.ok(['walk','swim'].includes(w.mode()),`${w.mode()} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    assert.ok(w.feet()>=loose.soil(w.p.x,w.p.z)-.02,'never under the ground');
+  }
+  assert.ok(tried>=50,`${tried} found`);
+  assert.ok(over>tried*.85,`${over} of ${tried} went over`);
+  assert.ok(dead<tried*.35,`${dead} of ${tried} were deadly`);
+});

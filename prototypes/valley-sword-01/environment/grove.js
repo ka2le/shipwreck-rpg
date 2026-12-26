@@ -301,14 +301,17 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     air.moteMat.uniforms.uPx.value = size.y * 0.5 * camera.projectionMatrix.elements[5];
   }
 
+  const amongAnimals=(p,ox,oz)=>p.z<-19 && p.z>-90 ? wildlife.constrain(p.x,p.z,ox,oz) : p;
   return {
     spawn: { ...SPAWN },
     land: ways.land,
     height: wide.height,
-    constrain(x,z,ox,oz) {
-      const p=wide.constrain(x,z,ox,oz);
-      return p.z < -19 && p.z > -90 ? wildlife.constrain(p.x,p.z,ox,oz) : p;
-    },
+    constrain(x,z,ox,oz) { return amongAnimals(wide.constrain(x,z,ox,oz),ox,oz); },
+    // The same ground for feet that may leave it. Animals keep to the one above.
+    loose: Object.assign(Object.create(ways.loose),{
+      walk:(x,z,ox,oz,feet)=>amongAnimals(ways.loose.walk(x,z,ox,oz,feet),ox,oz),
+      fall:(x,z,ox,oz,feet)=>amongAnimals(ways.loose.fall(x,z,ox,oz,feet),ox,oz),
+    }),
     update,
     // A storm: where its eye stands, how dark it makes the day, how hard it blows (0..1) and how far around.
     overcast(x,z,density,wind=0,reach=150) {

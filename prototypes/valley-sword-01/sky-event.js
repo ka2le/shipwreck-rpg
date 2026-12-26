@@ -166,7 +166,7 @@ export function createSkyEvent(ctx,seed=521) {
     for(const resource of resources) resource.dispose();
     afar.dispose();
   }
-  return {update,reset,state,dispose,clear:debris.clear,clearForecast,approach,
+  return {update,reset,state,dispose,clear:debris.clear,clearForecast,approach,dust:debris.dust,
     // What the mole waits for comes out of the same cloud, only lower.
     source(spot) {
       if(!cloud.visible) return null;

@@ -252,7 +252,7 @@ function draw(now){
     const steps=Math.ceil(frameTime*30);
     for(let i=0;i<steps && pose.hp>0;i++) {
       dt+=combat.step(frameTime/steps,input,!reduced);
-      route.record(pose);
+      if(pose.steady!==false) route.record(pose); // not from the air, the river or halfway down a cliff
     }
     forest.update(pose.walked,world.contact(),pose.walked-distance>.001);
     if(pose.hp<=0) pause();

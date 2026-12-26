@@ -6,6 +6,9 @@ export const BRIDGE={ x:-68,z:-155,y:-44,half:13,width:1.15 };
 export const CAVE={ x:-81,z:-199,y:-57,half:3.5,back:5,front:5.25 };
 export const HOLLOW={ x:-41,z:-140,y:-38.5 };
 export const FALLS={ x:-123,z:-155,top:-12,pool:-64 };
+// Where the gorge ends, its bank has come down. From the river the slide climbs back into the wood, the way
+// out on foot for whoever went over the edge.
+export const SLIDE={ foot:-54,head:-21,rise:.9 };
 
 export function caveShelter(x,z) {
   return Math.abs(x-CAVE.x)<CAVE.half && z>CAVE.z-CAVE.back && z<CAVE.z+CAVE.front;
@@ -29,6 +32,7 @@ export const SHELVES=[
 ];
 
 const { abs, hypot, max, min }=Math;
+export const slideAt=x=>{ const d=x-SLIDE.foot; return SLIDE.rise*(d>2 ? d : d>-2 ? (d+2)**2/8 : 0); };
 export function onBridge(x,z) {
   return abs(x-BRIDGE.x)<=BRIDGE.width && abs(z-BRIDGE.z)<=BRIDGE.half;
 }
@@ -42,8 +46,15 @@ export function crossingRoom(x,z,room) {
   return max(min(room,max(deck,dz-11.35)),min(deck,16-dz));
 }
 
+// The slide is as narrow as a trail and just as open.
+export function slideRoom(x,z,room) {
+  if (x<SLIDE.foot || x>SLIDE.head+3) return room;
+  return max(room,min(2.5-abs(z-FALLS.z),x-SLIDE.foot-1.5));
+}
+export const inGorge=(x,z)=>x>FALLS.x-8 && x<SLIDE.foot+6 && abs(z-FALLS.z)<13;
+
 export function gorge(x,z,y,n2) {
-  if (x<-156 || x>-30 || z<-214 || z>-119) return y;
+  if (x<-156 || x>SLIDE.head+3 || z<-214 || z>-119) return y;
   // Flat inside a doorway, with a little of the ground's relief left underfoot.
   for (const p of [CAVE,HOLLOW]) {
     const d=hypot(x-p.x,z-p.z), r=p===CAVE?8:4;
@@ -59,9 +70,11 @@ export function gorge(x,z,y,n2) {
   const head=x-FALLS.x;
   const lip=smooth(-31,-10,head)*smooth(27,2,head)*smooth(34,12,dz+rock);
   y=lerp(y,FALLS.top+rock*.54+dz*.17,lip);
-  const shoulder=smooth(-44,-54,x)*smooth(-21,1,head);
-  const gap=dz+rock*(1-landing)*.74-4.1*smooth(48,24,head);
-  const cut=smooth(-3,5,head+rock*.75)*smooth(-37,-57,x)*smooth(12,5,gap);
-  const bed=FALLS.pool-2+rock*.5+smooth(1,7,dz)*2.6;
-  return lerp(y,bed,cut*shoulder);
+  const gap=dz+rock*(1-landing)*.74-4.1*smooth(48,24,head), climb=slideAt(x);
+  const bed=FALLS.pool-2+(rock*.5+smooth(1,7,dz)*2.6)*smooth(8,0,climb)+climb+(climb>0 ? smooth(0,2,climb)*(.3*n2(x*.61,z*.61)+.11*n2(x*1.7,z*1.7)) : 0);
+  if (bed>=y) return y;
+  // Between the walls the cut is as wide as the river. Before they end it closes to a cleft, which opens again
+  // the higher it comes.
+  const k=smooth(-57,-46,x), inner=lerp(5,2.4,k), outer=inner+lerp(7,1.2+.36*(y-bed),k);
+  return lerp(y,bed,smooth(-3,5,head+rock*.75)*smooth(-21,1,head)*smooth(outer,inner,gap));
 }
