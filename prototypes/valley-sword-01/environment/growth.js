@@ -3,6 +3,7 @@ import { TAU, Rand, place, chunked } from '../../valley-01/util.js';
 import { waterY } from './terrain.js';
 import { KIN } from './flora.js';
 import { kin, melt } from './leaf.js';
+import { stoneShape } from './valley/mineral.js';
 
 const V = THREE.Vector3;
 const reach = {
@@ -19,7 +20,7 @@ const wades = { horsetail:.2, sedge:.09, kingcup:.05 };
 // Species from flora.js join them. A fern or a shrub is planted once and drawn
 // by whichever of its models suits the distance. open() keeps newer trails
 // clear without changing a single random draw, so all else stays in place.
-export function nursery({root,terrain,flex,seed,Q,open=()=>false}, source, flora={}) {
+export function nursery({root,terrain,noise,flex,seed,Q,open=()=>false}, source, flora={}) {
   const R=Rand(seed*71+90), batches=new Map(), up=new V();
   for(const item of source.children) {
     if(!item.isInstancedMesh) continue;
@@ -29,7 +30,8 @@ export function nursery({root,terrain,flex,seed,Q,open=()=>false}, source, flora
       variants.push({geometry:item.geometry, material:item.material, items:[], cast:item.castShadow, order:item.renderOrder});
     }
   }
-  const chips=new THREE.IcosahedronGeometry(1,1);
+  const chips=batches.get('stone')[0].geometry.hasAttribute('aFault')
+    ? stoneShape(noise,seed+83,5,8) : new THREE.IcosahedronGeometry(1,1);
   batches.set('gravel',[{geometry:chips,material:batches.get('stone')[0].material,items:[],cast:false,order:1}]);
   for(const [name,{cast,variants}] of Object.entries(flora)) {
     batches.set(name,variants.map(v=>({...v,items:[],cast,order:1})));

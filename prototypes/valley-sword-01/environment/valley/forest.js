@@ -13,7 +13,7 @@ import { LAND, SNOW, TURN, seasonal } from './habitat.js';
 import { portraits } from './plates.js';
 import { GIRTH, timber, dice } from './timber.js';
 import { districtTrees } from './crowns.js';
-import { looseStone, mineral } from './mineral.js';
+import { looseStone, mineral, seatedStones } from './mineral.js';
 
 const { abs, floor, hypot, max, min }=Math, BLOCK=164;
 
@@ -77,7 +77,7 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
       const g=land.probe(X,Z);
       if (g.trail-g.half<r+.75 || g.wet<r*.2 || solids.hits(X,Z,r+.3) || occupied(X,Z,r+.3) || VIEWS.some(v=>hypot(v.x-X,v.z-Z)<r+2.6)) continue;
       const h=r*lerp(.55,1.05,roll(i,j,42+k));
-      rocks.x.push(X); rocks.y.push(g.y+.10*h); rocks.z.push(Z); rocks.r.push(r); rocks.h.push(h); rocks.a.push(roll(i,j,48+k)*TAU); rocks.v.push(floor(roll(i,j,54+k)*3));
+      rocks.x.push(X); rocks.y.push(g.y+.10*h); rocks.z.push(Z); rocks.r.push(r); rocks.h.push(h); rocks.a.push(roll(i,j,48+k)*TAU); rocks.v.push(roll(i,j,54+k));
       if (h>.42) heavy.push([X,Z,r*.86]);
     }
   }
@@ -168,7 +168,8 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     const b=batch(k.shade,veil,true,shadeCap,'valley-shade'); b.visible=false; return b;
   });
   const rockCap=high ? 230 : phone ? 70 : 140, rockReach=high ? 92 : phone ? 44 : 64;
-  const debris=land.paint ? [0,1,2].map(k=>looseStone(land.noise,seed+7*k,Q)) : stones;
+  const debris=land.paint ? Array.from({length:8},(_,k)=>looseStone(land.noise,seed+7*k,Q,k)) : stones;
+  const seats=land.paint && seatedStones(rocks,land);
   const rock=land.paint ? mineral(mats.rock) : mats.rock;
   const stone=melt(seasonal(rock,seasons,{snow:.95}),[rockReach-9,rockReach,6]), piles=debris.map(g=>batch(g,stone,true,rockCap,'valley-stones'));
 
@@ -197,8 +198,9 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     for (const s of slots) for (const b of [s.wood,s.leaves]) if (b) { b.count=s.n; b.visible=s.n>0; b.instanceMatrix.needsUpdate=true; }
     for (const p of piles) p.count=0;
     nearRock(x,z,rockReach+3,i=>{
-      const p=piles[rocks.v[i]%piles.length]; if (p.count>=rockCap) return;
-      p.instanceMatrix.array.set(matrix(rocks.x[i],rocks.y[i],rocks.z[i],rocks.a[i],rocks.r[i],rocks.h[i],rocks.r[i]*lerp(.8,1.1,rocks.h[i]%1)),p.count*16); p.count++;
+      const p=piles[floor(rocks.v[i]*(seats ? piles.length : 3))%piles.length]; if (p.count>=rockCap) return;
+      const e=seats ? seats.subarray(i*16,i*16+16) : matrix(rocks.x[i],rocks.y[i],rocks.z[i],rocks.a[i],rocks.r[i],rocks.h[i],rocks.r[i]*lerp(.8,1.1,rocks.h[i]%1));
+      p.instanceMatrix.array.set(e,p.count*16); p.count++;
     });
     for (const p of piles) { p.visible=p.count>0; p.instanceMatrix.needsUpdate=true; }
   }

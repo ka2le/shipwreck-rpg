@@ -26,6 +26,7 @@ import { buildWood } from '../../living-grove-01/landscape/growth.js';
 import { openValley } from './valley/roam.js';
 import { createValley } from './valley/index.js';
 import { districtFlora } from './valley/thickets.js';
+import { stoneShape, mineral } from './valley/mineral.js';
 
 const HIGH = {
   name: 'high', a2c: true, aniso: 8, bark: 512, tile: 512, litter: 1024, plants: 2048, spray: 1024, farCell: 512, shadow: 4096,
@@ -106,7 +107,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
 
   const noise = Noise(seed), root = new THREE.Group();
   root.name = 'awakening-grove';
-  const tex = await run(makeTextures(Q, seed, noise, renderer.capabilities.getMaxAnisotropy()));
+  const tex = await run(makeTextures(Q, seed, noise, renderer.capabilities.getMaxAnisotropy(), {worn: !flightStart}));
   tex.wild = paintWild(Q.wild, seed, Math.min(Q.aniso, 4)); await breathe();
   tex.needles = await run(paintNeedles(Q.needles, seed, Math.min(Q.aniso, 4)));
   tex.water = waterTile(seed, Q.ripples); await breathe();
@@ -135,7 +136,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const env = { root, terrain, noise, tex, shared, mats, Q, seed, flex, boughs, trails: [], heroes: {}, forks: [], perches: [], mossy: [], lianas: [] };
   const ground=buildGround(terrain, mats.ground, Q);
   root.add(ground); await breathe();
-  await run(buildTrees(env));
+  await run(buildTrees(env, flightStart ? undefined : {stoneShape, stoneSurface:mineral(mats.rock)}));
   const trails = buildTrails(env, env.trails);
   await run(buildPlants(env));
   buildBoughs(env); await breathe();

@@ -74,7 +74,7 @@ function mossTile(N, R, s, aniso) {
   return dataTex(pack(s, s, H, L, 3.4 * (s / 512)), s, s, { aniso });
 }
 
-function earthTile(N, R, s, aniso) {
+function earthTile(N, R, s, aniso, worn) {
   const H = new Float32Array(s * s), L = new Float32Array(s * s), m = s - 1;
   for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
     const u = x / s, v = y / s, f = N.tfbm(u, v, 5, 5), g = N.tile(u * 80, v * 80, 80, 80);
@@ -86,16 +86,44 @@ function earthTile(N, R, s, aniso) {
     const ca = Math.cos(t), sa = Math.sin(t);
     for (let y = Math.floor(cy - a); y <= cy + a; y++) for (let x = Math.floor(cx - a); x <= cx + a; x++) {
       const dx = x - cx, dy = y - cy, p = (dx * ca + dy * sa) / a, o = (dy * ca - dx * sa) / (a * q), d = Math.pow(p * p + o * o, 1.4);
+      if (worn) {
+        // Flatten one side and shear off the shoulders. The soil covers part of
+        // each chip, leaving small stones clustered where it has washed out.
+        const i = (y & m) * s + (x & m), soil = H[i];
+        const edge = Math.max(d, Math.abs(o * 1.5 + p * (q - .62)), Math.abs(p + .44 * o), -.87 * p + .85 * o);
+        const chip = smooth(1, .49, edge + .28 * soil + .13 * N.n2(p * 4 + k, o * 3));
+        if (chip > 0) {
+          H[i] = soil + chip * (.16 - soil * .14);
+          L[i] = lerp(L[i], tone * .53 + soil * .23, .75 * chip);
+        }
+        continue;
+      }
       if (d < 1) { const i = (y & m) * s + (x & m), e = 0.42 + 0.42 * Math.sqrt(1 - d); if (e > H[i]) { H[i] = e; L[i] = lerp(L[i], tone, 0.8); } }
     }
   }
   return dataTex(pack(s, s, H, L, 3.6 * (s / 512)), s, s, { aniso });
 }
 
-function rockTile(N, s, aniso) {
+function rockTile(N, s, aniso, worn) {
   const H = new Float32Array(s * s), L = new Float32Array(s * s);
   for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
     const u = x / s, v = y / s, w = N.tile(u * 4, v * 4, 4, 4) * 0.6, f = N.tfbm(u, v, 6, 5);
+    if (worn) {
+      // Stagger the joints of successive beds. Interrupt each fissure where
+      // fine grains have filled it so that it never outlines a whole tile.
+      const grit = N.tile(u * 115, v * 123, 115, 123), tooth = N.tile(u * 44, v * 59, 44, 59);
+      const bed = 5 * v + u + .36 * w + .20 * f + .051 * tooth;
+      const layer = Math.floor(bed), line = Math.abs(bed - layer - .5);
+      const split = 4 * u - v + .32 * Math.sin(layer * TAU / 5) + .27 * f + .043 * tooth;
+      const crack = Math.max(smooth(.061, 0, line) * smooth(-.24, .33, w + f),
+        smooth(.043, 0, Math.abs(split - Math.round(split))) * smooth(.48, .18, line) * smooth(-.08, .24, f - w));
+      const scale = N.tile(u * 13 + f, v * 29 + w, 13, 29);
+      const flake = smooth(-.1, .12, scale + tooth * .2);
+      const h = .46 + f * .48 + .11 * flake - crack * .18 + .061 * tooth;
+      H[y * s + x] = h + .037 * grit;
+      L[y * s + x] = h - .071 - .13 * crack + .18 * grit + .09 * tooth;
+      continue;
+    }
     const c = Math.min(smooth(0, 0.07, Math.abs(N.tile(u * 4 + w, v * 6 - w, 4, 6))), smooth(0, 0.1, Math.abs(N.tile(u * 11 + w, v * 8 + w, 11, 8))) * 0.4 + 0.6);
     const g = N.tile(u * 110, v * 110, 110, 110);
     H[y * s + x] = clamp((0.48 + f * 0.62) * (0.35 + 0.65 * c) + g * 0.03, 0, 1);
@@ -543,11 +571,11 @@ function farAtlas(R, s) { // 4 x 2 cells of s
   return dataTex(cutout(c, x, css([54, 72, 48])), s * 4, s * 2, { srgb: true, repeat: false, aniso: 2 });
 }
 
-export function* makeTextures(Q, seed, noise, maxAniso) {
+export function* makeTextures(Q, seed, noise, maxAniso, { worn = false } = {}) {
   const a = Math.min(Q.aniso, maxAniso), R = Rand(seed * 31 + 7), t = {};
   t.noise = noiseTile(noise, 256);
   t.bark = barkTile(noise, Q.bark, Q.bark * 2, a); yield 'bark';
-  t.moss = mossTile(noise, R, Q.tile, a); t.earth = earthTile(noise, R, Q.tile, a); t.rock = rockTile(noise, Q.tile, a); yield 'ground';
+  t.moss = mossTile(noise, R, Q.tile, a); t.earth = earthTile(noise, R, Q.tile, a, worn); t.rock = rockTile(noise, Q.tile, a, worn); yield 'ground';
   [t.litter, t.litterN] = litterTiles(R, Q.litter, a); yield 'litter';
   t.plants = plantAtlas(R, Q.plants, Math.min(a, 4)); yield 'plants';
   t.leaves = closeAtlas(Rand(seed * 59 + 5), Q.leafTex, Math.min(a, 4)); yield 'close leaves';

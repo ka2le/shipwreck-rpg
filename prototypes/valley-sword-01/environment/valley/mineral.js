@@ -1,6 +1,6 @@
 // Shared by exposed rock and the stones that have fallen away from it.
 // aFault carries the bedding coordinate, fissure depth, dampness and open sky.
-import { Geo, Rand, TAU, lerp, smooth } from '../../../valley-01/util.js';
+import { Geo, Rand, TAU, lerp, place, smooth } from '../../../valley-01/util.js';
 import { swap } from './ground.js';
 
 const { abs, sin, cos, max, hypot }=Math;
@@ -12,6 +12,11 @@ export function mineral(rock) {
     rock.onBeforeCompile(shader,renderer);
     shader.vertexShader='attribute vec4 aFault; varying vec4 vFault;\n'+shader.vertexShader;
     shader.fragmentShader='varying vec4 vFault;\n'+shader.fragmentShader;
+    // Instanced slabs are stretched in three independent directions. Correct
+    // the normals before choosing the faces that hold moss or collect snow.
+    swap(shader,'vertexShader','gn = mat3(instanceMatrix) * gn;',`
+      mat3 axes=mat3(instanceMatrix);
+      gn=axes*(gn/max(vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2])),vec3(.000001)));`);
     swap(shader,'vertexShader','#include <begin_vertex>','#include <begin_vertex>\n vFault = aFault;');
     swap(shader,'fragmentShader','vec3 rWN = normalize(vWN)',`
       vec3 plane = normalize(cross(dFdx(vWP),dFdy(vWP)));
@@ -78,8 +83,38 @@ export function boulder(g,noise,seed,rows,cols,{ x=0,y=0,z=0,rx=1,ry=1,rz=1,yaw=
   g.surface(rows,cols,P,true,()=>[0,0],(i,j)=>[fault[i*cols+j%cols]]);
 }
 
-export function looseStone(noise,seed,Q) {
-  const g=new Geo({aFault:4}), rows=Q.name==='phone' ? 9 : Q.name==='high' ? 18 : 13;
-  boulder(g,noise,seed,rows,rows*2);
+export function stoneShape(noise,seed,rows,cols) {
+  const g=new Geo({aFault:4});
+  boulder(g,noise,seed,rows,cols);
   return g.build();
+}
+
+// A detached block, a shelf in its parent seam and two broken shoulders.
+// The spalls overlap the foot of the block. The shoulders remain clear of
+// the central ledges where the snails look for purchase.
+export function looseStone(noise,seed,Q,kind) {
+  const rows=Q.name==='phone' ? 9 : Q.name==='high' ? 18 : 13;
+  const g=new Geo({aFault:4}), R=Rand(seed*397);
+  boulder(g,noise,seed,rows,rows*2);
+  for (let i=0;i<kind%4;i++) {
+    const a=R.range(-1,1)+i*2.35, r=R.range(.28,.58);
+    boulder(g,noise,seed+57+i,6,9,{
+      x:cos(a)*.74,z:sin(a)*.74,y:-.09,rx:r,rz:r*R.range(.68,1.4),ry:r*R.range(.54,1.53),yaw:a+.4,
+    });
+  }
+  return g.build();
+}
+
+// Keep the surveyed centres and obstacle radii. Sink the uphill edge into
+// its seam and turn the broader shoulders across the contour on a steep face.
+export function seatedStones(rocks,land) {
+  const out=new Float32Array(16*rocks.x.length);
+  for (let i=0;i<rocks.x.length;i++) {
+    const x=rocks.x[i], z=rocks.z[i], r=rocks.r[i], h=rocks.h[i], a=rocks.a[i];
+    const n=land.normal(x,z,undefined,max(.32,.54*r)), bank=smooth(.98,.55,n.y);
+    const angle=lerp(a,Math.atan2(n.x,n.z)+.37*sin(a),bank);
+    const y=rocks.y[i]-h*(.09+.35*bank);
+    place(x,y,z,angle,r,n,.38+.44*bank,h,r*lerp(.72,1.08,h%1)).toArray(out,i*16);
+  }
+  return out;
 }

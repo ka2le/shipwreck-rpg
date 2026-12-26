@@ -222,7 +222,7 @@ function lowerLimbs(env, T, geo, strands, boughs) {
   }
 }
 
-export function* buildTrees(env) {
+export function* buildTrees(env, { stoneShape, stoneSurface } = {}) {
   const { root, terrain, noise, mats, Q, seed } = env, R = Rand(seed * 977 + 3);
   const mk = () => new Geo({ aBark: 4 }), near = mk(), far = mk(), boughs = [], strands = [], shelves = [];
 
@@ -389,8 +389,9 @@ export function* buildTrees(env) {
     if (rnd() > Math.exp(-Math.pow((d - 1.15) / 0.9, 2)) + 0.08 || (d < 0.7 && s > 0.075)) continue;
     rocks[i % 3].push({ m: place(x, terrain.height(x, z) + s * 0.12, z, rnd() * TAU, s, terrain.normal(x, z), 0.8, s * rnd.range(0.5, 0.85)), x, z }); n++;
   }
-  const stones = rocks.map((_, i) => rockGeometry(Rand(seed + 60 + i), noise, Q.rockRows, Q.rockRows + 6));
-  rocks.forEach((list, i) => chunked(root, stones[i], mats.rock, list, 60, { cast: true, order: 1, name: 'stone' }));
+  const stones = rocks.map((_, i) => stoneShape ? stoneShape(noise, seed + 60 + i, Q.rockRows, Q.rockRows + 6)
+    : rockGeometry(Rand(seed + 60 + i), noise, Q.rockRows, Q.rockRows + 6));
+  rocks.forEach((list, i) => chunked(root, stones[i], stoneSurface || mats.rock, list, 60, { cast: true, order: 1, name: 'stone' }));
   // Cushions settle on the real vertices of each near boulder, so none float above a hollow.
   { const pick = Rand(seed + 91), p = new V3(), n = new V3(), cols = Q.rockRows + 7;
     BOULDERS.forEach(([, z, size], i) => {
