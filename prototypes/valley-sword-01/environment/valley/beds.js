@@ -184,6 +184,8 @@ export function* layBeds(land,clearings) {
 export function drawBeds(env) {
   const {parent,land,Q}=env, {beds}=land, rock=outcrop(env);
   const phone=Q.name==='phone', high=Q.name==='high';
+  const horizon=phone ? 360 : high ? 560 : 425;
+  const angularRange=phone ? 24 : high ? 36 : 28;
   const batches=['near','mid','far'].map((level,i)=>{
     const m=new THREE.InstancedMesh(rock[level],rock.material,max(1,beds.count));
     m.name='bedded-rock-'+level;
@@ -206,7 +208,7 @@ export function drawBeds(env) {
       for (const m of batches) m.count=0;
       beds.each(b=>{
         const x=b.x-eye.x,z=b.z-eye.z, d2=x*x+z*z;
-        if (d2>900*900) return;
+        if (d2>horizon*horizon) return;
         const d=Math.sqrt(d2+(b.y-eye.y)**2);
         if (d>37) {
           bounds.center.set(b.x,b.y-.53*b.ry,b.z);
@@ -214,7 +216,7 @@ export function drawBeds(env) {
           if (!view.intersectsSphere(bounds)) return;
         }
         const size=b.r;
-        if (d>min(phone ? 360 : 560,size*(phone ? 24 : 36)+90)) return;
+        if (d>min(horizon,size*angularRange+90)) return;
         const tier=d<max(18,size*(phone ? 1.45 : high ? 2.85 : 2.07)) ? 0 :
           d<max(46,size*(phone ? 4.2 : high ? 8.5 : 6.1)) ? 1 : 2;
         const m=batches[tier];

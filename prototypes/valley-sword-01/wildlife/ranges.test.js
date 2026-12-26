@@ -15,7 +15,7 @@ test('the branches, lake, woods and snow routes all have separated dry encounter
   const {terrain}=finish(openValley(noise,lowerTerrain(makeTerrain(noise))));
   const spots=ranges().map(s=>settle(terrain,s)).filter(Boolean);
   const predators=spots.filter(s=>s.homes || s.kind==='vent');
-  for(const name of ['elder-door','hull','lantern','rimefold']) {
+  for(const name of ['elder-door','hull','lantern','rimefold','shelves','shore-shelves','rime-shelves']) {
     const p=trailStart(name);
     for(const s of predators.filter(t=>t.kind==='rats')) {
       assert.ok(Math.hypot(s.x-p.x,s.z-p.z)>11,name+' starts too close to '+s.id);

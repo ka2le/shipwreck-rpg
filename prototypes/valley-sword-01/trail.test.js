@@ -6,9 +6,19 @@ import {SPAWN} from '../valley-01/layout.js';
 import {lowerTerrain} from '../living-grove-01/landscape/terrain.js';
 import {startPose} from '../../shared/walk.js';
 import {clearPath,groundPoint,nests,remains,retreat,walker} from './trail.js';
+import {walkBeds} from './environment/valley/walk-beds.js';
 
 const world={...lowerTerrain(makeTerrain(Noise(17653))),spawn:SPAWN};
 const flat={spawn:{x:0,z:0},constrain:(x,z)=>({x,z}),height:()=>0};
+
+test('a short bite or sword strike cannot cross a high lip even at the last inch',()=>{
+  const shelf=h=>walkBeds(flat,{nearby:()=>true,height:x=>x>0?h:-Infinity});
+  for (const [a,b] of [[-.83,.12],[.12,-.83]]) {
+    assert.equal(clearPath(shelf(2.5),a,0,b,0),false);
+    assert.equal(clearPath(shelf(.26),a,0,b,0),true);
+    assert.equal(clearPath(shelf(2.5),a+1,0,b+1,0),true);
+  }
+});
 
 test('the first meal draws a rat towards the trail while leaving the opening safe',()=>{
   const player=startPose(world);

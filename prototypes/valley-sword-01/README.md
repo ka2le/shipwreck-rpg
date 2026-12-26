@@ -2,6 +2,12 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Seventh walk · The river shelves
+
+[Start on the upper river trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=shelves). Hold **W** or push the left stick forward for about four seconds. Climb two low ledges, then back down with **S**. Look for the same fractured rock in the [snow steps](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rime-shelves) and along the [meadow shore](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=shore-shelves).
+
+One sculpted formation repeats 4,000 times across the valley. The builder rotates, tilts, stretches and partly buries each copy in overlapping layers. Snow, damp stone and plants follow the exposed surfaces. Feet and paws use the highest face under them. Steep edges block travel, including undercuts. Distant rocks and phone views use simpler meshes.
+
 ## Sixth walk · Danger along the trails
 
 Can you travel from the grove to the high country without stopping to recover? Moving quickly or swinging gives several hunters a longer warning. Lose them by leaving their territory or breaking sight around a trunk and waiting for your trail to go cold. Duskcoil follows motion across territories. Hold still and let the sword rest when you hear it hiss.

@@ -16,9 +16,17 @@ export function groundPoint(world, [px,pz]) {
 // The terrain solver includes clearance for shoulders. A grazing cut can
 // slip past a root. A blade or bite cannot reach straight through a trunk.
 export function clearPath(world,x,z,tx,tz) {
-  const n=Math.ceil(Math.hypot(tx-x,tz-z)/.26);
+  const distance=Math.hypot(tx-x,tz-z), n=Math.ceil(distance/.26);
   const beds=world.land?.beds || world.beds;
   let low,rise;
+  // A cliff lip can fall inside the last sample. Check close strikes in
+  // both directions, allowing a stride uphill but no biting up a wall.
+  if (beds && distance<4 && (beds.nearby(x,z)||beds.nearby(tx,tz))) {
+    low=world.height(x,z);
+    const dy=world.height(tx,tz)-low;
+    if (Math.abs(dy)>1.15+.55*distance) return false;
+    rise=dy/(n||1);
+  }
   for(let i=1;i<n;i++) {
     const u=x+(tx-x)*i/n, v=z+(tz-z)*i/n;
     if (beds?.nearby(u,v)) {
