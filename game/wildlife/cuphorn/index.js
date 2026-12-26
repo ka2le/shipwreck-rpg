@@ -2,7 +2,7 @@ import {Group, MathUtils} from 'three';
 import {clamp, lerp, smooth, wrapPi} from '../../../prototypes/valley-01/util.js';
 import {rig} from './rig.js';
 import {bank} from './bank.js';
-import {canPursue} from '../pursuit.js';
+import {canPursue,stagger} from '../pursuit.js';
 
 const {sin,cos,hypot,atan2,abs,min,max,PI} = Math;
 const {damp} = MathUtils;
@@ -16,7 +16,7 @@ export function createEncounter(ctx,site) {
   const root = new Group();
   const animal = rig(ctx,root);
   const shore = bank(ctx,site,root);
-  const target = {id:site.id+'-digger',kind:'cuphorn',maxHp:94,radius:1,bodyRadius:.87,hit};
+  const target = {id:site.id+'-digger',kind:'cuphorn',maxHp:ctx.fullWorld?130:94,radius:1,bodyRadius:.87,hit};
   const a = {}, from = {};
   const homeYaw = site.yaw+.32;
   let reach, spent, attempts, hits, alarm, distantTime;
@@ -29,6 +29,7 @@ export function createEncounter(ctx,site) {
   }
 
   function reset() {
+    a.steadyUntil=0;
     Object.assign(a,{x:site.x,z:site.z,yaw:homeYaw,time:0,drive:0,phase:0,turn:0,
       side:1,pain:0,impact:0,pushX:0,pushZ:0,work:1,brace:0,raise:0,thrust:0});
     spent = false;
@@ -48,7 +49,7 @@ export function createEncounter(ctx,site) {
     a.pushZ = dz*knockback;
     alarm = 3.2;
     if (!target.hp) enter('dead');
-    else if (heavy || !committed()) enter('flinch');
+    else if ((heavy || !committed()) && stagger(ctx,a,heavy)) enter('flinch');
     return 'hit';
   }
 

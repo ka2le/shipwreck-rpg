@@ -2,13 +2,14 @@ import {Group,MathUtils,Vector3} from 'three';
 import {clamp,lerp,smooth,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {prowler} from './rig.js';
 import {brambles} from './brambles.js';
-import {canPursue} from '../pursuit.js';
+import {canPursue,stagger} from '../pursuit.js';
+import {createPack} from './pack.js';
 
 const {atan2,abs,cos,sin,hypot,min,max,exp,PI}=Math;
 const {damp}=MathUtils;
 const distance=(p,q)=>hypot(q.x-p.x,q.z-p.z);
 const bearing=(p,q)=>atan2(q.x-p.x,q.z-p.z);
-const warning=.89, lock=.29, leap=.56, rest=1.28;
+const leap=.56;
 
 // Sweep the paw and hooked claw tips against the player's vertical capsule.
 // Short frames and long frames trace the same path between poses.
@@ -34,14 +35,21 @@ function rake(paw) {
 }
 
 export function createEncounter(ctx,site) {
+  if(ctx.fullWorld && site.pack) return createPack(ctx,site,createWolf);
+  return createWolf(ctx,site);
+}
+
+function createWolf(ctx,site,pack,den) {
   const {player}=ctx;
   const root=new Group(),rig=prowler(ctx);
   root.add(rig.body);
-  const texture=brambles(ctx,site,root);
+  const texture=den?.side ? null : brambles(ctx,site,root);
   const touches=rake(rig.claw);
-  const home=site.point(-.32,-.12), facing=site.yaw+.84;
-  const target={kind:'thornprowler',id:site.id+'-wolf',maxHp:74,radius:.66,bodyRadius:.58,hit};
-  const a={},start={};
+  const home=den ?? site.point(-.32,-.12), facing=den ? -.34*den.side : site.yaw+.84;
+  const warning=ctx.fullWorld ? .76 : .89, lock=ctx.fullWorld ? .36 : .29, rest=ctx.fullWorld ? .88 : 1.28;
+  const id=site.id+'-wolf'+(den ? '-'+(den.side+2) : '');
+  const target={kind:'thornprowler',id,maxHp:ctx.fullWorld?104:74,radius:.66,bodyRadius:.58,hit};
+  const a={target},start={};
   let spent, attempts, hits, travel, aim;
   function enter(state) {
     a.state=target.state=state;
@@ -50,17 +58,19 @@ export function createEncounter(ctx,site) {
     start.x=a.x;
     start.z=a.z;
   }
-  function hit({damage,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
     a.vx=knockback*dx;
     a.vz=knockback*dz;
-    enter(target.hp?'flinch':'dead');
+    if(!target.hp) enter('dead');
+    else if(stagger(ctx,a,heavy)) enter('flinch');
+    else a.impact=1;
     return 'hit';
   }
   function reset() {
-    Object.assign(a,{x:home.x,z:home.z,yaw:facing,time:0,look:-.61,spin:0,stride:0,
+    Object.assign(a,{x:home.x,z:home.z,yaw:facing,time:den?den.side*.52:0,look:-.61,spin:0,stride:0,steadyUntil:-1,
       step:0,side:1,brace:0,drive:0,lift:0,swipe:0,impact:0,down:0,vx:0,vz:0});
     spent=false;
     attempts=hits=travel=0;
@@ -78,6 +88,7 @@ export function createEncounter(ctx,site) {
     return ctx.clearPath(a.x,a.z,player.x,player.z);
   }
   function move(x,z) {
+    if(pack) return pack.move(a,x,z);
     const p=ctx.constrain(x,z,a.x,a.z);
     if(distance(p,home)<=(ctx.fullWorld ? 17 : 3.26)) {
       a.x=p.x;
@@ -85,13 +96,15 @@ export function createEncounter(ctx,site) {
     }
   }
   function lockOn() {
-    aim=bearing(a,player);
-    travel=clamp(distance(a,player)-1.55,0,2.38);
+    const away=ctx.fullWorld ? .21 : 0;
+    const mark={x:player.x+away*(player.vx??0),z:player.z+away*(player.vz??0)};
+    aim=bearing(a,mark);
+    travel=clamp(distance(a,mark)-1.55,0,ctx.fullWorld?2.77:2.38);
   }
   function act(dt) {
     const hostile=ctx.hostile(), d=distance(a,player);
     if(target.engaged&&!hostile) enter('return');
-    const hunting=()=>canPursue(ctx,a,home,12,17,target.engaged);
+    const hunting=()=>pack ? pack.alert : canPursue(ctx,a,home,12,17,target.engaged);
     switch(a.state) {
       case 'watch':
         if(ctx.fullWorld ? hunting() : hostile&&d<3.86&&open()) enter('stalk');
@@ -99,6 +112,13 @@ export function createEncounter(ctx,site) {
       case 'stalk': {
         if(ctx.fullWorld ? !hunting() : d>4.49||!open()) {
           enter('return');
+          break;
+        }
+        if(pack) {
+          if(pack.stalk(a,home,dt,turn)) {
+            lockOn();
+            enter('windup');
+          }
           break;
         }
         const offset=turn(bearing(a,player),dt);
@@ -128,12 +148,13 @@ export function createEncounter(ctx,site) {
         break;
       }
       case 'recover':
-        if(a.age>=rest) enter('return');
+        if(a.age>=rest) enter(hunting()?'stalk':'return');
         break;
       case 'return': {
         if(hunting()) return enter('stalk');
         const d=distance(a,home);
         if(d>.018) {
+          if(pack && turn(bearing(a,home),dt)>.79) break;
           const k=min(1,dt*1.72/d);
           move(lerp(a.x,home.x,k),lerp(a.z,home.z,k));
         } else if(turn(facing,dt)<.03) enter('watch');
@@ -173,6 +194,7 @@ export function createEncounter(ctx,site) {
     a.age+=dt;
     if(a.down<1) a.time+=dt;
     act(dt);
+    if(pack && pack.alert && target.hp) target.engaged=true;
     a.spin=dt?(a.yaw-yaw)/dt:0;
     const pace=dt&&a.state!=='lunge'?hypot(x-a.x,z-a.z)/dt+abs(a.spin)*.51:0;
     a.stride=damp(a.stride,min(1,pace),10,dt);
@@ -185,7 +207,7 @@ export function createEncounter(ctx,site) {
     const active=a.state==='lunge'&&a.age>=.205&&a.age<.46;
     if(touches(active&&!spent?player:null)&&open()) {
       spent=true;
-      if(ctx.hurt({source:target,kind:'slash',x:a.x,z:a.z,damage:28,knockback:4.9})==='hit') hits++;
+      if(ctx.hurt({source:target,kind:'slash',x:a.x,z:a.z,damage:ctx.fullWorld?34:28,knockback:4.9})==='hit') hits++;
     }
   }
   function state() {
@@ -193,8 +215,8 @@ export function createEncounter(ctx,site) {
       locked:a.state==='lunge'||(a.state==='windup'&&a.age>=lock),attempts,hits};
   }
   const ready=rig.ready.then(()=>{
-    texture(rig.holly);
+    texture?.(rig.holly);
     if(a.state) rig.pose(a,0);
   });
-  return {root,targets:[target],ready,dispose:rig.dispose,reset,update,state};
+  return {root,targets:[target],target,body:a,ready,dispose:rig.dispose,reset,update,state};
 }

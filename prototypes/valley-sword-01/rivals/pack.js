@@ -109,7 +109,7 @@ export function createPack(ctx, seed=237, camp=null) {
       const pace=d<1.25 ? .25 : 1;
       e.vx=l.vx*pace; e.vz=l.vz*pace;
       if (!l.landed && d<1.3 && Math.abs(wrapPi(heading(e,player)-e.heading))<.8) {
-        const outcome=ctx.hurt({source:e.id,kind:'hook',x:e.x,y:e.y,z:e.z,damage:CINDER.damage,knockback:4.5});
+        const outcome=ctx.hurt({source:e.id,kind:'hook',x:e.x,y:e.y,z:e.z,damage:ctx.fullWorld?18:CINDER.damage,knockback:4.5});
         l.landed=outcome!=='miss';
         if(outcome==='hit') stats.hits++;
       }

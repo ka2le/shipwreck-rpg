@@ -73,6 +73,31 @@ test('rejects attacks behind the player, through trunks, out of reach, or aimed 
   assert.equal(obstructed.state().hits, 0);
 });
 
+test('Full world needs a quiet retreat before wounds begin to close',()=>{
+  const {player}=setup(),target=foe('scout');
+  const sword=combat({player,targets:[target],fullWorld:true});
+  sword.hurt({damage:34,x:0,z:-2,kind:'slash'});
+  target.engaged=true;
+  for(let i=0;i<180;i++) sword.update(1/30,false);
+  target.engaged=false;
+  for(let i=0;i<180;i++) sword.update(1/30,true);
+  for(let i=0;i<145;i++) sword.update(1/30,false);
+  assert.equal(player.hp,66);
+  for(let i=0;i<60;i++) sword.update(1/30,false);
+  assert.ok(player.hp>66 && player.hp<82);
+});
+
+test('the third cut has a full recovery and cleaving a pack loses force',()=>{
+  const {player}=setup(),left=foe(1,-.5),right=foe(2,.5);
+  const sword=combat({player,targets:[left,right],fullWorld:true});
+  for(let i=0;i<175;i++) sword.update(1/120,true);
+  assert.equal(sword.state().swings,3);
+  assert.equal(sword.state().hits,6);
+  assert.equal(200-left.hp-right.hp,20+6+20+6+34+11);
+  for(let i=0;i<20;i++) sword.update(1/120,true);
+  assert.equal(sword.state().swings,4);
+});
+
 test('a late sidestep or a burrowing target can evade a swing. Forward follows Grove yaw', () => {
   const target = foe(1, 2.5, 0);
   const {sword, player, advance} = setup(target);

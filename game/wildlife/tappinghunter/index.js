@@ -3,7 +3,7 @@ import {clamp,smooth,TAU} from '../../../prototypes/valley-01/util.js';
 import {bearing as playerBearing} from '../../../prototypes/valley-sword-01/sword/combat.js';
 import {hunter,cycle,rhythm} from './rig.js';
 import {snowbells} from './snowbells.js';
-import {canPursue} from '../pursuit.js';
+import {canPursue,stagger} from '../pursuit.js';
 
 const {sin,cos,hypot,atan2,abs,min,max}=Math;
 const {damp}=MathUtils;
@@ -31,7 +31,7 @@ export function createEncounter(ctx,site) {
   root.add(patch.root,body.model);
   const a={};
   const target={
-    id:site.id+'-drummer',kind:'tappinghunter',radius:.551,bodyRadius:.379,maxHp:74,
+    id:site.id+'-drummer',kind:'tappinghunter',radius:.551,bodyRadius:.379,maxHp:ctx.fullWorld?92:74,
     hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
       if(!ctx.hostile()||!target.hp) return 'miss';
       target.hp=max(0,target.hp-damage);
@@ -39,7 +39,7 @@ export function createEncounter(ctx,site) {
       a.hitX=dx*knockback;
       a.hitZ=dz*knockback;
       if(!target.hp) enter('dead');
-      else if(heavy||a.state!=='lunge') enter('flinch');
+      else if((heavy||a.state!=='lunge')&&stagger(ctx,a,heavy)) enter('flinch');
       return 'hit';
     }
   };
@@ -49,6 +49,7 @@ export function createEncounter(ctx,site) {
     a.age=0;
   }
   function reset() {
+    a.steadyUntil=0;
     target.hp=target.maxHp;
     Object.assign(a,{x:home.x,z:home.z,yaw:facing,time:0,beat:0,taps:0,side:1,
       phase:0,drive:0,walk:0,turn:0,alert:0,gaze:-.321,struck:false,hitX:0,hitZ:0});

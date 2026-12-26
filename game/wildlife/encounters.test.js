@@ -73,6 +73,109 @@ test('a painter can preview a hunt or approach a mark in deep water from shore',
   assert.equal(lake.yaw,Math.atan2(lake.x-40,lake.z+640));
 });
 
+// Run the actual entrance, rig, paw sweeps, walker and sword on the den slope.
+async function cave() {
+  const site=worldSites.find(s=>s.id==='thornprowler-cave').ground(terrain.height);
+  const player={...startPose(terrain,trailStart('cave')),maxHp:100};
+  let blocked=false,elapsed=0;
+  const hits=[];
+  const ctx={...terrain,player,quality:'phone',fullWorld:true,
+    hostile:()=>player.hp>0,clearPath:(...p)=>!blocked && clearPath(terrain,...p),
+    hurt:event=>{
+      const result=sword.hurt(event);
+      if(result==='hit') hits.push({elapsed,id:event.source.id});
+      return result;
+    }};
+  const pack=creatures.thornprowler(ctx,site);
+  await pack.ready;
+  const sword=combat({...ctx,targets:pack.targets});
+  const move=walker(terrain,pack.targets);
+  pack.reset();
+  function step(forward=0,attack=false,side=0) {
+    const dt=sword.timeStep(1/30);
+    elapsed+=dt;
+    move(player,side,forward,dt,!!sword.swing,false);
+    sword.update(dt,attack);
+    pack.update(dt);
+    return pack.state().members;
+  }
+  return {pack,player,sword,hits,step,closePassage(){blocked=true;}};
+}
+
+test('three wolves leave the den together, spread, warn and strike from different sides',async()=>{
+  const {player,pack,step,hits}=await cave();
+  assert.equal(new Set(pack.targets.map(t=>t.id)).size,3);
+  let spread=false,firstWarning;
+  for(let i=0;i<180 && player.hp;i++) {
+    const members=step(i<26?1:0);
+    const [front,right,left]=members;
+    if(front.state==='windup') firstWarning??=i/30;
+    if(right.x>player.x+2 && left.x<player.x-2 && front.engaged) spread=true;
+    for(const a of members) for(const b of members) if(a!==b) {
+      assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>1.3);
+    }
+  }
+  assert.ok(spread);
+  assert.equal(player.hp,0);
+  assert.equal(new Set(hits.map(hit=>hit.id)).size,3);
+  assert.ok(hits[0].elapsed-firstWarning>.85);
+  for(let i=1;i<hits.length;i++) assert.ok(hits[i].elapsed-hits[i-1].elapsed>.75);
+  pack.dispose();
+});
+
+test('a rock between a committed paw and its mark blocks contact and breaks pursuit',async()=>{
+  const {pack,step,player,hits,closePassage}=await cave();
+  for(let i=0;i<75&&!pack.state().members[0].locked;i++) step(i<26?1:0);
+  assert.ok(pack.state().members[0].locked);
+  closePassage();
+  for(let i=0;i<150;i++) step();
+  assert.equal(hits.length,0);
+  assert.equal(player.hp,100);
+  assert.ok(pack.targets.every(t=>!t.engaged));
+  pack.dispose();
+});
+
+test('retreat through the mouth pulls the flanks outside, then the pack returns home',async()=>{
+  const {player,pack,step}=await cave();
+  const home=pack.state().members;
+  let pursued=false;
+  for(let i=0;i<480;i++) {
+    const members=step(i<30?1:i<135?-1:0);
+    if(members.some(m=>m.z>-186 && m.engaged)) pursued=true;
+  }
+  assert.ok(pursued);
+  assert.equal(player.hp,100);
+  for(const [i,w] of pack.state().members.entries()) {
+    assert.equal(w.state,'watch');
+    assert.ok(Math.hypot(w.x-home[i].x,w.z-home[i].z)<.1);
+  }
+  pack.dispose();
+});
+
+test('standing and swinging loses, sidestepping locked leaps and aiming wins',async()=>{
+  for(const dodge of [false,true]) {
+    const {pack,step,player,sword}=await cave();
+    let sideways=0;
+    for(let i=0;i<480 && player.hp && sword.state().kills<3;i++) {
+      if(!dodge) {step(i<44?1:0,true);continue;}
+      const distance=t=>Math.hypot(t.x-player.x,t.z-player.z);
+      const nearest=pack.targets.filter(t=>t.hp).sort((a,b)=>distance(a)-distance(b))[0];
+      const angle=player.yaw+Math.atan2(nearest.x-player.x,player.z-nearest.z);
+      const delta=Math.atan2(Math.sin(angle),Math.cos(angle));
+      player.yaw-=Math.max(-.13,Math.min(.13,delta));
+      player.pitch=Math.atan2(nearest.y-player.y,Math.max(1.25,distance(nearest)));
+      if(!sideways && pack.state().members.some(m=>m.locked)) sideways=11;
+      step(distance(nearest)>3.1?1:0,distance(nearest)<3.12,sideways?1:0);
+      if(sideways) sideways--;
+    }
+    if(dodge) {
+      assert.equal(sword.state().kills,3);
+      assert.ok(player.hp>0);
+    } else assert.equal(player.hp,0);
+    pack.dispose();
+  }
+});
+
 test('hunters close on a stationary visitor and can be killed by ordinary sword cuts',async()=>{
   for(const kind of ['cuphorn','rimeantler','scavenger','tappinghunter','thornprowler','mantleback','snowkeel']) {
     const habitat=worldSites.find(s=>s.id===kind);

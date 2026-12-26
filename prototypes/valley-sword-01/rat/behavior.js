@@ -2,7 +2,7 @@ import { MathUtils } from 'three';
 
 const { clamp, damp } = MathUtils;
 const { sin, cos, atan2, hypot, min, max } = Math;
-const notice = 10.2, chase = 7.85, windup = .46, relay = 1.07;
+const notice = 10.2, chase = 7.85, windup = .46;
 const distance = (a,b) => hypot(a.x-b.x,a.z-b.z);
 const bearing = (a,b) => atan2(b.x-a.x,b.z-a.z);
 const angle = a => atan2(sin(a),cos(a));
@@ -10,6 +10,7 @@ const angle = a => atan2(sin(a),cos(a));
 // All directions here follow the sculpt. Its nose is local +Z, yaw turns to +X.
 export function createHunt(ctx, home) {
   const { player, height, constrain, targets, carrion } = ctx;
+  const relay=ctx.fullWorld ? .94 : 1.07;
   let seed;
   const target = {id:home.id, kind:'rat', radius:.48, maxHp:48, hit};
   const motion = { target, update, reset };
@@ -262,7 +263,7 @@ export function createHunt(ctx, home) {
       if (!spent && motion.phase>.12 && motion.phase<.95 && dx*fx+dz*fz>0 &&
           hypot(dx-.56*fx,dz-.56*fz)<.57 && Math.abs(player.y-t.y-.63)<.91) {
         spent=true;
-        ctx.hurt({source:t.id, x:t.x, y:t.y, z:t.z, kind:'bite', damage:22, knockback:4.5});
+        ctx.hurt({source:t.id, x:t.x, y:t.y, z:t.z, kind:'bite', damage:ctx.fullWorld?26:22, knockback:4.5});
         vx=-fx*1.95; vz=-fz*1.95;
       }
       if (motion.phase===1) {

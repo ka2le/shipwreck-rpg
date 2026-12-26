@@ -3,7 +3,7 @@ import {clamp,lerp,smooth,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {stag} from './rig.js';
 import {garden} from './garden.js';
 import {spring} from './spring.js';
-import {canPursue} from '../pursuit.js';
+import {canPursue,stagger} from '../pursuit.js';
 
 const {sin,cos,hypot,min,max,atan2,abs,PI}=Math;
 const {damp}=MathUtils;
@@ -59,7 +59,7 @@ export function createEncounter(ctx,site) {
   const algae=garden(root,rig.head,patch.height,ctx.quality==='phone');
   root.add(rig.body);
   const touches=edge(rig.head);
-  const target={id:site.id+'-stag',kind:'rimeantler',radius:.69,bodyRadius:.55,maxHp:74,hit};
+  const target={id:site.id+'-stag',kind:'rimeantler',radius:.69,bodyRadius:.55,maxHp:ctx.fullWorld?108:74,hit};
   const a={},start={};
   let spent, attempts,hits,aim,travel;
   function enter(state) {
@@ -69,16 +69,19 @@ export function createEncounter(ctx,site) {
     start.x=a.x;
     start.z=a.z;
   }
-  function hit({damage,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
     a.vx=dx*knockback;
     a.vz=dz*knockback;
-    enter(target.hp?'flinch':'dead');
+    if(!target.hp) enter('dead');
+    else if(stagger(ctx,a,heavy)) enter('flinch');
+    else a.impact=1;
     return 'hit';
   }
   function reset() {
+    a.steadyUntil=0;
     Object.assign(a,{x:home.x,z:home.z,yaw:facing,time:0,feed:0,step:0,neck:.94,pitch:.55,
       look:-.096,roll:0,brace:0,drive:0,spin:0,stride:0,chew:0,impact:0,down:0,side:1,vx:0,vz:0});
     spent=false;

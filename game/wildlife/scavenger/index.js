@@ -2,7 +2,7 @@ import {Group,MathUtils} from 'three';
 import {rig} from './rig.js';
 import {stores} from './stores.js';
 import {smooth,TAU} from './surfaces.js';
-import {canPursue} from '../pursuit.js';
+import {canPursue,stagger} from '../pursuit.js';
 
 const {sin,cos,hypot,atan2,abs,min,max}=Math;
 const {damp,clamp}=MathUtils;
@@ -22,7 +22,7 @@ export function createEncounter(ctx,site) {
   const start=site.point(-.61,-.495);
   const a={};
   const target={
-    id:site.id+'-keeper',kind:'scavenger',radius:.514,bodyRadius:.343,maxHp:74,
+    id:site.id+'-keeper',kind:'scavenger',radius:.514,bodyRadius:.343,maxHp:ctx.fullWorld?88:74,
     hit({damage,heavy,side=1,dx=0,dz=0,knockback=2.4}) {
       if (!ctx.hostile() || !target.hp) return 'miss';
       target.hp=max(0,target.hp-damage);
@@ -31,7 +31,7 @@ export function createEncounter(ctx,site) {
       a.hitZ=dz*knockback;
       a.startled=2.47;
       if (!target.hp) enter('dead');
-      else if (heavy || a.state!=='lunge') enter('flinch');
+      else if((heavy||a.state!=='lunge')&&stagger(ctx,a,heavy)) enter('flinch');
       return 'hit';
     }
   };
@@ -42,6 +42,7 @@ export function createEncounter(ctx,site) {
     a.age=0;
   }
   function reset() {
+    a.steadyUntil=0;
     target.hp=target.maxHp;
     Object.assign(a,{x:start.x,z:start.z,yaw:site.yaw+.48,time:0,phase:0,side:1,
       diet:0,carrying:true,fill:[1,0],stock:[0,.95],reserves:[.42,.74],meals:0,

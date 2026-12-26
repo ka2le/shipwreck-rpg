@@ -2,9 +2,19 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
-## Fourth walk · In review
+## Fifth walk · The wolves at the crossing
 
-Can you read the terrain well enough to find a way out when a hunter follows you? Enter at the [fallen tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge) and hold **W** to cross it. Look left halfway across for the [falls](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls). Follow the bend to the [cave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave). A Thorn Prowler guards the dry ground under the overhang.
+Can you read all three wolves in time to keep a way out? Walk through the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow) and follow the path to the [fallen trunk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge). Look left halfway across. The [falls](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls) break over ledges into the river. Take the bend to the cave on the far bank.
+
+1. [Start outside the den](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave). Walk to the ribs at the entrance. The sentry lowers its head while two more Thorn Prowlers fan out along the walls. Three slashes can kill you.
+2. Stop advancing. When the central wolf crouches, hold **Space** and take one short step back with **S** on each heavy third cut. Turn toward any wolf that slips around you. A sideways step just after its ears flatten can leave it striking empty ground.
+3. If surrounded, retreat up the approach. The wolves pursue beyond the cave mouth, then turn home. Press **R** to try all three again. [Compare the previous solitary wolf](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v4/?start=cave).
+
+Across Full world, the first cut can stagger several hunters. Repeated light blows still wound them while they press in. A slash loses most of its force after the first body, and a heavy cut takes longer to recover. Get clear of pursuit and lower the sword for five seconds to start recovering eight health per second.
+
+## Fourth walk · Archive
+
+The [fourth walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v4/?start=bridge) keeps the first gorge crossing, painted landscape and encounters from [`b79ae85`](https://github.com/ka2le/shipwreck-rpg/tree/b79ae85/prototypes/valley-sword-01) with separate display preferences and painter drafts. Try the same hunters in the current walk below.
 
 - [Duskcoil](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=duskcoil) hunts footsteps. Hold **S** to watch it gain on you. Press **R**, tap **W** once and stand still. After 1.2 seconds without a step or a blow the snake leaves. Turning your head is safe. A bite costs 68 health. [Try the same hunt in snow.](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=duskcoil-snow)
 - [Mantleback](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=mantleback) comes after you through the amber wood. Wait for the puff of spores, then step sideways. The charge follows the direction it chose at that moment. Turn and strike while the animal recovers.
@@ -24,7 +34,7 @@ Take the path to the right of the nest and follow it down to the hollow tree. Lo
 
 ## Along the trail
 
-Look for reef snails on the mossy stones to your right before the first feeding pack. Three octo-rats share a fish. Each bite costs 22 health. When one coils, step sideways and swing as it lands. The next rat closes quickly. Back away from the meal and stay clear for a few seconds to recover.
+Look for reef snails on the mossy stones to your right before the first feeding pack. Three octo-rats share a fish. Each bite costs 26 health. When one coils, step sideways and swing as it lands. The next rat closes quickly. Back away from the meal and stay clear to recover.
 
 Follow the path downhill to the fork. The right trail passes the waterfall and the reef snails before reaching a second fish shared by four rats. The left trail climbs to three Cinder Rootknives. Both paths lead to a warm shelf. Watch the Ventback patrol the eggs from a distance. If it raises its shoulders and opens its jaw, sidestep or leave the shelf. One tusk hit costs 90 of your 100 health.
 

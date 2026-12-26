@@ -24,7 +24,7 @@ export async function encounters(options) {
   const loader=new GLTFLoader(), targets=[], actors=[], rats=[], placed=[];
   const obstacles=[], move=walker(world,targets,obstacles);
   const carrion=remains.map(site=>groundPoint(world,site));
-  const ctx={...options,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
+  const ctx={...options,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
     clearPath:(...p)=>clearPath(world,...p),
     hurt(hit) {
       if(!options.active() || ctx.bites?.captured || !clearPath(world,player.x,player.z,hit.x,hit.z)) return 'miss';
@@ -106,7 +106,7 @@ export async function encounters(options) {
   }
   approachNest();
   const valley=population(ctx,{load,ratAt,nestAt});
-  const hollow=hollowWildlife({...ctx,fullWorld:true},worldSites,load);
+  const hollow=hollowWildlife(ctx,worldSites,load);
   await hollow.prepare();
 
   return {

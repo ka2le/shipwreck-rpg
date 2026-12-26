@@ -28,7 +28,12 @@ export const worldSites=[
   den('mantleback','amber',-313,-599,.43),
   den('mantleback','lake',-122,-512,-.27),
   den('mantleback','cedar',327,-501,1.01),
-  den('thornprowler','cave',-81,-199,0),
+  // The sentry and its two flanks share one patch of brambles and a retreat.
+  {...den('thornprowler','cave',-81,-199,0),pack:[
+    {x:-81.45,z:-197,side:0},
+    {x:-79.4,z:-200.2,side:1},
+    {x:-82.65,z:-201.8,side:-1}
+  ]},
   den('thornprowler','amber',-351,-635,.44),
   den('tappinghunter','pass',299,-398,-.96),
   den('tappinghunter','rime',422,-931,.58)

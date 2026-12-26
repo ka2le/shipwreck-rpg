@@ -26,8 +26,9 @@ function inPlane(p, target, distance) {
     Math.abs(tilt - p.pitch) < .78 + Math.atan2(target.radius, Math.max(1, distance));
 }
 
-export function combat({ player: p, targets, bites, clearPath = () => true }, effects = {}) {
+export function combat({ player: p, targets, bites, clearPath = () => true, fullWorld = false }, effects = {}) {
   let swing, combo, comboTime, buffer, grace, calm, stop, stats;
+  const quiet=fullWorld ? 5 : 2.2, recovery=fullWorld ? 8 : 26;
 
   function reset() {
     swing = null;
@@ -69,7 +70,9 @@ export function combat({ player: p, targets, bites, clearPath = () => true }, ef
       if (d >= distance || Math.abs(bearing(p, target)) >= .6 || !inPlane(p, target, d)) continue;
       if (clearPath(p.x, p.z, target.x, target.z)) distance = d;
     }
-    if (distance > 1.7 && distance < 4.3) {
+    // Help close the opening cut. Chaining blindly should leave a player
+    // swinging at air if the first opponent has moved out of reach.
+    if ((!fullWorld || !n) && distance > 1.7 && distance < 4.3) {
       const step = Math.min(4.6, (distance - 1.5) * 3.4);
       p.vx -= Math.sin(p.yaw) * step;
       p.vz -= Math.cos(p.yaw) * step;
@@ -106,7 +109,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true }, ef
     contacts.sort((a, b) => spec.from * (b.a - a.a) || a.d - b.d);
     for (const {target, a} of contacts) {
       const heavy = !!spec.heavy;
-      const damage = Math.round(spec.damage * (struck.size ? .5 : 1));
+      const damage = Math.round(spec.damage * (struck.size ? (fullWorld ? .32 : .5) : 1));
       const hit = {kind: 'sword', damage, heavy, side: spec.to, knockback: spec.push,
         dx: Math.sin(a - p.yaw), dz: -Math.cos(a - p.yaw)};
       const outcome = target.hit(hit);
@@ -131,8 +134,8 @@ export function combat({ player: p, targets, bites, clearPath = () => true }, ef
       combo=comboTime=buffer=calm=0;
       return;
     }
-    calm = targets.some(hunting) ? 0 : calm + dt;
-    if (calm > 2.2 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 26 * dt);
+    calm = targets.some(hunting) || (fullWorld && (attack || swing)) ? 0 : calm + dt;
+    if (calm > quiet && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + recovery * dt);
     buffer = attack ? .22 : Math.max(0, buffer - dt);
     comboTime -= dt;
     if (swing) {
@@ -140,7 +143,8 @@ export function combat({ player: p, targets, bites, clearPath = () => true }, ef
       swing.t += dt;
       cut(before);
       const {t, spec} = swing;
-      if (t >= spec.time || (t >= spec.chain && buffer > 0)) swing = null;
+      // Bring the heavy cut all the way back before the next combination.
+      if (t >= spec.time || (t >= spec.chain && buffer > 0 && !(fullWorld && spec.heavy))) swing = null;
     }
     if (!swing && buffer > 0) start();
   }
