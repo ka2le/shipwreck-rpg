@@ -77,7 +77,7 @@ export function createLoot(ctx,{root,gltf}) {
     hud.update(dt);
     const {mole,item} = race;
     const distance = mole && Math.hypot(mole.x-ctx.player.x,mole.z-ctx.player.z);
-    scene.visible = !!mole && distance<13;
+    scene.visible = !!mole && distance<34;
     soil(scene.visible ? mole : null);
     if(scene.visible) {
       scene.position.set(mole.x,mole.y,mole.z);

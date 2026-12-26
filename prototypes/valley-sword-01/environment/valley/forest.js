@@ -34,12 +34,25 @@ function species(brush,original,roll) {
   }
 }
 
+// Whether a place lies in one of many circles.
+function nearby(circles, S=32) {
+  const cells=new Map(), key=(i,j)=>i*4096+j;
+  for (const c of circles) for (let i=floor((c.x-c.r)/S); i<=floor((c.x+c.r)/S); i++) for (let j=floor((c.z-c.r)/S); j<=floor((c.z+c.r)/S); j++) {
+    const k=key(i,j); if (cells.has(k)) cells.get(k).push(c); else cells.set(k,[c]);
+  }
+  return (x,z)=>{
+    const list=cells.get(key(floor(x/S),floor(z/S))); if (!list) return false;
+    for (const c of list) if ((c.x-x)**2+(c.z-z)**2<c.r*c.r) return true;
+    return false;
+  };
+}
+
 // Set trees and stones by looking at the ground they would stand on. Returns plain typed lists.
 export function* plantForest({ land, woodland, patch, solids, seed, reserved, bare=[], camps=[] }) {
   const PITCH=land.paint ? 6.35 : 8.2;
   const occupied=(x,z,r)=>reserved?.(x,z,r) || land.paint && bare.some(b=>abs(x-b.x)<r+b.r && (x-b.x)**2+(z-b.z)**2<(r+b.r)**2);
   const list=()=>({ x:[], y:[], z:[], s:[], a:[], kind:[], h:[], leanX:[], leanZ:[] }), wild=list(), stand=list(), rocks={ x:[], y:[], z:[], r:[], h:[], a:[], v:[] };
-  const camp=(x,z)=>camps.some(c=>abs(c.x-x)<c.r && (c.x-x)**2+(c.z-z)**2<c.r**2);
+  const camp=nearby(camps);
   // Wind and cold keep the trees of the passes short. On slopes that nobody climbs they may stand taller.
   const stature=(x,z,y,least)=>lerp(lerp(1,least,smooth(34,82,y)),lerp(1,.62,smooth(60,190,y)),woodland.remote?.(x,z) ?? 0);
   const roll=dice(seed*7+3), steep=(x,z)=>hypot(land.plain(x+2,z)-land.plain(x-2,z),land.plain(x,z+2)-land.plain(x,z-2))/4;
@@ -109,10 +122,9 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
         if (settled(x,z)) continue;
         const p=land.probe(x,z), y=p.y, trail=p.trail-p.half;
         if (y-LAKE<1 || trail<4.2 || p.wet<1.5) continue;
-        const w=woodland(x,z,y);
-        if (pick>.86*smooth(.10,.62,w)*smooth(4.2,19,trail)) continue;
+        const open=.86*smooth(4.2,19,trail);
+        if (pick>open || solids.hits(x,z,1.15) || camp(x,z) || pick>open*smooth(.10,.62,woodland(x,z,y)) || steep(x,z)>1.2 || occupied(x,z,2.2)) continue;
         const s=lerp(.44,.88,roll(i,j,63)**1.25)*stature(x,z,y,.5);
-        if (steep(x,z)>1.2 || solids.hits(x,z,1.15) || occupied(x,z,2.2) || camp(x,z)) continue;
         const { snow }=p, fall=land.season(x,z,snow).autumn, needles=clamp(.20+.74*smooth(7,52,y-LAKE)+.42*snow+.34*land.noise.n2(x*.013+4,z*.013)-1.05*fall,0,1);
         const base=roll(i,j,64)<needles ? 2+(roll(i,j,65)>.5?1:0) : roll(i,j,65)>.5?1:0, kind=species(land.paint(x,z).brush,base,roll(i,j,66));
         if (kind===4 || inStone(land,x,y,z,.3+GIRTH[kind]*s)) continue;

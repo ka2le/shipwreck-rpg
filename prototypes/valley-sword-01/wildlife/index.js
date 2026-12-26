@@ -4,6 +4,8 @@ import { createWildlife as grazers, inGrove, limitMaps, release } from '../../li
 import { bloomRig } from './bloom-rig.js';
 import bloomUrl from '../../pelican-bloom-01/model/pelican-bloom.glb?url';
 import { plantBloom, scale } from './rosette.js';
+import { SIGHT, dissolve } from './sight.js';
+import { farther } from '../../../game/wildlife/distant.js';
 
 export function createWildlife(options) {
   const {quality, renderer, scene, shared} = options;
@@ -12,9 +14,9 @@ export function createWildlife(options) {
   const {x,y,z} = bed.pad.position;
   const eye = new Vector3(), vp = new Matrix4(), frustum = new Frustum();
   const bounds = new Sphere(new Vector3(x,y+.33*scale,z), .66*scale);
-  const far = quality==='phone' ? 22 : 29;
+  const { bloom:far, large } = SIGHT[quality] ?? SIGHT.low;
   const coverage = {value:0}, dew = new Set();
-  let status='waiting', distance=Infinity, seconds=0, motion, flower, disposed=false;
+  let status='waiting', distance=Infinity, seconds=0, motion, flower, plain, disposed=false;
   bed.pad.visible=false;
 
   async function load(camera) {
@@ -31,6 +33,8 @@ export function createWildlife(options) {
       if (mesh.material.name==='Dew') dew.add(mesh.material);
     });
     bed.pad.add(flower);
+    plain=farther(flower,large);
+    bed.pad.traverse(o=>{ if(o.name==='bloom ground') dissolve(o.material,coverage); });
     motion=bloomRig(gltf,bed.pad,options);
     motion.place('waterfall-bloom');
     renderer.compile(flower,camera,scene);
@@ -41,7 +45,7 @@ export function createWildlife(options) {
     snails.update(time,dt,camera);
     camera.getWorldPosition(eye);
     distance=Math.hypot(x-eye.x,z-eye.z);
-    if (status==='waiting' && distance<40) load(camera).catch(error=>{
+    if (status==='waiting' && distance<far+11) load(camera).catch(error=>{
       status='failed';
       if (!disposed) options.onModelError(error,'pelican bloom');
     });
@@ -52,6 +56,7 @@ export function createWildlife(options) {
     if (!flower.visible && distance>10) return;
     coverage.value=1-MathUtils.smoothstep(distance,.76*far,far);
     for (const material of dew) material.visible=distance<(quality==='phone' ? 7 : 12);
+    plain.at(distance);
     motion.update(dt);
     seconds+=dt;
   }
@@ -69,6 +74,7 @@ export function createWildlife(options) {
     dispose() {
       disposed=true;
       motion?.leave();
+      plain?.dispose();
       if (flower) release(flower);
       bed.dispose();
       snails.dispose();

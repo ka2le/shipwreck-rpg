@@ -62,7 +62,10 @@ export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }) {
     } else w*=smooth(70,42,y+9*n2(x*.017,z*.017+3));
     const s=season(x,z,0); if (s.autumn>0) w=max(w,s.autumn*(.80+.35*n2(x*.02,z*.02)));
     w*=(1-s.mineral)*(1-.9*s.hot);
-    for (const [cx,cz,r,keep] of clear) { const d=hypot(x-cx,z-cz); if (d<r*1.45) w*=keep+(1-keep)*smooth(r*.85,r*1.45,d); }
+    for (let i=0; i<clear.length; i++) {
+      const c=clear[i], dx=x-c[0], dz=z-c[1], r=c[2], d2=dx*dx+dz*dz;
+      if (d2<2.1025*r*r) w*=c[3]+(1-c[3])*smooth(r*.85,r*1.45,sqrt(d2));
+    }
     if (up<8) w*=smooth(1.02,paint ? 1.12 : 1.24,lakeQ(x,z));
     if (z<-74 && z>-430) {
       // Leave the lake in view from the first overlook, over the heads of the trees on the spur.

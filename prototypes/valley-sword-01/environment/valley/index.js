@@ -28,7 +28,15 @@ export function reserveClearings(clearings) {
     const n=Math.max(1,Math.ceil(Math.hypot(start.x-x,start.z-z)/2));
     for (let i=1;i<=n;i++) places.push({x:lerp(x,start.x,i/n),z:lerp(z,start.z,i/n),r:1.75});
   }
-  return (x,z,r)=>places.some(p=>Math.abs(p.x-x)<r+p.r && (x-p.x)**2+(z-p.z)**2<(r+p.r)**2);
+  // Asked tens of thousands of times, so look only at what is registered nearby.
+  const S=32, M=5, cells=new Map(), key=(i,j)=>i*4096+j, { floor }=Math;
+  for (const p of places) for (let i=floor((p.x-p.r-M)/S);i<=floor((p.x+p.r+M)/S);i++) for (let j=floor((p.z-p.r-M)/S);j<=floor((p.z+p.r+M)/S);j++) {
+    const k=key(i,j); if (cells.has(k)) cells.get(k).push(p); else cells.set(k,[p]);
+  }
+  return (x,z,r)=>{
+    const list=r>M ? places : cells.get(key(floor(x/S),floor(z/S)));
+    return !!list && list.some(p=>(x-p.x)**2+(z-p.z)**2<(r+p.r)**2);
+  };
 }
 
 export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], camps=[], flightStart }) {
