@@ -16,7 +16,7 @@ import { districtTrees } from './crowns.js';
 import { createBoulders } from './boulders.js';
 import { inStone } from './rock-garden.js';
 
-const { abs, floor, hypot, max }=Math;
+const { abs, floor, hypot, max, min }=Math;
 
 // Model IDs stay independent of the detail setting, so a change of detail can
 // simplify the tree without moving the trunk or changing its collision radius.
@@ -208,6 +208,39 @@ export function standing(material, rooted=false) {
   return m;
 }
 
+// Draw the upper limbs of a crown before the lower ones, for a light from above.
+function topFirst(g) {
+  const I=g.index.array, y=g.attributes.position, n=I.length/3, mean=new Float32Array(n);
+  for (let t=0; t<n; t++) mean[t]=y.getY(I[t*3])+y.getY(I[t*3+1])+y.getY(I[t*3+2]);
+  const order=[...mean.keys()].sort((a,b)=>mean[b]-mean[a]), was=I.slice();
+  order.forEach((t,k)=>{ for (let j=0; j<3; j++) I[k*3+j]=was[t*3+j]; });
+}
+
+// A spray is little more than a third leaf, and its shadow far from the walker only a few pixels wide. Solid
+// cards of the leaves' own area let as much light through and are drawn several times faster.
+function solidCards(source) {
+  const g=source.shade.clone(), { position:p, uv }=g.attributes, I=g.index.array, { data, width, height }=source.map.image, first=Int32Array.from({length:p.count},(_,i)=>i), parts=new Map();
+  const root=i=>{ while (first[i]!==i) i=first[i]; return i; };
+  for (let t=0; t<I.length; t+=3) for (const j of [1,2]) { const a=root(I[t]), b=root(I[t+j]); first[max(a,b)]=min(a,b); }
+  for (let i=0; i<p.count; i++) { const k=root(i); if (parts.has(k)) parts.get(k).push(i); else parts.set(k,[i]); }
+  const N=16, known=new Map();
+  for (const at of parts.values()) {
+    if (at.length!==4) continue; // stems are solid already
+    const U=at.map(i=>uv.getX(i)*width), V=at.map(i=>uv.getY(i)*height), key=[...U,...V].map(floor).join();
+    if (!known.has(key)) {
+      let leaf=0;
+      for (let k=0; k<N*N; k++) {
+        const s=(k%N+.5)/N, t=(floor(k/N)+.5)/N, mix=c=>lerp(lerp(c[0],c[1],s),lerp(c[2],c[3],s),t);
+        leaf+=data[(min(height-1,floor(mix(V)))*width+min(width-1,floor(mix(U))))*4+3]>102;
+      }
+      known.set(key,1.04*Math.sqrt(leaf)/N); // the map's own texels round thin leaves up a little
+    }
+    const size=known.get(key), mid=[0,1,2].map(c=>at.reduce((sum,i)=>sum+p.array[i*3+c],0)/4);
+    for (const i of at) for (let c=0; c<3; c++) p.array[i*3+c]=lerp(mid[c],p.array[i*3+c],size);
+  }
+  return g;
+}
+
 const CELL=26, slot=(x,z)=>(floor(x/CELL)+512)*2048+floor(z/CELL)+1024;
 function index(list) {
   const cells=new Map();
@@ -248,10 +281,16 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
   }
   // Shadows come from lighter copies, gathered from the ground that the shadow map covers. The models end
   // nearer than that, and a shadow that arrived with its model would give the seam away.
-  const shadeCap=high ? 620 : phone ? 260 : 460, shades=kinds.map(k=>{
+  const shadeCap=high ? 1000 : phone ? 420 : 800, shades=kinds.map(k=>{
+    if (k.leaves) topFirst(k.shade);
     const veil=new THREE.MeshBasicMaterial({ map:k.map ?? null, alphaTest:k.map ? .4 : 0, side:THREE.DoubleSide, colorWrite:false, depthWrite:false });
     const b=batch(k.shade,veil,true,shadeCap,'valley-shade'); b.visible=false; return b;
   });
+  const leafy=high ? 50 : phone ? 24 : 36, slab=new THREE.MeshBasicMaterial({ side:THREE.DoubleSide, colorWrite:false, depthWrite:false });
+  const solid=kinds.map((k,i)=>{
+    if (!painted || !k.map?.image?.data) return shades[i];
+    const b=batch(solidCards(k),slab,true,shadeCap,'valley-shade'); b.visible=false; return b;
+  }), casters=[...new Set([...shades,...solid])];
   const nearTree=index(trees), nearRock=index(rocks), view=plantView();
   // The plain valley keeps its few round stones around the walker.
   const rockCap=high ? 230 : phone ? 70 : 140, rockReach=high ? 92 : phone ? 44 : 64;
@@ -312,15 +351,25 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     for (const p of piles) { p.visible=p.count>0; p.instanceMatrix.needsUpdate=true; }
   }
   // Every tree whose shadow can fall into the map: axes, middle and half size are the map's own (grove.js).
+  // Those nearest to the sun go first, because whatever lies in their shade is then never drawn.
+  const fallen=shades.map(()=>[]);
   function stage({ axes:[U,V], at, half }) {
-    for (const b of shades) b.count=0;
+    const sx=U.y*V.z-U.z*V.y, sy=U.z*V.x-U.x*V.z, sz=U.x*V.y-U.y*V.x, up=sy>0 ? 1 : -1;
     boulders && boulders.stage(lx,lz,(x,y,z,r)=>abs(x*U.x+y*U.y+z*U.z-at[0])<half[0]+r && abs(x*V.x+y*V.y+z*V.z-at[1])<half[1]+r);
     nearTree(lx,lz,104,i=>{
-      const x=trees.x[i], y=trees.y[i], z=trees.z[i], s=trees.s[i], u=x*U.x+y*U.y+z*U.z-at[0], v=x*V.x+y*V.y+z*V.z-at[1], b=shades[model(trees.kind[i])];
-      if (b.count>=shadeCap || abs(u)>half[0]+5 || v>half[1]+4 || v+(4+19*s)*V.y<-half[1]) return;
-      b.instanceMatrix.array.set(treeMatrix(i),b.count*16); b.count++;
+      const x=trees.x[i], y=trees.y[i], z=trees.z[i], s=trees.s[i], u=x*U.x+y*U.y+z*U.z-at[0], v=x*V.x+y*V.y+z*V.z-at[1];
+      if (abs(u)>half[0]+5 || v>half[1]+4 || v+(4+19*s)*V.y<-half[1]) return;
+      fallen[model(trees.kind[i])].push({ i, w:up*(x*sx+(y+9*s)*sy+z*sz), far:(x-lx)**2+(z-lz)**2>leafy*leafy });
     });
-    for (const b of shades) { b.visible=b.count>0; b.instanceMatrix.needsUpdate=true; }
+    for (const b of casters) b.count=0;
+    fallen.forEach((list,k)=>{
+      for (const { i, far } of list.sort((a,b)=>b.w-a.w)) {
+        const b=(far ? solid : shades)[k];
+        if (b.count<shadeCap) b.instanceMatrix.array.set(treeMatrix(i),b.count++*16);
+      }
+      list.length=0;
+    });
+    for (const b of casters) { b.visible=b.count>0; b.instanceMatrix.needsUpdate=true; }
   }
 
   // ---- cards ----
@@ -339,7 +388,7 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
     eachTrunk(x,z,r,visit) {
       nearTree(x,z,r,i=>visit(trees.x[i],trees.z[i],GIRTH[trees.kind[i]]*trees.s[i],trees.kind[i]));
     },
-    strike() { for (const b of shades) b.visible=false; if (boulders) boulders.strike(); },
+    strike() { for (const b of casters) b.visible=false; if (boulders) boulders.strike(); },
     // Cards take the old grove's place while it is far away. Its models are put away once they are complete.
     standIn(distance) { if (stand) stand.visible=distance>149; },
     update(x,z,camera) {
@@ -355,6 +404,7 @@ export function* createForest({ parent, plan, Q, seed, root, tex, mats, shared, 
       willow?.dispose();
       if (boulders) boulders.dispose(); else stone.dispose();
       for (const b of shades) b.material.dispose();
+      slab.dispose(); for (const b of solid) if (!shades.includes(b)) b.geometry.dispose();
       for (const [i,k] of kinds.entries()) { k.leaves?.dispose(); k.shade.dispose(); if (i>=borrowed) k.wood.dispose(); }
     },
   };

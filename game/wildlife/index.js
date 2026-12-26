@@ -3,6 +3,7 @@ import { inGrove, release } from '../../prototypes/living-grove-01/wildlife/inde
 import { bearing } from '../../prototypes/valley-sword-01/sword/combat.js';
 import { plantSnow } from './snow.js';
 import { farther } from './distant.js';
+import { arrive } from './arrive.js';
 
 // Stream habitats ahead of the walker. Keep visited families so returning
 // along a trail preserves wounds, deaths and the position of each animal.
@@ -64,8 +65,7 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     });
     try {
       await actor.ready;
-      // Link its shaders in the background instead of on the first frame that shows it.
-      if (open) await ctx.renderer?.compileAsync?.(actor.root, ctx.camera, scene);
+      if (open) await arrive(actor.root, ctx);
     } catch (error) {
       releaseActor(actor);
       throw error;

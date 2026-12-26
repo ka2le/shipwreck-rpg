@@ -7,6 +7,7 @@ import { ranges, settle } from './ranges.js';
 import { residents } from './residents.js';
 import { stoneGrazers } from './stone-grazers.js';
 import { CROWD, SIGHT } from './sight.js';
+import { arrive } from '../../../game/wildlife/arrive.js';
 
 function cinders(ctx,site,eye) {
   const camp={...site,...eye};
@@ -96,6 +97,7 @@ export function population(ctx,{load,ratAt,nestAt}) {
       kind==='cinder'?cinders(ctx,site,eye):
       kind==='vent'?await guardian(ctx,site,nestAt,eye):
       kind==='snails'?await snails.ledge(eye.sight):await residents(ctx,kind,load,eye);
+    await arrive(rig.root,ctx);
     if(disposed) return rig.dispose();
     slot.rig=rig;
     rig.root.visible=false;
