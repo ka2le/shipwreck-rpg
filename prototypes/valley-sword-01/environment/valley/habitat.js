@@ -84,10 +84,10 @@ vec3 snowOn(vec3 c, float tone, float lies){ return mix(c, mix(vec3(.38,.50,.68)
 const done=new WeakMap();
 // The same material after a change of season. Trunks and stones only take the snow. sag: metres by which a
 // loaded limb hangs lower at its end, where it also moves less in the wind.
-export function seasonal(base, seasons, { snow=1, sag=0 }={}) {
+export function seasonal(base, seasons, { snow=1, sag=0, autumn=1 }={}) {
   if (done.has(base)) return done.get(base);
   const m=base.clone(), key=base.customProgramCacheKey(), leafy=key.includes('leaf-'), rate=snow.toFixed(2);
-  m.customProgramCacheKey=()=>key+'-season'+rate+(sag ? '-sag'+sag : '');
+  m.customProgramCacheKey=()=>key+'-season'+rate+(sag ? '-sag'+sag : '')+(autumn!==1 ? '-turn'+autumn : '');
   m.onBeforeCompile=(shader,renderer)=>{
     base.onBeforeCompile(shader,renderer);
     Object.assign(shader.uniforms,seasons);
@@ -101,7 +101,7 @@ export function seasonal(base, seasons, { snow=1, sag=0 }={}) {
     if (leafy) swap(shader,'fragmentShader','#include <alphatest_fragment>',`
       if (vSe.x + vSe.y > .003) {
         float tone = dot(diffuseColor.rgb, vec3(.30,.55,.15));
-        diffuseColor.rgb = turned(diffuseColor.rgb, fract(vFx.x*.45 + vSe.w*1.7), vSe.y);
+        diffuseColor.rgb = turned(diffuseColor.rgb, fract(vFx.x*.45 + vSe.w*1.7), vSe.y*${autumn.toFixed(2)});
         diffuseColor.rgb = snowOn(diffuseColor.rgb, tone, snowLies(${load}, vFx.x, normalize(vWN).y, tone, vFx.z)*(gl_FrontFacing ? 1. : .3));
       }
       #include <alphatest_fragment>`);

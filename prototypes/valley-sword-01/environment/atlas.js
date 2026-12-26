@@ -251,6 +251,45 @@ export function paintWild(size, seed, aniso) {
   return t;
 }
 
+// Willow. A fine upright spray for the top of a limb and a bundle of long,
+// loose switches for its underside. The little gaps persist in the far portraits.
+export function paintWillow(size, seed, aniso) {
+  const [canvas, x] = surface(size, size), R = Rand(seed * 19 + 85), w = size / 2;
+  x.save();
+  x.translate(w * .5, size);
+  spray(x, R, w, size, { gap: size * .046, stem: size * .009, leaf: size * .099, wide: .23,
+    turn: .065, belly: .85, veins: 2, dark: [43, 74, 41], light: [145, 165, 68], wood: [84, 76, 44] });
+  x.restore();
+  x.translate(1.5 * w, size);
+  for (let i = 0; i < 9; i++) {
+    const side = i % 2 ? 1 : -1, reach = i === 8 ? 0 : side * R.range(.17, .41) * w;
+    const L = (i === 8 ? .916 : R.range(.56, .87)) * size, bend = R.range(-.09, .09) * w;
+    const count = Math.round(L * 33 / size), phase = R() * TAU, light = i / 9;
+    let px = 0, py = 0;
+    for (let j = 1; j <= count; j++) {
+      const t = j / count, nx = reach * (1 - (1 - t) ** 4) + bend * Math.sin(t * 7 + phase) * t, ny = -L * t;
+      x.strokeStyle = css([75, 89, 39], 1 + .26 * t);
+      x.lineWidth = Math.max(.85, size * lerp(.004, .001, t));
+      x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke();
+      px = nx; py = ny;
+      if (j === 1 || R() < .08) continue;
+      const angle = (j % 2 ? 1 : -1) * R.range(.14, .54), length = size * R.range(.062, .105) * (1 - t * .24);
+      if (Math.abs(nx) + length * .53 >= w * .49) continue;
+      const width = length * R.range(.24, .42), color = mix([37, 64, 34], [153, 170, 72], clamp(.6 * light + .25 * t + R.range(-.2,.23), 0, 1));
+      x.save(); x.translate(px, py); x.rotate(angle);
+      shaded(x, length, width, () => leaf(x, R, length, width, color, { veins: 2, belly: .83 }));
+      x.restore();
+    }
+  }
+  const pixels = cutout(canvas, x, css([77, 103, 45]));
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.mipmaps = solidMips(pixels, size, size, [[0, 0, .5, 1], [.5, 0, .5, 1]], 102);
+  map.userData.covered = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter; map.magFilter = THREE.LinearFilter;
+  map.anisotropy = aniso; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true;
+  return map;
+}
+
 // ---- fir sprays ----
 // Needles are met at arm's length and seen across a whole valley, so they have a sheet to themselves. A spray
 // is as broad as it is long, like the bough that wears it, and painted twig by twig. Quarters of the height:
@@ -287,12 +326,15 @@ function needleTwig(x, R, px, py, a, len, n, k, bend, fresh) {
 }
 
 // A flat fan of twigs. Some are short or lost, and light comes through between them all the way to the stem.
-function firSpray(x, R, w, h, k, { reach, open, pairs, twigs, lost }) {
+function firSpray(x, R, w, h, k, { reach, open, pairs, twigs, lost, ragged=false }) {
   const n = 11 * k, L = h * 0.955, bow = R.range(-0.035, 0.035) * w, stem = (t) => [bow * Math.sin(t * 3), -h * 0.012 - L * t], count = pairs * 2;
   for (let i = 0; i < count; i++) {
     const t = 0.055 + 0.9 * Math.pow((i + R.range(-0.3, 0.3) + 0.4) / count, 0.95), s = i & 1 ? 1 : -1, [px, py] = stem(t);
-    const len = reach * (0.13 + 0.87 * Math.pow(1 - t, 0.78) * smooth(-0.16, 0.2, t)) * R.range(0.84, 1.13) * (R() < lost ? 0.5 : 1);
-    const a = s * (open * (1 - 0.3 * t) + R.range(-0.1, 0.1)), bend = -s * R.range(0.05, 0.4), m = Math.max(0, Math.round(twigs * len / reach)), fresh = clamp(t * 0.5 + R.range(-0.2, 0.3), 0, 1);
+    // Break the comb outline. Each side branches at a different angle and a few missing
+    // buds let light through to a layer beneath the snow.
+    const spread = ragged ? R.range(.56, 1.21) : R.range(.84, 1.13);
+    const len = reach * (0.13 + 0.87 * Math.pow(1 - t, 0.78) * smooth(-0.16, 0.2, t)) * spread * (R() < lost ? 0.5 : 1);
+    const a = s * (open * (1 - 0.3 * t) + (ragged ? R.range(-.31,.27) : R.range(-.1,.1))), bend = -s * R.range(0.05, 0.4), m = Math.max(0, Math.round(twigs * len / reach)), fresh = clamp(t * 0.5 + R.range(-0.2, 0.3), 0, 1);
     for (let j = 0; j < m; j++) {
       const q = lerp(0.2, 0.86, (j + R.range(0.1, 0.9)) / m), h2 = a + bend * q * 0.6, side = j & 1 ? 1 : -1;
       const bx = px + Math.sin(a + bend * q * 0.3) * len * q, by = py - Math.cos(a + bend * q * 0.3) * len * q;
@@ -354,11 +396,11 @@ export function solidMips(data, w, h, cells, cut, { mate = null, bleed = false }
   return levels;
 }
 
-export function* paintNeedles(H, seed, aniso) {
+export function* paintNeedles(H, seed, aniso, ragged=false) {
   const W = H * 9 / 4, U = H / 4, k = H / 512, [c, x] = surface(W, H), R = Rand(seed * 97 + 13);
   const cell = (name, fn) => { const [cx, cy, cw, ch] = NEEDLES[name]; x.save(); x.beginPath(); x.rect(cx * U, cy * U, cw * U, ch * U); x.clip(); x.translate((cx + cw / 2) * U, (cy + ch) * U); fn(cw * U, ch * U); x.restore(); };
-  cell('sprayA', (w, h) => firSpray(x, R, w, h, k, { reach: w * 0.46, open: 1.02, pairs: 12, twigs: 9, lost: 0.08 })); yield;
-  cell('sprayB', (w, h) => firSpray(x, R, w, h, k, { reach: w * 0.5, open: 0.86, pairs: 10, twigs: 10, lost: 0.16 })); yield;
+  cell('sprayA', (w, h) => firSpray(x, R, w, h, k, { reach: w * 0.46, open: 1.02, pairs: 12, twigs: 9, lost: 0.08, ragged })); yield;
+  cell('sprayB', (w, h) => firSpray(x, R, w, h, k, { reach: w * 0.5, open: 0.86, pairs: 10, twigs: 10, lost: 0.16, ragged })); yield;
   cell('tip', (w, h) => firSpray(x, R, w, h, k, { reach: w * 0.47, open: 0.92, pairs: 9, twigs: 2, lost: 0.1 }));
   cell('bark', (w, h) => {
     const wood = [78, 60, 44]; x.fillStyle = css(wood); x.fillRect(-w, -h * 1.1, w * 2, h * 1.2);

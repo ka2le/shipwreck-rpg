@@ -18,7 +18,7 @@ import { nursery, openWay, prune, visibleShoots } from './growth.js';
 import { escarpment } from './spring.js';
 import { floorCover, groveFloor } from './understory.js';
 import { growFlora } from './flora.js';
-import { paintWild, paintNeedles } from './atlas.js';
+import { paintWild, paintNeedles, paintWillow } from './atlas.js';
 import { waterTile, fallingWater } from './water.js';
 import { breeze, kin, surroundings } from './leaf.js';
 import { createDodge } from './dodge.js';
@@ -109,7 +109,8 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   root.name = 'awakening-grove';
   const tex = await run(makeTextures(Q, seed, noise, renderer.capabilities.getMaxAnisotropy(), {worn: !flightStart}));
   tex.wild = paintWild(Q.wild, seed, Math.min(Q.aniso, 4)); await breathe();
-  tex.needles = await run(paintNeedles(Q.needles, seed, Math.min(Q.aniso, 4)));
+  tex.needles = await run(paintNeedles(Q.needles, seed, Math.min(Q.aniso, 4), !flightStart));
+  if (!flightStart) { tex.willow = paintWillow(Q.needles, seed, Q.aniso); await breathe(); }
   tex.water = waterTile(seed, Q.ripples); await breathe();
 
   const terrain = makeTerrain(noise), shared = createShared(tex), flex = new FlexField(), boughs = new Boughs(terrain);

@@ -58,7 +58,7 @@ function stick(g, path, r, tone, flex) {
 const BIG=1.55; // metres of limb that one spray can clothe before its needles would look coarse
 
 // A limb with everything on it. shade, if given, takes the one card that throws its shadow.
-function limb(g, R, o, D, shade) {
+function limb(g, R, o, D, shade, wood) {
   const { L, yaw, tone, root, flex, dark }=o, path=axis(o.x,o.y,o.z,yaw,L,o.p0,o.curl,4), cell=()=>R()<.55 ? 'sprayA' : 'sprayB';
   const bend=t=>lerp(root,flex,t**1.3), near=max(.05,1-BIG/L), light=t=>lerp(dark,1,smooth(0,.62,lerp(near*.6,1,t))), wide=min(L*(1-near),BIG);
   spray(g,cell(),path,near,wide*R.range(.84,1),{ rows:L>.7 ? D.rows : max(1,D.rows-1), fold:R.range(-.2,-.12), roll:R.range(-.16,.16), flip:R()<.5, tone, flex:bend, light });
@@ -73,22 +73,30 @@ function limb(g, R, o, D, shade) {
     const side=axis(a.x,a.y,a.z,yaw+s*R.range(.62,.98),l,a.p-R.range(.02,.2),R.range(-.12,.26),2);
     spray(g,cell(),side,0,l*R.range(.82,.98),{ rows:D.side, fold:D.side>1 ? -.13 : 0, roll:-s*R.range(.05,.3), flip:R()<.5, tone:clamp(tone+R.range(-.05,.05),0,1), flex:t=>f0+(flex-root)*.6*t, light:t=>lerp(dark,1,smooth(0,.62,lerp(q*.7,1,t))) });
   }
-  if (D.stick && L>1) stick(g,path,.011+.004*L,tone,bend);
+  if (wood && L>1.55) {
+    // The heavier, low limbs are visible from below. Follow their actual curve through
+    // the first pairs of forks so they stay attached even when seen edge on.
+    const pts=path.slice(0,3).map(q=>new THREE.Vector3(q.x,q.y,q.z));
+    sweep(wood,pts,(t,a)=>(.027+.011*L)*lerp(1.5,.16,t**.7)*(1+.12*cos(a*3+tone*8)),3,
+      (t,u,l)=>[u,l/1.35],(t,a)=>[[.12,.62+.29*cos(a),.23,.48]]);
+  } else if (D.stick && L>1) stick(g,path,.011+.004*L,tone,bend);
 }
 
 // Whorls of limbs on a stem of height H: short and hanging at the foot, longest a quarter of the way up,
 // reaching for the light at the top. Wind, snow and age have taken some.
-export function firCrown(R, H, { tiers, arms, detail, reach=.225, foot=.13, lean=0, shade=null }) {
+export function firCrown(R, H, { tiers, arms, detail, reach=.225, foot=.13, lean=0, shade=null, wood=null }) {
   const g=new Geo({ aFx:4 }), windward=R()*TAU, stem=t=>lean*t*t*H*.05;
   let turn=R()*TAU;
   for (let i=0; i<tiers; i++) {
     const step=(i+R.range(-.3,.3)*(i>0 && i<tiers-1 ? 1 : 0))/(tiers-1), t=lerp(foot,.955,step**.92), m=max(3,round(lerp(arms,3.2,t**.8))), whorl=R.range(.86,1.12);
-    const span=H*lerp(reach,.03,t**.95)*lerp(.7,1,smooth(foot*.8,foot+.16,t))*whorl; turn+=2.4+R.range(-.3,.3);
+    const span=H*lerp(reach,wood ? .047 : .03,t**(wood ? 1.28 : .95))*lerp(.7,1,smooth(foot*.8,foot+.16,t))*whorl; turn+=2.4+R.range(-.3,.3);
     for (let j=0; j<m; j++) {
       const yaw=turn+j/m*TAU+R.range(-.24,.24), lost=t<.8 && R()<.07;
       const L=span*R.range(.8,1.16)*(1+.13*cos(yaw-windward))*(lost ? .45 : 1), young=smooth(.35,.95,t);
-      limb(g,R,{ x:stem(t), y:H*(t+R.range(-.016,.016)), z:0, yaw, L, p0:lerp(-.24,.62,young)+R.range(-.15,.15), curl:lerp(-.16,.2,young)+R.range(-.14,.14),
-        tone:R(), root:.02+.16*t*t, flex:.2+.38*t, dark:lerp(.2,.5,t*t) },detail,shade);
+      const joint=t+(wood ? R.range(-.039,.039) : R.range(-.016,.016));
+      const pitch=wood ? lerp(-.38,.67,young)+R.range(-.28,.32) : lerp(-.24,.62,young)+R.range(-.15,.15);
+      limb(g,R,{ x:stem(wood ? joint : t), y:H*joint, z:0, yaw, L, p0:pitch, curl:lerp(-.16,.2,young)+R.range(-.14,.14),
+        tone:R(), root:.02+.16*t*t, flex:.2+.38*t, dark:lerp(.2,.5,t*t) },detail,shade,wood);
     }
   }
   for (const k of [0,1]) { // the leader

@@ -18,7 +18,8 @@ import { createCover } from './valley/cover.js';
 import { finish } from './valley/land.js';
 import { portraits } from './valley/plates.js';
 import { crag, weathered } from './valley/relics.js';
-import { fir } from './valley/timber.js';
+import { fir, GIRTH, timber } from './valley/timber.js';
+import { districtTrees } from './valley/crowns.js';
 
 const { abs, max, min, hypot }=Math, STEP=1/60;
 
@@ -48,6 +49,7 @@ test('every material still composes into one sound shader, and none of them scal
     ...Object.fromEntries(Object.entries(mats).filter(([,m])=>m.isMaterial)),
     bough:mats.makeBough({ uBough:{ value:[] }, uBoughP:{ value:[] } }), frond:kin(mats.fern,{ fade:[1,2,3], near:[0,1] }), bush:seasonal(kin(mats.shrub,{ fade:[1,2,3] }),seasons,{ snow:.8 }),
     crown:standing(seasonal(kin(mats.canopy,{ map:sheets.leaves, whole:-1 }),seasons,{ sag:.5 })), trunk:melt(standing(seasonal(mats.bark,seasons)),[1,2,0]),
+    hillside:melt(standing(seasonal(mats.bark,seasons),true),[1,2,0]),
     boulder:melt(seasonal(mats.rock,seasons),[1,2,0]), relic:weathered(mats.bark,coat), stones:crag(mats.rock,seasons), cliff:bedrockMaterial(mats.rock), woodFloor:woodFloor(mats.ground,sheets,-7,true),
     nearFloor:floorMaterial({ tex:sheets, shared },{ far:false, fine:true, morph:[1,2] }), farFloor:floorMaterial({ tex:sheets, shared },{ far:true, fine:false, morph:[1,2] }),
   };
@@ -222,6 +224,31 @@ test('ferns and shrubs stay whole while their models change over', ()=>{
 });
 
 // ---- trees ----
+test('every painted species has buried roots and a supported crown at each detail setting', ()=>{
+  for (const name of ['phone','low','high']) {
+    const options={Q:{name},tex:sheets,seed:17653,painted:true};
+    const kinds=[...timber(options).kinds,...districtTrees(options)];
+    const ids=name==='phone' ? [0,2,4,5,6,7] : [0,1,2,3,4,5,6,7];
+    assert.equal(kinds.length,ids.length);
+    kinds.forEach(({wood,leaves,shade},k)=>{
+      const id=ids[k], note=name+' tree '+id;
+      for (const g of [wood,leaves,shade]) if (g) {
+        for (const {array} of Object.values(g.attributes)) assert.ok(array.every(Number.isFinite),note);
+      }
+      const p=wood.attributes.position;
+      let out=0,top=0;
+      for (let i=0;i<p.count;i++) {
+        top=max(top,p.getY(i));
+        if (p.getY(i)<-.15 && hypot(p.getX(i),p.getZ(i))>GIRTH[id]+.5) out++;
+      }
+      assert.ok(out>5,note+' ends at the stem');
+      if (id===4) return assert.equal(leaves,null);
+      leaves.computeBoundingBox();
+      assert.ok(abs(leaves.boundingBox.max.y-top)<3,note+' has an exposed stem or a floating crown');
+    });
+  }
+});
+
 test('firs taper in layers of small sprays', ()=>{
   for (const [name,detail] of Object.entries(FIR_DETAIL)) {
     const H=15, { wood, leaves, shade }=fir(Rand(5),H,{ tiers:15, arms:5.2, seg:6, detail }), p=leaves.attributes.position, I=leaves.index.array, wide=[0,0,0], a=new THREE.Vector3(), b=new THREE.Vector3();

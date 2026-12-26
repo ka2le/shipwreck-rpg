@@ -67,7 +67,7 @@ class Meadow extends FlexField {
   }
 }
 
-export function* createCover({ parent, land, woodland, patch, solids, bare, Q, seed, root, seasons, flora },flightStart) {
+export function* createCover({ parent, land, woodland, patch, solids, bare, Q, seed, root, seasons, flora, eachTrunk },flightStart) {
   const high=Q.name==='high', phone=Q.name==='phone', thick=high ? 1.3 : phone ? .5 : .92, far=high ? 1 : phone ? .72 : .86, n2=land.noise.n2;
   const group=new THREE.Group(); group.name='valley-cover'; parent.add(group);
   // Models come from the first walk, whichever of its two gardens grew them.
@@ -132,6 +132,8 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
       if (l<.55) return false;
       const fx=sin(a), fz=cos(a); let ax=u.y*fz, ay=u.z*fx-u.x*fz, az=-u.y*fx; const m=1/hypot(ax,ay,az); ax*=m; ay*=m; az*=m;
       const bx=ay*u.z-az*u.y, by=az*u.x-ax*u.z, bz=ax*u.y-ay*u.x, t=s*R.range(.85,1.14), slot=id[floor(R()*id.length)];
+      // Check the actual steepness too. An upright shrub can otherwise hang off a cut bank.
+      if (land.paint && gx*gx+gz*gz>2*k*k) return false;
       (sets[slot] ||= []).push(ax*s,ay*s,az*s,0,u.x*t,u.y*t,u.z*t,0,bx*s,by*s,bz*s,0,x,y-.025*s,z,1);
       return true;
     }
@@ -177,6 +179,22 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, Q, s
     }
     // Leaves gather along both edges of a tread.
     if (mid.trail<7 && mid.snow<.4) for (let k=0; k<12*thick; k++) { const x=x0+R()*C, z=z0+R()*C, t=land.trail(x,z); if (t.d<t.w+1.1) set(mid.autumn>.3 || R()<.35 ? 'fallen-leaves' : 'sorrel',x,z,R.range(.6,1.2),mid); }
+    // Roots trap litter and wet soil on one side. Plant the patch with its trunk's cell,
+    // after the other families, so neither the view nor a new tree can move a meadow.
+    eachTrunk?.(x0+C/2,z0+C/2,C*.71,(x,z,r,kind)=>{
+      if (x<x0 || x>=x0+C || z<z0 || z>=z0+C || r<.25) return;
+      const f=read(x,z);
+      if (f.hot>.18 || f.mineral>.25 || f.depth>0) return;
+      const cold=f.snow>.42, a=R()*TAU, count=phone ? 3 : high ? 7 : 5;
+      f.cold=cold;
+      for (let j=0;j<count;j++) {
+        const yaw=a+R.gauss()*1.28, d=r*1.34+R.range(.18,.95), u=x+d*cos(yaw), v=z+d*sin(yaw);
+        const name=j<2 ? 'hummock' : cold ? (j===2 && R()<.5 ? 'snowjuniper' : 'windfall')
+          : f.autumn>.32 ? (j===2 ? 'mushrooms' : 'raked-leaves')
+          : j===2 ? (kind===5 ? 'butterbur' : 'shuttlecock') : R.pick(['tongue','sorrel','hummock','windfall']);
+        set(name,u,v,name==='hummock' ? R.range(1.09,1.81) : R.range(.56,1.18),f);
+      }
+    });
     return sets.map(a=>a && new Float32Array(a));
   }
 

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { TAU, Rand, Geo, lerp, place, smooth, sweep } from '../../../valley-01/util.js';
 import { FIR_DETAIL, firCrown } from '../fir.js';
 import { needleUV } from '../atlas.js';
-import { DISTRICT_GIRTH } from './crowns.js';
+import { DISTRICT_GIRTH, uplandTrees } from './crowns.js';
 
 const V=THREE.Vector3, { cos, sin, max, min, round }=Math;
 
@@ -122,7 +122,9 @@ export function dice(seed) {
 // What a walker meets at the foot of each kind. Light detail draws fewer models but stops at the same place.
 export const GIRTH=[.54,.46,.36,.42,.36,...DISTRICT_GIRTH];
 
-export function timber({ Q, seed, root, tex }) {
+export function timber({ Q, seed, root, tex, painted=false }) {
+  if (painted) return { kinds:uplandTrees({ Q, seed, tex, girth:GIRTH }) };
+  // The flying course keeps the old valley and its original treetops.
   const high=Q.name==='high', phone=Q.name==='phone', R=k=>Rand(seed*131+k*37);
   const pick=name=>root.children.filter(m=>m.isInstancedMesh && m.name===name).map(m=>m.geometry).filter((g,i,a)=>a.indexOf(g)===i);
   const boughs=pick('canopy'), trunks=pick('forest-trunks'), stones=pick('stone');
