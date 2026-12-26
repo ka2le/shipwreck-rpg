@@ -12,12 +12,24 @@ export function plainBones(root) {
   });
 }
 
+// Older browsers hand a picture back the way it was, whatever one asks for. Two pixels tell.
+let turning;
+async function canTurn() {
+  const page = document.createElement('canvas'), pen = page.getContext('2d', {willReadFrequently: true});
+  page.width = 1; page.height = 2; pen.fillRect(0, 0, 1, 1);
+  const file = await new Promise(done => page.toBlob(done)), over = await createImageBitmap(file, {imageOrientation: 'flipY'});
+  pen.clearRect(0, 0, 1, 2); pen.drawImage(over, 0, 0);
+  const [top, bottom] = [0, 1].map(y => pen.getImageData(0, y, 1, 1).data[3]);
+  return bottom > top;
+}
+
 // A picture that came in as an image is only unpacked when the graphics card asks for it, and everything waits
 // meanwhile. The browser can do it on the side, given the file.
 async function unpack(texture) {
   const {image} = texture;
   if (!globalThis.createImageBitmap || !globalThis.HTMLImageElement || !(image instanceof HTMLImageElement)) return;
   try {
+    if (!await (turning ??= canTurn())) return;
     const file = await (await fetch(image.currentSrc || image.src)).blob();
     const bitmap = await createImageBitmap(file, {
       premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(texture.flipY && {imageOrientation: 'flipY'})

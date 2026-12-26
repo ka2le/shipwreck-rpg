@@ -10,6 +10,14 @@ Press **F** during play to fly and become invincible. **W** flies where you look
 
 Press **F** again or tap **Land** to resume normal play on solid ground. Over deep water or cliffs you may land on a nearby trail. Starting over with **R** or reloading turns flight off.
 
+## Eighth walk · Far woods
+
+Does the valley look dense all the way to the mountains? [Start at the overlook](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=overlook) and look out over the woods. Then cross the [meadow to the wreck](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull) and compare the far shore with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/3d352fe/prototypes/valley-sword-01).
+
+[Follow the amber trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bones) past the whale bones for about eight seconds. The Mantleback stands among low ferns on the left, with its shell plates, moss and mushrooms in plain view.
+
+Young trees fill the gaps behind the first trunks, and firs climb the slopes to the tree line. Past the reach of their models, trees, ferns, bushes and reeds go on as small pictures of the same models, drawn from four sides at load. Animals pass through plainer copies of themselves and fade out at about 125 metres on Balanced. The undergrowth stays short around them. Boulders show for 250 metres and rock shelves for 580. The far pictures, one smoothing pass over the edges and shaders prepared during loading pay for the rest.
+
 ## Seventh walk · The river shelves
 
 [Start on the upper river trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=shelves). Hold **W** or push the left stick forward for about four seconds. Climb two low ledges, then back down with **S**. Look for the same fractured rock in the [snow steps](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rime-shelves) and along the [meadow shore](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=shore-shelves).
