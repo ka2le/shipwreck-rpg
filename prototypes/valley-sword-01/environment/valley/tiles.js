@@ -15,7 +15,7 @@ const SIZE=24, TOP=5, X0=-2304, Z0=-2688, NX=6, NZ=5;
 // from tree roots. The same world coordinates feed every level of detail.
 function ledge(x,z,p,room,n2,base) {
   if (p.y<LAKE+1 || p.home>0 || p.trail<5 || z>-88 || p.level>p.y-1) return 0;
-  const closed=smooth(-.15,-3.3,room(x,z));
+  const closed=smooth(-.15,-3.3,room(x,z))*smooth(5,9,p.trail)*smooth(LAKE+1,LAKE+5,p.y);
   if (closed===0) return 0;
   const dip=n2(x*.078+7,z*.08), seam=n2(x*.273,z*.29);
   const bed=(p.y+.14*x-.21*z+2.7*dip+.78*seam)/4.3;
@@ -24,8 +24,8 @@ function ledge(x,z,p,room,n2,base) {
   const buttress=smooth(-.48,.21,n2(x*.132,z*.113+7)+.42*dip);
   const steep=smooth(5.2,21,hypot(base(x-4,z)-base(x+4,z),base(x,z-4)-base(x,z+4)));
   const spur=smooth(-.23,.52,n2(x*.057,z*.051)+.27*dip+.18*seam);
-  const scale=closed*(.30+buttress+steep*spur*2.7);
-  return scale*(.63+.78*face+.41*seam+.22*n2(x*.79,z*.83))+steep*closed*spur*5.4;
+  const scale=closed*(.30+buttress+steep*spur*.83);
+  return scale*(.63+.63*face+.41*seam+.22*n2(x*.79,z*.83))+steep*closed*spur*6.4;
 }
 
 export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room }) {

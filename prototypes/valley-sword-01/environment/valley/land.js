@@ -16,7 +16,7 @@ export const GRADE = .37;
 // The old field rules here. Its last eight metres hand over on the slope below the overlook.
 export const homeWeight = (x,z) => z<-92 || z>92 || x>78 || x<-78 ? 0 : smooth(-92,-69,z)*smooth(78,44,abs(x))*smooth(92,50,z);
 
-export function* surveyLand(noise, home, {strokes}={}) {
+export function* surveyLand(noise, home, {strokes,beds}={}) {
   const paint=strokes===null ? null : paintDistricts(noise,INNER,strokes);
   const shelves=paint ? PADS.concat(SHELVES) : PADS;
   const { n2 }=noise, relief=createRelief(noise,paint,shelves);
@@ -87,7 +87,8 @@ export function* surveyLand(noise, home, {strokes}={}) {
     for (const p of tarns) if (abs(x-p.x)<p.rx*1.7 && abs(z-p.z)<p.rz*1.7) y=basin(x,z,y,p);
 
     if (t.d<12 && z<-69) {
-      const d=max(0,t.d-t.w), tread=t.y+.12*snow+.028*n2(x*1.2,z*1.2)-.06*smooth(t.w,0,t.d), cut=clamp(abs(tread-y)*1.5,1.5,10.4);
+      // Feather the shoulder into the buried toes of the shelves.
+      const d=max(0,t.d-t.w), tread=t.y+.12*snow+.028*n2(x*1.2,z*1.2)-.06*smooth(t.w,0,t.d), cut=clamp(abs(tread-y)*1.5,beds ? 3.6 : 1.5,10.4);
       y=lerp(y,tread,smooth(cut,.2,d)*smooth(-69,-75,z));
     }
     const s=stream(x,z);

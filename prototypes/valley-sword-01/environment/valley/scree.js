@@ -45,6 +45,7 @@ export function createScree({parent,land,noise,room,seed,Q,mats,seasons,bare},sp
       const {y,level,trail,half,snow,pool}=land.probe(x,z);
       const depth=max(level,LAKE)-y, bank=smooth(.92,0,abs(depth)), shoulder=trail-half;
       if (depth>.55 || shoulder<-.38 || pool<.89 || room(x,z)<0) continue;
+      if (land.beds?.height(x,z)>y) continue;
       footing(land,x,z,spacing,n);
       const slope=smooth(.94,.48,n.y);
       const edge=smooth(1.7,.45,abs(shoulder)), f=land.season(x,z,snow);

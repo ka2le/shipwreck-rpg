@@ -5,6 +5,8 @@ import { BOULDERS } from '../../../valley-01/layout.js';
 import { LAKE } from './geography.js';
 import { INNER, surveyLand } from './land.js';
 import { crossingRoom } from './gorge.js';
+import { layBeds } from './beds.js';
+import { walkBeds } from './walk-beds.js';
 
 const { abs, floor, hypot, max, min, sqrt } = Math;
 const BODY=.30, CLEAR=.6, CELL=8;
@@ -71,11 +73,12 @@ export function* chart(land) {
 // The lower grove's terrain with the rest of the valley joined on. Same calls, same units, no edges.
 export function* openValley(noise, lower, options) {
   const land=yield* surveyLand(noise,lower,options), room=yield* chart(land), solids=circles();
+  if (land.paint && options?.beds) land.beds=yield* layBeds(land,options.beds.clearings);
   const terrain={ ...lower, height:land.height, normal:land.normal, pathDist:land.pathDist, pond:land.pond,
     solid(x,z,r,tree) { lower.solid(x,z,r,tree); solids.add(x,z,r); },
     blocked:(x,z,pad=0)=>lower.blocked(x,z,pad) || solids.hits(x,z,pad),
     constrain:walker(lower,room,solids) };
-  return { land, room, solids, terrain };
+  return { land, room, solids, terrain:land.beds ? walkBeds(terrain,land.beds) : terrain };
 }
 
 export function walker(lower, room, solids) {

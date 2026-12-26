@@ -17,8 +17,17 @@ export function groundPoint(world, [px,pz]) {
 // slip past a root. A blade or bite cannot reach straight through a trunk.
 export function clearPath(world,x,z,tx,tz) {
   const n=Math.ceil(Math.hypot(tx-x,tz-z)/.26);
+  const beds=world.land?.beds || world.beds;
+  let low,rise;
   for(let i=1;i<n;i++) {
     const u=x+(tx-x)*i/n, v=z+(tz-z)*i/n;
+    if (beds?.nearby(u,v)) {
+      if (low===undefined) {
+        low=world.height(x,z);
+        rise=(world.height(tx,tz)-low)/n;
+      }
+      if (beds.height(u,v)>low+i*rise+.86) return false;
+    }
     const point=world.constrain(u,v);
     if((point.x-u)**2+(point.z-v)**2>.32**2) return false;
   }

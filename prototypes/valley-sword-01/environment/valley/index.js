@@ -5,6 +5,7 @@ import { lerp, smooth } from '../../../valley-01/util.js';
 import { SPAWN } from '../../../valley-01/layout.js';
 import { createTiles } from './tiles.js';
 import { createScree } from './scree.js';
+import { drawBeds } from './beds.js';
 import { createWoodland, paintLand } from './habitat.js';
 import { plantForest, createForest } from './forest.js';
 import { createCover } from './cover.js';
@@ -37,6 +38,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   // The same small map tells every leaf and stone how much shade to expect beyond the shadow map.
   if (shared.uWoods) { shared.uWoods.value=env.seasons.uLand.value; shared.uWoodsR.value.copy(env.seasons.uLandR.value); }
   const tiles=createTiles(env); env.patch=tiles.patch; yield;
+  const beds=land.beds && drawBeds(env); yield;
   // Landmarks settle first. Trees and plants then keep clear of them.
   const marks=yield* createLandmarks(env); yield;
   const plan=yield* plantForest(env), forest=yield* createForest({ ...env, plan }); yield;
@@ -62,6 +64,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
       if (!group.visible) { tiles.update(eye.x,eye.z,{ hidden:true }); return; } // ready before it is seen again
       tiles.update(eye.x,eye.z);
       forest.update(eye.x,eye.z,land.paint ? camera : null);
+      if (beds) beds.update(eye,camera);
       if (scree) scree.update(eye.x,eye.z);
       cover.update(eye,camera,ahead);
       waters.update(time,dt,eye);
@@ -95,6 +98,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
     },
     dispose() {
       tiles.dispose(); forest.dispose(); cover.dispose(); waters.dispose(); marks.dispose(); weather.dispose();
+      if (beds) beds.dispose();
       env.seasons.uLand.value.dispose();
     },
   };

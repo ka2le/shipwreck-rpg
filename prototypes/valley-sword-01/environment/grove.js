@@ -93,7 +93,7 @@ export function fitSun(light) {
   cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 4; cam.far = 125; cam.updateProjectionMatrix();
 }
 
-export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, flightStart, strokes }) {
+export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, flightStart, strokes, beds }) {
   const Q = QUALITY[quality] || HIGH;
   seed = (Math.abs(Math.floor(seed)) || 1) % 100000;
 
@@ -148,7 +148,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   // One field covers the lower walk and the whole valley past it. The first wood still plants itself by
   // the lower walk's own trails and gives way only where a newer trail leaves them.
   // The flying course is authored against the original slopes and treetops.
-  const lower=lowerTerrain(terrain), ways=await run(openValley(noise,lower,{strokes:flightStart ? null : strokes})), wide=ways.terrain;
+  const lower=lowerTerrain(terrain), ways=await run(openValley(noise,lower,{strokes:flightStart ? null : strokes,beds})), wide=ways.terrain;
   const open=(x,z,pad)=>{ if(z>-54) return false; const t=ways.land.trail(x,z); return t.d<t.w+pad; };
   const joined={...lower,height:wide.height,normal:wide.normal,solid:wide.solid};
   const woods=new THREE.Group(), brush=new FlexField();

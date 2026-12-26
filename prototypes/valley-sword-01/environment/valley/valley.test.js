@@ -17,12 +17,13 @@ import { plantForest } from './forest.js';
 import { createValley, reserveClearings } from './index.js';
 import { paintDistricts, STROKES } from './brushes.js';
 import { BRIDGE, CAVE, HOLLOW, caveShelter } from './gorge.js';
-import { clearings, worldSites } from '../../routes.js';
+import { clearings, trailStart, worldSites } from '../../routes.js';
+import { clearPath } from '../../trail.js';
 
 const SEED=17653; // the one the game opens with
 const build=(seed=SEED)=>{
   const noise=Noise(seed), old=lowerTerrain(makeTerrain(noise));
-  return { old, ...finish(openValley(noise,old)) };
+  return { old, ...finish(openValley(noise,old,{beds:{clearings}})) };
 };
 const world=build(), { old, land, terrain, solids }=world, { hypot, abs, max }=Math;
 
@@ -97,12 +98,12 @@ test('one dab and a folded stroke paint the same centre without double counting 
   assert.deepEqual(frost(-390,-512),land.paint(-390,-512));
 });
 
-test('ground is continuous everywhere, across every seam', ()=>{
+test('the soil under the rock shelves is continuous across every tile seam', ()=>{
   const lines=[[-8,-60,-9,-110],[-90,-40,90,-40],[-90,-84,90,-84],[-700,-600,700,-600],[0,-100,0,-1600],[-446,-828,-54,-1296],[300,-640,440,-668],[218,-1300,218,-1420]];
   for (const [ax,az,bx,bz] of lines) {
     const n=Math.ceil(hypot(bx-ax,bz-az)/.02); let last;
     for (let i=0; i<=n; i++) {
-      const y=terrain.height(ax+(bx-ax)*i/n,az+(bz-az)*i/n);
+      const y=land.height(ax+(bx-ax)*i/n,az+(bz-az)*i/n);
       assert.ok(Number.isFinite(y));
       // The steepest thing on these lines is the cliff of the far fall, at about nine in one.
       if (i) assert.ok(abs(y-last)<.28,`step of ${(y-last).toFixed(2)} m near ${(ax+(bx-ax)*i/n).toFixed(1)}, ${(az+(bz-az)*i/n).toFixed(1)}`);
@@ -225,6 +226,65 @@ test('a trunk carries the player above the water and its sides keep both feet on
   }
 });
 
+test('one buried shelf mesh supplies accurate foot heights in every climate',()=>{
+  const {beds}=land, {group}=full.valley;
+  const batch=group.getObjectByName('bedded-rock-near');
+  const sunny=[], frozen=[], coast=[];
+  let exposed=0, supported=0;
+  beds.each(b=>{
+    const soil=land.height(b.x,b.z);
+    if (b.y-1.13*b.ry<soil) supported++;
+    const top=beds.height(b.x,b.z);
+    if (soil>=top) return;
+    exposed++;
+    (b.wet>.7 ? coast : b.snow>.8 ? frozen : sunny).push(b);
+  });
+  assert.equal(supported,beds.count,'no freestanding copy');
+  assert.ok(exposed>300 && [sunny,frozen,coast].every(group=>group.length>10));
+  const mesh=new THREE.Mesh(batch.geometry,batch.material);
+  mesh.matrixAutoUpdate=false;
+  const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+  for (const climate of [sunny,frozen,coast]) for (let i=0;i<11;i++) {
+    const b=climate[Math.floor((i+.5)*climate.length/11)];
+    const x=b.x+.21*b.rx*Math.sin(i), z=b.z+.22*b.rz*Math.cos(i);
+    ray.ray.origin.set(x,500,z);
+    let high=land.height(x,z);
+    beds.each(p=>{
+      if (abs(x-p.x)>p.r || abs(z-p.z)>p.r) return;
+      mesh.matrixWorld.copy(p.matrix);
+      const hit=ray.intersectObject(mesh)[0];
+      if (hit) high=max(high,hit.point.y);
+    });
+    assert.ok(abs(terrain.height(x,z)-high)<.002,'foot height at '+[x,z]);
+  }
+});
+
+test('shelves leave the approach to every encounter open',()=>{
+  for (const {id,x,z,start} of worldSites)
+    assert.ok(clearPath(terrain,start.x,start.z,x,z),id);
+  for (const line of land.trails) for (const {x,z} of line.pts) {
+    assert.ok(land.beds.height(x,z)<=land.height(x,z),line.id);
+  }
+});
+
+test('a walker can climb the river shelf from the trail and walk back down',()=>{
+  const start=trailStart('shelves'), {x,z,yaw}=start;
+  const target={x:x-19*Math.sin(yaw),z:z-19*Math.cos(yaw)};
+  const top=walk([start,target],{step:.13,reach:.14});
+  assert.ok(!top.stuck && terrain.height(top.x,top.z)>land.height(top.x,top.z)+.4);
+  assert.ok(!walk([top,start],{step:.13,reach:.14}).stuck);
+});
+
+test('a steep shelf blocks a stride and an attack through its face',()=>{
+  const {x,z,yaw}=trailStart('rime-shelves');
+  const toward=d=>({x:x-d*Math.sin(yaw),z:z-d*Math.cos(yaw)});
+  const from=toward(5), top=toward(9);
+  assert.ok(terrain.height(top.x,top.z)-terrain.height(from.x,from.z)>2);
+  const foot=terrain.constrain(top.x,top.z,from.x,from.z);
+  assert.ok(hypot(foot.x-top.x,foot.z-top.z)>1);
+  assert.ok(!clearPath(terrain,from.x,from.z,top.x,top.z));
+});
+
 test('both stump openings and the cave entrance can be walked, while walls hold',()=>{
   const {x,z}=CAVE;
   assert.equal(caveShelter(x,z+9),false);
@@ -270,7 +330,8 @@ test('the drawn ground carries the walker and leaves no hole to the horizon', t=
     for (let i=0; i<50; i++) {
       const a=i*2.4, r=22*Math.sqrt((i+.5)/50), X=x+Math.cos(a)*r, Z=z+Math.sin(a)*r;
       const top=drawn(X,Z);
-      worst=max(worst,abs(top-terrain.height(X,Z)));
+      const rock=land.beds.height(X,Z);
+      worst=max(worst,abs(max(top,rock)-terrain.height(X,Z)));
       if (world.room(X,Z)>1) {
         const n=new THREE.Vector3(), bed=footing(land,X,Z,tiles.spacing,n);
         assert.ok(abs(top-bed)<.0001 && abs(n.length()-1)<1e-6,'scree bed at '+[X,Z]);

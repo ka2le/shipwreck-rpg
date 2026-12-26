@@ -88,7 +88,10 @@ const overlooks=[
   {id:'falls',x:-68,z:-150,yaw:1.37,pitch:.04},
   {id:'cave',x:-81,z:-186,yaw:0,pitch:-.22},
   {id:'hollow',x:-30,z:-140,yaw:1.57,pitch:-.05},
-  {id:'snow-pass',x:231,z:-374,yaw:-.89,pitch:-.12}
+  {id:'snow-pass',x:231,z:-374,yaw:-.89,pitch:-.12},
+  {id:'shelves',x:174.69,z:-1196.54,yaw:Math.PI/6,pitch:-.14},
+  {id:'rime-shelves',x:442.4,z:-744.91,yaw:4.084,pitch:.008},
+  {id:'shore-shelves',x:229.14,z:-526.61,yaw:4.084,pitch:-.214}
 ];
 
 export const clearings=[

@@ -270,7 +270,7 @@ async function boot(){
     if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
     resize();
     let terrain,shared,tex;
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,beds:{clearings},
       strokes:preview ? [...STROKES,...painter.loadStrokes()] : undefined,
       populate(options) {
         ({terrain,shared,tex}=options);
