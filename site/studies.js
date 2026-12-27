@@ -3,6 +3,9 @@ import './studies.css';
 
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
+  ['sleeping-hill-02', 'Climb the sleeping hillside – Test 2', 'Look down from the ridge, then walk around the pools.'],
+  ['root-door-02', 'Shrink at the root door – Test 2', 'Circle the oak at full height or step off the path among the beetles.'],
+  ['season-tree-02', 'Turn the seasons around a tree – Test 2', 'Walk around the flowering oak to see frost, autumn leaves and fruit.'],
   ['sleeping-hill-01', 'Climb the sleeping hillside – Test 1', 'Follow the birches uphill, then stand still on the ridge.'],
   ['root-door-01', 'Shrink at the root door – Test 1', 'Walk past the beetles and through the little wooden door.'],
   ['season-tree-01', 'Turn the seasons around a tree – Test 1', 'Circle the elder, then walk backwards to rewind the years.'],
