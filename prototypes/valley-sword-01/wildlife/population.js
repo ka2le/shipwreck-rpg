@@ -29,7 +29,7 @@ function scavengers(ctx,ratAt,eye) {
     }
     const camp={x:site.x,z:site.z,meal};
     for(let i=0;i<site.size;i++) {
-      const home={...site.homes[i],...eye,camp,id:site.id+'-'+(i+1),hp:site.hp?.[i]};
+      const home={...site.homes[i],...eye,camp,id:site.id+'-'+(i+1),level:site.level,hp:site.hp?.[i]};
       if(!rats[i]) {
         const spawn=ratAt(home.id,{...home,y:ctx.height(home.x,home.z)});
         root.add(spawn.root);
@@ -72,7 +72,7 @@ async function guardian(ctx,site,nestAt,eye) {
   return {
     root,targets:[guard.target],state:guard.state,update:guard.update,dispose:guard.dispose,
     place(next) {
-      den.x=next.x; den.z=next.z; den.id=next.id; den.hp=next.hp;
+      den.x=next.x; den.z=next.z; den.id=next.id; den.hp=next.hp; den.level=next.level;
       guard.reset();
     }
   };
@@ -90,13 +90,12 @@ export function population(ctx,{load,ratAt,nestAt}) {
   const distance=site=>Math.hypot(site.x-player.x,site.z-player.z);
   async function prepare(site,slot) {
     const {kind}=site, eye={sight:sight[kind],steps:kind==='rats'?sight.small:sight.large};
-    // Do not save an unloaded pack's temporary zero HP as a cleared fight.
-    if(kind==='cinder') await ctx.cinderModel;
-    if(disposed) return;
     const rig=kind==='rats'?scavengers(ctx,ratAt,eye):
       kind==='cinder'?cinders(ctx,site,eye):
       kind==='vent'?await guardian(ctx,site,nestAt,eye):
       kind==='snails'?await snails.ledge(eye.sight):await residents(ctx,kind,load,eye);
+    // Do not save an unloaded pack's temporary zero HP as a cleared fight.
+    if(kind==='cinder') await ctx.cinderModel;
     await arrive(rig.root,ctx);
     if(disposed) return rig.dispose();
     slot.rig=rig;
@@ -169,10 +168,10 @@ export function population(ctx,{load,ratAt,nestAt}) {
         rig.root.visible=true;
       }
       if(!slot.site) continue;
-      // Far off, nobody can tell ten steps in a second from sixty.
+      // Far off, nobody can tell fifteen poses in a second from sixty.
       const d=distance(slot.site);
       slot.wait=(slot.wait ?? 0)+dt;
-      if(dt && d>40 && slot.wait<.09 && !rig.targets?.some(t=>t.engaged)) continue;
+      if(dt && d>40 && slot.wait<(d>64 ? .065 : .03) && !rig.targets?.some(t=>t.engaged)) continue;
       rig.update(slot.wait,d);
       slot.wait=0;
     }

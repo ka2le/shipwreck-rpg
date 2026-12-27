@@ -1,4 +1,5 @@
-import {Bone,DoubleSide,Group,MathUtils,RepeatWrapping,Skeleton,SRGBColorSpace,Texture,TextureLoader} from 'three';
+import {Bone,DoubleSide,Group,MathUtils,RepeatWrapping,Skeleton,SRGBColorSpace,Texture} from 'three';
+import {picture} from '../pictures.js';
 import {surface,v,smooth,lerp} from '../scavenger/surfaces.js';
 import {Rand,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {anatomy,skull} from './anatomy.js';
@@ -17,13 +18,7 @@ function pigments() {
     texture.wrapS=texture.wrapT=RepeatWrapping;
     texture.anisotropy=4;
     texture.needsUpdate=true;
-    ready.push(new TextureLoader().loadAsync(url.href).then(map=>{
-      map.colorSpace=SRGBColorSpace;
-      map.wrapS=map.wrapT=RepeatWrapping;
-      map.anisotropy=4;
-      texture.dispose();
-      texture.copy(map);
-    },()=>{}));
+    ready.push(picture(url,{onto:texture}).catch(()=>{}));
     return texture;
   }
   const hide=paint(new URL('./hide.webp',import.meta.url));

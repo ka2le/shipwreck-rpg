@@ -33,8 +33,8 @@ function marking(a,z,y) {
     .multiplyScalar(.42+.68*smooth(.22,.62,y));
 }
 
-export function sculptPelt(j,legs,skeleton,quality) {
-  const pelt=surface(true), claws=surface(true), random=Rand(551139);
+export function sculptPelt(j,legs,skeleton,quality,key=()=>undefined) {
+  const pelt=surface(true,key('pelt')), claws=surface(true,key('claws')), random=Rand(551139);
   const fine=quality==='phone' ? .34 : quality==='high' ? 1.24 : .88;
   function spine(u,t) {
     const [z,y,w,h]=profile(t), a=TAU*(u-.5), x=-w*sin(a);

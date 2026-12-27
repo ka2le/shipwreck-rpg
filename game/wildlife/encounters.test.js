@@ -12,7 +12,7 @@ import {finish} from '../../prototypes/valley-sword-01/environment/valley/land.j
 import {bearing,combat} from '../../prototypes/valley-sword-01/sword/combat.js';
 import {walker, clearPath} from '../../prototypes/valley-sword-01/trail.js';
 import {worldSites, trailStart, paintStart} from '../../prototypes/valley-sword-01/routes.js';
-import {valleyTrail, meadowTrail, approach} from './sites.js';
+import {habitat, meadowTrail, approach} from './sites.js';
 import {creatures, models} from './creatures.js';
 import {plantSnow} from './snow.js';
 import {tracks} from './pursuit.js';
@@ -74,9 +74,12 @@ test('a painter can preview a hunt or approach a mark in deep water from shore',
   assert.equal(lake.yaw,Math.atan2(lake.x-40,lake.z+640));
 });
 
-test('side steps and aimed countercuts beat a straight sword rush on forest, shore and high trails',async()=>{
-  for(const id of ['thornprowler-oak','glassbrood-strand','tappinghunter-cut','seedling-thicket']) {
-    const site=worldSites.find(s=>s.id===id).ground(terrain.height);
+// The far regions wait for better swords. Bring one of their dens down to the strength of the first region.
+const beginner=(id,more)=>({...worldSites.find(s=>s.id===id),level:1,...more});
+
+test('a straight sword rush loses on forest, shore and high trails, side steps and aimed countercuts win a fair fight',async()=>{
+  async function trial(habitat,evade) {
+    const site=habitat.ground(terrain.height);
     const player={maxHp:100};
     const ctx={...terrain,player,quality:'phone',fullWorld:true,
       hostile:()=>player.hp>0,clearPath:(...p)=>clearPath(terrain,...p),hurt:e=>sword.hurt(e)};
@@ -86,41 +89,41 @@ test('side steps and aimed countercuts beat a straight sword rush on forest, sho
     const {targets}=actor,move=walker(terrain,targets,actor.obstacles);
     const sword=combat({...ctx,targets});
     const distance=t=>Math.hypot(player.x-t.x,player.z-t.z);
-    function trial(evade) {
-      Object.assign(player,startPose(terrain,site.start));
-      ctx.tracks.reset();
-      sword.reset();
-      actor.reset();
-      let step=0,cooldown=0;
-      for(let i=0;i<450 && player.hp>0 && targets.some(t=>t.hp);i++) {
-        const dt=sword.timeStep(1/30);
-        const alive=targets.filter(t=>t.hp);
-        const nearest=alive.sort((a,b)=>distance(a)-distance(b))[0],gap=distance(nearest);
-        let forward=distance(site)>1.65 && player.walked<13 && gap>1.82,attack=true;
-        if(evade) {
-          player.yaw-=Math.max(-.13,Math.min(.13,bearing(player,nearest)));
-          player.pitch=Math.atan2(nearest.y-player.y,Math.max(1.25,gap));
-          const s=actor.state();
-          const committed=s.locked||s.members?.some(m=>m.locked)||(s.state==='windup' && s.age>.38);
-          if(committed && cooldown<=0) {step=.38;cooldown=1.14;}
-          forward=gap>2.65 && step<=0;
-          attack=gap<3 && step<=0;
-          cooldown-=dt;
-        }
-        move(player,+(step>0),+forward,dt,!!sword.swing,false);
-        step-=dt;
-        sword.update(dt,attack);
-        ctx.tracks.update(dt,!!sword.swing);
-        actor.update(dt);
+    Object.assign(player,startPose(terrain,site.start));
+    ctx.tracks.reset();
+    sword.reset();
+    actor.reset();
+    let step=0,cooldown=0;
+    for(let i=0;i<450 && player.hp>0 && targets.some(t=>t.hp);i++) {
+      const dt=sword.timeStep(1/30);
+      const alive=targets.filter(t=>t.hp);
+      const nearest=alive.sort((a,b)=>distance(a)-distance(b))[0],gap=distance(nearest);
+      let forward=distance(site)>1.65 && player.walked<13 && gap>1.82,attack=true;
+      if(evade) {
+        player.yaw-=Math.max(-.13,Math.min(.13,bearing(player,nearest)));
+        player.pitch=Math.atan2(nearest.y-player.y,Math.max(1.25,gap));
+        const s=actor.state();
+        const committed=s.locked||s.members?.some(m=>m.locked)||(s.state==='windup' && s.age>.38);
+        if(committed && cooldown<=0) {step=.38;cooldown=1.14;}
+        forward=gap>2.65 && step<=0;
+        attack=gap<3 && step<=0;
+        cooldown-=dt;
       }
-      return sword.state();
+      move(player,+(step>0),+forward,dt,!!sword.swing,false);
+      step-=dt;
+      sword.update(dt,attack);
+      ctx.tracks.update(dt,!!sword.swing);
+      actor.update(dt);
     }
-    const straight=trial(false),counter=trial(true);
-    assert.ok(straight.taken>counter.taken,id);
-    assert.equal(counter.kills,targets.length,id);
-    assert.ok(counter.hp>0,id);
-    if(targets.length>1) assert.equal(straight.hp,0,id);
     actor.dispose?.();
+    return {...sword.state(),of:targets.length};
+  }
+  for(const [id,many] of [['thornprowler-oak',3],['duskcoil-shore'],['tappinghunter-cut',4],['seedling-thicket',5]]) {
+    const straight=await trial(worldSites.find(s=>s.id===id),false);
+    const counter=await trial(beginner(id,{many}),true);
+    assert.equal(straight.hp,0,id);
+    assert.equal(counter.kills,counter.of,id);
+    assert.ok(counter.hp>30,id);
   }
 });
 
@@ -186,16 +189,20 @@ test('a rock between a committed paw and its mark blocks contact and breaks purs
   pack.dispose();
 });
 
-test('retreat through the mouth pulls the flanks outside, then the pack returns home',async()=>{
-  const {player,pack,step}=await cave();
+test('backing out through the mouth brings the wolves along, and they go home once the walker is far away',async()=>{
+  const {player,pack,step,hits}=await cave();
   const home=pack.state().members;
   let pursued=false;
-  for(let i=0;i<480;i++) {
-    const members=step(i<30?1:i<135?-1:0);
+  player.hp=1000;
+  for(let i=0;i<150;i++) {
+    const members=step(i<30?1:-1);
     if(members.some(m=>m.z>-186 && m.engaged)) pursued=true;
   }
-  assert.ok(pursued);
-  assert.equal(player.hp,100);
+  assert.ok(pursued && hits.length);
+  player.yaw+=Math.PI;
+  for(let i=0;i<240;i++) step(1);
+  assert.ok(pack.targets.every(t=>!t.engaged));
+  for(let i=0;i<480;i++) step();
   for(const [i,w] of pack.state().members.entries()) {
     assert.equal(w.state,'watch');
     assert.ok(Math.hypot(w.x-home[i].x,w.z-home[i].z)<.1);
@@ -229,11 +236,12 @@ test('standing and swinging loses, sidestepping locked leaps and aiming wins',as
 
 test('hunters close on a stationary visitor and can be killed by ordinary sword cuts',async()=>{
   for(const kind of ['cuphorn','rimeantler','scavenger','tappinghunter','thornprowler','mantleback','snowkeel']) {
-    const habitat=worldSites.find(s=>s.id===kind);
+    const habitat=beginner(worldSites.find(s=>s.kind===kind).id);
     const snow=plantSnow(habitat,terrain.height,'phone');
     const height=snow?.height ?? terrain.height;
     const site=habitat.ground(height);
-    const player={...startPose(terrain,site.start),maxHp:100};
+    // Somebody tough enough to see each fight through to its end.
+    const player={...startPose(terrain,site.start),maxHp:2000};
     const context={...terrain,height,snow,player,quality:'phone',fullWorld:true,
       hostile:()=>true,clearPath:(...p)=>clearPath(terrain,...p),hurt:event=>sword.hurt(event),
       [kind]:models[kind] ? await loadRig(models[kind]) : undefined};
@@ -241,33 +249,45 @@ test('hunters close on a stationary visitor and can be killed by ordinary sword 
     await actor.ready;
     const move=walker(terrain,actor.targets,actor.obstacles);
     const sword=combat({...context,targets:actor.targets});
-    const [target]=actor.targets;
+    const distance=t=>Math.hypot(player.x-t.x,player.z-t.z);
     actor.reset();
+    sword.reset();
+    const homes=actor.targets.map(({x,z})=>({x,z}));
     for(let i=0;i<180&&!sword.state().taken;i++) {
       sword.update(1/30,false);
       actor.update(1/30);
     }
     assert.equal(sword.state().lastHurt?.kind,attacks[kind][1],kind);
-    assert.ok(Math.hypot(target.x-site.x,target.z-site.z)>1.5,kind+' did not pursue');
+    assert.ok(actor.targets.some((t,i)=>Math.hypot(t.x-homes[i].x,t.z-homes[i].z)>1.5),kind+' did not pursue');
     Object.assign(player,startPose(terrain,site.start));
     sword.reset();
     actor.reset();
-    for(let i=0;i<450&&target.hp;i++) {
+    for(let i=0;i<1800&&actor.targets.some(t=>t.hp);i++) {
       const dt=sword.timeStep(1/30);
-      const d=Math.hypot(player.x-target.x,player.z-target.z);
+      const target=actor.targets.filter(t=>t.hp).sort((a,b)=>distance(a)-distance(b))[0], d=distance(target);
       player.yaw=Math.atan2(player.x-target.x,player.z-target.z);
       player.pitch=Math.atan2(target.y-player.y,Math.max(1.25,d));
       move(player,0,d>2.2?1:0,dt,!!sword.swing,false);
       sword.update(dt,true);
       actor.update(dt);
     }
-    assert.equal(sword.state().kills,1,kind);
-    assert.equal(target.engaged,false,kind);
+    assert.equal(sword.state().kills,actor.targets.length,kind);
+    assert.ok(actor.targets.every(t=>!t.engaged),kind);
     actor.dispose?.();
   }
 });
 
-for (const [name, sites] of [['valley', valleyTrail],
+// One slope, shore or snowfield of the valley for each kind, to try its first and slower attack on real ground.
+const slopes=[
+  ['barkjaw',121,-341,.06,924], ['claspwood',123,-315,-2.91,314], ['scavenger',134,-335,0,533], ['snowkeel',163,-328,-.31,836],
+  ['stormbell',157,-299,-2.84,1212], ['tappinghunter',175,-331,.26,1414], ['singlewing',183,-323,-2.47,1234],
+  ['seedling',110,-331,.15,1616], ['silkslug',-31,-216,-.48,1234], ['veilspinner',-89,-297,-1.7,1818],
+  ['duskcoil',-107,-347,-2.05,1234], ['cuphorn',23,-385,.47,1010], ['alarmcaller',32,-336,-3,2424],
+  ['spindler',-167,-483,-1.18,2121], ['mantleback',-184,-473,1.15,1313], ['thornprowler',-203,-490,1.96,2323],
+  ['glassbrood',200,-342,-1.82,1717], ['lanternwyrm',108,-1094,-.82,1919], ['rimeantler',113,-1141,.98,1111]
+].map(place=>habitat(...place));
+
+for (const [name, sites] of [['valley', slopes],
     ['clearing', meadowTrail({x:-169,z:-446})]]) {
   test(name+' approaches allow an attack, a retreat and a peaceful visit', async () => {
     assert.equal(approach(sites, null), undefined);

@@ -3,31 +3,33 @@ import {v,smooth} from '../scavenger/surfaces.js';
 import {wrapPi} from '../../../prototypes/valley-01/util.js';
 import {rig} from './rig.js';
 import {resting} from './spring.js';
-import {spit} from './spit.js';
+import {spit,pace} from './spit.js';
+import {foresee,stagger} from '../pursuit.js';
+import {strength} from '../might.js';
 
 const {abs,atan2,sin,hypot,max}=Math;
 const {damp,clamp}=MathUtils;
-const lock=.49,release=1.112;
 
 export function createEncounter(ctx,site) {
-  const notice=ctx.fullWorld?8.3:3.63,retreat=ctx.fullWorld?9.6:4.21;
+  const wild=ctx.fullWorld, notice=wild ? 10.5 : 3.63, retreat=wild ? 12.5 : 4.21, power=strength(ctx,site,{hp:68,damage:21});
+  const lock=wild ? .5 : .49, release=wild ? .8 : 1.112, rest=wild ? .78 : 1.446;
   const body=rig(ctx,site),{player}=ctx;
   const a={muzzle:v(),egg:v(),aim:v()},home=site.yaw+resting;
   const target={
     id:site.id+'-adult',kind:'glassbrood',x:site.x,z:site.z,
-    radius:.784,bodyRadius:.933,maxHp:68,
-    hit({damage,side=1,heavy=false}) {
+    radius:.784,bodyRadius:.933,maxHp:power.hp,
+    hit({damage,side=1,heavy=false,glancing}) {
       if(!ctx.hostile()||!target.hp) return 'miss';
       target.hp=max(0,target.hp-damage);
       a.side=side;
       a.force=heavy?1.39:1;
       if(!target.hp) jet.cancel();
-      if(ctx.fullWorld && target.hp && !heavy && target.engaged) return 'hit';
+      if(target.hp && !stagger(ctx,a,heavy,glancing)) return 'hit';
       enter(target.hp?'flinch':'dead');
       return 'hit';
     }
   };
-  const jet=spit(ctx,body,target);
+  const jet=spit(ctx,body,target,power.damage);
   function enter(state) {
     a.state=target.state=state;
     a.age=0;
@@ -35,7 +37,7 @@ export function createEncounter(ctx,site) {
   }
   function reset(){
     target.hp=target.maxHp;
-    Object.assign(a,{time:0,turn:0,side:1,force:1,yaw:home,land:home,pair:1,beat:0,
+    Object.assign(a,{time:0,steadyUntil:-1,turn:0,side:1,force:1,yaw:home,land:home,pair:1,beat:0,
       alarm:0,charge:0,snap:0,roll:0,offset:0,nudge:0});
     a.aim.set(site.x,0,site.z);
     body.reset();
@@ -59,7 +61,7 @@ export function createEncounter(ctx,site) {
     if(target.engaged && !active) enter('recover');
     if(a.state==='flinch' && a.age>.432) enter('recover');
     if(a.state==='lunge' && a.age>.307) enter('recover');
-    if(a.state==='recover' && a.age>(ctx.fullWorld?1:1.446)) enter('tend');
+    if(a.state==='recover' && a.age>rest) enter(wild && active && d<notice && ctx.clearPath(site.x,site.z,player.x,player.z) ? 'turn' : 'tend');
     if(a.state==='tend' && active && d<notice && ctx.clearPath(site.x,site.z,player.x,player.z)){
       enter('turn');
     }
@@ -68,7 +70,8 @@ export function createEncounter(ctx,site) {
       if(d>retreat||!ctx.clearPath(site.x,site.z,player.x,player.z)) {
         enter('recover');
       } else if(a.state==='turn'||a.age<lock) {
-        a.aim.set(player.x,player.y-.666,player.z);
+        const at=wild && a.state==='windup' ? foresee(site,player,release-a.age+d/pace,.8) : player;
+        a.aim.set(at.x,player.y-.666,at.z);
       } else if(a.age>=release) {
         enter('lunge');
       }
@@ -80,7 +83,7 @@ export function createEncounter(ctx,site) {
     if(!down) {
       const desired=tending?home:atan2(a.aim.x-site.x,a.aim.z-site.z);
       const error=wrapPi(desired-a.yaw);
-      const speed=tending?1.48:2.73;
+      const speed=tending?1.48:wild ? 4.2 : 2.73;
       a.yaw+=clamp(error,-dt*speed,dt*speed);
       // Plant ahead of the chest so neither forearm has to stretch
       // across the body even when the intruder comes from behind.
@@ -93,7 +96,7 @@ export function createEncounter(ctx,site) {
       }
     }
     a.alarm=damp(a.alarm,tending||down?0:1,down?12:6.4,dt);
-    const pressure=warning?smooth(.103,.945,age):firing?1-smooth(.012,.153,age):0;
+    const pressure=warning?smooth(.103,release*.85,age):firing?1-smooth(.012,.153,age):0;
     a.charge=damp(a.charge,pressure,firing?49:20,dt);
     a.snap=firing?smooth(0,.061,age)*(1-smooth(.088,.295,age)):0;
     a.impact=down||a.state==='flinch'?a.force*sin(11*age)*(1-smooth(.099,.39,age)):0;

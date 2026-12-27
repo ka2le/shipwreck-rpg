@@ -197,20 +197,23 @@ function leg(rig,s,row) {
   return (pose,ctx,reset)=>{
     const {x,z,y,yaw,down,rise,time}=pose, c=cos(yaw), k=sin(yaw);
     const stride=.075*sin(time*1.8+phase*TAU);
-    desired.set(x+c*foot.x+k*(foot.z+stride),0,z-k*foot.x+c*(foot.z+stride));
+    // Running, a foot comes down ahead of where the body is.
+    const lead=min(.34,(pose.pace ?? 0)*.085)/((pose.pace ?? 0)||1), quick=1+.42*min(5,pose.pace ?? 0);
+    desired.set(x+c*foot.x+k*(foot.z+stride)+lead*(pose.vx ?? 0),0,z-k*foot.x+c*(foot.z+stride)+lead*(pose.vz ?? 0));
     if(reset) {
       planted.copy(desired);
       step=1;
     }
     // Alternate diagonal pairs and leave an unmoving footprint between steps.
     const lag=desired.distanceTo(planted);
-    if(step===1 && (lag>.37 || (lag>.104 && (time*2.76+phase)%1<.44))) {
+    if(step===1 && (lag>(quick>1.4 ? .55 : .37) || (lag>.104 && (time*2.76*quick+phase)%1<.44))) {
       takeoff.copy(planted);
       goal.copy(desired);
       step=0;
     }
     if(step<1) {
-      step=min(1,step+pose.dt*5.65);
+      step=min(1,step+pose.dt*5.65*quick);
+      if(quick>1.4) goal.lerp(desired,.5);
       planted.lerpVectors(takeoff,goal,smooth(0,1,step));
     }
     const dx=planted.x-x, dz=planted.z-z;

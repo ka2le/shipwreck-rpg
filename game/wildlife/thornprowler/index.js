@@ -2,8 +2,9 @@ import {Group,MathUtils,Vector3} from 'three';
 import {clamp,lerp,smooth,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {prowler} from './rig.js';
 import {brambles} from './brambles.js';
-import {canPursue,guard,stagger} from '../pursuit.js';
-import {createPack} from './pack.js';
+import {foresee,guard,stagger,wander} from '../pursuit.js';
+import {createBand,gather} from '../band.js';
+import {strength} from '../might.js';
 
 const {atan2,abs,cos,sin,hypot,min,max,exp,PI}=Math;
 const {damp}=MathUtils;
@@ -34,22 +35,28 @@ function rake(paw) {
   };
 }
 
+// In the Full world they hunt as one family and leap from further off than any sword reaches. A den may say where each
+// of them lies.
+const family={at:2,beat:.88,ring:4.5,reach:4.3,pace:7,sight:11.5,leash:26,room:1.42,close:1.32,rest:.7};
+
 export function createEncounter(ctx,site) {
-  if(ctx.fullWorld && site.pack) return createPack(ctx,site,createWolf);
-  return createWolf(ctx,site);
+  const first={...site.point(-.32,-.12),yaw:site.yaw+.84};
+  if(!ctx.fullWorld) return createWolf(ctx,site,first);
+  const band=site.pack ? site.pack.map(home=>({...home,yaw:site.yaw-.34*home.side})) : gather(ctx,site,first,site.many ?? 3,3.1);
+  return createBand(ctx,{...site,band},family,(home,pack)=>createWolf(ctx,site,home,pack));
 }
 
-function createWolf(ctx,site,pack,den) {
-  const {player}=ctx;
+function createWolf(ctx,site,home,pack) {
+  const {player}=ctx, slot=home.slot ?? 0, facing=home.yaw;
   const root=new Group(),rig=prowler(ctx);
   root.add(rig.body);
-  const texture=den?.side ? null : brambles(ctx,site,root);
+  const texture=slot ? null : brambles(ctx,site,root);
   const touches=rake(rig.claw);
-  const home=den ?? site.point(-.32,-.12), facing=den ? site.yaw-.34*den.side : site.yaw+.84;
-  const warning=ctx.fullWorld ? .76 : .89, lock=ctx.fullWorld ? .36 : .29, rest=ctx.fullWorld ? .88 : 1.28;
-  const id=site.id+'-wolf'+(den ? '-'+(den.side+2) : '');
-  const target={kind:'thornprowler',id,maxHp:ctx.fullWorld?104:74,radius:.66,bodyRadius:.58,hit};
-  const a={target},start={};
+  const power=strength(ctx,site,{hp:74,damage:28});
+  const warning=pack ? .68 : .89, lock=pack ? .5 : .29, rest=pack ? .8 : 1.28;
+  const id=site.id+'-wolf'+(pack ? '-'+(slot+1) : '');
+  const target={kind:'thornprowler',id,maxHp:power.hp,radius:.66,bodyRadius:.58,hit};
+  const a={target,slot},start={};
   let spent, attempts, hits, travel, aim;
   if(!pack) target.guard=guard(a,lock);
   function enter(state) {
@@ -71,8 +78,8 @@ function createWolf(ctx,site,pack,den) {
     return 'hit';
   }
   function reset() {
-    Object.assign(a,{x:home.x,z:home.z,yaw:facing,time:den?den.side*.52:0,look:-.61,spin:0,stride:0,steadyUntil:-1,
-      step:0,side:1,brace:0,drive:0,lift:0,swipe:0,impact:0,down:0,vx:0,vz:0});
+    Object.assign(a,{x:home.x,z:home.z,yaw:facing,time:slot*.52,look:-.61,spin:0,stride:0,steadyUntil:-1,
+      side:1,brace:0,drive:0,lift:0,swipe:0,impact:0,down:0,vx:0,vz:0});
     spent=false;
     attempts=hits=travel=0;
     aim=facing;
@@ -91,50 +98,55 @@ function createWolf(ctx,site,pack,den) {
   function move(x,z) {
     if(pack) return pack.move(a,x,z);
     const p=ctx.constrain(x,z,a.x,a.z);
-    if(distance(p,home)<=(ctx.fullWorld ? 17 : 3.26)) {
+    if(distance(p,home)<=3.26) {
       a.x=p.x;
       a.z=p.z;
     }
   }
   function lockOn() {
-    const away=ctx.fullWorld ? .21 : 0;
-    const mark={x:player.x+away*(player.vx??0),z:player.z+away*(player.vz??0)};
-    aim=bearing(a,mark);
-    travel=clamp(distance(a,mark)-1.55,0,ctx.fullWorld?2.77:2.38);
+    if(pack) {
+      const mark=foresee(a,player,warning-a.age+.42,.5);
+      aim=mark.yaw;
+      travel=clamp(mark.gap-1.5,0,4.3);
+      return;
+    }
+    aim=bearing(a,player);
+    travel=clamp(distance(a,player)-1.55,0,2.38);
   }
   function act(dt) {
     const hostile=ctx.hostile(), d=distance(a,player);
-    if(target.engaged&&!hostile) enter('return');
-    const hunting=()=>pack ? pack.alert : canPursue(ctx,a,home,12,17,target.engaged);
+    if(target.engaged&&!hostile&&a.state!=='return') enter('return');
+    const hunting=()=>!!pack?.alert;
     switch(a.state) {
       case 'watch':
-        if(ctx.fullWorld ? hunting() : hostile&&d<3.86&&open()) enter('stalk');
+        if(pack ? hunting() : hostile&&d<3.86&&open()) enter('stalk');
         break;
       case 'stalk': {
-        if(ctx.fullWorld ? !hunting() : d>4.49||!open()) {
+        if(pack ? !hunting() : d>4.49||!open()) {
           enter('return');
           break;
         }
         if(pack) {
-          if(pack.stalk(a,home,dt,turn)) {
+          if(pack.hunt(a,dt,turn)) {
             lockOn();
             enter('windup');
           }
           break;
         }
-        const offset=turn(bearing(a,a.trail??player),dt);
-        if(offset<.62&&(a.trail||d>2.58)&&(ctx.fullWorld||distance(home,a)<.81)) {
-          const pace=ctx.fullWorld ? min(6.3,1.8+d*.89) : .98;
-          move(a.x+dt*pace*sin(a.yaw),a.z+dt*pace*cos(a.yaw));
-        }
-        if(!a.trail&&offset<.06&&a.age>=.16&&(d<3.38||(!ctx.fullWorld&&a.age>=.62))) {
+        const offset=turn(bearing(a,player),dt);
+        if(offset<.62&&d>2.58&&distance(home,a)<.81) move(a.x+dt*.98*sin(a.yaw),a.z+dt*.98*cos(a.yaw));
+        if(offset<.06&&a.age>=.16&&(d<3.38||a.age>=.62)) {
           lockOn();
           enter('windup');
         }
         break;
       }
       case 'windup':
-        if(a.age<lock) lockOn();
+        if(a.age<lock) {
+          lockOn();
+          // It creeps after a mark that backs away.
+          if(pack && d>2.7) move(a.x+dt*min(5,(d-2.4)*6)*sin(a.yaw),a.z+dt*min(5,(d-2.4)*6)*cos(a.yaw));
+        }
         turn(aim,dt);
         if(a.age>=warning) {
           spent=false;
@@ -143,19 +155,29 @@ function createWolf(ctx,site,pack,den) {
         }
         break;
       case 'lunge': {
+        // As it takes off it still sees where the mark is going.
+        if(pack && a.age<.2) {
+          const mark=foresee(a,player,.42-a.age,.5), off=wrapPi(mark.yaw-aim);
+          aim+=clamp(off,-1.15*dt,1.15*dt);
+          travel=clamp(max(travel,mark.gap-1.5+hypot(a.x-start.x,a.z-start.z)),0,4.6);
+          turn(aim,dt);
+        }
         const advance=travel*smooth(.018,.415,a.age);
         move(start.x+sin(aim)*advance,start.z+cos(aim)*advance);
         if(a.age>=leap) enter('recover');
         break;
       }
       case 'recover':
-        if(a.age>=rest) enter(hunting()?'stalk':'return');
+        if(a.age>=rest) {
+          pack?.rest(a);
+          enter(hunting()?'stalk':'return');
+        }
         break;
       case 'return': {
         if(hunting()) return enter('stalk');
         const d=distance(a,home);
-        if(d>.018) {
-          if(pack && turn(bearing(a,home),dt)>.79) break;
+        if(pack && d>.09) wander(a,home,2.7,dt,move);
+        else if(d>.018) {
           const k=min(1,dt*1.72/d);
           move(lerp(a.x,home.x,k),lerp(a.z,home.z,k));
         } else if(turn(facing,dt)<.03) enter('watch');
@@ -165,7 +187,7 @@ function createWolf(ctx,site,pack,den) {
       case 'dead': {
         const push=.104*(1-exp(-11*a.age));
         move(start.x+push*a.vx,start.z+push*a.vz);
-        if(a.state==='flinch'&&a.age>.51) enter('return');
+        if(a.state==='flinch'&&a.age>.51) enter(hunting()?'stalk':'return');
         break;
       }
     }
@@ -195,11 +217,9 @@ function createWolf(ctx,site,pack,den) {
     a.age+=dt;
     if(a.down<1) a.time+=dt;
     act(dt);
-    if(pack && pack.alert && target.hp) target.engaged=true;
     a.spin=dt?(a.yaw-yaw)/dt:0;
     const pace=dt&&a.state!=='lunge'?hypot(x-a.x,z-a.z)/dt+abs(a.spin)*.51:0;
     a.stride=damp(a.stride,min(1,pace),10,dt);
-    a.step+=dt*pace*8;
     gesture(dt);
     rig.pose(a,dt,resetting);
     target.x=a.x+.406*sin(a.yaw);
@@ -208,7 +228,7 @@ function createWolf(ctx,site,pack,den) {
     const active=a.state==='lunge'&&a.age>=.205&&a.age<.46;
     if(touches(active&&!spent?player:null)&&open()) {
       spent=true;
-      if(ctx.hurt({source:target,kind:'slash',x:a.x,z:a.z,damage:ctx.fullWorld?34:28,knockback:4.9})==='hit') hits++;
+      if(ctx.hurt({source:target,kind:'slash',x:a.x,z:a.z,damage:power.damage,knockback:4.9})==='hit') hits++;
     }
   }
   function state() {

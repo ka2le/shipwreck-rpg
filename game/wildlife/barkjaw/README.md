@@ -6,6 +6,8 @@ Watch the pair from outside the two saplings. When the lookout steps up to a tru
 
 With hostility on, crowd a feeding animal. Its partner will brace and sweep across the approach. Back away or step to the side when its head turns. The animal stops tracking partway through the warning. Only the moving scutes can inflict the 29 damage. Repeated heavy pressure drives both animals back into cover.
 
+In [Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=barkjaw) both of them leave the trees and run up to you, one from each side. Backing away no longer clears the arms. Step past one of them so that it stands in the way of the other.
+
 This encounter uses two fixed young willows. The shavings and strips are animated, and the scars stay at feeding height. The trees remain available on subsequent visits. Finding new trees and reacting to other species are outside this encounter.
 
 ## Source and rig

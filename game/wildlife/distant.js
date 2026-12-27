@@ -57,8 +57,9 @@ function work() {
 // Members of a pack wear the same geometry, so they share the thinned copies as well.
 const made=new WeakMap();
 function thinned(geometry, cell, ways) {
-  if (!made.has(geometry)) made.set(geometry,new Map());
-  const copies=made.get(geometry), key=cell.toPrecision(4);
+  const skin=geometry.index ?? geometry.attributes.position;
+  if (!made.has(skin)) made.set(skin,new Map());
+  const copies=made.get(skin), key=cell.toPrecision(4)+ways;
   if (!copies.has(key)) {
     const copy={shape:null};
     copies.set(key,copy);

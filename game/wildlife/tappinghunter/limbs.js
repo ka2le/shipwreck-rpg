@@ -182,7 +182,7 @@ function haunch(rig,skin,nails,side,random) {
 }
 
 export function limbs(rig) {
-  const skin=surface(true), nails=surface(true), random=Rand(833);
+  const skin=surface(true,rig.key('limbs')), nails=surface(true,rig.key('nails')), random=Rand(833);
   const feet=[-1,1].map(side=>({
     side,foreleg:foreleg(rig,skin,nails,side),hind:haunch(rig,skin,nails,side,random)
   }));

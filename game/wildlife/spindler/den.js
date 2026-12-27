@@ -5,7 +5,9 @@ import {surface,v,dye,smooth,TAU} from '../scavenger/surfaces.js';
 
 const {cos,sin,abs,min,hypot,PI}=Math;
 
+let kept;
 function limestone(noise) {
+  if(kept) return kept;
   const size=128, bytes=new Uint8Array(size*size*4);
   for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
     const u=x/size, w=y/size;
@@ -23,7 +25,7 @@ function limestone(noise) {
   map.minFilter=LinearMipmapLinearFilter;
   map.magFilter=LinearFilter;
   map.needsUpdate=true;
-  return map;
+  return kept=map;
 }
 
 function dressing(root,site,phone,map) {

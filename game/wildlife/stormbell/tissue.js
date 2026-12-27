@@ -4,7 +4,13 @@ import {AIR, createShared} from '../../../prototypes/valley-01/materials.js';
 
 // Two kinds of branching. Rounded vessels rising from the skirt in red,
 // straight stress fractures in green. The other channels hold pore noise.
+// Every bell is drawn from the same sheet, which takes a while to paint.
+const sheets=new Map();
 function tissueMap(phone) {
+  if(!sheets.has(phone)) sheets.set(phone,paint(phone));
+  return sheets.get(phone);
+}
+function paint(phone) {
   const size=phone ? 512 : 1024, r=Rand(125);
   const bytes=new Uint8Array(size*size*4);
   for (let i=2;i<bytes.length;i+=4) {

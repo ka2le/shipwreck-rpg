@@ -1,8 +1,12 @@
 import { MathUtils } from 'three';
+import { strength } from '../../../game/wildlife/might.js';
 
 const { clamp, damp } = MathUtils;
 const { sin, cos, atan2, hypot, min, max } = Math;
 const notice = 10.2, chase = 7.85, windup = .46;
+// Three of them are the first and easiest fight there is. Farther out they commit later, aim ahead of whoever runs
+// and give the next one its turn sooner.
+const young = { still:.16, ahead:.21, reach:5.25, wide:.57 }, seasoned = { still:.11, ahead:.36, reach:5.9, wide:.7 };
 // Whoever has fresh fish minds little else. How near one may come, how far a rat runs for it and the seconds it
 // needs to pick it clean.
 const wary = 4.6, errand = 26, feast = 8;
@@ -13,7 +17,7 @@ const angle = a => atan2(sin(a),cos(a));
 // All directions here follow the sculpt. Its nose is local +Z, yaw turns to +X.
 export function createHunt(ctx, home) {
   const { player, height, constrain, targets, carrion } = ctx;
-  const relay=ctx.fullWorld ? (home.camp ? .77 : .94) : 1.07;
+  let relay, power, skill;
   let seed;
   const target = {id:home.id, kind:'rat', radius:.48, maxHp:48, hit};
   const motion = { target, update, reset, listen };
@@ -49,6 +53,9 @@ export function createHunt(ctx, home) {
     }
     return null;
   }
+  // Rats stay out of a bigger fight. In the first region they also leave the next pack to fight on its own.
+  const elsewhere = o => o.engaged && (o.kind==='rival' || o.kind==='vent' ||
+    ctx.fullWorld && skill===young && o.kind==='rat' && o.denMeal!==target.denMeal);
   // They have learned to listen for the next meal.
   function listen(dt) {
     if (target.engaged || !target.hp || meal?.fallen || (listening-=dt)>0) return;
@@ -85,6 +92,12 @@ export function createHunt(ctx, home) {
     enter('forage');
   }
   function reset() {
+    // A camp's rigs move on to other packs, so their strength comes with the place.
+    const level = home.level ?? 1;
+    power = strength(ctx,{kind:'rat',level},{hp:48,damage:22});
+    skill = level>1 ? seasoned : young;
+    relay = ctx.fullWorld ? (level>1 ? .58 : home.camp ? .77 : .94) : 1.07;
+    target.maxHp = power.hp;
     seed = home.x * 17.31 + home.z * 11.07;
     meal = null;
     listening = 0;
@@ -143,7 +156,7 @@ export function createHunt(ctx, home) {
       if (t.engaged && (!player.hp || d>(outside?24:17) || range>limit)) forage();
       else if (!t.engaged && player.hp && d<(called?limit:busy?close:notice+hear) && range<(called||busy?limit:(meal?8.9:notice)+hear) &&
           (!home.camp || called || ctx.clearPath(t.x,t.z,player.x,player.z)) &&
-          !targets.some(o=>(o.kind==='rival' || o.kind==='vent') && o.engaged)) {
+          !targets.some(elsewhere)) {
         t.engaged = true;
         enter('alert');
       }
@@ -247,13 +260,13 @@ export function createHunt(ctx, home) {
         break;
       }
       case 'windup':
-        // Lead a running target, then commit a full .16 s before takeoff.
+        // Lead a running target, then commit before takeoff.
         // There is no tracking after that. A sidestep leaves the strike line.
-        if (age < windup-.16) {
+        if (age < windup-skill.still) {
           const away = player.vx*sin(face)+player.vz*cos(face);
-          const lead = away>0 ? .27 : min(.21,d/10);
+          const lead = away>0 ? .27 : min(skill.ahead,d/10);
           locked = atan2(player.x-t.x+player.vx*lead,player.z-t.z+player.vz*lead);
-          reach = clamp(d-.63+away*(away>0 ? .58 : .17),.45,5.25);
+          reach = clamp(d-.63+away*(away>0 ? .58 : .17),.45,skill.reach);
           if (away>2) {
             tx=sin(face)*away*.58;
             tz=cos(face)*away*.58;
@@ -343,9 +356,9 @@ export function createHunt(ctx, home) {
         spent=true;
       }
       if (!spent && motion.phase>.12 && motion.phase<.95 && dx*fx+dz*fz>0 &&
-          hypot(dx-.56*fx,dz-.56*fz)<.57 && Math.abs(player.y-t.y-.63)<.91) {
+          hypot(dx-.56*fx,dz-.56*fz)<skill.wide && Math.abs(player.y-t.y-.63)<.91) {
         spent=true;
-        ctx.hurt({source:t.id, x:t.x, y:t.y, z:t.z, kind:'bite', damage:ctx.fullWorld?26:22, knockback:4.5});
+        ctx.hurt({source:t.id, x:t.x, y:t.y, z:t.z, kind:'bite', damage:power.damage, knockback:4.5});
         vx=-fx*1.95; vz=-fz*1.95;
       }
       if (motion.phase===1) {

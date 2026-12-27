@@ -14,8 +14,8 @@ const stations = loft([
   [.785,.493,.081,.068],[.835,.477,.047,.045],[.851,.48,.002,.003]
 ]);
 
-export function coat({j, skeleton, density}) {
-  const hide=surface(true), quills=surface(true);
+export function coat({j, skeleton, density, key}) {
+  const hide=surface(true,key('hide')), quills=surface(true,key('quills'));
   const random=Rand(934);
   function skin(u,t) {
     const [z,y,w,h]=stations(t), a=TAU*(u-.5), b=abs(a);
@@ -44,7 +44,7 @@ export function coat({j, skeleton, density}) {
   // Layer arched, ridged guard hairs over the shorter undercoat. Longer
   // vanes on the spine stand up separately during the warning. Roots take
   // their weights from the hide, tips ride the raised crest.
-  for(let i=0;i<1280*density;i++) {
+  for(let i=0;i<1280*density && !quills.kept;i++) {
     const t=random.range(.084,.676);
     const a=1.95*random.sign()*random()**1.14;
     const u=a/TAU+.5;

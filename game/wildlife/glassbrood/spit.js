@@ -3,8 +3,10 @@ import {Rand,clamp} from '../../../prototypes/valley-01/util.js';
 
 const {cos,sin,hypot,max}=Math;
 const radius=.113,gravity=15,speed=6.2;
+// In the Full world.
+export const pace=16;
 
-export function spit(ctx,rig,target) {
+export function spit(ctx,rig,target,damage=21) {
   const bead=surface(),fan=surface(),r=Rand(181);
   const position=v(),previous=v(),velocity=v(),start=v();
   const {player}=ctx;
@@ -33,7 +35,7 @@ export function spit(ctx,rig,target) {
     flight=jet.visible=true;
     elapsed=0;
     const dx=aim.x-start.x,dz=aim.z-start.z;
-    const t=max(.065,hypot(dx,dz)/(ctx.fullWorld?12.5:speed));
+    const t=max(.065,hypot(dx,dz)/(ctx.fullWorld?pace:speed));
     velocity.set(dx/t,(aim.y-start.y)/t+gravity*t*.5,dz/t);
     jet.position.copy(origin);
     jet.scale.setScalar(1);
@@ -69,7 +71,7 @@ export function spit(ctx,rig,target) {
     const dx=position.x-previous.x,dz=position.z-previous.z;
     const t=clamp(((player.x-previous.x)*dx+(player.z-previous.z)*dz)/(dx*dx+dz*dz||1),0,1);
     const x=previous.x+dx*t,z=previous.z+dz*t,y=previous.y+(position.y-previous.y)*t;
-    const contact=hypot(player.x-x,player.z-z)<.27+radius &&
+    const contact=hypot(player.x-x,player.z-z)<(ctx.fullWorld?.4:.27)+radius &&
       player.y+.088>y && player.y-1.67<y;
     // The terrain check samples at 26 cm intervals. Check the full ray,
     // since a single frame of travel is often shorter than one interval.
@@ -77,7 +79,7 @@ export function spit(ctx,rig,target) {
     const landed=position.y<=ctx.height(position.x,position.z)+radius || elapsed>.775;
     if(contact || blocked || landed) {
       if(contact && !blocked && ctx.clearPath(start.x,start.z,player.x,player.z)){
-        ctx.hurt({source:target,kind:'spit',x:start.x,z:start.z,damage:21,knockback:4.15});
+        ctx.hurt({source:target,kind:'spit',x:start.x,z:start.z,damage,knockback:4.15});
       }
       jet.visible=flight=false;
       splash.visible=true;

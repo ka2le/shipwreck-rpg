@@ -2,19 +2,20 @@ import {Group,MathUtils} from 'three';
 import {smooth} from '../../../prototypes/valley-01/util.js';
 import {songbird} from './bird.js';
 import {grove,perch} from './grove.js';
+import {strength} from '../might.js';
 
 const {sin,cos,hypot,min,max,PI}=Math;
 const {damp}=MathUtils;
-const inhale=.42, cry=.66, stroke=.28;
 
 export function createEncounter(ctx,site) {
-  const {player}=ctx, root=new Group();
+  const {player}=ctx, root=new Group(), wild=ctx.fullWorld, power=strength(ctx,site,{hp:35,damage:22});
+  const inhale=wild ? .26 : .42, cry=wild ? .5 : .66, stroke=wild ? .22 : .28, quiet=wild ? 2.3 : 5.2;
   const tree=grove(site,ctx.quality==='phone',ctx.graft);
   const {parent,obstacles,rootlet}=tree;
   const bird=songbird(ctx.quality);
   parent.add(bird.model);
   root.add(parent);
-  const target={id:site.id+'-bird',kind:'alarmcaller',bodyRadius:0,radius:.28,maxHp:35,hit};
+  const target={id:site.id+'-bird',kind:'alarmcaller',bodyRadius:0,radius:.28,maxHp:power.hp,hit};
   const c=cos(site.yaw),s=sin(site.yaw);
   const motion={};
   let age, lift, lash, fromLift, fromLash, latched, connected, result, calls, hits;
@@ -69,7 +70,7 @@ export function createEncounter(ctx,site) {
     const p=rootlet.touches(x,player.y-parent.position.y,z);
     if(!p||!ctx.clearPath(site.x,site.z,player.x,player.z)) return;
     connected=true;
-    result=ctx.hurt({source:target,kind:'lash',damage:22,knockback:4.7,
+    result=ctx.hurt({source:target,kind:'lash',damage:power.damage,knockback:4.7,
       x:site.x+c*p.x+s*p.z,z:site.z-s*p.x+c*p.z});
     if(result==='hit') hits++;
   }
@@ -114,6 +115,8 @@ export function createEncounter(ctx,site) {
         enter('call');
         calls++;
         ctx.call?.(target);
+        // Everything that hunts within earshot looks up.
+        ctx.tracks?.betray?.(3.4);
       }
     } else if(target.state==='call') {
       effort=1;
@@ -130,7 +133,7 @@ export function createEncounter(ctx,site) {
       lift=fromLift*k;
       if(target.state==='dead') motion.fall=min(1,(age/.537)**2);
       else if(cut && age>.51) enter('recover');
-      else if(!cut && age>5.2) enter('perch');
+      else if(!cut && age>quiet) { latched&&=!wild; enter('perch'); }
     }
 
     motion.effort=damp(motion.effort,effort,15,dt);

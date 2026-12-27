@@ -1,7 +1,7 @@
 import {
   BufferGeometry, Color, DataTexture, Float32BufferAttribute, LinearFilter,
   LinearMipmapLinearFilter, MathUtils, MeshStandardMaterial, RepeatWrapping,
-  SkinnedMesh, Sphere, Uint16BufferAttribute, Vector3
+  SkinnedMesh, Sphere, Vector3
 } from 'three';
 
 export const vec=(x,y,z)=>new Vector3(x,y,z);
@@ -54,8 +54,10 @@ function pelt(random) {
   return map;
 }
 
+// Its coat takes a tenth of a second to grow. Whoever comes later wears the same one over bones of its own.
+const coats=new Map();
 export function sculpt(quality) {
-  const random=randomStream(471917);
+  const random=randomStream(471917), kept=coats.get(quality);
   const position=[],color=[],uv=[],joints=[],weights=[],indices=[],seams=[],hair=[];
   // The strokes use linear RGB. Cache the painted pigments, not each mix.
   const pigments=new Map();
@@ -149,12 +151,12 @@ export function sculpt(quality) {
     }
   }
 
-  function build(skeleton) {
+  function shape() {
     const g=new BufferGeometry();
     g.setAttribute('position',new Float32BufferAttribute(position,3));
     g.setAttribute('color',new Float32BufferAttribute(color,3));
     g.setAttribute('uv',new Float32BufferAttribute(uv,2));
-    g.setAttribute('skinIndex',new Uint16BufferAttribute(joints,4));
+    g.setAttribute('skinIndex',new Float32BufferAttribute(joints,4)); // see plainBones
     g.setAttribute('skinWeight',new Float32BufferAttribute(weights,4));
     g.setIndex(indices);
     g.computeVertexNormals();
@@ -165,7 +167,13 @@ export function sculpt(quality) {
       normals.setXYZ(a+stride,tmp.x,tmp.y,tmp.z);
     }
     for(const [a,n] of hair) for(let j=a;j<a+3;j++) normals.setXYZ(j,n.x,n.y,n.z);
-    const map=pelt(random);
+    return {g,map:pelt(random)};
+  }
+  function build(skeleton) {
+    if(!kept) coats.set(quality,shape());
+    const {g:{attributes,index},map}=coats.get(quality), g=new BufferGeometry();
+    Object.assign(g.attributes,attributes);
+    g.setIndex(index);
     const material=new MeshStandardMaterial({
       name:'Snowkeel • winter coat',map,bumpMap:map,bumpScale:.0018,roughness:.72,vertexColors:true
     });
@@ -177,5 +185,6 @@ export function sculpt(quality) {
     mesh.boundingSphere=new Sphere(vec(0,.35,0),2.15);
     return mesh;
   }
-  return {grid,cord,groom,frost,paint,build,random};
+  const already=()=>{};
+  return {paint,build,random,...kept ? {grid:already,cord:already,groom:already,frost:already} : {grid,cord,groom,frost}};
 }

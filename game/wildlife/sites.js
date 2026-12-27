@@ -38,36 +38,6 @@ export function habitat(kind, x, z, yaw, seed, approach) {
   };
 }
 
-// The winter trail east of the crossroads, from meadow to permanent snow.
-export const winterTrail = [
-  habitat('barkjaw', 121, -341, .06, 924),
-  habitat('claspwood', 123, -315, -2.91, 314),
-  habitat('scavenger', 134, -335, 0, 533),
-  habitat('snowkeel', 163, -328, -.31, 836),
-  habitat('stormbell', 157, -299, -2.84, 1212),
-  habitat('tappinghunter', 175, -331, .26, 1414),
-  habitat('singlewing', 183, -323, -2.47, 1234),
-  habitat('seedling', 110, -331, .15, 1616)
-];
-
-export const valleyTrail = [
-  ...winterTrail,
-  // The fern branch of the descent, from the Elder to the lakeshore.
-  habitat('silkslug', -31, -216, -.48, 1234),
-  habitat('veilspinner', -89, -297, -1.7, 1818),
-  habitat('duskcoil', -107, -347, -2.05, 1234),
-  // Beside the broken hull, the whale jaw and the entrance to autumn.
-  habitat('cuphorn', 23, -385, .47, 1010),
-  habitat('alarmcaller', 32, -336, -3, 2424),
-  habitat('spindler', -167, -483, -1.18, 2121),
-  habitat('mantleback', -184, -473, 1.15, 1313),
-  habitat('thornprowler', -203, -490, 1.96, 2323),
-  // The far lip of the winter hollow and the geothermal springs upriver.
-  habitat('glassbrood', 200, -342, -1.82, 1717),
-  habitat('lanternwyrm', 108, -1094, -.82, 1919),
-  habitat('rimeantler', 113, -1141, .98, 1111)
-];
-
 // The inner routes skirt the Cinder pack and the mole. A wider arc
 // crosses the grass behind the entrance and bends around the whale jaw.
 export function meadowTrail(centre) {

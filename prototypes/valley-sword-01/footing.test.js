@@ -68,11 +68,11 @@ test('landing after flight puts the feet back on the same ground',()=>{
 });
 
 test('a low shelf is a step down, a high one hurts, and nothing holds the walker back',()=>{
-  const low=stand(107.39,-864.17,-2.36), from=low.feet();
+  const low=stand(-99.17,-339.25,4.33), from=low.feet();
   low.go(2);
   assert.ok(from-low.feet()>2,'went over the edge');
   assert.equal(low.p.hp,100);
-  const high=stand(-421.01,-1000.46,-1.57), top=high.feet();
+  const high=stand(-301.2,-606.29,.4), top=high.feet();
   high.go(3);
   assert.ok(top-high.feet()>8,'went over the edge');
   assert.ok(high.p.hp<80 && high.p.hp>30,`${high.p.hp} left`);
@@ -80,7 +80,7 @@ test('a low shelf is a step down, a high one hurts, and nothing holds the walker
 });
 
 test('a rock face higher than the walker is closed, until somebody has fallen down it',()=>{
-  const w=stand(107.39,-864.17,-2.36), top=w.feet();
+  const w=stand(-99.17,-339.25,4.33), top=w.feet();
   w.go(1.6); w.go(.6,0);
   const {x,z}=w.p, back=w.p.yaw+PI;
   assert.ok(w.feet()<top-2);

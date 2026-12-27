@@ -3,12 +3,13 @@ import {clamp,lerp,smooth,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {stag} from './rig.js';
 import {garden} from './garden.js';
 import {spring} from './spring.js';
-import {canPursue,guard,stagger} from '../pursuit.js';
+import {canPursue,foresee,guard,stagger,wander} from '../pursuit.js';
+import {strength} from '../might.js';
 
 const {sin,cos,hypot,min,max,atan2,abs,PI}=Math;
 const {damp}=MathUtils;
 const homeYaw=1.135;
-const warning=1.12, lock=.53, swing=.48, rest=1.68;
+const swing=.48;
 const distance=(p,q)=>hypot(q.x-p.x,q.z-p.z);
 const heading=(p,q)=>atan2(q.x-p.x,q.z-p.z);
 
@@ -52,16 +53,18 @@ function edge(head) {
 }
 
 export function createEncounter(ctx,site) {
-  const root=new Group(),{player}=ctx;
+  const root=new Group(),{player,fullWorld:wild}=ctx, power=strength(ctx,site,{hp:74,damage:31});
+  // In the open it charges faster, hardly pauses and follows whoever backs away.
+  const warning=wild?.88:1.12, lock=wild?.43:.53, rest=wild?1.16:1.68;
   const home=site.point(-.52,-.23), facing=site.yaw+homeYaw;
   const patch=spring(ctx,site,root);
   const rig=stag(ctx,patch.height);
   const algae=garden(root,rig.head,patch.height,ctx.quality==='phone');
   root.add(rig.body);
   const touches=edge(rig.head);
-  const target={id:site.id+'-stag',kind:'rimeantler',radius:.69,bodyRadius:.55,maxHp:ctx.fullWorld?108:74,hit};
+  const target={id:site.id+'-stag',kind:'rimeantler',radius:.69,bodyRadius:.55,maxHp:power.hp,hit};
   const a={},start={};
-  let spent, attempts,hits,aim,travel;
+  let spent, attempts,hits,aim,travel,again,patchOf;
   target.guard=guard(a,lock);
   function enter(state) {
     a.state=target.state=state;
@@ -77,14 +80,16 @@ export function createEncounter(ctx,site) {
     a.vx=dx*knockback;
     a.vz=dz*knockback;
     if(!target.hp) enter('dead');
-    else if(stagger(ctx,a,heavy,glancing)) enter('flinch');
+    else if(stagger(ctx,a,heavy,glancing,true)) enter('flinch');
     else a.impact=1;
     return 'hit';
   }
   function reset() {
     a.steadyUntil=0;
-    Object.assign(a,{x:home.x,z:home.z,yaw:facing,time:0,feed:0,step:0,neck:.94,pitch:.55,
-      look:-.096,roll:0,brace:0,drive:0,spin:0,stride:0,chew:0,impact:0,down:0,side:1,vx:0,vz:0});
+    again=false;
+    patchOf=0;
+    Object.assign(a,{x:home.x,z:home.z,yaw:facing,time:0,feed:0,neck:.94,pitch:.55,
+      look:-.096,roll:0,brace:0,drive:0,spin:0,chew:0,impact:0,down:0,side:1,vx:0,vz:0});
     spent=false;
     attempts=hits=0;
     target.hp=target.maxHp;
@@ -98,16 +103,32 @@ export function createEncounter(ctx,site) {
   }
   function move(x,z) {
     const p=ctx.constrain(x,z,a.x,a.z);
-    if(distance(p,home)<(ctx.fullWorld ? 19 : 1.17)) {a.x=p.x;a.z=p.z;}
+    if(distance(p,home)<(wild ? 27 : 1.17)) {a.x=p.x;a.z=p.z;}
   }
   function open() {
     return ctx.clearPath(a.x,a.z,player.x,player.z);
   }
+  function pasture() {
+    const bearing=facing+2.4*++patchOf, r=patchOf%3 ? 2.2+1.9*abs(sin(patchOf*1.7)) : .2;
+    const p={x:home.x+sin(bearing)*r,z:home.z+cos(bearing)*r}, q=ctx.constrain(p.x,p.z,a.x,a.z);
+    return distance(p,q)<.1 && distance(a,q)>1.2 && ctx.clearPath(a.x,a.z,q.x,q.z) ? q : null;
+  }
   function defend(dt) {
     if(a.state==='windup') {
       if(a.age<lock) {
-        aim=heading(a,player);
-        travel=clamp(distance(a,player)-2.38,-.47,.67);
+        if(wild) {
+          const mark=foresee(a,player,warning-a.age+.3,.25);
+          aim=mark.yaw;
+          travel=clamp(mark.gap-2,-.35,3.9);
+          // Those who back away are followed. It stops for the blow itself.
+          const near=min(5.4*dt,distance(a,player)-2.5);
+          if(near>0) move(a.x+sin(a.yaw)*near,a.z+cos(a.yaw)*near);
+        } else {
+          aim=heading(a,player);
+          travel=clamp(distance(a,player)-2.38,-.47,.67);
+        }
+        start.x=a.x;
+        start.z=a.z;
       }
       turn(aim,dt);
       if(a.age>=warning) {
@@ -118,7 +139,11 @@ export function createEncounter(ctx,site) {
       }
     } else if(a.state==='lunge') {
       const advance=travel*smooth(0,.3,a.age);
-      move(start.x+sin(aim)*advance,start.z+cos(aim)*advance);
+      if(wild) {
+        const step=travel*(smooth(0,.3,a.age)-smooth(0,.3,a.age-dt));
+        a.yaw=aim;
+        move(a.x+sin(aim)*step,a.z+cos(aim)*step);
+      } else move(start.x+sin(aim)*advance,start.z+cos(aim)*advance);
     } else if(a.state==='recover') {
       const back=.56*smooth(.28,1.05,a.age);
       move(start.x-sin(aim)*back,start.z-cos(aim)*back);
@@ -133,18 +158,28 @@ export function createEncounter(ctx,site) {
       const push=.104*(1-Math.exp(-11*a.age));
       move(start.x+a.vx*push,start.z+a.vz*push);
       if(a.state==='flinch'&&a.age>.51) enter('return');
-    } else if(ctx.fullWorld && canPursue(ctx,a,home,10,19,target.engaged)) {
+    } else if(wild && canPursue(ctx,a,home,11,24,target.engaged)) {
       if(a.state!=='approach') enter('approach');
       aim=heading(a,a.trail??player);
-      if(turn(aim,dt)<.21) {
-        if(a.trail || distance(a,player)>2.77) move(a.x+dt*5.7*sin(a.yaw),a.z+dt*5.7*cos(a.yaw));
-        else enter('windup');
+      const off=turn(aim,dt), d=distance(a,player);
+      if(off<.62 && (a.trail || d>2.9)) {
+        // It breaks into a gallop over the first few strides.
+        const pace=min(7.1,2.6+a.age*7.5,a.trail ? 9 : 1.6+(d-2.6)*3.4)*smooth(.75,.2,off);
+        move(a.x+dt*pace*sin(a.yaw),a.z+dt*pace*cos(a.yaw));
       }
+      if(!a.trail && d<3.5 && off<.3) {again=false; enter('windup');}
     } else if(a.state==='approach') enter('return');
     else if(!ctx.fullWorld&&threat&&distance(a,player)<3.15&&open()) {
       aim=heading(a,player);
       enter('windup');
     } else if(a.state==='return') {
+      if(wild) {
+        if(wander(a,home,distance(home,a)>9 ? 3.1 : 1.5,dt,move)<.3 && turn(facing,dt*.4)<.03) {
+          a.feed=4.8;
+          enter('graze');
+        }
+        return;
+      }
       const d=distance(home,a);
       if(d>.018) {
         const k=min(1,dt*1.04/d);
@@ -153,11 +188,18 @@ export function createEncounter(ctx,site) {
         a.feed=4.8;
         enter('graze');
       }
-    } else a.feed=(a.feed+dt)%8.7;
+    } else if(a.state==='stroll') {
+      if(wander(a,a.pasture,1.35,dt,move,1.5)<.25 || a.age>9) enter('graze');
+    } else {
+      const before=a.feed;
+      a.feed=(a.feed+dt)%8.7;
+      // Head up, it looks around and walks on to the next mouthful.
+      if(wild && before<4.6 && a.feed>=4.6 && (a.pasture=pasture())) enter('stroll');
+    }
   }
   function gesture(dt) {
     const {state,age,time:t}=a;
-    const grazing=state==='graze';
+    const grazing=state==='graze', charge=state==='approach' ? smooth(.1,.7,age) : 0;
     const dip=grazing?1-smooth(2.35,4.51,a.feed)+smooth(5.58,8.48,a.feed):0;
     const coil=state==='windup'?smooth(.11,warning,age):0;
     const strike=state==='lunge', k=strike?smooth(.012,.458,age):0;
@@ -167,14 +209,14 @@ export function createEncounter(ctx,site) {
     a.impact=damp(a.impact,hit?1-smooth(.12,.49,age):0,23,dt);
     a.brace=damp(a.brace,state==='windup'||strike?1:away,9,dt);
     a.drive=damp(a.drive,strike?sin(PI*k):0,23,dt);
-    const sweep=strike?lerp(-1.04,1.11,k):1.11*away-1.04*coil;
+    const wide=wild ? .4 : 1.04, sweep=strike?lerp(-wide,wide+.07,k):(wide+.07)*away-wide*coil;
     // Drop the fork into the cut before release. The tips are already
     // travelling down when the shoulders turn through the locked bearing.
     const low=strike?1:away+.39*coil+.61*(state==='windup'?smooth(.83,warning,age):0);
     a.chew=dip*.5*(1+sin(13*t+.44*sin(3*t)));
     const calm=1-a.brace, lift=sin(1.47*t)*.044;
-    const neck=lerp(-.734+lift,.935+.035*a.chew,dip)+low*.997-.15*a.impact;
-    const pitch=lerp(.072+lift,.55+.031*a.chew,dip)+low*1.13-.24*a.impact;
+    const neck=lerp(-.734+lift,.935+.035*a.chew,dip)+low*.997-.15*a.impact+.47*charge+(state==='stroll' ? .3 : 0);
+    const pitch=lerp(.072+lift,.55+.031*a.chew,dip)+low*1.13-.24*a.impact+.3*charge;
     const look=sweep+calm*(-.092+.12*sin(1.67*t))+.37*a.side*a.impact;
     const roll=-.28*sweep+.048*sin(t*2.7)+.4*a.side*a.impact;
     const follow=(v,goal,down,rate=10)=>lerp(damp(v,goal,strike?42:rate,dt),down,a.down);
@@ -184,15 +226,12 @@ export function createEncounter(ctx,site) {
     a.roll=follow(a.roll,roll,.37*a.side);
   }
   function update(dt,resetting=false) {
-    const {x,z,yaw}=a;
+    const {yaw}=a;
     if(!target.hp && a.state!=='dead') {enter('dead');a.age=1;}
     a.age+=dt;
     if(a.down<1) a.time+=dt;
     behaviour(dt);
     a.spin=dt?(a.yaw-yaw)/dt:0;
-    const pace=dt?hypot(x-a.x,z-a.z)/dt+abs(a.spin)*.54:0;
-    a.step+=dt*pace*6;
-    a.stride=damp(a.stride,min(1,pace),10,dt);
     gesture(dt);
     rig.pose(a,dt,resetting);
     a.y=rig.body.position.y;
@@ -203,11 +242,19 @@ export function createEncounter(ctx,site) {
     target.z=a.z+cos(a.yaw)*.22;
     target.y=rig.body.position.y+1.23-.91*a.down;
     if(a.state==='lunge') {
-      if(!spent&&touches(player)&&open()) {
+      // Out of the wide coil the rack first has to come forward.
+      if(touches(!spent && (!wild || a.age>.09) ? player : null)&&open()) {
         spent=true;
-        if(ctx.hurt({source:target,kind:'antler',x:a.x,z:a.z,damage:31,knockback:4.7})==='hit') hits++;
+        if(ctx.hurt({source:target,kind:'antler',x:a.x,z:a.z,damage:power.damage,knockback:4.7})==='hit') hits++;
       }
-      if(a.age>=swing) enter('recover');
+      if(a.age>=swing) {
+        // Badly hurt, it hooks back at once with the other side of the rack.
+        if(wild && !again && target.hp<target.maxHp*.5 && distance(a,player)<5) {
+          again=true;
+          enter('windup');
+          a.age=.24;
+        } else enter('recover');
+      }
     }
   }
   function state() {

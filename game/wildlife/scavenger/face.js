@@ -4,9 +4,9 @@ const {sin,cos,exp}=Math;
 
 // The cheek is gathered at the back of the lip. Store the two rest shapes
 // in the same topology so the folds stretch across the widening barrel.
-function gusset(side,map) {
+function gusset(side,map,key) {
   function shape(load) {
-    const hide=surface();
+    const hide=surface(false,key('cheek'+side+load));
     const profile=loft([
       [.262,.202,.55,.002,.003], [.27,.209,.548,.045,.054],
       [.298,.217,.551,.075,.082], [.367,.225,.566,.091,.106],
@@ -49,8 +49,8 @@ function gusset(side,map) {
   return {pivot,cheek};
 }
 
-function muzzle(head,jaw,black) {
-  const tips=surface(), nose=surface();
+function muzzle(head,jaw,black,key) {
+  const tips=surface(false,key('teeth')), nose=surface(false,key('nose'));
   const bridge=loft([[.777,.465,.023,.02],[.792,.471,.041,.03],
     [.814,.47,.045,.028],[.83,.466,.033,.023],[.837,.466,.001,.001]]);
   nose.grid(26,12,(u,t)=>{
@@ -58,7 +58,7 @@ function muzzle(head,jaw,black) {
     const c=dye(0x21161a).lerp(dye(0x593627),smooth(-.23,1,cos(a))*.63);
     return [v(-sin(a)*w*(.91+.2*cos(a)),y+h*cos(a),z),c];
   });
-  const gums=surface();
+  const gums=surface(false,key('gums'));
   gums.oval(v(0,.414,.709),.065,.022,.086,dye(0x27131a));
   gums.oval(v(0,.397,.715),.061,.021,.081,dye(0x734937));
   gums.oval(v(0,.431,.724),.049,.011,.065,dye(0xc56661));
@@ -70,7 +70,7 @@ function muzzle(head,jaw,black) {
       tips.cord(7,5,t=>[v(side*(.057-.002*t),.431-t*(sharp?.043:.023),
         .705+i*.026-.009*t*t), (sharp?.009:.007)*(1-t*.98),dye(0xffdfac)],0);
     }
-    const whiskers=surface();
+    const whiskers=surface(false,key('whiskers'+side));
     for(let i=0; i<12; i++) {
       const start=v(side*(.084-.011*(i%3)),.433+.007*(i%4),.757+.014*(i%3));
       black.oval(start,.004,.003,.004,dye(0x432829),0,6,4);
@@ -86,19 +86,19 @@ function muzzle(head,jaw,black) {
   head.add(tips.build('Ivory'),nose.build('Wet nose',{roughness:.28}));
 }
 
-export function sculptFace(head) {
-  const black=surface(), eyes=surface(), pinpoints=surface(), ear=surface();
+export function sculptFace(head,key=()=>undefined) {
+  const [black,eyes,pinpoints,ear]=['black','eyes','glints','ear'].map(part=>surface(false,key(part)));
   const jaw=new Group(), lids=new Group(), ears=new Group();
   head.add(jaw,lids,ears);
   jaw.position.set(0,.432,.623);
   const chin=new Group();
   chin.position.copy(jaw.position).negate();
   jaw.add(chin);
-  muzzle(head,chin,black);
+  muzzle(head,chin,black,key);
   const hide=grain(86574,2);
   const bags=[];
   for(const side of [-1,1]) {
-    const bag=gusset(side,hide);
+    const bag=gusset(side,hide,key);
     bags.push(bag);
     head.add(bag.pivot);
     // Concave ear with a turned-over rim, russet inner hair and pale fringe.

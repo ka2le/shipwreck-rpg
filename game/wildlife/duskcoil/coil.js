@@ -1,8 +1,9 @@
 import {
   BufferGeometry, CatmullRomCurve3, DynamicDrawUsage, Float32BufferAttribute,
-  Mesh, MeshStandardMaterial, RepeatWrapping, Sphere, SRGBColorSpace, Texture, TextureLoader, Vector3
+  Mesh, MeshStandardMaterial, RepeatWrapping, Sphere, SRGBColorSpace, Texture, Vector3
 } from 'three';
 import {clamp,curve,smooth,TAU} from '../../../prototypes/valley-01/util.js';
+import {picture} from '../pictures.js';
 import {spine} from './spine.js';
 
 const {cos,sin,exp,max}=Math;
@@ -17,19 +18,12 @@ export function scales(phone,roaming) {
     texture.flipY=false;
     texture.anisotropy=phone ? 1 : 4;
     texture.needsUpdate=true;
-    pending.push(new TextureLoader().loadAsync(url.href).then(async map=>{
-      if(phone && map.image.height>512 && globalThis.createImageBitmap) {
-        map.image=await createImageBitmap(map.image,{
-          resizeWidth:384,resizeHeight:512,resizeQuality:'high',
-          colorSpaceConversion:'none',premultiplyAlpha:'none'
-        }).catch(()=>map.image);
-      }
-      // The grove can draw a frame before the maps arrive. Drop any
-      // immutable one-pixel allocation before uploading the complete image.
-      texture.dispose();
-      texture.source=map.source;
-      texture.needsUpdate=true;
-    },()=>{}));
+    // The grove can draw a frame before the maps arrive.
+    pending.push(picture(url,{onto:texture,fit:image=>phone && image.height>512 && globalThis.createImageBitmap ?
+      createImageBitmap(image,{
+        resizeWidth:384,resizeHeight:512,resizeQuality:'high',
+        colorSpaceConversion:'none',premultiplyAlpha:'none'
+      }).catch(()=>image) : image}).catch(()=>{}));
     return texture;
   }
   const map=layer(new URL('./color.webp',import.meta.url),[68,44,74],true);

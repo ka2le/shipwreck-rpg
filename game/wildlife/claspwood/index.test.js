@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {combat} from '../../../prototypes/valley-sword-01/sword/combat.js';
 import {walker} from '../../../prototypes/valley-sword-01/trail.js';
 import {startPose} from '../../../shared/walk.js';
-import {winterTrail} from '../sites.js';
+import {habitat} from '../sites.js';
 import {createEncounter} from './index.js';
 
 test('only a planted step loads the yew, and one contraction spends its energy', async () => {
   const ground = {height:(x,z)=>.054*x+.11*z,constrain:(x,z)=>({x,z})};
-  const site = winterTrail.find(s=>s.kind==='claspwood').ground(ground.height);
+  const site = habitat('claspwood',123,-315,-2.91,314).ground(ground.height);
   const player = {...startPose(ground,site.start),maxHp:100};
   const hits = [];
   let hostile = true;

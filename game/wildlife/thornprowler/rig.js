@@ -1,10 +1,12 @@
 import {BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Quaternion, RepeatWrapping, SkinnedMesh,
-  Sphere, SRGBColorSpace, TextureLoader, Vector3} from 'three';
+  Sphere, SRGBColorSpace, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clamp,lerp,smooth} from '../../../prototypes/valley-01/util.js';
+import {gait} from '../gait.js';
+import {picture} from '../pictures.js';
 
-const {abs,cos,sin,hypot,sqrt,max,min,PI} = Math;
+const {abs,cos,sin,hypot,sqrt,max,PI} = Math;
 
 const v = (x,y,z) => new Vector3(x,y,z);
 const sides = [[-1,'R'],[1,'L']];
@@ -28,9 +30,8 @@ function coat(body) {
   }
   async function load() {
     if(typeof document==='undefined') return;
-    const loader=new TextureLoader();
     async function surface(name,url,strength) {
-      const t=await loader.loadAsync(url.href);
+      const t=await picture(url);
       if(disposed) return t.dispose();
       t.wrapS=t.wrapT=RepeatWrapping;
       t.colorSpace=SRGBColorSpace;
@@ -140,47 +141,21 @@ function chain(bones,{name,side,sign,front}) {
 
 function paws(body,bones,ctx) {
   const shade=contactShadows(body);
-  const feet=sides.flatMap(([sign,side])=>['Fore','Hind'].map(name=>({
-    sign,side,name,front:name==='Fore',pin:v(),start:v(),end:v(),goal:v(),
-    paw:new Group()
-  })));
-  for(const foot of feet) body.add(foot.paw);
-  let last,delay;
-  function plant(a,dt,reset) {
-    const {x,z,yaw,spin,brace,drive,swipe,lift,landing,down}=a;
-    const c=cos(yaw),s=sin(yaw);
-    if(reset) {last=-1;delay=0;}
-    delay-=dt;
+  const steps=gait({height:(x,z)=>ctx.height(x,z),rate:[.72,.3],duty:[.62,.055,.28],trotting:[1.1,2.1],running:[3.4,5],
+    lift:[.12,.22],shift:.105,far:.8,rest(h,a) {
+      h.x=h.sign*((h.front?.226:.189)+.054*a.brace);
+      h.z=h.front?.556+.115*h.sign-.091*a.brace:-.614-.113*h.sign+.12*a.brace;
+    }});
+  const feet=steps.feet, goal=v();
+  for(const h of feet) { h.paw=new Group(); body.add(h.paw); }
+  function plant(a,dt) {
+    const {brace,drive,swipe,lift,down}=a;
     shade(0,0,0,.098,1-.34*lift);
     for(const [i,h] of feet.entries()) {
-      const {pin,start,end,goal,front,sign,paw}=h;
-      const lead=front&&sign===1, pair=(front?1:-1)*sign;
-      const ox=sign*((front?.226:.189)+.054*brace);
-      const oz=front?.556+.115*sign-.091*brace:-.614-.113*sign+.12*brace;
-      const angle=yaw+spin*.078;
-      const gx=x+cos(angle)*ox+sin(angle)*oz, gz=z-sin(angle)*ox+cos(angle)*oz;
-      if(reset||landing||lift>=.995) {
-        pin.set(gx,ctx.height(gx,gz),gz);
-        start.copy(pin);
-        end.copy(pin);
-        h.u=1;
-        h.duration=.18;
-      }
-      if(h.u===1&&!down&&!lift) {
-        const d=hypot(pin.x-gx,pin.z-gz);
-        if(d>.105 && (last===pair||delay<=0||d>.34)) {
-          start.copy(pin);
-          end.set(gx,ctx.height(gx,gz),gz);
-          h.u=0;
-          h.duration=clamp(.19-.021*abs(spin),.118,.19);
-          if(last!==pair) {last=pair;delay=.105;}
-        }
-      }
-      h.u=min(1,h.u+dt/h.duration);
-      const step=sin(PI*h.u);
-      pin.lerpVectors(start,end,smooth(0,1,h.u));
-      goal.copy(pin).sub(body.position);
-      goal.set(c*goal.x-s*goal.z,goal.y+.09+.134*step,s*goal.x+c*goal.z);
+      const {pin,front,sign,paw}=h;
+      const lead=front&&sign===1, step=h.arc;
+      steps.local(h,a,body.position.y,goal);
+      goal.y+=.09+h.rise;
       let pitch=step*.31, sweep=0;
       if(lift) {
         // Lift the lead forearm out to one side before the cross-body
@@ -196,34 +171,37 @@ function paws(body,bones,ctx) {
       paw.rotation.set(pitch,sign*.066+sweep,lead?-.28*lift:0,'YXZ');
       shade(i+1,goal.x,pin.y-body.position.y,goal.z+.078,(1-.49*step)*(1-lift)*(1-down));
       if(bones.Chest) {
-        h.solve??=chain(bones,h);
+        h.solve??=chain(bones,{sign,front,name:front?'Fore':'Hind',side:sign<0?'R':'L'});
         h.solve(goal,paw.quaternion,front?lift:0,down);
       }
     }
   }
-  return {plant,claw:feet.find(h=>h.front&&h.sign===1).paw};
+  return {plant,steps,claw:feet.find(h=>h.front&&h.sign===1).paw};
 }
 
 export function prowler(ctx) {
   const body=new Group(), skin=coat(body);
   const {bones,skins}=skin;
-  const {plant,claw}=paws(body,bones,ctx);
+  const {plant,steps,claw}=paws(body,bones,ctx);
   function pose(a,dt,reset=false) {
-    const {x,z,yaw,time:t,step,stride,look,brace,side,drive,lift,swipe,down,impact}=a;
+    // In a leap the paws go with the body. They are set down again where it lands.
+    const {phase,run:running}=steps.step(a,dt,reset||a.landing||a.lift>=.995);
+    const {x,z,yaw,time:t,stride,look,brace,side,drive,lift,swipe,down,impact}=a;
+    const step=2*PI*phase, run=running*stride*(1-lift), rock=run*cos(step-.77*2*PI);
     body.position.set(x,ctx.height(x,z),z);
     body.rotation.y=yaw;
     const breath=sin(t*2.7)*(1-down);
-    const walk=sin(step)*stride;
+    const walk=sin(step)*stride*(1-.6*run);
     const spring=.219*drive, dip=.203*brace+.083*impact;
     const shift=.051*walk-.063*brace-.093*lift;
     if(bones.Chest) {
       const {Chest,Neck,Head,Jaw,Crest,Collar,Brush0,Brush1,Brush2}=bones;
-      const y=.891+.019*breath-dip+spring+.032*sin(2*step)*stride;
+      const y=.891+.019*breath-dip+spring+.032*sin(2*step)*stride*(1-.5*run)-.045*run;
       Chest.position.set(shift*(1-down),lerp(y,.323,down),-.112*brace+.075*drive);
-      Chest.rotation.set(.067+.069*brace-.12*drive+.082*impact,
+      Chest.rotation.set(.067+.069*brace-.12*drive+.082*impact+.15*rock,
         .043*walk-.154*lift*(.5+swipe),.042*walk+.093*brace+side*(1.46*down+.202*impact),'YXZ');
       Chest.updateMatrix();
-      Neck.rotation.set(-.041+.035*breath+.029*brace-.12*lift-.29*impact,lerp(.51*look-.208*lift,-side*.065,down),.026*sin(2.1*t),'YXZ');
+      Neck.rotation.set(-.041+.035*breath+.029*brace-.12*lift-.29*impact+.1*run-.11*rock,lerp(.51*look-.208*lift,-side*.065,down),.026*sin(2.1*t),'YXZ');
       Head.rotation.set(.014-.27*brace+.12*lift-.16*impact-.062*breath,
         lerp(.49*look+side*.24*impact+.24*lift,-side*.082,down),.043*sin(1.7*t)-.11*brace+.13*side*impact,'YXZ');
       Jaw.rotation.x=.021+.012*breath+.369*brace+.46*lift+.159*impact+.08*down;
@@ -249,7 +227,7 @@ export function prowler(ctx) {
       skins.Soft.visible=skins.Amber.visible=d<(phone?10:17);
       skins.Horn.visible=d<(phone?16:23);
     }
-    plant(a,dt,reset);
+    plant(a,dt);
     claw.updateWorldMatrix(true,false);
   }
   return {body,claw,pose,ready:skin.ready,dispose:skin.dispose,

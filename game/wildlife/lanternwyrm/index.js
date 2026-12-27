@@ -5,13 +5,15 @@ import {basalt} from './basalt.js';
 import {backbone} from './back.js';
 import {visage} from './head.js';
 import {legs} from './limbs.js';
-import {ember} from './ember.js';
+import {ember,pace} from './ember.js';
+import {foresee,stagger} from '../pursuit.js';
+import {strength} from '../might.js';
 
 const {sin,cos,hypot,max,atan2,PI}=Math;
-const lock=.625,warning=1.19;
 
 export function createEncounter(ctx,site) {
-  const {player}=ctx,phone=ctx.quality==='phone';
+  const {player}=ctx,phone=ctx.quality==='phone',wild=ctx.fullWorld,power=strength(ctx,site,{hp:62,damage:27});
+  const lock=wild ? .53 : .625, warning=wild ? .84 : 1.19, rest=wild ? .92 : 1.55, notice=wild ? 11 : 3.65;
   const root=new Group(),nest=new Group();
   const {skin,honey,ready}=surfaces(phone);
   const reduced=ctx.quality!=='high';
@@ -21,8 +23,8 @@ export function createEncounter(ctx,site) {
   const body=g.mesh(skin);
   body.castShadow=!phone;
   const feet=g.bones.filter(b=>b.name==='Digits');
-  const target={id:site.id+'-wyrm',kind:'lanternwyrm',radius:.48,bodyRadius:.48,maxHp:62,hit};
-  const shot=ember(ctx,target);
+  const target={id:site.id+'-wyrm',kind:'lanternwyrm',radius:.48,bodyRadius:.48,maxHp:power.hp,hit};
+  const shot=ember(ctx,target,power.damage);
   nest.position.set(site.x,ledge.base,site.z);
   nest.rotation.y=site.yaw;
   nest.add(ledge.mesh,body,ledge.shadow.mesh);
@@ -50,12 +52,12 @@ export function createEncounter(ctx,site) {
     attempts=hits=0;
     lastPose=-1;
     shot.stop();
-    Object.assign(a,{time:0,x:0,z:0,yaw:1.148,charge:0,look:-.22,side:1,dead:0,jolt:0,
+    Object.assign(a,{time:0,steadyUntil:-1,x:0,z:0,yaw:1.148,charge:0,look:-.22,side:1,dead:0,jolt:0,
       pushX:0,pushZ:0,puff:.65,heat:.43,twist:0,gape:.15,lash:0});
     enter('bask');
     update(0);
   }
-  function hit({damage,heavy,side=1,knockback=2.4,dx=0,dz=0}){
+  function hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}){
     if(!ctx.hostile()||!target.hp)return 'miss';
     target.hp=max(0,target.hp-damage);
     const c=cos(site.yaw),s=sin(site.yaw);
@@ -63,7 +65,8 @@ export function createEncounter(ctx,site) {
     a.pushX=(c*dx-s*dz)*knockback;
     a.pushZ=(s*dx+c*dz)*knockback;
     if(!target.hp)shot.stop();
-    if(ctx.fullWorld && target.hp && !heavy && target.engaged) return 'hit';
+    a.state=target.state;
+    if(target.hp && !stagger(ctx,a,heavy,glancing)) return 'hit';
     enter(target.hp?'flinch':'dead');
     return 'hit';
   }
@@ -81,8 +84,11 @@ export function createEncounter(ctx,site) {
     a.charge=a.lash=a.twist=a.jolt=0;
   }
   function gather(){
-    const t=a.age,ramp=smooth(0,.935,t),coil=smooth(.03,.61,t);
-    if(t<=lock)aim.set(player.x,player.y-.594,player.z);
+    const t=a.age*1.19/warning,ramp=smooth(0,.935,t),coil=smooth(.03,.61,t);
+    if(a.age<=lock) {
+      const d=hypot(player.x-site.x,player.z-site.z), at=wild ? foresee(site,player,warning-a.age+d/pace,.8) : player;
+      aim.set(at.x,player.y-.594,at.z);
+    }
     const yaw=atan2(aim.x-site.x,aim.z-site.z)-site.yaw;
     faceYaw(yaw+.183,smooth(0,.88,t));
     a.x=lerp(initial.x,-.104*sin(yaw),coil);
@@ -106,7 +112,7 @@ export function createEncounter(ctx,site) {
   }
   function retreat(){
     const t=a.age;
-    const hop=smooth(.136,.51,t),settle=smooth(.45,1.47,t);
+    const hop=smooth(.136,.51,t),settle=smooth(.45,rest*.95,t);
     a.x=lerp(initial.x,-.274*sin(a.yaw)+.104*cos(a.yaw),hop);
     a.z=lerp(initial.z,-.274*cos(a.yaw)-.104*sin(a.yaw),hop);
     a.puff=lerp(initial.puff,.38,settle);
@@ -167,22 +173,22 @@ export function createEncounter(ctx,site) {
     if(shot.update(dt)==='hit')hits++;
     if(target.state==='bask'){
       bask();
-      if(hostile && range<(ctx.fullWorld?9:3.65) && clear())enter('windup');
+      if(hostile && range<notice && clear())enter('windup');
     }
     if(target.state==='windup'){
       gather();
-      if(a.age<lock && (range>(ctx.fullWorld?10:4.11)||!clear()))enter('recover');
+      if(a.age<lock && (range>(wild ? 13 : 4.11)||!clear()))enter('recover');
     } else if(target.state==='lunge'){
       recoil();
       if(!shot.active && a.age>.3) enter('recover');
     } else if(target.state==='recover'){
       retreat();
-      if(a.age>1.55)enter('bask');
+      if(a.age>rest)enter('bask');
     } else if(target.state==='flinch'||target.state==='dead'){
       flinch();
       if(target.hp && a.age>.41)enter('recover');
     }
-    if(dt===0 || a.time-lastPose>.145 || (a.time!==lastPose && (range<(phone?9:14)||target.engaged))){
+    if(dt===0 || a.time-lastPose>.145 || (a.time!==lastPose && (range<(phone?9:14)*(ctx.sight ?? 1)||target.engaged))){
       pose(lastPose<0?dt:a.time-lastPose,lastPose<0);
       lastPose=a.time;
     }

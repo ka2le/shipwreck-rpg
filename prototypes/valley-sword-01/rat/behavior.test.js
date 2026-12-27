@@ -74,11 +74,11 @@ test('a new walker can pass the first meal or stop on the trail and defend it',(
   }
 });
 
-test('packs share two distant meals, take turns springing and let a retreating player heal',()=>{
+test('three packs of three share a meal each, take turns springing and let a retreating player heal',()=>{
   const terrain=lowerTerrain(makeTerrain(Noise(17653)));
   const carrion=remains.map(site=>groundPoint(terrain,site));
-  assert.equal(carrion.length,2);
-  assert.ok(carrion[0].z-carrion[1].z>45);
+  assert.equal(carrion.length,3);
+  assert.ok(carrion[0].z-carrion[1].z>35);
   const player={x:0,z:15.6,hp:100,maxHp:100,vx:0,vz:0,yaw:0,pitch:0,walked:0,bob:0};
   const targets=[], ctx={...terrain,carrion,targets,player};
   const sword=combat(ctx), move=walker(terrain,targets);
@@ -100,7 +100,7 @@ test('packs share two distant meals, take turns springing and let a retreating p
   assert.ok(targets.every(t=>t.state==='feed' && !t.engaged));
   for(const meal of carrion) {
     const pack=targets.filter(t=>t.meal===meal);
-    assert.ok(pack.length>=3 && pack.length<=6);
+    assert.equal(pack.length,3);
     Object.assign(player,{x:meal.x,z:meal.z+4.5});
     const warnings=[];
     for(let i=0;i<245;i++) {
@@ -118,6 +118,27 @@ test('packs share two distant meals, take turns springing and let a retreating p
     assert.ok(pack.every(t=>Math.hypot(t.x-meal.x,t.z-meal.z)<2));
     assert.equal(player.hp,100);
   }
+});
+
+test('in the first region the next pack waits until the fight nearby is over',()=>{
+  const player={x:0,y:1.62,z:0,vx:0,vz:0,hp:100}, targets=[];
+  const carrion=[{x:-6,z:0},{x:6,z:0}];
+  const ctx={player,targets,carrion,fullWorld:true,height:()=>0,constrain:(x,z)=>({x,z}),clearPath:()=>true};
+  const near=level=>{
+    targets.length=0;
+    player.x=-3;
+    const rats=[-6,6].map((x,i)=>createHunt(ctx,{x,z:.6,id:'pack-'+i,level}));
+    targets.push(...rats.map(r=>r.target));
+    const run=seconds=>{ for(let i=0;i<seconds*60;i++) for(const rat of rats) rat.update(1/60); return targets.map(t=>t.engaged); };
+    const alone=run(.4);
+    player.x=1;
+    const between=run(.5);
+    targets[0].hp=0;
+    targets[0].engaged=false;
+    return [alone,between,run(.2)[1]];
+  };
+  assert.deepEqual(near(1),[[true,false],[true,false],true]);
+  assert.deepEqual(near(4)[1],[true,true]);
 });
 
 test('the rat leaves its den, grips the slope at the carrion and springs when approached',()=>{

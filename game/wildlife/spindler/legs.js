@@ -99,6 +99,13 @@ function leg(rig,breast,s,row) {
     const reach=claw.x*(1-.235*gathering-.09*flight)+s*(row===0?.34*gathering:0);
     const spread=claw.z*(1-.245*gathering)+flight*(row<2?.089:-.461);
     next.set(x+c*reach+k*spread,0,z-k*reach+c*spread);
+    // On the run every claw reaches ahead to where the body will be.
+    const pace=hypot(a.vx||0,a.vz||0);
+    if(pace>1.5 && state!=='lunge') {
+      const ahead=min(.13,.3/pace);
+      next.x+=a.vx*ahead;
+      next.z+=a.vz*ahead;
+    }
     next.y=ctx.height(next.x,next.z)+.007;
     const onSilk=feeler&&(state==='listen'||state==='windup'&&age<.121);
     if(onSilk) next.copy(thread);

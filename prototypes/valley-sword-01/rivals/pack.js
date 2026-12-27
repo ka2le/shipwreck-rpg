@@ -1,14 +1,19 @@
 // Sword Island's Cinder hunt, on the western trail. Heading 0 is north (-Z)
 // and increases clockwise, the opposite sign from the Grove's camera yaw.
 import {clamp, mulberry, wrapPi} from '../../valley-01/util.js';
+import {strength} from '../../../game/wildlife/might.js';
+import {foresee} from '../../../game/wildlife/pursuit.js';
 
 const den = [
   [-9.3, -38.4], [-6.25, -40.4], [-10.05, -43.0]
 ];
 // Leave each Cinder's health and timing intact so removing one reduces pressure.
 export const CINDER = {
-  health: 212, damage: 13, speed: 6.7, windup: .58, gap: .91, rest: .95, attackers: 2, fury: .85
+  health: 212, damage: 13, speed: 6.7, windup: .58, gap: .91, rest: .95, attackers: 2, fury: .85,
+  still: .2, reach: 4.1, leap: .22
 };
+// The Full world's packs run down whoever backs away. They aim where the walker will be and hook from farther off.
+const WILD = {...CINDER, speed: 7.2, windup: .54, gap: .8, still: .17, reach: 5.6, leap: .26, pace: .84};
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const heading = (a,b) => Math.atan2(b.x-a.x,a.z-b.z);
 const active = e => e.state === 'windup' || e.state === 'lunge';
@@ -22,13 +27,16 @@ export function createPack(ctx, seed=237, camp=null) {
     radius:.62, bodyRadius:.67, maxHp:CINDER.health,
     hit(blow) { return receive(this,blow); }
   }));
-  let engaged, wait, clock, random, stats;
+  const {speed, windup, gap:turn, rest, attackers, fury:temper, still, reach, leap, pace=.45}=ctx.fullWorld ? WILD : CINDER;
+  let engaged, wait, clock, random, stats, power;
 
   function reset() {
     random=mulberry(camp?.seed ?? seed);
+    power=strength(ctx,{kind:'cinder',level:camp?.level},{hp:CINDER.health,damage:CINDER.damage});
     engaged=false; wait=clock=0;
     stats={time:0, warnings:0, interrupted:0, lunges:0, hits:0, dodged:0};
     for (const e of targets) {
+      e.maxHp=power.hp;
       if(camp) {
         e.id=camp.id+'-'+(e.slot+1);
         e.home=camp.homes[e.slot];
@@ -109,7 +117,7 @@ export function createPack(ctx, seed=237, camp=null) {
       const pace=d<1.25 ? .25 : 1;
       e.vx=l.vx*pace; e.vz=l.vz*pace;
       if (!l.landed && d<1.3 && Math.abs(wrapPi(heading(e,player)-e.heading))<.8) {
-        const outcome=ctx.hurt({source:e.id,kind:'hook',x:e.x,y:e.y,z:e.z,damage:ctx.fullWorld?18:CINDER.damage,knockback:4.5});
+        const outcome=ctx.hurt({source:e.id,kind:'hook',x:e.x,y:e.y,z:e.z,damage:power.damage,knockback:4.5});
         l.landed=outcome!=='miss';
         if(outcome==='hit') stats.hits++;
       }
@@ -119,7 +127,7 @@ export function createPack(ctx, seed=237, camp=null) {
 
   function step(e,foes,dt) {
     const d=distance(e,player), to=heading(e,player);
-    let face=e.heading, turn=0, tx=0, tz=0;
+    let face=e.heading, spin=0, tx=0, tz=0;
     e.t-=dt;
     e.pulse+=dt;
     e.steer-=dt;
@@ -138,7 +146,7 @@ export function createPack(ctx, seed=237, camp=null) {
     }
     // A fallen packmate brings the others back into the inner ring and
     // shortens their waits. Allow a second windup before the first lands.
-    const fury=1-CINDER.fury*(1-foes.length/targets.length);
+    const fury=1-temper*(1-foes.length/targets.length);
     const lunging=e.state==='lunge';
     switch(e.state) {
       case 'idle':
@@ -157,14 +165,14 @@ export function createPack(ctx, seed=237, camp=null) {
             enter(e,'idle',2+random()*4);
           } else {
             const goal=home && detour(e,e.goal) || e.goal;
-            go(goal.x-e.x,goal.z-e.z,home?CINDER.speed*.8:1.1);
-            face=heading(e,goal); turn=home?7:2.4;
+            go(goal.x-e.x,goal.z-e.z,home?speed*.8:1.1);
+            face=heading(e,goal); spin=home?7:2.4;
           }
         }
         break;
       }
       case 'alert':
-        face=to; turn=8;
+        face=to; spin=8;
         if(e.t<=0) enter(e,'stalk');
         break;
       case 'reel':
@@ -172,14 +180,14 @@ export function createPack(ctx, seed=237, camp=null) {
         if(e.t<=0) enter(e,'stalk');
         break;
       case 'stalk': {
-        face=to; turn=9;
+        face=to; spin=9;
         const via=detour(e,player);
         if(via) {
-          go(via.x-e.x,via.z-e.z,CINDER.speed*.87);
+          go(via.x-e.x,via.z-e.z,speed*.87);
           face=heading(e,via);
           break;
         }
-        const ring=foes.indexOf(e)<CINDER.attackers+1?3.5:5.2;
+        const ring=foes.indexOf(e)<attackers+1?3.5:5.2;
         const bearing=heading(player,e);
         let crowd=0;
         for (const o of foes) if(o!==e) {
@@ -192,22 +200,26 @@ export function createPack(ctx, seed=237, camp=null) {
         const drift=cutting ? (e.slot%2?-.74:.74) : Math.sin(e.pulse*.55+e.slot*2.1)*.25;
         const angle=bearing+drift+crowd*.7;
         const x=player.x+Math.sin(angle)*ring-e.x,z=player.z-Math.cos(angle)*ring-e.z;
-        go(x,z,CINDER.speed*clamp(Math.hypot(x,z)/1.4,.12,1)*(d<ring ? .55 : 1));
-        if(d<5.4 && e.cooldown<=0 && wait<=0 && foes.filter(active).length<CINDER.attackers &&
+        go(x,z,speed*clamp(Math.hypot(x,z)/1.4,.12,1)*(d<ring ? .55 : 1));
+        if(d<5.4 && e.cooldown<=0 && wait<=0 && foes.filter(active).length<attackers &&
             clearPath(e.x,e.z,player.x,player.z)) {
-          enter(e,'windup',CINDER.windup);
-          wait=CINDER.gap*(.85+random()*.3)*fury;
+          enter(e,'windup',windup);
+          wait=turn*(.85+random()*.3)*fury;
           stats.warnings++;
         }
         break;
       }
       case 'windup':
-        if(e.t>.2) { face=to; turn=7.5; }
-        if(d>3) go(player.x-e.x,player.z-e.z,CINDER.speed*.45);
+        if(e.t>still) {
+          const at=ctx.fullWorld ? foresee(e,player,e.t+leap*.7,.4) : player;
+          face=heading(e,at); spin=ctx.fullWorld ? 10 : 7.5;
+          e.span=clamp(distance(e,at)-.45,1.7,reach);
+        }
+        if(d>(ctx.fullWorld ? 2.6 : 3)) go(player.x-e.x,player.z-e.z,speed*pace);
         if(e.t<=0) {
-          const speed=clamp(d-.45,1.7,4.1)/.22;
-          e.lunge={vx:Math.sin(e.heading)*speed,vz:-Math.cos(e.heading)*speed,landed:false};
-          enter(e,'lunge',.22);
+          const v=(ctx.fullWorld ? e.span : clamp(d-.45,1.7,reach))/leap;
+          e.lunge={vx:Math.sin(e.heading)*v,vz:-Math.cos(e.heading)*v,landed:false};
+          enter(e,'lunge',leap);
           stats.lunges++;
         }
         break;
@@ -216,14 +228,14 @@ export function createPack(ctx, seed=237, camp=null) {
         if(e.t<=0) {
           if(!e.lunge.landed) stats.dodged++;
           enter(e,'recover',.62);
-          e.cooldown=CINDER.rest*(.85+random()*.4)*fury+.62;
+          e.cooldown=rest*(.85+random()*.4)*fury+.62;
           e.vx*=.2; e.vz*=.2;
           e.lunge=null;
         }
         break;
     }
     if(!lunging) {
-      if(turn) e.heading+=clamp(wrapPi(face-e.heading),-turn*dt,turn*dt);
+      if(spin) e.heading+=clamp(wrapPi(face-e.heading),-spin*dt,spin*dt);
       const grip=1-Math.exp(-(e.state==='reel'?6:9)*dt);
       e.vx+=(tx-e.vx)*grip; e.vz+=(tz-e.vz)*grip;
       move(e,e.x+e.vx*dt,e.z+e.vz*dt);
@@ -265,7 +277,7 @@ export function createPack(ctx, seed=237, camp=null) {
       }
     }
     for(const e of foes) {
-      const rise=e.state==='windup'? .45*(1-e.t/CINDER.windup):0;
+      const rise=e.state==='windup'? .45*(1-e.t/windup):0;
       e.y=height(e.x,e.z)+.85+rise;
     }
   }

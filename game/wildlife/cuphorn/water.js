@@ -41,6 +41,7 @@ function sheet(parent,n,rows,open=false,reverse=false) {
   geo.setAttribute('position',position);
   geo.setAttribute('color',color);
   geo.setIndex(index);
+  geo.computeVertexNormals(); // without any, three would link another shader first
   const mat=new MeshStandardMaterial({roughness:.165,metalness:.18,vertexColors:true,
     emissive:open ? 0x17444d : 0x0b434b,side:DoubleSide,
     transparent:open,depthWrite:!open});

@@ -9,7 +9,7 @@ export function sculpt(root,ctx,site) {
   const phone=ctx.quality==='phone', high=ctx.quality==='high';
   const density=phone?.32:high?1.32:.81;
   const model=new Group(),bones=[];
-  const skin=surface(true),fur=surface(true),enamel=surface(true);
+  const [skin,fur,enamel]=['skin','fur','enamel'].map(part=>surface(true,'veilspinner '+part+ctx.quality));
   function joint(name,p=v(),parent=model) {
     const bone=new Bone();
     bone.name=name;

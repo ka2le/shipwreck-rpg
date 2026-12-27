@@ -1,4 +1,5 @@
-import {Group, TextureLoader, SRGBColorSpace} from 'three';
+import {Group, SRGBColorSpace} from 'three';
+import {picture} from '../pictures.js';
 import {surface, loft, v, dye, smooth, TAU, lerp} from '../scavenger/surfaces.js';
 import {Rand} from '../../../prototypes/valley-01/util.js';
 import {plumage} from './plumage.js';
@@ -164,10 +165,10 @@ export function songbird(quality) {
   const model=new Group(), chest=new Group(), head=new Group();
   const throatMesh=throat(light);
   const bills=face(light);
-  const loader=new TextureLoader(), loading=[];
+  const loading=[];
   function paint(url,apply) {
     if(typeof document==='undefined') return null;
-    const painting=loader.loadAsync(url.href).then(map=>{
+    const painting=picture(url).then(map=>{
       map.colorSpace=SRGBColorSpace;
       map.anisotropy=light ? 2 : 4;
       apply(map);

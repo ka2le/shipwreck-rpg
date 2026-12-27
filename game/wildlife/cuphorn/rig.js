@@ -1,14 +1,21 @@
 import {Group, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Vector3, Quaternion} from 'three';
 import {clamp,lerp,smooth} from '../../../prototypes/valley-01/util.js';
+import {gait} from '../gait.js';
 import {dishes} from './water.js';
 
 const {sin,cos,hypot,sqrt,max,min,PI} = Math;
 const v = (x,y,z) => new Vector3(x,y,z);
 const sides = [[-1,'R'],[1,'L']];
 
-// Split the stance and swing. A planted hoof keeps a fixed world point
-// while the torso passes over it. Predict the next foothold from the motion
-// at that shoulder, including displacement due to a turn.
+// Where the hooves stand under the body, and how it gets about: heavy at a walk, with long strides at a run.
+const tread=height=>gait({height,rate:[.8,.245],duty:[.66,.055,.3],trotting:[1.3,2.3],running:[3.4,5],lift:[.085,.19],
+  shift:.1,far:.8,rest(h,a) {
+    const {brace=0,down=0}=a;
+    h.x=h.sign*((h.front ? .41 : .37)+(h.front ? .084 : .048)*brace+.17*down);
+    h.z=h.front ? .81+.124*brace : -.81-.068*brace;
+  }});
+
+// A planted hoof keeps a fixed world point while the torso passes over it.
 function leg(bones,name,key,s) {
   const upper = bones[name+key], lower = bones[name+'Knee'+key], toe = bones[name+'Hoof'+key];
   const fore = name==='Fore', bend = fore ? 1 : -1;
@@ -16,44 +23,12 @@ function leg(bones,name,key,s) {
   const first = thigh.length(), second = shin.length();
   thigh.normalize();
   shin.normalize();
-  const heel=v(), last=v(), start=v(), end=v(), step=v(), hip=v(), goal=v(), knee=v();
+  const hip=v(), goal=v(), knee=v();
   const inverse = new Quaternion();
-  let time, duration, firstFrame;
-
-  function reset() {
-    firstFrame = true;
-    time = duration = 0;
-  }
-  function pose(a,dt,ground,plant,slot) {
-    const {x,z,yaw,brace,drive,phase,down} = a;
+  return function pose(a,ground,plant,slot,hoof) {
+    const {x,z,yaw,brace,down} = a, {pin:heel,rise:lift,u} = hoof;
     const c=cos(yaw), b=sin(yaw);
-    const u=s*((fore ? .41 : .37)+(fore ? .084 : .048)*brace+.17*down);
-    const w=fore ? .81+.124*brace : -.81-.068*brace;
-    const gx=x+c*u+b*w, gz=z-b*u+c*w;
-    if (firstFrame) {
-      heel.set(gx,0,gz);
-      last.copy(heel);
-      firstFrame=false;
-    }
-    const offset=hypot(gx-heel.x,gz-heel.z);
-    const swing=sin(phase+(s*bend>0 ? 0 : PI))>=0;
-    if (time>=duration && ((swing && offset>.128) || offset>.294 || (drive<.23 && offset>.04))) {
-      step.set(gx-last.x,0,gz-last.z).divideScalar(dt||1);
-      duration=.21-.106*min(1,step.length()/4.6);
-      time=0;
-      start.copy(heel);
-      step.multiplyScalar(duration*1.3).clampLength(0,a.state==='lunge' ? .57 : .21);
-      end.set(gx,0,gz).add(step);
-    }
-    last.set(gx,0,gz);
-    let lift=0, flex=0;
-    if(time<duration) {
-      time=min(duration,time+dt);
-      const t=time/duration;
-      heel.lerpVectors(start,end,smooth(0,1,t));
-      lift=sin(PI*t)*(.085+.08*drive);
-      flex=.48*sin(2*PI*t);
-    }
+    let flex=u<1 ? .48*sin(2*PI*u) : 0;
 
     const paw=fore && s===-1;
     const scrape=paw ? a.sweep : 0;
@@ -87,8 +62,7 @@ function leg(bones,name,key,s) {
     toe.rotateY(s*(.098+brace*.11+down*.25));
     lower.quaternion.premultiply(inverse.copy(upper.quaternion).invert());
     upper.quaternion.premultiply(inverse.copy(upper.parent.quaternion).invert());
-  }
-  return {reset,pose};
+  };
 }
 
 function shadows(model) {
@@ -134,6 +108,8 @@ export function rig(ctx,root) {
   if (!bones.Skull) body.add(Skull);
   root.add(body);
   const legs=Loins ? sides.flatMap(([s,key])=>['Fore','Hind'].map(name=>leg(bones,name,key,s))) : [];
+  const steps=tread(ctx.height);
+  let fresh=true;
   const plant=shadows(body);
   const eyes=sides.map(([s])=>v(.83,0,-s*.61).normalize());
   const face=new Group();
@@ -154,9 +130,12 @@ export function rig(ctx,root) {
   }
 
   function pose(a,dt,close,coat=close) {
-    const {x,z,yaw,time,age,state,pain,side,phase,work,drive,turn,brace,raise,thrust}=a;
+    const {x,z,yaw,time,age,state,pain,side,work,drive,turn,brace,raise,thrust}=a;
     const down=a.down=state==='dead' ? smooth(.04,.84,age) : 0;
-    const sway=drive*sin(phase), bounce=drive*sin(phase*2);
+    const {phase:stride,run}=steps.step(a,dt,fresh), phase=stride*2*PI;
+    fresh=false;
+    // At a run the forehand and the hindquarters take turns coming up.
+    const sway=drive*sin(phase)*(1-.5*run), bounce=drive*sin(phase*2)*(1-.4*run), rock=drive*run*sin(phase-.3);
     const breathe=sin(time*2.39)*(1-down);
     const cycle=(time+.31)%6.68;
     const rake=cycle%1.46;
@@ -177,7 +156,7 @@ export function rig(ctx,root) {
     const lead=.084*thrust-.087*brace-.078*pain;
     body.position.set(x,floor,z);
     body.rotation.y=yaw;
-    Skull.position.set(lean+.04*a.sweep+.16*down,1.19+ground(0,.99)+lift-.095*a.sweep
+    Skull.position.set(lean+.04*a.sweep+.16*down,1.19+ground(0,.99)+lift+.1*rock-.095*a.sweep
       -.16*drink+.076*raise+.069*thrust-.76*down,.99+lead+.089*thrust+.047*drink+.12*down);
     Skull.rotation.set(slope+.051*work+.091*tip+.225*drink-.17*raise+.211*brace-.225*thrust
       +.033*breathe-.215*pain+.05*settle-.173*down,
@@ -190,11 +169,11 @@ export function rig(ctx,root) {
       return;
     }
     shag.visible=coat;
-    Loins.position.set(-lean*.48,.98+rear+.012*breathe-.035*bounce-.064*brace-.505*down,
+    Loins.position.set(-lean*.48,.98+rear+.012*breathe-.035*bounce-.064*brace-.505*down-.052*rock,
       -.61-.07*brace-.066*pain);
-    Loins.rotation.set(slope-.026*bounce,-.052*sway-.04*turn,.047*sway-.22*down);
-    Withers.position.set(lean,1.03+front+lift-.558*down,.49+lead);
-    Withers.rotation.set(slope+.06*brace+.04*drink,.067*sway+.04*turn,
+    Loins.rotation.set(slope-.026*bounce-.1*rock,-.052*sway-.04*turn,.047*sway-.22*down);
+    Withers.position.set(lean,1.03+front+lift+.05*rock-.558*down,.49+lead);
+    Withers.rotation.set(slope+.06*brace+.04*drink-.07*rock,.067*sway+.04*turn,
       -.084*sway-.103*pain*side-.045*a.dig-.26*down);
     Withers.scale.x=1+.016*breathe;
     Brush.rotation.set(.16+.075*breathe+.42*drive,0,.26*sin(time*2.63)+.28*turn);
@@ -210,9 +189,10 @@ export function rig(ctx,root) {
     Loins.updateMatrix();
     Withers.updateMatrix();
     plant(0,0,0,.04,.84);
-    legs.forEach((limb,i)=>limb.pose(a,dt,ground,plant,i+1));
+    // The feet come as right hind, right fore, left hind, left fore.
+    legs.forEach((pose,i)=>pose(a,ground,plant,i+1,steps.feet[[1,0,3,2][i]]));
     water.update(a,dt,close);
   }
   return {pose,contact,get spilling(){return water?.spilling ?? false;},
-    reset(){legs.forEach(l=>l.reset());water?.reset();}};
+    reset(){fresh=true;water?.reset();}};
 }

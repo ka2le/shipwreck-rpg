@@ -3,7 +3,7 @@ import {clamp} from '../../../prototypes/valley-01/util.js';
 
 // The three conducting tips flicker over the ice, draw up together, then
 // release one short volley. Each dart carries its own fixed flight segment.
-export function discharge(root,ctx,target) {
+export function discharge(root,ctx,target,damage=25) {
   const geo=new T.BufferGeometry();
   const max=1728;
   const buffer=()=>new T.BufferAttribute(new Float32Array(max*3),3).setUsage(T.DynamicDrawUsage);
@@ -98,17 +98,17 @@ export function discharge(root,ctx,target) {
     if(count) position.needsUpdate=colour.needsUpdate=true;
   }
 
-  function launch(tips,aim) {
+  function launch(tips,aim,fan) {
     for(let i=0;i<3;i++) {
       const dart=darts[i],{origin,point,axis,side}=dart;
       origin.copy(tips[i]);
       point.copy(origin);
       const dx=aim.x-target.x,dz=aim.z-target.z;
       const distance=Math.max(.08,Math.hypot(dx,dz));
-      const spread=side*Math.min(.47,.13*distance);
-      axis.set(aim.x+dz/distance*spread,aim.y,aim.z-dx/distance*spread);
+      const spread=Math.min(.47,.13*distance), wide=fan.length()>spread;
+      axis.set(aim.x+side*(wide ? fan.x : dz/distance*spread),aim.y,aim.z+side*(wide ? fan.z : -dx/distance*spread));
       axis.sub(origin);
-      dart.range=Math.min(ctx.fullWorld?9.3:4.55,axis.length()+.67);
+      dart.range=Math.min(ctx.fullWorld?13:4.55,axis.length()+.67);
       axis.normalize();
       dart.progress=0;
       dart.active=ctx.clearPath(target.x,target.z,origin.x,origin.z);
@@ -125,7 +125,7 @@ export function discharge(root,ctx,target) {
     for(const dart of darts) {
       if(!dart.active) continue;
       const {point,origin,axis,range}=dart;
-      dart.progress=Math.min(range,dart.progress+dt*(ctx.fullWorld?12:6.9));
+      dart.progress=Math.min(range,dart.progress+dt*(ctx.fullWorld?16.5:6.9));
       end.copy(origin).addScaledVector(axis,dart.progress);
       if(!ctx.clearPath(origin.x,origin.z,end.x,end.z) || end.y<ctx.height(end.x,end.z)+.018) {
         dart.active=false;
@@ -139,7 +139,7 @@ export function discharge(root,ctx,target) {
       point.copy(end);
       if(c.y<=p.y+.09 && c.y>p.y-1.61 && (c.x-p.x)**2+(c.z-p.z)**2<=.37**2 &&
           ctx.clearPath(target.x,target.z,p.x,p.z) && ctx.clearPath(origin.x,origin.z,p.x,p.z)) {
-        const outcome=ctx.hurt({source:target,kind:'static',damage:25,knockback:4.2,x:target.x,z:target.z});
+        const outcome=ctx.hurt({source:target,kind:'static',damage,knockback:4.2,x:target.x,z:target.z});
         cancel();
         return outcome;
       }

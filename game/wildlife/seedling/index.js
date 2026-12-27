@@ -1,7 +1,9 @@
 import {Group,MathUtils} from 'three';
 import {smooth, wrapPi} from '../../../prototypes/valley-01/util.js';
 import {rig, warning, leap} from './rig.js';
-import {guard} from '../pursuit.js';
+import {foresee,guard,stagger,wander} from '../pursuit.js';
+import {createBand,foothold} from '../band.js';
+import {strength} from '../might.js';
 import {woodland} from './woodland.js';
 
 const {sin,cos,hypot,min,max,abs,atan2,PI}=Math;
@@ -11,8 +13,16 @@ const bearing=(p,q)=>atan2(q.x-p.x,q.z-p.z);
 const seedlings=[
   {x:0,z:.55,yaw:.05,size:1,offset:.87},
   {x:-1.37,z:-.46,yaw:.62,size:.78,offset:2.31},
-  {x:1.28,z:-1.1,yaw:-.58,size:.87,offset:4.15}
+  {x:1.28,z:-1.1,yaw:-.58,size:.87,offset:4.15},
+  // More of them grow in the beds of the Full world.
+  {x:-2.4,z:1.24,yaw:.83,size:.71,offset:.36},
+  {x:2.31,z:.79,yaw:-.94,size:.93,offset:5.22},
+  {x:-.9,z:-2.17,yaw:.21,size:.9,offset:1.44},
+  {x:-3.02,z:-.83,yaw:1.12,size:.82,offset:3.38},
+  {x:3.12,z:-.94,yaw:-1.16,size:.75,offset:4.79}
 ];
+// All of them pull up their roots at once, small and quick.
+const thicket={at:3,beat:.55,ring:3.1,reach:2.95,pace:5.7,sight:7.5,leash:20,room:.82,close:.62,rest:.5};
 
 // Closest point of the curved digit's striking edge to the walker.
 // Test against the player's actual upright cylinder, even on a slope.
@@ -24,28 +34,29 @@ function catches([a,b],p) {
 }
 
 export function createEncounter(ctx,site) {
-  const {player}=ctx, root=new Group(), shared={};
-  let pause=0;
-  const members=seedlings.map(({x,z,yaw,size,offset},i)=>{
-    const home=site.point(x,z);
+  const {player}=ctx, root=new Group(), shared={}, power=strength(ctx,site,{hp:40,damage:17});
+  const tell=ctx.fullWorld ? .68 : warning, lock=ctx.fullWorld ? .5 : .36, rest=ctx.fullWorld ? .72 : .64;
+  let pause=0, band;
+  const members=seedlings.slice(0,ctx.fullWorld ? site.many ?? 5 : 3).map(({x,z,yaw,size,offset},i)=>{
+    const home=ctx.fullWorld ? foothold(ctx,site,site.point(x,z)) : site.point(x,z);
     const body=rig(ctx.quality,shared,size);
     root.add(body.model);
     const target={
-      kind:'seedling',id:site.id+'-'+i,maxHp:40,bodyRadius:.277*size,radius:.321*size,
-      hit({damage,glancing,knockback=2.4,side=1,dx=0,dz=0}) {
+      kind:'seedling',id:site.id+'-'+i,maxHp:power.hp,bodyRadius:.277*size,radius:.321*size,
+      hit({damage,heavy,glancing,knockback=2.4,side=1,dx=0,dz=0}) {
         if(!ctx.hostile()||!target.hp) return 'miss';
         target.hp=max(0,target.hp-damage);
         a.side=side;
         a.pushX=dx*knockback;
         a.pushZ=dz*knockback;
-        if(ctx.fullWorld && glancing && target.hp) return 'hit';
-        if(!ctx.fullWorld) pause=max(pause,.95);
+        if(target.hp && !stagger(ctx,a,heavy,glancing)) return 'hit';
+        pause=max(pause,.95);
         enter(target.hp?'flinch':'dead');
         return 'hit';
       }
     };
-    const a={body,target,home,size,offset,facing:site.yaw+yaw,flank:Math.sign(x),enter};
-    target.guard=guard(a,.36);
+    const a={slot:i,body,target,home,size,offset,facing:site.yaw+yaw,enter};
+    target.guard=guard(a,lock);
     function enter(state) {
       a.state=target.state=state;
       a.age=0;
@@ -56,20 +67,21 @@ export function createEncounter(ctx,site) {
   const targets=members.map(a=>a.target);
   const patch=woodland(ctx,site,members);
   root.add(patch.root);
+  function restore(a) {
+    Object.assign(a,{x:a.home.x,z:a.home.z,yaw:a.facing,time:a.offset,side:1,steadyUntil:-1,
+      phase:0,drive:0,stride:1,alarm:0,look:.27,connected:false,pushX:0,pushZ:0,rush:0,aim:a.facing});
+    a.target.hp=a.target.maxHp;
+    a.enter('dig');
+  }
   function reset(){
     pause=0;
-    for(const a of members) {
-      Object.assign(a,{x:a.home.x,z:a.home.z,yaw:a.facing,time:a.offset,side:1,
-        phase:0,drive:0,stride:1,alarm:0,look:.27,connected:false,pushX:0,pushZ:0});
-      a.target.hp=a.target.maxHp;
-      a.enter('dig');
-    }
+    members.forEach(restore);
     update(0);
   }
 
   function move(a,dx,dz) {
     const next=ctx.constrain(a.x+dx,a.z+dz,a.x,a.z);
-    if(range(next,site)>(ctx.fullWorld?7.9:3.02) || range(next,player)<a.target.bodyRadius+.272) return;
+    if(range(next,site)>3.02 || range(next,player)<a.target.bodyRadius+.272) return;
     if(members.some(b=>a!==b && b.target.hp && range(next,b)<.77)) return;
     a.x=next.x;
     a.z=next.z;
@@ -78,7 +90,7 @@ export function createEncounter(ctx,site) {
   // The closest plant defends the disturbed bed. Its neighbours hesitate
   // until it has had time to land and back away.
   function challenge() {
-    if(pause>0 || (!ctx.fullWorld && targets.some(t=>t.engaged))) return;
+    if(pause>0 || targets.some(t=>t.engaged)) return;
     let best,distance=2.44;
     for(const a of members) {
       if(a.state!=='dig'||!a.target.hp) continue;
@@ -88,10 +100,7 @@ export function createEncounter(ctx,site) {
         distance=d;
       }
     }
-    if(best) {
-      best.enter('windup');
-      if(ctx.fullWorld) pause=.86;
-    }
+    best?.enter('windup');
   }
 
   function animate(a,dt,hostile) {
@@ -113,10 +122,10 @@ export function createEncounter(ctx,site) {
       if(age>.48) a.enter('recover');
     } else if(state==='windup'){
       if(!hostile) a.enter('recover');
-      else if(age<.36) {
+      else if(age<lock) {
         turn(bearing(a,player),11);
         a.rush=clamp(d-.62*a.size,0,1.91);
-      } else if(age>=warning) {
+      } else if(age>=tell) {
         a.connected=false;
         a.enter('lunge');
       }
@@ -124,22 +133,11 @@ export function createEncounter(ctx,site) {
       const advance=a.rush*(smooth(0,.31,age)-smooth(0,.31,age-dt));
       move(a,sin(a.yaw)*advance,cos(a.yaw)*advance);
       if(age>=leap) {
-        if(!ctx.fullWorld) pause=1.48;
+        pause=1.48;
         a.enter('recover');
       }
-    } else if(state==='recover' && age<.64) {
+    } else if(state==='recover' && age<rest) {
       // Hold the empty hands low for the answering cut.
-    } else if(ctx.fullWorld && hostile && range(site,player)<7.6 && ctx.clearPath(a.x,a.z,player.x,player.z)) {
-      // Alert the whole bed. The two outside sprouts come in at an angle
-      // while the first one leaps, then turn back at the edge of the roots.
-      if(state!=='dig') a.enter('dig');
-      const toward=bearing(a,player);
-      turn(toward,7);
-      if(d>2.16) {
-        const path=toward+a.flank*.36;
-        move(a,dt*3.86*sin(path),dt*3.86*cos(path));
-      }
-      target.engaged=true;
     } else if(range(a,a.home)>.028 && (state!=='dig'||d>1.3)){
       target.engaged=false;
       const bearingHome=bearing(a,a.home);
@@ -152,15 +150,74 @@ export function createEncounter(ctx,site) {
       if(state==='recover') a.enter('dig');
       turn(d<4.2?bearing(a,player):a.facing,1.25);
     }
+    show(a,dt,beforeX,beforeZ,hostile);
+  }
 
+  // The same sprout in a thicket that hunts together: ../band.js says where it runs and when it may leap.
+  function chase(a,dt) {
+    const {state,age,target}=a,x=a.x,z=a.z,d=range(a,player);
+    const turn=(goal,speed)=>{
+      const off=wrapPi(goal-a.yaw),step=clamp(off,-dt*speed,dt*speed);
+      a.yaw+=step;
+      return abs(off-step);
+    };
+    const go=(step,yaw=a.yaw,tight)=>band.move(a,a.x+sin(yaw)*step,a.z+cos(yaw)*step,tight);
+    const knock=()=>{
+      const push=dt*(1-smooth(0,.3,age));
+      band.move(a,a.x+a.pushX*push,a.z+a.pushZ*push);
+    };
+    if(!target.hp) {
+      if(state!=='dead') {
+        a.enter('dead');
+        a.age=1;
+      }
+      knock();
+    } else if(state==='flinch') {
+      knock();
+      if(age>.42) a.enter('recover');
+    } else if(state==='windup') {
+      if(!band.alert) a.enter('recover');
+      else if(age<lock) {
+        const mark=foresee(a,player,tell-age+.29,.66);
+        a.aim=mark.yaw;
+        a.rush=clamp(mark.gap-.5*a.size,.3,3.85);
+        if(d>1.9) go(min(5,(d-1.9)*6)*dt);
+      }
+      turn(a.aim,10);
+      if(age>=tell) {
+        a.connected=false;
+        a.enter('lunge');
+      }
+    } else if(state==='lunge') {
+      // It can still lean after somebody as it leaves the ground.
+      if(age<.2) turn(bearing(a,player),1.5);
+      go(a.rush*(smooth(0,.33,age)-smooth(0,.33,age-dt)),a.yaw,a.target.bodyRadius+.272);
+      if(age>=leap) a.enter('recover');
+    } else if(state==='recover' && age<rest) {
+      // Bent over the empty hands.
+    } else if(band.alert) {
+      if(state==='recover') band.rest(a);
+      if(state!=='hunt') a.enter('hunt');
+      if(band.hunt(a,dt,yaw=>turn(yaw,9))) a.enter('windup');
+    } else {
+      if(state!=='dig') a.enter('dig');
+      if(range(a,a.home)>.28) wander(a,a.home,2.6,dt,(x,z)=>band.move(a,x,z));
+      else turn(d<4.2?bearing(a,player):a.facing,1.25);
+    }
+    show(a,dt,x,z,ctx.hostile());
+  }
+
+  function show(a,dt,beforeX,beforeZ,hostile) {
+    const {state,target,age}=a, d=range(a,player);
     const dx=a.x-beforeX,dz=a.z-beforeZ;
     const stride=dx*sin(a.yaw)+dz*cos(a.yaw);
-    const walking=state==='dig'||state==='recover';
+    const walking=state==='dig'||state==='recover'||state==='hunt'||band&&state==='windup';
     const dist=walking?hypot(dx,dz):0;
-    a.phase+=PI*dist/.22;
+    // Running, each of its short steps carries farther.
+    a.phase+=PI*dist/(band ? .24+.085*min(6,dist/(dt||1)) : .22);
     a.drive=damp(a.drive,dist>.001?1:0,18,dt);
     if(abs(stride)>.0001) a.stride=Math.sign(stride);
-    a.alarm=damp(a.alarm,target.engaged||state==='recover'?1:0,11,dt);
+    a.alarm=damp(a.alarm,target.engaged||state==='recover'||state==='hunt'?1:0,11,dt);
     a.look=damp(a.look,target.hp?.17+.36*smooth(5.2,.88,d):0,5,dt);
     target.x=a.x;
     target.z=a.z;
@@ -168,8 +225,25 @@ export function createEncounter(ctx,site) {
     if(state==='lunge' && hostile && !a.connected && age>.082 && age<.361 &&
         a.body.limbs.some(l=>catches(l.edge,player)) && ctx.clearPath(a.x,a.z,player.x,player.z)) {
       a.connected=true;
-      ctx.hurt({source:target,kind:'thorn',x:a.x,z:a.z,damage:17,knockback:3.85});
+      ctx.hurt({source:target,kind:'thorn',x:a.x,z:a.z,damage:power.damage,knockback:3.85});
     }
+  }
+
+  const report=a=>({state:a.state,age:a.age,x:a.x,z:a.z,yaw:a.yaw,hp:a.target.hp,engaged:a.target.engaged,
+    locked:a.state==='lunge'||(a.state==='windup'&&a.age>=lock)});
+  if(ctx.fullWorld) {
+    const homes=members.map(a=>({x:a.home.x,z:a.home.z,yaw:a.facing}));
+    return createBand(ctx,{...site,band:homes},thicket,({slot},pack)=>{
+      const a=members[slot];
+      band=pack;
+      return {root:new Group(),target:a.target,body:a,state:()=>report(a),reset() { restore(a); chase(a,0); },
+        update(dt) {
+          a.age+=dt;
+          if(a.target.hp) a.time+=dt;
+          chase(a,dt);
+          if(slot===members.length-1) patch.update();
+        }};
+    },root);
   }
 
   function update(dt) {
@@ -183,7 +257,5 @@ export function createEncounter(ctx,site) {
     }
     patch.update();
   }
-  return {root,targets,reset,update,state:()=>({
-    members:members.map(({target,state,age,x,z,yaw})=>({state,age,x,z,yaw,hp:target.hp,engaged:target.engaged}))
-  })};
+  return {root,targets,reset,update,state:()=>({members:members.map(report)})};
 }

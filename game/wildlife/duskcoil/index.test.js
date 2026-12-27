@@ -8,11 +8,12 @@ import {combat} from '../../../prototypes/valley-sword-01/sword/combat.js';
 import {createEncounter} from './index.js';
 import {habitat} from '../sites.js';
 
+// The roamer is met as strong as it lives beside the lake.
 function visit(fullWorld=false,distance=4.65) {
   const height=(x,z)=>.054*x-.067*z;
   const terrain={height,constrain:(x,z)=>({x,z})};
   const yaw=.72,c=Math.cos(yaw),s=Math.sin(yaw);
-  const site={id:'duskcoil',seed:1234,x:-14,z:31,yaw,point(u,v) {
+  const site={id:'duskcoil',kind:'duskcoil',level:3,seed:1234,x:-14,z:31,yaw,point(u,v) {
     const x=this.x+c*u+s*v,z=this.z+c*v-s*u;
     return {x,z,y:height(x,z)};
   }};
@@ -128,8 +129,8 @@ test('Two bites kill a fleeing player, while standing still after one lets the h
     const {walk,sword,player,animal}=visit(true,12);
     walk(.5,1);
     walk(1.3);
-    assert.equal(player.hp,32);
-    walk(3.4,flee?-1:0);
+    assert.equal(player.hp,33);
+    walk(flee?5:3.4,flee?-1:0);
     assert.equal(sword.state().taken,flee?2:1);
     if(flee) assert.equal(player.hp,0);
     else assert.equal(animal.state().state,'withdraw');
@@ -152,7 +153,7 @@ test('A roamer can follow the walker over a full streaming radius, then withdraw
     return next(url,options);
   }});
   const {hollowWildlife}=await import('../index.js').finally(()=>hook.deregister());
-  const start=habitat('duskcoil',0,0,0,1234);
+  const start={...habitat('duskcoil',0,0,0,1234),level:3};
   const player={x:0,z:16,y:1.62,hp:100};
   const ctx={player,fullWorld:true,quality:'phone',scene:new Scene(),targets:[],obstacles:[],
     height:(x,z)=>Math.sin(z*.37)+.15*x,constrain:(x,z)=>({x,z}),active:()=>true,
@@ -171,11 +172,11 @@ test('A roamer can follow the walker over a full streaming radius, then withdraw
   assert.ok(ctx.scene.children.length);
   for(let i=0;i<120;i++) stream.update(1/30);
   assert.equal(stream.state()[0].state,'withdraw');
-  ctx.targets[0].hit({damage:500});
+  ctx.targets[0].hit({damage:700});
   player.z=start.start.z;
   stream.reset(true);
   assert.equal(stream.state()[0].state,'dead');
   stream.reset(false);
-  assert.equal(stream.state()[0].hp,440);
+  assert.equal(stream.state()[0].hp,672);
   stream.dispose();
 });

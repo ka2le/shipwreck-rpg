@@ -97,7 +97,7 @@ export function release(group) {
   group.removeFromParent();
   for (const map of textures(group)) {
     map.dispose();
-    map.image?.close?.();
+    if (!map.userData.lent) map.image?.close?.(); // others may still wear it
   }
   const resources = new Set();
   group.traverse(o => {

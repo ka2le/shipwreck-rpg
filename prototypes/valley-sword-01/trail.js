@@ -1,9 +1,11 @@
 import { advance, startPose } from '../../shared/walk.js';
 
 // One fish per pack. Leave the fork, waterfall and the way past the clutch clear.
+// Three octo-rats are the easiest fight there is, so nobody else lives up here.
 const feedingSites = [
   {fish:[-1.05,-3.2], dens:[[-1,-6.8],[-3.4,-3.35],[.75,-4.75]]},
-  {fish:[3.15,-51.8], dens:[[1,-51],[4.1,-53.1],[2.3,-54.4],[4.2,-49.4]]}
+  {fish:[-9.1,-40.7], dens:[[-9.3,-38.4],[-6.25,-40.4],[-10.05,-43]]},
+  {fish:[3.15,-51.8], dens:[[1,-51],[4.1,-53.1],[2.3,-54.4]]}
 ];
 export const nests = feedingSites.flatMap(site=>site.dens);
 export const remains = feedingSites.map(site=>site.fish);

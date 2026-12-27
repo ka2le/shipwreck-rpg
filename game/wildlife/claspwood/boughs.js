@@ -1,8 +1,9 @@
 // Yew sprays bow in two directions over a branch. No camera-facing geometry.
 // The lowest tier also gets individual needle-bearing shoots at hand height.
 import {DataTexture, Vector3, DoubleSide, Mesh, MeshStandardMaterial, RepeatWrapping,
-  SRGBColorSpace, TextureLoader, Vector2} from 'three';
+  SRGBColorSpace, Vector2} from 'three';
 import {Geo, TAU, sweep} from '../../../prototypes/valley-01/util.js';
+import {picture} from '../pictures.js';
 
 // Keep the full silhouette and collision visible even during a slow or
 // interrupted download. Each fallback cell is a tapered needle spray.
@@ -36,10 +37,9 @@ export function surfaces() {
     name: 'Yew · moss', vertexColors: true, roughness: 1,
     color:0x59612c, alphaTest: .37
   });
-  const loader = new TextureLoader();
   async function paint(material, url, key='map') {
     if (typeof document==='undefined') return;
-    const map = await loader.loadAsync(url.href).catch(()=>null);
+    const map = await picture(url).catch(()=>null);
     if (!map) return;
     map.wrapS = map.wrapT = RepeatWrapping;
     map.anisotropy = 4;

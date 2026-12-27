@@ -1,10 +1,12 @@
 import {BufferGeometry, Float32BufferAttribute, Group, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Quaternion, RepeatWrapping, SkinnedMesh,
-  Sphere, SRGBColorSpace, TextureLoader, Vector3} from 'three';
+  Sphere, SRGBColorSpace, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clamp,lerp,smooth} from '../../../prototypes/valley-01/util.js';
+import {gait} from '../gait.js';
+import {picture} from '../pictures.js';
 
-const {sin,cos,hypot,sqrt,abs,min,max,PI}=Math;
+const {sin,cos,hypot,sqrt,abs,max,exp,atan2,PI}=Math;
 const sides=[[-1,'R'],[1,'L']];
 
 // Register the five surfaces synchronously for the valley's lighting and
@@ -22,9 +24,8 @@ function coat(body) {
   let disposed=false;
   async function load() {
     if(typeof document==='undefined') return;
-    const loader=new TextureLoader();
     async function surface(name,url,strength) {
-      const texture=await loader.loadAsync(url.href);
+      const texture=await picture(url);
       if(disposed) return texture.dispose();
       texture.wrapS=texture.wrapT=RepeatWrapping;
       texture.colorSpace=SRGBColorSpace;
@@ -128,54 +129,26 @@ function leg(name,sign,side,bones) {
 }
 
 function feet(body,bones,shade,height) {
-  const hooves=sides.flatMap(([sign,side])=>['Rear','Fore'].map(name=>({
-    sign,side,name,front:name==='Fore',pin:new Vector3(),start:new Vector3(),end:new Vector3()
-  })));
-  const goal=new Vector3(), local=new Vector3();
-  let last=-1,delay=0;
-  return function plant(a,dt,reset) {
-    const c=cos(a.yaw),s=sin(a.yaw);
-    if(reset) {last=-1;delay=0;}
-    delay-=dt;
+  const going=gait({height,rate:[.58,.255],duty:[.68,.058,.34],lift:[.11,.27],rest(h,a) {
+    h.x=h.sign*((h.front?.18:.17)+.076*a.brace);
+    h.z=h.front?.59+h.sign*.03+.149*a.brace:-.72-h.sign*.03-.079*a.brace;
+  }});
+  const local=new Vector3();
+  function plant(a) {
     shade(0,0,0,0);
-    for(const [i,h] of hooves.entries()) {
-      const {pin,start,end,sign,side,name,front}=h;
-      const diagonal=+(front===(sign===1));
-      const x=sign*((front?.18:.17)+.076*a.brace);
-      const z=front?.59+sign*.118+.149*a.brace:-.72-sign*.097-.079*a.brace;
-      const angle=a.yaw+a.spin*.088;
-      const gx=a.x+cos(angle)*x+sin(angle)*z, gz=a.z-sin(angle)*x+cos(angle)*z;
-      if(reset) {
-        pin.set(gx,height(gx,gz),gz);
-        start.copy(pin);
-        end.copy(pin);
-        h.duration=.15;
-        h.progress=1;
-      }
-      if(h.progress===1 && !a.down) {
-        const d=hypot(pin.x-gx,pin.z-gz);
-        if(d>.14 && (last===diagonal||delay<=0||d>.37)) {
-          start.copy(pin);
-          end.set(gx,height(gx,gz),gz);
-          h.progress=0;
-          h.duration=clamp(.17-.018*abs(a.spin),.115,.17);
-          if(last!==diagonal) {last=diagonal;delay=.097;}
-        }
-      }
-      h.progress=min(1,h.progress+dt/h.duration);
-      const lift=sin(PI*h.progress);
-      pin.lerpVectors(start,end,smooth(0,1,h.progress));
-      goal.copy(pin).sub(body.position);
-      local.set(c*goal.x-s*goal.z,goal.y,s*goal.x+c*goal.z);
+    for(const [i,h] of going.feet.entries()) {
+      const {sign,front}=h;
+      going.local(h,a,body.position.y,local);
       local.x=lerp(local.x,1.095*a.side+sign*.084,a.down);
-      local.z=lerp(local.z,z+(front?.17:-.21),a.down);
+      local.z=lerp(local.z,(front?.76:-.93),a.down);
       shade(i+1,local.x,local.y,local.z+.034);
       if(bones.Chest) {
-        h.solve??=leg(name,sign,side,bones);
-        h.solve(local.x,local.y+.138*lift,local.z,lift,a.down);
+        h.solve??=leg(front?'Fore':'Rear',sign,sign<0?'R':'L',bones);
+        h.solve(local.x,local.y+h.rise,local.z,h.arc,a.down);
       }
     }
-  };
+  }
+  return {step:going.step,plant};
 }
 
 export function stag(ctx,height) {
@@ -185,17 +158,25 @@ export function stag(ctx,height) {
   ruff.add(throat);throat.position.z=.4;
   throat.add(head);head.position.z=.48;
   const {bones,skins,ready,dispose}=coat(body);
-  const shade=contacts(body), plant=feet(body,bones,shade,height);
+  const shade=contacts(body), hooves=feet(body,bones,shade,height);
   const relative=new Quaternion();
   function pose(a,dt,reset) {
-    const {time:t,down,impact,side,brace,drive,look,chew,neck,pitch,roll,step}=a;
+    const {time:t,down,impact,side,brace,drive,look,chew,neck,pitch,roll}=a;
     const breath=sin(t*2.56)*(1-down);
-    body.position.set(a.x,height(a.x,a.z),a.z);
+    const {phase,pace}=hooves.step(a,dt,reset), sn=sin(a.yaw), cs=cos(a.yaw);
+    const going=smooth(.25,1.3,pace)*(1-down), quick=smooth(1.5,2.7,pace), run=smooth(4.5,6,pace)*(1-down);
+    // It leans along the slope between its fore and hind hooves.
+    const fore=height(a.x+.62*sn,a.z+.62*cs), rear=height(a.x-.75*sn,a.z-.75*cs);
+    const slope=clamp(atan2(rear-fore,1.37),-.42,.42)*(1-down);
+    // Sink onto each pair of legs and spring off again. A gallop rocks from the hind pair to the fore pair.
+    const beat=-cos(4*PI*(phase-.21)), rock=cos(2*PI*(phase-.77));
+    body.position.set(a.x,lerp(height(a.x,a.z),(fore+rear)*.5,.7),a.z);
     body.rotation.y=a.yaw;
-    chest.position.set(-.05*look,1.31+.013*breath-.074*brace-.107*drive-.059*impact
-      +.032*sin(step*2)*a.stride-.953*down,.105*drive-.074*impact);
-    chest.rotation.set(.022*breath+.055*drive,.091*look,-.078*look+side*1.41*down,'YXZ');
-    ruff.rotation.set(neck*.87,.28*look,0,'YXZ');
+    chest.position.set(-.05*look+.016*going*sin(2*PI*phase),1.31+.013*breath-.074*brace-.107*drive-.059*impact
+      +going*lerp(.013,.037,quick)*beat*(1-.4*run)-.03*run-.953*down,.105*drive-.074*impact);
+    chest.rotation.set(.022*breath+.055*drive+.78*slope+.085*run*rock+.012*going*beat,
+      .091*look+.026*going*sin(2*PI*phase),-.078*look+.022*going*sin(2*PI*phase)+side*1.41*down,'YXZ');
+    ruff.rotation.set(neck*.87+going*(.034*sin(4*PI*phase)-.05*run*rock),.28*look,0,'YXZ');
     ruff.quaternion.premultiply(relative.copy(chest.quaternion).invert());
     throat.rotation.set(.26*neck,.24*look,0,'YXZ');
     relative.copy(chest.quaternion).multiply(ruff.quaternion).multiply(throat.quaternion);
@@ -225,7 +206,7 @@ export function stag(ctx,height) {
       skins.Guard.visible=d<(ctx.quality==='phone'?5:10);
       skins.Gloss.visible=d<16;
     }
-    plant(a,dt,reset);
+    hooves.plant(a);
   }
   return {body,head,pose,ready,dispose,get grain(){return skins.Mineral.material.map;}};
 }

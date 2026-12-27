@@ -38,7 +38,7 @@ function occlusion(site,root,stones,light) {
     for(let i=1;i<n;i++) for(let j=1;j<n;j++){
       const k=i+j*(n+1),dx=pos[k*3]-x,dz=pos[k*3+2]-z;
       const side=dx*u-dz*w, forward=dx*w+dz*u;
-      const hand=((side+1.23)/1.57)**2+((forward-.23)/.99)**2;
+      const hand=((abs(side)-1.02)/1.12)**2+((forward-.16)/.74)**2;
       const body=(side/.52)**2+(forward/.82)**2;
       rgba.setW(k,max(opacity[k],(.126+.33*down)*smooth(1,0,hand),
         (.235+.46*down)*smooth(1,0,body)));

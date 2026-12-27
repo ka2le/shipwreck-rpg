@@ -4,7 +4,7 @@
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function tracks({player,clearPath}) {
   const steps=[];
-  let time=0;
+  let time=0,known=-1;
   return {
     update(dt,swinging) {
       time+=dt;
@@ -12,15 +12,17 @@ export function tracks({player,clearPath}) {
       const last=steps.at(-1),d=last?distance(player,last):0;
       if(d>3) steps.length=0;
       if(!last || d>.48) steps.push({x:player.x,z:player.z,expires:time+2.35});
-      this.noise=swinging ? 4.5 : Math.min(3.2,Math.hypot(player.vx,player.vz)*.64);
+      this.noise=Math.max(time<known ? 15 : 0,swinging ? 4.5 : Math.min(3.2,Math.hypot(player.vx,player.vz)*.64));
     },
+    // Somebody called out where the walker is.
+    betray(seconds) { known=time+seconds; },
     visibleFrom(animal) {
       for(let i=steps.length-1;i>=0;i--) {
         const p=steps[i];
         if(distance(animal,p)>.42 && clearPath(animal.x,animal.z,p.x,p.z)) return p;
       }
     },
-    reset() {steps.length=0;this.noise=0;}
+    reset() {steps.length=0;this.noise=0;known=-1;}
   };
 }
 
@@ -47,11 +49,37 @@ export function guard(animal,lock) {
 }
 
 // A clean cut buys a short opening. Further light wounds still deal damage
-// but cannot keep restarting the recoil.
-export function stagger(ctx,animal,heavy,glancing) {
+// but cannot keep restarting the recoil. What hunts alone only gives way to
+// a heavy cut, and then not again for a while.
+export function stagger(ctx,animal,heavy,glancing,alone=false) {
   if(!ctx.fullWorld) return true;
   if(glancing || animal.state==='lunge' || animal.state==='recover' || animal.state==='flinch') return false;
-  if(animal.time<animal.steadyUntil && !(heavy && animal.state==='windup')) return false;
-  animal.steadyUntil=animal.time+2.05;
+  if(animal.time<animal.steadyUntil && (alone || !heavy || animal.state!=='windup')) return false;
+  if(alone && !heavy) return false;
+  animal.steadyUntil=animal.time+(alone ? 5.4 : 2.4);
   return true;
+}
+
+// Where a blow should fall in some seconds. Somebody who backs off in a
+// straight line is simply caught up with. Of a step to the side an animal
+// only sees through a part, so changing course at the right moment works.
+export function foresee(animal,player,seconds,across=.4) {
+  const dx=player.x-animal.x,dz=player.z-animal.z,d=Math.hypot(dx,dz)||1,s=dx/d,c=dz/d;
+  const vx=player.vx??0,vz=player.vz??0,away=vx*s+vz*c,side=(vx*c-vz*s)*across;
+  const along=(away>0 ? away : away*.35)*seconds;
+  const x=player.x+s*along+c*side*seconds,z=player.z+c*along-s*side*seconds;
+  return {x,z,yaw:Math.atan2(x-animal.x,z-animal.z),gap:Math.hypot(x-animal.x,z-animal.z)};
+}
+
+// Walk there nose first instead of sliding home sideways. Says how far it is.
+export function wander(animal,goal,pace,dt,move,rate=2.6) {
+  const dx=goal.x-animal.x,dz=goal.z-animal.z,d=Math.hypot(dx,dz);
+  if(d<.05) return d;
+  const off=Math.atan2(dx,dz)-animal.yaw,turn=Math.atan2(Math.sin(off),Math.cos(off));
+  animal.yaw+=Math.max(-rate*dt,Math.min(rate*dt,turn));
+  const step=Math.min(d,pace*dt*Math.min(1,.25+d*.8)*Math.max(0,1-Math.abs(turn)/1.15));
+  // Within a stride of the spot it may shift its weight sideways.
+  const near=d<.45 ? 1-d/.45 : 0,way=animal.yaw+turn*near;
+  move(animal.x+Math.sin(way)*Math.max(step,near*Math.min(d,.5*dt)),animal.z+Math.cos(way)*Math.max(step,near*Math.min(d,.5*dt)));
+  return Math.hypot(goal.x-animal.x,goal.z-animal.z);
 }

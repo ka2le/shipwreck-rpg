@@ -1,4 +1,4 @@
-import {Bone, DoubleSide, Skeleton} from 'three';
+import {Bone, DoubleSide, Group, Matrix4, Skeleton, SkinnedMesh} from 'three';
 import {surface, loft, v, dye, smooth, lerp} from '../scavenger/surfaces.js';
 
 const {sin, cos, abs, PI} = Math;
@@ -20,6 +20,8 @@ const fingers = [
 ];
 const joint = v(-.202,.157,.066);
 const stations = [0,.55,1.16,1.83,2.38];
+// A pair this size spans a little under four metres. The shoulder is where both joints sit in the fur.
+const size = .66, shoulder = v(.186,.142,.066);
 
 function ray(profile,t) {
   const [s,c,h] = profile(t);
@@ -79,9 +81,12 @@ function fan(skin, spar, light) {
 
 // Feather the wrist into the shoulder and blend the same joints across
 // both tissue and bone. The sail can turn edge-on during the upstroke.
-function weight(mesh,membrane) {
+function weight(mesh,membrane,kept) {
   mesh.boundingSphere.center.copy(joint);
   mesh.boundingSphere.radius=3.12;
+  // The sail throws the shadow. Bones alone would draw a spider on the ground.
+  mesh.castShadow=membrane;
+  if (kept) return;
   const {position:p,skinIndex,skinWeight,uv}=mesh.geometry.attributes;
   for (let i=0; i<p.count; i++) {
     const s=joint.x-p.getX(i), c=p.getZ(i)-joint.z;
@@ -93,14 +98,10 @@ function weight(mesh,membrane) {
     skinIndex.setXYZW(i,b,next,0,0);
     skinWeight.setXYZW(i,1-k,k,0,0);
   }
-  mesh.castShadow=!membrane;
-  return mesh;
 }
 
-export function wing(model, light, map) {
-  const anchor=new Bone();
-  model.add(anchor);
-  const links=[anchor];
+function chain() {
+  const links=[new Bone()];
   for (const [i,s] of stations.entries()) {
     const bone=new Bone();
     if (!i) bone.position.copy(joint);
@@ -108,36 +109,61 @@ export function wing(model, light, map) {
     links[i].add(bone);
     links.push(bone);
   }
-  model.updateMatrixWorld(true);
-  const rig=new Skeleton(links);
-  const skin=surface(true), spar=surface(true);
-  fan(skin,spar,light);
+  links[0].updateMatrixWorld(true);
+  return links;
+}
+
+export function wings(model, light, map, keep=()=>{}) {
+  const links=chain(), rig=new Skeleton(links);
+  const skin=surface(true,keep('web')), spar=surface(true,keep('hand')), {kept}=skin;
+  if(!kept) fan(skin,spar,light);
   const web=skin.build('Singlewing • patagium',{
     map, bumpMap:map, bumpScale:.0018, emissiveMap:map, emissive:0x827586,
     roughness:.57, transparent:true, side:DoubleSide, alphaTest:.31,
     depthWrite:false, forceSinglePass:true
   },rig);
   const wrist=spar.build('Singlewing • hand',{roughness:.29},rig);
-  model.add(weight(wrist,false),weight(web,true));
+  weight(wrist,false,kept);
+  weight(web,true,kept);
+
+  // The other wing is the same one in a mirror: its own bones, the same skin.
+  function reflect(mesh,bones) {
+    const twin=new SkinnedMesh(mesh.geometry,mesh.material);
+    twin.bind(bones,new Matrix4());
+    Object.assign(twin,{name:mesh.name,castShadow:mesh.castShadow,receiveShadow:true,boundingSphere:mesh.boundingSphere.clone()});
+    return twin;
+  }
+  const other=chain(), mirror=new Skeleton(other,rig.boneInverses.map(m=>m.clone()));
+  const pair=[[-1,links,[wrist,web]],[1,other,[reflect(wrist,mirror),reflect(web,mirror)]]].map(([side,bones,parts])=>{
+    const arm=new Group();
+    arm.scale.set(-side*size,size,size);
+    arm.position.set(side*(shoulder.x+joint.x*size),shoulder.y-joint.y*size,shoulder.z-joint.z*size);
+    arm.add(bones[0],...parts);
+    model.add(arm);
+    return {side,bones};
+  });
 
   return (a,down)=>{
-    const {phase,lift,brake,dive:fold,bank,impact,tuck,roll}=a;
+    const {phase,lift,brake,dive:fold,bank,impact,tuck}=a;
     // The wrist starts down before the outer joint follows. On recovery
     // the flexible tip folds under the palm, reducing the swept radius.
     const drive=(1-.81*brake)*(1-.78*fold)*(1-down)*(1-tuck);
     const pitch=lerp(.72+.19*cos(phase)*drive+.27*brake-.58*fold,.17,tuck);
-    const stroke=lerp(.036+.38*sin(phase)*drive-.1*brake+lift-.13*impact,1.451+roll,tuck);
-    links[1].rotation.set(-lerp(pitch,.05,down),-.234*drive-.1*fold-a.sweep*(1-down),
-      -lerp(stroke,-.094,down),'ZYX');
-    for (let i=2;i<links.length;i++) {
-      const trail=phase-.56*i;
-      links[i].rotation.set(
-        -.053*cos(trail)*drive+.056*fold,
-        -.027-.30*fold*(1-tuck)-.29*down,
-        .091*cos(trail)*drive+.026*bank-.027*fold-.15*impact*(1-down)
-        +(.069-.037*i)*down
-      );
+    for (const {side,bones} of pair) {
+      // Into a turn the inner wing hangs back and the outer one reaches over.
+      const stroke=lerp(.036+.47*sin(phase)*drive+.17*brake+lift-.13*impact-.12*side*bank,1.12,tuck);
+      bones[1].rotation.set(-lerp(pitch,.05,down),-.234*drive-.1*fold-(a.sweep+.52*tuck)*(1-down),
+        -lerp(stroke,-.094,down),'ZYX');
+      for (let i=2;i<bones.length;i++) {
+        const trail=phase-.56*i;
+        bones[i].rotation.set(
+          -.053*cos(trail)*drive+.056*fold,
+          -.027-.30*fold*(1-tuck)-.29*down-.17*tuck,
+          .118*cos(trail)*drive-.026*side*bank-.027*fold-.15*impact*(1-down)
+          +(.069-.037*i)*down
+        );
+      }
     }
-    web.material.emissiveIntensity=.76+.54*brake+.16*bank;
+    web.material.emissiveIntensity=.76+.54*brake+.16*abs(bank);
   };
 }

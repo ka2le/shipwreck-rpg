@@ -125,17 +125,17 @@ export function animate(root,gltf) {
     update(0,body,0);
   }
   function update(dt,body,range) {
-    const {x,y,z,yaw,target,clock,strike,age,flinch,side}=body;
+    const {x,y,z,yaw,target,clock,strike,age,flinch,side,hop=0,push=0}=body;
     const dead=!target.hp;
     const drop=dead?smoothstep(age,0,.62):0;
     const load=smoothstep(strike,0,.66)*(1-smoothstep(strike,.72,.98))*(1-drop);
     const drive=smoothstep(strike,.72,.98)*(1-smoothstep(strike,1.06,1.52))*(1-drop);
     const fall=smoothstep(strike,.84,1)*(1-smoothstep(strike,1.02,1.46))*(1-drop);
     const beat=walking.update(dt,body,drop);
-    root.position.set(x,y,z);
+    root.position.set(x,y+hop*clamp(push*.12,0,.32),z);
     root.rotation.y=yaw;
 
-    attention=damp(attention,target.engaged?1:0,6,dt);
+    attention=damp(attention,target.engaged || body.wary?1:0,6,dt);
     look=damp(look,body.look,9,dt);
     trail=damp(trail,clamp(body.turn,-1,1),3.7,dt);
     // Keep the original resting eyes, breath and guarding display. The jaw

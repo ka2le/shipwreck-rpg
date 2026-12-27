@@ -5,8 +5,14 @@ import {Noise, Rand, TAU, clamp, smooth} from '../../../prototypes/valley-01/uti
 
 const {sin,cos,abs}=Math;
 
-// Two seamless little relief maps. The same highs that catch the light
+// Two seamless little relief maps, painted once for all of them. The same highs that catch the light
 // along the mantle also carry the brightest, almost white flecks.
+const kept=new Map();
+function once(name,phone,paint) {
+  const key=name+phone;
+  if(!kept.has(key)) kept.set(key,paint());
+  return kept.get(key);
+}
 function relief(n,pixel) {
   const d=new Uint8ClampedArray(n*n*4);
   for(let j=0;j<n;j++) for(let i=0;i<n;i++) {
@@ -24,7 +30,8 @@ function relief(n,pixel) {
   return map;
 }
 
-export function nacre(phone) {
+export const nacre=phone=>once('nacre',phone,()=>mantle(phone));
+function mantle(phone) {
   const noise=Noise(284), r=Rand(221);
   return relief(phone?128:256,(data,i,u,t)=>{
     const x=TAU*u, z=TAU*t;
@@ -40,7 +47,8 @@ export function nacre(phone) {
   });
 }
 
-export function slate(phone) {
+export const slate=phone=>once('slate',phone,()=>stone(phone));
+function stone(phone) {
   const noise=Noise(3176), r=Rand(6523);
   return relief(phone?128:256,(data,i,u,t)=>{
     const grain=noise.tfbm(u,t,3,5);

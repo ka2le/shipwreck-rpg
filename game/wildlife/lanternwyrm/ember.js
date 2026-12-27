@@ -4,6 +4,8 @@ import {form,paint} from './surface.js';
 
 const {sin,cos,hypot,max,PI}=Math;
 const gravity=17.8,speed=5.5;
+// In the Full world.
+export const pace=16.5;
 const forward=new Vector3(0,0,1);
 
 function cinder() {
@@ -25,7 +27,7 @@ function cinder() {
   }));
 }
 
-export function ember(ctx,target) {
+export function ember(ctx,target,damage=27) {
   const bolt=cinder(),p=bolt.position,v=new Vector3(),old=new Vector3(),axis=new Vector3();
   const origin=new Vector3();
   let active=false,age=0;
@@ -33,7 +35,7 @@ export function ember(ctx,target) {
     p.copy(mouth);
     origin.copy(mouth);
     const x=aim.x-p.x,z=aim.z-p.z;
-    const t=max(.17,hypot(x,z)/(ctx.fullWorld?12.4:speed));
+    const t=max(.17,hypot(x,z)/(ctx.fullWorld?pace:speed));
     v.set(x/t,clamp((aim.y-p.y)/t+.5*gravity*t,-3.6,ctx.fullWorld?9:6),z/t);
     bolt.quaternion.setFromUnitVectors(forward,axis.copy(v).normalize());
     active=bolt.visible=true;
@@ -57,9 +59,9 @@ export function ember(ctx,target) {
     // Sweep the visible core against the walker's vertical capsule. Keep
     // the launch point as the source of the push, even on a grazing hit.
     if(!ctx.clearPath(origin.x,origin.z,p.x,p.z) || p.y<=ctx.height(p.x,p.z)+.095 || age>1.3) stop();
-    else if(hypot(player.x-x,player.z-z)<.386 && y>player.y-1.68 && y<player.y+.136){
+    else if(hypot(player.x-x,player.z-z)<(ctx.fullWorld?.52:.386) && y>player.y-1.68 && y<player.y+.136){
       stop();
-      return ctx.hurt({source:target,kind:'ember',x:origin.x,z:origin.z,damage:27,knockback:4.7});
+      return ctx.hurt({source:target,kind:'ember',x:origin.x,z:origin.z,damage,knockback:4.7});
     }
   }
   return {bolt,launch,update,stop,get active(){return active;}};

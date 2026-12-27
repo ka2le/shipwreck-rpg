@@ -4,6 +4,7 @@ import {v,smooth} from '../scavenger/surfaces.js';
 import {coat} from './coat.js';
 import {limbs} from './limbs.js';
 import {face} from './face.js';
+import {gait} from '../gait.js';
 
 const {sin,cos,max,PI}=Math;
 export const rhythm=[.18,.51,1.15], cycle=5.86;
@@ -43,7 +44,8 @@ function occlusion(model) {
   };
 }
 
-export function hunter(quality) {
+// Those of a pack wear one and the same skin.
+export function hunter(quality,pack) {
   const model=new Group(), bones=[];
   model.name='Tapping Hunter';
   function joint(name,p) {
@@ -56,7 +58,7 @@ export function hunter(quality) {
   const j={hips:joint('Hips',v(0,.655,-.45)),chest:joint('Breast',v(0,.68,.17)),
     head:joint('Mask',v(0,.67,.417)),crest:joint('Hackles',v(0,.924,.016))};
   const density=quality==='phone'?.56:quality==='high'?1.46:1;
-  const rig={j,joint,bones,density};
+  const rig={j,joint,bones,density,key:part=>pack ? `hunter-${part}-${quality}` : undefined};
   const {feet,build}=limbs(rig);
   const listen=face(rig);
   model.updateMatrixWorld(true);
@@ -67,7 +69,15 @@ export function hunter(quality) {
   const shadow=occlusion(model);
   const chest=bones[j.chest], hips=bones[j.hips], head=bones[j.head], crest=bones[j.crest];
 
-  function pose(a,height,distance) {
+  const spot=v();
+  let steps;
+  function pose(a,height,distance,dt) {
+    // On the hunt it runs on its knuckles like a lean ape, hind feet landing just behind the hands.
+    steps??=gait({height,rate:[.85,.33],duty:[.62,.055,.28],trotting:[.8,1.6],running:[3,4.6],lift:[.12,.24],
+      shift:.1,far:.7,rest(h) { h.x=h.sign*(h.front?.53:.365); h.z=h.front?.614:-.515; }});
+    const paws=steps.step(a,dt,a.fresh), run=paws.run*a.drive;
+    a.fresh=false;
+    a.phase=paws.phase*2*PI;
     const near=distance<9.5;
     cloak.geometry.setDrawRange(0,near?Infinity:Math.floor(435*density)*36);
     hide.geometry.setDrawRange(0,near?Infinity:68*61*6);
@@ -95,19 +105,19 @@ export function hunter(quality) {
     const tap=(k)=>max(...rhythm.map(t=>pulse(beat,t+k,.12,.044,.116)));
     const tapping=max(tap(0),tap(2.12))*feeding;
     const breath=.017*sin(time*4.74)*(1-fall);
-    const sway=.031*drive*sin(phase);
+    const sway=.031*drive*sin(phase)*(1-.5*run), rock=run*cos(phase-.77*2*PI);
     const shift=.054*feeding*(2*switchHand-1)+sway;
-    const lift=.022*drive*cos(phase*2);
+    const lift=.022*drive*cos(phase*2)*(1-.6*run);
     const foreRise=front+breath-.14*lock+.25*leap-.114*land+.041*pain
-      -.102*snatch-.048*bend-.018*tapping+lift-.36*fall;
-    const hindRise=back+.51*breath-.077*lock+.228*leap-.041*land-lift-.327*fall;
+      -.102*snatch-.048*bend-.018*tapping+lift-.075*rock-.36*fall;
+    const hindRise=back+.51*breath-.077*lock+.228*leap-.041*land-lift+.08*rock-.327*fall;
     const push=-.082*lock+.11*reach+.055*snatch-.047*pain;
     const roll=.064*feeding*(1-2*switchHand)-.27*pain*a.side-.69*fall*a.side;
     const tilt=.29*bend-.125*feeding+.056*sin(time*2.9);
     chest.position.set(shift,.68+foreRise,.17+push);
-    chest.rotation.set(slope+.061*bend,.05*sway,roll);
+    chest.rotation.set(slope+.061*bend+.15*rock,.05*sway,roll);
     hips.position.set(-sway,.655+hindRise,-.45-.045*lock-.07*leap);
-    hips.rotation.set(slope,-sway,roll*.66);
+    hips.rotation.set(slope-.17*rock,-sway,roll*.66);
     head.position.set(shift,.67+foreRise+.114*alert-.068*lock+.082*pain-.077*fall,
       .417+push+.04*reach+.042*snatch);
     head.rotation.set(slope+.016*sin(time*4.28)+.104*bend+.17*snatch-.41*alert+.16*lock
@@ -119,12 +129,10 @@ export function hunter(quality) {
     listen(time,alert,lock,pain,tilt,fall);
     const pads=[[0,.019,.669+.22*fall,1.006]], hands=[];
     for(const {side,foreleg,hind} of feet) {
-      const step=((phase/(2*PI)+(side===1?.5:0))%1);
-      const swing=max(0,2*step-1);
-      const stride=.73*(swing?-.25*cos(PI*swing):.25-step);
-      const footX=side*(.365+.194*fall)+stride*a.turn*(-.52);
-      const footZ=-.515+stride*(a.walk-.365*side*a.turn)-.186*leap+.049*fall;
-      const footLift=.141*drive*sin(PI*swing)+.205*leap;
+      const [foot,hand]=[false,true].map(front=>paws.feet.find(h=>h.sign===side && h.front===front));
+      paws.local(foot,a,floor,spot);
+      const footX=spot.x+side*.194*fall, footZ=spot.z-.186*leap+.049*fall;
+      const footLift=foot.rise+.205*leap;
       const y=ground(footX,footZ);
       hind({x:footX,z:footZ,y:y+footLift,rise:hindRise,
         pitch:clamp((y-ground(footX,footZ+.17))/.17,-.38,.38)+.56*leap,
@@ -135,13 +143,13 @@ export function hunter(quality) {
       const strike=tap(side===1?2.12:0);
       const hang=feeding*raised*(1-snatch);
       const tapLift=(.107+.028*sin(6.7*time))*(1-strike)*(1-raised)*feeding*(1-snatch);
-      const walking=drive*max(0,sin(2*PI*step));
-      const wristX=side*(.53+.127*hang+.165*spread-.31*reach-.12*snatch+.056*fall)
-        +stride*a.turn*.58;
-      const wristZ=.614-.251*hang-.317*spread+.278*reach-.092*fall+.043*snatch
-        -stride*(a.walk+.53*side*a.turn);
+      // Open hands go with the body. Otherwise the knuckles carry it and stay where they are.
+      paws.local(hand,a,floor,spot);
+      const carry=(1-hang)*max(0,1-spread-reach)*(1-fall);
+      const wristX=side*(.53+.127*hang+.165*spread-.31*reach-.12*snatch+.056*fall)+(spot.x-side*.53)*carry;
+      const wristZ=.614-.251*hang-.317*spread+.278*reach-.092*fall+.043*snatch+(spot.z-.614)*carry;
       const altitude=(.593+.054*sin(5.3*time+side))*hang+tapLift+
-        .56*spread+.564*reach+.231*leap+.15*pain+.13*walking;
+        .56*spread+.564*reach+.231*leap+.15*pain+hand.rise*carry;
       const base=v(.242*side+shift,.677+foreRise+roll*side*.17,.174+push);
       const points=foreleg({x:wristX,z:wristZ,altitude,base,time,lift:hang+.64*spread,
         strike:reach,spread,turn:side*(-.122+(side>0?.39:.745)*hang+.5*spread-.21*reach-.44*snatch),

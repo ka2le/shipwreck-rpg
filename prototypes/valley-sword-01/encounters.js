@@ -16,13 +16,13 @@ import { goods } from './satchel/models.js';
 import { CARRIED } from './satchel/treasures.js';
 import { createRat } from './rat/index.js';
 import { createGleaners } from './rat/gleaners.js';
-import { createRivals } from './rivals/index.js';
 import { createCarrion } from './carrion/index.js';
 import { createLoot } from './loot/index.js';
 import { createDrops } from './loot/drops.js';
 import { createVent } from './vent/index.js';
 import { createSkyEvent } from './sky-event.js';
 import { population } from './wildlife/population.js';
+import { burrow, roamers } from './wildlife/ranges.js';
 import { hollowWildlife } from '../../game/wildlife/index.js';
 import { arrive, plainBones } from '../../game/wildlife/arrive.js';
 import { tracks } from '../../game/wildlife/pursuit.js';
@@ -44,6 +44,7 @@ export async function encounters(options) {
   const carrion=remains.map(site=>groundPoint(world,site));
   const stock=goods({size:quality==='phone' ? 512 : 1024});
   const ctx={...options,stock,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
+    blocked:options.terrain?.blocked,
     clearPath(x,z,tx,tz) {
       const feet=player.y-EYE;
       if(x===player.x && z===player.z) return clearFrom(world,feet,x,z,tx,tz);
@@ -100,7 +101,6 @@ export async function encounters(options) {
   const drops=ctx.drops=register(createDrops(ctx));
   const sky=ctx.sky=register(createSkyEvent(ctx));
   const model=await ratModel.catch(error=>{throw Object.assign(error,{model:'octo-rat'});});
-  const rivals=register(createRivals(ctx));
   function ratAt(id,site) {
     const body=clone(model.scene);
     body.traverse(o=>{ if(o.isMesh) o.material=o.material.clone(); });
@@ -148,7 +148,9 @@ export async function encounters(options) {
   }
   approachNest();
   const valley=population(ctx,{load,ratAt,nestAt});
-  const hollow=hollowWildlife(ctx,worldSites,load,SIGHT[quality]);
+  // Dens in the woods look for their own ground when somebody comes near.
+  const woods=roamers().map(site=>({...site,settle:()=>burrow(ctx.terrain,site)}));
+  const hollow=hollowWildlife(ctx,[...worldSites,...woods],load,SIGHT[quality]);
   await hollow.prepare();
 
   return {
@@ -185,8 +187,7 @@ export async function encounters(options) {
       for(const actor of actors) {
         // Retry keeps cleared fights and collected trinkets. The remaining
         // hunters return to their dens before the player moves.
-        if(retry && (actor===loot || actor===sky || actor===drops || actor.target?.hp===0 ||
-            actor===rivals && !actor.targets.some(t=>t.engaged))) continue;
+        if(retry && (actor===loot || actor===sky || actor===drops || actor.target?.hp===0)) continue;
         actor.reset();
       }
     },
@@ -194,7 +195,7 @@ export async function encounters(options) {
     state() {
       return {
         sword:sword.state(), footing:footing.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
-        rivals:rivals.state(),loot:loot?.state(),drops:drops.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
+        loot:loot?.state(),drops:drops.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
         snails:valley.snails(),hollow:hollow.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };

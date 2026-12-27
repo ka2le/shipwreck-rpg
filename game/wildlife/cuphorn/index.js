@@ -2,24 +2,25 @@ import {Group, MathUtils} from 'three';
 import {clamp, lerp, smooth, wrapPi} from '../../../prototypes/valley-01/util.js';
 import {rig} from './rig.js';
 import {bank} from './bank.js';
-import {canPursue,guard,stagger} from '../pursuit.js';
+import {canPursue,foresee,guard,stagger,wander} from '../pursuit.js';
+import {strength} from '../might.js';
 
-const {sin,cos,hypot,atan2,abs,min,max,PI} = Math;
+const {sin,cos,hypot,atan2,abs,min,max} = Math;
 const {damp} = MathUtils;
 const range = (p,q) => hypot(p.x-q.x,p.z-q.z);
 const heading = (p,q) => atan2(q.x-p.x,q.z-p.z);
 
-const lock = .39, warning = .96, rush = .53, rest = 1.12;
-
 export function createEncounter(ctx,site) {
-  const {player} = ctx;
+  const {player,fullWorld:wild} = ctx, power=strength(ctx,site,{hp:94,damage:31});
+  // In the open it is a bull that owns the pond: it comes running and does not stop at the water's edge.
+  const lock=wild ? .45 : .39, warning=wild ? .82 : .96, rush=wild ? .47 : .53, rest=wild ? .92 : 1.12;
   const root = new Group();
   const animal = rig(ctx,root);
   const shore = bank(ctx,site,root);
-  const target = {id:site.id+'-digger',kind:'cuphorn',maxHp:ctx.fullWorld?130:94,radius:1,bodyRadius:.87,hit};
+  const target = {id:site.id+'-digger',kind:'cuphorn',maxHp:power.hp,radius:1,bodyRadius:.87,hit};
   const a = {}, from = {};
   const homeYaw = site.yaw+.32;
-  let reach, spent, attempts, hits, alarm, distantTime;
+  let reach, spent, attempts, hits, alarm, distantTime, aim, again;
 
   target.guard=guard(a,lock);
   function enter(state) {
@@ -31,9 +32,10 @@ export function createEncounter(ctx,site) {
 
   function reset() {
     a.steadyUntil=0;
-    Object.assign(a,{x:site.x,z:site.z,yaw:homeYaw,time:0,drive:0,phase:0,turn:0,
+    Object.assign(a,{x:site.x,z:site.z,yaw:homeYaw,time:0,drive:0,turn:0,
       side:1,pain:0,impact:0,pushX:0,pushZ:0,work:1,brace:0,raise:0,thrust:0});
-    spent = false;
+    spent = again = false;
+    aim = homeYaw;
     attempts = hits = alarm = reach = distantTime = 0;
     target.hp = target.maxHp;
     animal.reset();
@@ -50,7 +52,7 @@ export function createEncounter(ctx,site) {
     a.pushZ = dz*knockback;
     alarm = 3.2;
     if (!target.hp) enter('dead');
-    else if ((heavy || !committed()) && stagger(ctx,a,heavy,glancing)) enter('flinch');
+    else if ((heavy || !committed()) && stagger(ctx,a,heavy,glancing,true)) enter('flinch');
     return 'hit';
   }
 
@@ -59,18 +61,19 @@ export function createEncounter(ctx,site) {
   }
 
   function turn(goal,dt) {
-    a.yaw += clamp(wrapPi(goal-a.yaw),-3.1*dt,3.1*dt);
+    const most=(wild && a.state!=='dig' ? 4.4 : 3.1)*dt;
+    a.yaw += clamp(wrapPi(goal-a.yaw),-most,most);
   }
 
   function move(x,z) {
     const p = ctx.constrain(x,z,a.x,a.z);
-    const scale = max(1,range(p,site)/(ctx.fullWorld ? 16 : 1.8));
+    const scale = max(1,range(p,site)/(wild ? 25 : 1.8));
     a.x = site.x+(p.x-site.x)/scale;
     a.z = site.z+(p.z-site.z)/scale;
   }
 
   function think(dt) {
-    const near = ctx.fullWorld ? canPursue(ctx,a,site,8,16,target.engaged||alarm>0) :
+    const near = ctx.fullWorld ? canPursue(ctx,a,site,9,24,target.engaged||alarm>0) :
       ctx.hostile() && range(site,player)<(alarm>0 ? 3.9 : 3.53)
       && ctx.clearPath(a.x,a.z,player.x,player.z);
     const goal = heading(a,a.trail??player);
@@ -82,24 +85,34 @@ export function createEncounter(ctx,site) {
     }
     if (a.state==='face') {
       turn(goal,dt);
-      if (abs(wrapPi(goal-a.yaw))<.32) {
-        if(ctx.fullWorld && (a.trail || range(a,player)>3.05))
-          move(a.x+dt*4.25*sin(a.yaw),a.z+dt*4.25*cos(a.yaw));
-        else enter('windup');
+      const off=abs(wrapPi(goal-a.yaw)), d=range(a,player);
+      if(wild && (a.trail || d>3.4)) {
+        const pace=min(6.2,1.6+a.age*7,a.trail ? 9 : 1.8+(d-3)*3)*smooth(.9,.25,off);
+        move(a.x+dt*pace*sin(a.yaw),a.z+dt*pace*cos(a.yaw));
+      } else if(off<.32) {
+        again=false;
+        enter('windup');
       }
     } else if (a.state==='windup') {
       // Fix both the bearing and the length of the rush before release.
       if (a.age<lock) {
-        turn(goal,dt);
+        aim = goal;
         reach = clamp(range(a,player)-1.72,.12,1.77);
+        if(wild) {
+          const mark=foresee(a,player,warning-a.age+.36,.25), step=min(4.9,(range(a,player)-2.5)*7)*dt;
+          aim = mark.yaw;
+          reach = clamp(mark.gap-1.42,.12,4.6);
+          if(step>0) move(a.x+sin(a.yaw)*step,a.z+cos(a.yaw)*step);
+        }
       }
+      if(wild || a.age<lock) turn(aim,dt);
       if (a.age>=warning) {
         attempts++;
         spent = false;
         enter('lunge');
       }
     } else if (a.state==='lunge') {
-      const travel = reach*smooth(0,rush,a.age);
+      const travel = reach*smooth(0,wild ? .38 : rush,a.age);
       move(from.x+sin(from.yaw)*travel,from.z+cos(from.yaw)*travel);
     } else if (a.state==='recover') {
       if (a.age>=rest) enter('retreat');
@@ -108,6 +121,10 @@ export function createEncounter(ctx,site) {
       move(from.x+a.pushX*k,from.z+a.pushZ*k);
       if (a.age>=.46) enter('retreat');
     } else if (a.state==='retreat') {
+      if(wild) {
+        if(wander(a,site,range(a,site)>8 ? 2.7 : 1.5,dt,move)<.2) enter('dig');
+        return;
+      }
       const k = smooth(0,.52+.57*range(from,site),a.age);
       move(lerp(from.x,site.x,k),lerp(from.z,site.z,k));
       if (k===1) enter('dig');
@@ -138,7 +155,6 @@ export function createEncounter(ctx,site) {
     }
     const turnStep = a.yaw-yaw;
     const distance = hypot(a.x-x,a.z-z)+.76*abs(turnStep);
-    a.phase += distance*PI*2/1.26;
     a.turn = damp(a.turn,clamp(turnStep/(dt*2.7||1),-1,1),12,dt);
     a.drive = damp(a.drive,min(1,distance/(dt*1.52||1)),19,dt);
     a.pain = damp(a.pain,a.impact,31,dt);
@@ -158,9 +174,16 @@ export function createEncounter(ctx,site) {
     if (strike) {
       if (!spent && animal.contact(player) && ctx.clearPath(a.x,a.z,player.x,player.z)) {
         spent = true;
-        if (ctx.hurt({source:target,x:target.x,z:target.z,kind:'scoop',damage:31,knockback:6.2})==='hit') hits++;
+        if (ctx.hurt({source:target,x:target.x,z:target.z,kind:'scoop',damage:power.damage,knockback:6.2})==='hit') hits++;
       }
-      if (a.age>=rush) enter('recover');
+      if (a.age>=rush) {
+        // Badly hurt, it turns on the spot and scoops once more.
+        if(wild && !again && target.hp<target.maxHp*.5 && range(a,player)<5) {
+          again=true;
+          enter('windup');
+          a.age=.18;
+        } else enter('recover');
+      }
     }
   }
 

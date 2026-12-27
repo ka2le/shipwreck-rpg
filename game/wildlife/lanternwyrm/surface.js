@@ -1,33 +1,23 @@
 import {
-  Bone, Color, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, SRGBColorSpace, TextureLoader,
+  Bone, Color, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, SRGBColorSpace, Texture,
   Uint16BufferAttribute, Vector3
 } from 'three';
+import {picture} from '../pictures.js';
 import {Geo,sweep,TAU} from '../../../prototypes/valley-01/util.js';
 
 export function surfaces(phone) {
   const queue=[];
+  const half=image=>phone && globalThis.createImageBitmap ? createImageBitmap(image,{
+    resizeWidth:image.width/2,resizeHeight:image.height/2,
+    colorSpaceConversion:'none',premultiplyAlpha:'none'
+  }).catch(()=>image) : image;
   function layer(url,srgb) {
     if(typeof document==='undefined') return null;
-    let finish;
-    queue.push(new Promise(resolve=>{finish=resolve;}));
-    const texture=new TextureLoader().load(url.href,loaded,undefined,finish);
+    const texture=new Texture();
+    queue.push(picture(url,{onto:texture,fit:half}).catch(()=>{}));
     texture.flipY=false;
     texture.anisotropy=phone?1:4;
     if(srgb) texture.colorSpace=SRGBColorSpace;
-    async function loaded(map) {
-      if(phone && globalThis.createImageBitmap) {
-        const bitmap=await createImageBitmap(map.image,{
-          resizeWidth:map.image.width/2,resizeHeight:map.image.height/2,
-          colorSpaceConversion:'none',premultiplyAlpha:'none'
-        }).catch(()=>map.image);
-        // Full world can render a frame during the asynchronous resize.
-        // Drop its immutable allocation before replacing the dimensions.
-        map.dispose();
-        map.image=bitmap;
-        map.needsUpdate=true;
-      }
-      finish();
-    }
     return texture;
   }
   const map=layer(new URL('./coat.webp',import.meta.url),true);

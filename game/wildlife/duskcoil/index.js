@@ -4,6 +4,7 @@ import {scales,coil} from './coil.js';
 import {head} from './head.js';
 import {leafBed} from './litter.js';
 import {pursuit} from './pursuit.js';
+import {strength} from '../might.js';
 
 const {cos,sin,abs,hypot,atan2,min,max,PI}=Math;
 const axes=['x','y','z','yaw','pitch','roll','ready','out','gape','tension'];
@@ -11,8 +12,8 @@ const free=new Set(['still','hunt','roam','withdraw']);
 
 export function createEncounter(ctx,site) {
   const {player,fullWorld}=ctx, phone=ctx.quality==='phone';
-  const [lock,warning,rush,rewind]=fullWorld?[.34,.63,.174,.82]:[.58,1.13,.264,1.57];
-  const root=new Group(), nest=new Group();
+  const [lock,warning,rush,rewind]=fullWorld?[.47,.63,.174,.82]:[.58,1.13,.264,1.57];
+  const root=new Group(), nest=new Group(), power=strength(ctx,site,{hp:440,damage:68});
   nest.position.set(site.x,0,site.z);
   nest.rotation.y=site.yaw;
   root.add(nest);
@@ -23,7 +24,7 @@ export function createEncounter(ctx,site) {
   const bed=fullWorld?null:leafBed(site,phone,leaf);
   nest.add(body.mesh,skull.root);
   if(bed) nest.add(bed.root);
-  const target={id:site.id+'-viper',kind:'duskcoil',maxHp:440,radius:.36,bodyRadius:0,hit};
+  const target={id:site.id+'-viper',kind:'duskcoil',maxHp:power.hp,radius:.36,bodyRadius:0,hit};
   const inside=hunt?.anchor ?? site.point(0,.69);
   const obstacles=hunt?[{
     get x(){return inside.x;},get z(){return inside.z;},
@@ -125,7 +126,7 @@ export function createEncounter(ctx,site) {
     const px=previous.x+t*x,pz=previous.z+t*z,py=lerp(previous.y,fang.y,t);
     if(!spent&&a.age>.021&&hypot(player.x-px,player.z-pz)<.417&&py>player.y-1.6&&py<player.y+.032&&clear()) {
       spent=true;
-      if(ctx.hurt({source:target,kind:'bite',damage:68,x:px,z:pz,knockback:5.4})==='hit') {
+      if(ctx.hurt({source:target,kind:'bite',damage:power.damage,x:px,z:pz,knockback:5.4})==='hit') {
         hits++;
         if(hunt) hunt.bitten();
       }
@@ -207,9 +208,11 @@ export function createEncounter(ctx,site) {
         (a.state==='windup'&&a.age<lock&&(range>3.32||!clear())))) enter('recover');
       if(a.state==='windup') {
         if(a.age<=lock && (near || hunt)) {
-          aim.yaw=atan2(X,Z-.69);
+          // It feels the steps in the ground and strikes a little ahead of them.
+          const beside=hunt ? (c*(player.vx||0)-s*(player.vz||0))*.3 : 0;
+          aim.yaw=atan2(X+beside,Z-.69);
           const retreat=((player.vx||0)*dx+(player.vz||0)*dz)/(range||1);
-          aim.span=hunt?min(4.05,range+clamp(retreat*.39,0,2)):range;
+          aim.span=hunt?min(4.05,range+clamp(retreat*.55,0,2.4)):range;
         }
         windup();
       }

@@ -1,76 +1,82 @@
 import { Rand } from '../../valley-01/util.js';
 import { clearPath } from '../trail.js';
+import { realmAt } from '../realms.js';
+import { den, worldSites } from '../routes.js';
 
 // Camps sit near the bends, leaving the long views and the narrowest passages
 // open. A pack of scavengers marked with a fish feeds there between showers.
 // The others quarter their patch of ground and follow the scent of fresh falls.
 const camps = {
-  // Moonbell descent and the branch through the fern wood.
+  // Moonbell descent. Nobody but octo-rats, three at a time, down to the Elder.
   spur: {
-    cinder:[[10,-118], [34,-273], [-91,-280], [10,-355]],
-    rats:[[-19,-184,3], [-112,-374,4], [-5,-255,4], [-19,-318,3], [-71,-221,3]],
-    bloom:[[-11,-92], [-26,-241], [-14,-330]],
+    rats:[[10,-118,3], [-17,-166,3], [-18,-222,3]],
+    bloom:[[-11,-92], [-26,-241], [-26,-327]],
     snails:[[38,-143], [55,-211], [41,-293], [2,-146], [-23,-213], [-104,-337]]
   },
-  // The overturned hull, the whale jaw and the beaches along the lake.
+  // The overturned hull, the whale jaw and the beaches along the lake, where most of the fish comes down.
   lake: {
-    rats:[[42,-394,4,true], [-155,-465,6,true], [234,-540,3], [134,-710,5], [-80,-638,4],
-      [68,-702,4], [-30,-680,5], [131,-438,3]],
-    cinder:[[-52,-381], [168,-451], [217,-638], [8,-693], [-113,-548],
-      [91,-435], [-122,-425], [238,-575], [176,-689]],
+    rats:[[42,-394,5,true], [-155,-465,6,true], [165,-450,5], [234,-540,6], [178,-688,6],
+      [8,-693,6], [-62,-655,6], [-52,-381,5]],
     snails:[[104,-437], [221,-498], [233,-590], [160,-695], [48,-701], [-109,-595], [-123,-488]],
-    bloom:[[5,-393], [-99,-411], [195,-475], [196,-677], [-44,-666]]
+    bloom:[[5,-393], [-105,-414], [201,-481], [196,-677], [-44,-666]]
   },
   // Flowers reach the edge of the snow. The guardian has a clear apron.
   winter: {
-    cinder:[[94,-327], [210,-388]],
-    rats:[[215,-439,3]],
     snails:[[123,-331]],
-    bloom:[[64,-339], [191,-344]],
-    vent:[[166,-312]]
+    bloom:[[73,-324], [194,-332]],
+    vent:[[240,-435]]
   },
-  // The trail loops around the autumn wood before reaching the stone arch.
+  // The trail loops around the autumn wood before reaching the stone arch. The red ones hunt here and nowhere else.
   amber: {
-    cinder:[[-224,-507], [-324,-624], [-396,-555], [-328,-495], [-414,-773]],
-    rats:[[-283,-551,4], [-318,-716,3], [-375,-634,5], [-438,-813,3], [-375,-745,4], [-372,-514,3]],
-    snails:[[-248,-521], [-400,-570], [-314,-645]],
-    bloom:[[-196,-495], [-308,-672], [-380,-529], [-393,-611]],
+    cinder:[[-228,-509], [-286,-555], [-324,-624], [-328,-495], [-394,-560], [-336,-727], [-430,-798]],
+    snails:[[-248,-521], [-400,-570], [-314,-641]],
+    bloom:[[-184,-498]]
   },
   // Whiteback, the standing stones and the winding thaw stair.
   high: {
-    vent:[[-54,-1295]],
-    cinder:[[-442,-875], [-402,-1026], [-196,-1198], [-48,-1183], [-87,-1069],
-      [-300,-1128], [-86,-1269], [58,-1106], [-23,-1081]],
-    rats:[[-421,-954,3], [-264,-1163,4], [-130,-1123,4], [19,-1091,3],
-      [-334,-1092,4], [-122,-1243,4], [-70,-1146,3]],
+    vent:[[-54,-1295], [-352,-1117]],
     snails:[[-436,-915], [-228,-1186]]
   },
   // Banks of the upper river, hot columns and the plunge pool.
   river: {
     snails:[[131,-778], [144,-913], [131,-1017], [175,-1290], [204,-1350]],
-    bloom:[[123,-812], [129,-978], [95,-1082]],
-    cinder:[[121,-854], [119,-1047], [187,-1231], [122,-746]],
-    rats:[[139,-938,3], [153,-1166,4], [195,-1323,5,true], [128,-784,3], [130,-1002,4]],
+    bloom:[[114,-824], [135,-942], [95,-1082]],
+    rats:[[124,-806,6], [131,-992,6], [195,-1323,6,true]],
     vent:[[100,-1105]]
   },
   // Rimstone pools and the exposed eastern ridge.
   rime: {
-    snails:[[294,-640], [373,-643], [444,-672], [497,-936], [365,-1094], [304,-1207]],
-    rats:[[280,-615,4], [399,-642,3], [465,-808,4], [467,-982,4], [317,-1164,3],
-      [354,-1110,4], [484,-872,5]],
-    bloom:[[321,-628]],
-    cinder:[[351,-632], [441,-716], [492,-913], [390,-1082], [274,-1249], [241,-1305]],
-    vent:[[423,-1051]]
+    snails:[[294,-640], [373,-643], [444,-672], [497,-936], [365,-1094], [304,-1203]],
+    bloom:[[291,-583]],
+    vent:[[450,-1100], [220,-1255]]
   }
+};
+
+// Who roams the woods away from the trails, and how many together. Each region draws from its own list. Those that
+// are named twice are met there more often.
+const roaming = {
+  moonbell:[['rats',3]],
+  fern:[['singlewing',4],['thornprowler',3],['veilspinner',1],['bloom',1]],
+  meadow:[['seedling',6],['scavenger',3],['barkjaw',2],['cuphorn',1],['bloom',1]],
+  winter:[['tappinghunter',5],['rimeantler',1],['stormbell',3],['scavenger',4]],
+  shore:[['rats',6],['duskcoil',1],['bloom',1]],
+  amber:[['cinder',3],['cinder',3],['cinder',3],['thornprowler',4],['spindler',1],['mantleback',1]],
+  river:[['duskcoil',1],['thornprowler',4],['cuphorn',1],['rats',6]],
+  rimstone:[['glassbrood',1],['cuphorn',1],['scavenger',4]],
+  deepwood:[['thornprowler',4],['mantleback',1],['singlewing',5],['spindler',1],['veilspinner',1]],
+  whiteback:[['tappinghunter',6],['rimeantler',1],['stormbell',4],['singlewing',5]],
+  rime:[['tappinghunter',6],['rimeantler',1],['stormbell',4],['singlewing',5]]
 };
 
 const {hypot,cos,sin,abs}=Math;
 const anchored=kind=>kind==='snails'||kind==='bloom';
-export function ranges() {
+// Camps of these move from place to place with the walker. All others are dens and stay where they are.
+const camping=new Set(['cinder','rats','bloom','snails','vent']);
+const survey=(()=>{
   const sites=[];
   function add(region,kind,x,z,size,fish=false) {
     const id=region+'-'+kind+'-'+sites.length;
-    sites.push({region,id,kind,x,z,size,fish,seed:(x*733+z*131)|0});
+    sites.push({region,id,kind,x,z,size,fish,level:realmAt(x,z).level,seed:(x*733+z*131)|0});
   }
   for(const [region,groups] of Object.entries(camps)) {
     for(const [kind,places] of Object.entries(groups)) {
@@ -79,20 +85,45 @@ export function ranges() {
   }
   // The forest between paths has residents too. Their actual ground is
   // checked on approach, so deep lake and cliff cells remain uninhabited.
-  const roll=Rand(1975);
-  for(let j=0;j<16;j++) for(let i=0;i<15;i++) {
-    const x=Math.round((i-7)*82+roll.range(-28,28));
-    const z=Math.round(-125-j*84+roll.range(-28,28));
-    if(sites.some(s=>hypot(s.x-x,s.z-z)<66)) continue;
-    const kind=roll.pick(['cinder','rats','cinder','bloom']);
-    add('wild',kind,x,z,kind==='rats'?roll.pick([3,4,5]):undefined);
+  const roll=Rand(1975), taken=[...sites,...worldSites];
+  for(let j=0;j<17;j++) for(let i=0;i<16;i++) {
+    const x=Math.round((i-7.5)*78+roll.range(-24,24));
+    const z=Math.round(-125-j*78+roll.range(-24,24));
+    const [kind,size]=roll.pick(roaming[realmAt(x,z).id]);
+    // Two camps of a kind share the same few models, so they stand too far apart to be seen at once.
+    if(taken.some(s=>hypot(s.x-x,s.z-z)<(s.kind===kind && camping.has(kind) ? 66 : 46))) continue;
+    add('wild',kind,x,z,size);
+    taken.push(sites.at(-1));
   }
   return sites;
-}
+})();
+export const ranges=()=>survey.filter(s=>camping.has(s.kind)).map(s=>({...s}));
+export const roamers=()=>survey.filter(s=>!camping.has(s.kind));
 
 // The ground that each of them may settle on, for whoever plants the woods around it.
 const ROOM={vent:18.5,bloom:14,snails:9};
-export const grounds=()=>ranges().map(({x,z,kind})=>({x,z,r:ROOM[kind] ?? 10,big:kind!=='rats' && kind!=='snails'}));
+export const grounds=()=>[
+  ...survey.map(({x,z,kind})=>({x,z,r:ROOM[kind] ?? 10,big:kind!=='rats' && kind!=='snails'})),
+  ...worldSites.filter(s=>s.many>2).map(({x,z,r})=>({x,z,r:r+2.6,big:false}))
+];
+
+// Dry and fairly level ground for a den in the woods, near where the survey put it.
+export function burrow(terrain,{id,kind,x,z,size,seed}) {
+  let best=Infinity, spot=null;
+  for(let i=0;i<40;i++) {
+    const a=seed+i*2.4, r=9*Math.sqrt(i/40), u=x+r*cos(a), v=z+r*sin(a), y=terrain.height(u,v);
+    if(y>111 || terrain.pathDist(u,v)<12 || terrain.pond(u,v)<1.1 || terrain.normal(u,v).y<.88 || terrain.blocked(u,v,2.1)) continue;
+    const p=terrain.constrain(u,v);
+    if(hypot(p.x-u,p.z-v)>.025) continue;
+    let rise=0;
+    for(let k=0;k<12;k++) {
+      const s=u+3*cos(k*Math.PI/6), t=v+3*sin(k*Math.PI/6);
+      rise=Math.max(rise,terrain.pond(s,t)<1.05 ? 9 : abs(terrain.height(s,t)-y));
+    }
+    if(rise<1.7 && rise+.05*r<best) { best=rise+.05*r; spot=den(id,kind,u,v,seed%6.28,size>1 ? size : undefined); }
+  }
+  return spot;
+}
 
 // Resolve camps after the world has registered its trunks and boulders.
 // Sample the whole patrol footprint for a guardian, not just its centre.
@@ -121,9 +152,6 @@ export function settle(terrain,site) {
     if(score<best) { best=score; spot={...site,x,y,z}; }
     if(!guard && !still) break;
   }
-  // The broad nest needs level ground under the whole clutch. If snow or
-  // a new bluff removes that apron, smaller scavengers patrol the pass.
-  if(guard && !spot) return settle(terrain,{...site,kind:'rats',size:4,id:site.id+'-scouts'});
   if(!spot || guard || still) return spot;
   const count=kind==='rats'?site.size:3;
   const random=Rand(site.seed), bearing=random.range(0,6.28);

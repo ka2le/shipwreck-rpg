@@ -5,17 +5,18 @@ import { plantSnow } from './snow.js';
 import { farther } from './distant.js';
 import { arrive } from './arrive.js';
 
-// Stream habitats ahead of the walker. Keep visited families so returning
-// along a trail preserves wounds, deaths and the position of each animal.
+// Stream habitats ahead of the walker. Families stay until they are left far
+// behind. Whoever returns after that finds the survivors at home, with the
+// wounds they had, and the dead where they lived.
 // reach is how many metres away they are still drawn. In open country it is
 // { view, steps } with the distances where a thinned copy of the model takes over.
 export function hollowWildlife(ctx, sites, load, reach = 42) {
   const {view, steps} = typeof reach === 'number' ? {view: reach} : reach;
   const open = !!steps, band = open ? view*.24 : 8, close = Math.min(view, 42);
   const {player, targets, obstacles, scene, forest} = ctx;
-  const families = [];
+  const families = [], memory = new Map();
   const waiting = new Set(sites);
-  let snare = 0, disposed = false, arriving = 0;
+  let snare = 0, disposed = false, arriving = 0, rested = 0, ox, oz;
 
   function hurt(hit) {
     if (!hostile()) return 'miss';
@@ -73,17 +74,19 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     }
     if (disposed) return releaseActor(actor);
     actor.reset();
+    memory.get(habitat.id)?.forEach((hp,i) => { actor.targets[i].hp = hp; });
     targets.push(...actor.targets);
     obstacles.push(...(actor.obstacles ?? []));
-    const family = {site, actor, coverage, elapsed: 0, far: open && farther(actor.root, steps)};
+    const family = {habitat, site, actor, coverage, elapsed: 0, far: open && farther(actor.root, steps)};
     families.push(family);
     tick(family, 0);
   }
 
   // Those close by arrive together, before the walk goes on if need be. The rest
-  // follow one at a time, nearest first, so that none of them costs a stumble.
+  // follow one at a time, nearest first, so that none of them costs a stumble. Where
+  // somebody stops for a while in peace, those further on make use of the time.
   function prepare() {
-    let batch = [], next, gap = view + 16;
+    let batch = [], next, gap = view + (rested > .6 ? 44 : 16);
     for (const site of waiting) {
       const d = distance(site);
       if (d <= close + 16) batch.push(site);
@@ -95,8 +98,10 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     }
     return Promise.all(batch.map(site => {
       waiting.delete(site);
+      const habitat = site.settle ? site.settle() : site;
+      if (!habitat) return; // nowhere to live there
       arriving++;
-      return populate(site).catch(error => {
+      return populate(habitat).catch(error => {
         throw Object.assign(error, {model:site.name});
       }).finally(() => { arriving--; });
     }));
@@ -116,15 +121,32 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     coverage.value = 1 - MathUtils.smoothstep(d, view - band, view);
     if (far) far.at(d);
     family.elapsed += dt;
-    const rest = d > 70 ? .19 : .1;
-    if (d > (actor.activeRadius ?? 13) && family.elapsed < rest && dt && !actor.targets.some(t=>t.engaged)) return;
+    // In open country a stride can be made out from far off, and ten poses a second look like shivering there.
+    const rest = !open ? .1 : d > 90 ? .13 : d > 60 ? .06 : .03;
+    if (d > (actor.activeRadius ?? (open ? 36 : 13)) && family.elapsed < rest && dt && !actor.targets.some(t=>t.engaged)) return;
     actor.update(family.elapsed);
     family.elapsed = 0;
   }
 
+  // A walk through the whole valley passes far more animals than a phone can hold.
+  function forget(family) {
+    const {habitat, actor, far} = family;
+    families.splice(families.indexOf(family), 1);
+    memory.set(habitat.id, actor.targets.map(t => t.hp));
+    for (const [list, own] of [[targets, actor.targets], [obstacles, actor.obstacles ?? []]])
+      for (const one of own) if (list.includes(one)) list.splice(list.indexOf(one), 1);
+    if (far) far.dispose();
+    releaseActor(actor);
+    waiting.add(habitat);
+  }
+
   function update(dt) {
+    rested = player.x === ox && player.z === oz && !targets.some(t => t.engaged) ? rested + dt : 0;
+    ox = player.x; oz = player.z;
     if (waiting.size) prepare()?.catch(error => ctx.fail(error, error.model));
     snare = Math.max(0, snare - dt);
+    const left = families.find(({site, actor}) => distance(actor.anchor ?? site) > view + 50);
+    if (left) forget(left);
     for (const family of families) tick(family, dt);
   }
 
@@ -133,6 +155,7 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     get pace() { return snare > 0 ? .24 : 1; },
     reset(retry) {
       snare = 0;
+      if (!retry) memory.clear();
       for (const family of families) {
         const {actor} = family;
         family.elapsed = 0;

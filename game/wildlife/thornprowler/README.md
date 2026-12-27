@@ -2,9 +2,9 @@
 
 ## Full world
 
-At the [den in the gorge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave), approach the bones on the floor. A sentry takes the centre while two adults run up the sides. Back up in short steps to keep all three in front. Their ears flatten and their crests lift as they crouch. Sidestep once they commit, then turn and cut as the paw comes down.
+At the [den in the gorge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave), approach the bones on the floor. A sentry takes the centre while two adults run up the sides. They circle just out of reach and leap in turns, never more than two at once. Their ears flatten and their crests lift as they crouch. Sidestep once they commit, then turn and cut as the paw comes down. Backing away does not help, because they aim at where you are heading.
 
-Each wolf has 104 health and can take 34 of yours with a slash. A 0.76 second warning locks the direction after 0.36 seconds. A heavy cut can interrupt another leap while the animal shrugs off light interruptions. Only a clear path to the player allows a strike. Leave the 19 m territory or break sight behind the rock and the pack returns to the den. Individual injuries and deaths persist when you double back.
+The warning lasts 0.68 seconds and the direction locks after 0.5. A heavy cut can interrupt a leap while the animal shrugs off light interruptions. Only a clear path to the player allows a strike. Get 26 m away from the den, or break sight behind the rock for a while, and the pack returns to it. Families of three live around the gorge and families of four farther out. [might.js](../might.js) sets their health and slash by region. Individual injuries and deaths persist when you double back.
 
 ## Hostility study
 

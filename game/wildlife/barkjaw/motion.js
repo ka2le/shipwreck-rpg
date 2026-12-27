@@ -1,4 +1,5 @@
 import {BufferGeometry, Float32BufferAttribute, MathUtils, Mesh, MeshBasicMaterial, Quaternion, Vector3} from 'three';
+import {gait} from '../gait.js';
 
 const {sin, cos, abs, hypot, max, PI} = Math;
 const {clamp, smoothstep} = MathUtils;
@@ -40,6 +41,15 @@ function shade(model) {
   };
 }
 
+// Where the hooves stand, spread for a sweep of the head.
+const spreading=(brace,sign)=>smoothstep(brace, sign > 0 ? 0 : .19, sign > 0 ? .8 : 1);
+const tread=height=>gait({height,rate:[.85,.25],duty:[.66,.058,.3],trotting:[1.2,2.2],running:[3.4,5],lift:[.09,.2],
+  shift:.1,far:.78,rest(h,a) {
+    const spread=spreading(a.brace,h.sign);
+    h.x=h.sign*((h.front ? .39 : .35)+spread*(h.front ? .154 : .046));
+    h.z=h.front ? .67+.062*spread : -.84-.062*spread;
+  }});
+
 // Solve the hock (rear) or carpus (front) in the plane through the leg
 // and planted hoof. The joints face opposite ways in the two pairs.
 function limb(bones, name, side, sign, plant, foot) {
@@ -49,23 +59,15 @@ function limb(bones, name, side, sign, plant, foot) {
   const hip = new Vector3(), goal = new Vector3(), joint = new Vector3(), pole = new Vector3(0,0,bend);
   const localA = knee.position.clone().normalize(), localB = heel.position.clone().normalize();
   const inv = new Quaternion(), hipRotation = new Quaternion();
-  const offset = (front ? 0 : .72) + (sign > 0 ? PI : 0);
+  const at = new Vector3();
 
-  return (ctx, actor, rig, pose) => {
-    const {phase, stride, brace, sideStep, drive, down} = pose;
-    const angle = phase + offset;
-    const cycle = (angle % (2*PI))/PI;
-    const travel = cycle<1 ? smoothstep(cycle,0,1)*2-1 : 3-2*cycle;
-    const lift = max(0, sin(angle));
-    const spread = smoothstep(brace, sign > 0 ? 0 : .19, sign > 0 ? .8 : 1);
-    const x = sign*((front ? .39 : .35) + spread*(front ? .154 : .046))
-      + sideStep * travel - sign*.12*down;
-    const z = (front ? .67 : -.84) + bend*.062*spread + drive*travel - down*bend*.23;
-    const worldX = actor.x + cos(actor.yaw)*x + sin(actor.yaw)*z;
-    const worldZ = actor.z - sin(actor.yaw)*x + cos(actor.yaw)*z;
-    const land = ctx.height(worldX,worldZ) - rig.position.y;
+  return (steps, actor, rig, {brace, down}) => {
+    const hoof = steps.feet[(sign > 0 ? 2 : 0) + (front ? 1 : 0)], spread = spreading(brace,sign);
+    // A planted hoof stays where it is while the body moves on.
+    steps.local(hoof,actor,rig.position.y,at);
+    const x = at.x - sign*.12*down, z = at.z - down*bend*.23, land = at.y;
     plant(foot,x,land,z+.034);
-    const y = .139 + land + .133*lift*stride + sin(PI*spread)*.065 + .35*down;
+    const y = .139 + land + hoof.rise*(1-down) + sin(PI*spread)*.065 + .35*down;
     // Update the two parent matrices only. Body transforms are relative to
     // the animal root, so a moving or sloped ground never drifts the feet.
     hip.copy(upper.position).applyMatrix4(upper.parent.matrix);
@@ -84,7 +86,7 @@ function limb(bones, name, side, sign, plant, foot) {
     knee.scale.y = max(1, (span-a)/b);
     knee.quaternion.setFromUnitVectors(localB,goal.normalize());
     heel.quaternion.copy(knee.quaternion).invert();
-    heel.rotateX(lift*stride*.41);
+    heel.rotateX(hoof.arc*.41);
     heel.rotateY(sign*(.082+spread*.12));
     knee.quaternion.premultiply(hipRotation.copy(upper.quaternion).invert());
     upper.quaternion.premultiply(inv);
@@ -109,6 +111,7 @@ export function rigBarkjaw(model, variant) {
   const {Loin,Withers,Poll,Tassel,Switch,Locks,Baleen,Gullet} = bones;
   const base = Loin.position.clone(), face = Poll.position.clone();
   const jaw = new Vector3(), tip = new Vector3();
+  let steps;
   // Check a capsule along each actual swinging blade, including the wrist.
   function touches(p) {
     for (const [s,side] of sides) {
@@ -125,7 +128,10 @@ export function rigBarkjaw(model, variant) {
   }
 
   function pose(ctx, a, time, motion) {
-    const {brace, unfurl, close, bite, chew, pull, swing, thrust, gaze, flinch, down, phase, stride} = motion;
+    const {brace, unfurl, close, bite, chew, pull, swing, thrust, gaze, flinch, down, stride, dt=0, fresh} = motion;
+    steps ??= tread(ctx.height);
+    const going = steps.step({x:a.x,z:a.z,yaw:a.yaw,brace,down},dt,fresh);
+    const phase = going.phase*2*PI, run = going.run*stride, trot = stride*(1-.45*run), rock = run*sin(phase-.3);
     const t = time+variant*3.1, breath = sin(t*2.35);
     const tension = max(brace,stride,flinch);
     model.position.set(a.x,ctx.height(a.x,a.z),a.z);
@@ -135,12 +141,12 @@ export function rigBarkjaw(model, variant) {
     plant(0,0,0,.03,(1-smoothstep(d,16,24))*max(0,1-down*11));
     for (const detail of details) detail.visible = d < (ctx.quality==='phone' ? 8 : 16)*(ctx.sight ?? 1);
     Loin.position.copy(base);
-    Loin.position.x += .026*sin(phase)*stride+.048*swing;
-    Loin.position.y += .012*breath + .03*cos(phase*2)*stride-.086*brace-.038*flinch-.15*down;
+    Loin.position.x += .026*sin(phase)*trot+.048*swing;
+    Loin.position.y += .012*breath + .03*sin(phase*2)*trot-.055*rock-.086*brace-.038*flinch-.15*down;
     Loin.position.z += .06*brace + .17*thrust-.068*pull-.19*flinch;
-    Loin.rotation.set(.019*stride*sin(phase*2),.12*swing,.018*stride*sin(phase));
+    Loin.rotation.set(.019*trot*sin(phase*2)-.1*rock,.12*swing,.018*trot*sin(phase));
     Withers.scale.x = 1+.018*breath;
-    Withers.rotation.set(-.057*brace-.051*thrust+.015*breath,.16*swing+.064*gaze,-.042*swing);
+    Withers.rotation.set(-.057*brace-.051*thrust+.015*breath+.05*rock,.16*swing+.064*gaze,-.042*swing);
     Poll.position.copy(face);
     Poll.position.z += .046*thrust-.038*pull;
     Poll.rotation.set(-.09+.041*sin(t*1.8)*(1-tension)+.025*stride*cos(2*phase)
@@ -178,7 +184,7 @@ export function rigBarkjaw(model, variant) {
     }
     Loin.updateMatrix();
     Withers.updateMatrix();
-    for (const leg of legs) leg(ctx,a,model,motion);
+    for (const leg of legs) leg(steps,a,model,motion);
     Poll.updateMatrix();
     return jaw.set(0,-.31,.66).applyMatrix4(Poll.matrix)
       .applyMatrix4(Withers.matrix).applyMatrix4(Loin.matrix)

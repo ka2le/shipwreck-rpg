@@ -7,8 +7,41 @@ import { openValley } from '../environment/valley/roam.js';
 import { finish } from '../environment/valley/land.js';
 import { createHunt } from '../rat/behavior.js';
 import { createPack } from '../rivals/pack.js';
-import { ranges, settle } from './ranges.js';
+import { burrow, ranges, roamers, settle } from './ranges.js';
 import { trailStart, worldSites } from '../routes.js';
+import { REALMS, realmAt } from '../realms.js';
+
+const hunts=s=>s.kind!=='snails' && s.kind!=='bloom';
+
+test('octo-rats in threes are all there is above the Elder, and the red ones never leave the autumn wood',()=>{
+  const everybody=[...worldSites,...roamers(),...ranges()].filter(hunts), at=new Map(REALMS.map(r=>[r.id,new Map()]));
+  for(const s of everybody) {
+    const {id,level}=realmAt(s.x,s.z), many=s.many ?? s.size ?? 1;
+    assert.equal(s.level,level,s.id);
+    if(id==='moonbell') assert.deepEqual([s.kind,many],['rats',3],s.id);
+    else if(s.kind==='rats') assert.ok(many>=5,s.id);
+    if(s.kind==='cinder') assert.equal(id,'amber',s.id);
+    at.get(id).set(s.kind,Math.max(many,at.get(id).get(s.kind) ?? 0));
+  }
+  // Every other region mixes packs with somebody who can hold their own alone.
+  for(const [id,kinds] of at) if(id!=='moonbell') {
+    assert.ok(kinds.size>=4 && kinds.size<=12,id+' has '+kinds.size+' kinds');
+    assert.ok([...kinds.values()].some(n=>n>=3) && [...kinds.values()].some(n=>n===1),id);
+  }
+});
+
+test('dens in the woods lie on dry open ground away from the trails, and some cells stay empty',()=>{
+  const noise=Noise(17653);
+  const {terrain}=finish(openValley(noise,lowerTerrain(makeTerrain(noise))));
+  const wild=roamers(), dens=wild.map(s=>burrow(terrain,s)), kept=dens.filter(Boolean);
+  assert.ok(kept.length>=60 && kept.length<wild.length);
+  for(const s of kept) {
+    assert.ok(terrain.pathDist(s.x,s.z)>=12 && terrain.pond(s.x,s.z)>1.05,s.id);
+    const p=terrain.constrain(s.x,s.z);
+    assert.ok(Math.hypot(p.x-s.x,p.z-s.z)<.03,s.id);
+    assert.ok(kept.every(t=>t===s || Math.hypot(t.x-s.x,t.z-s.z)>27),s.id);
+  }
+});
 
 test('the branches, lake, woods and snow routes all have separated dry encounters', () => {
   const noise=Noise(17653);
@@ -25,12 +58,12 @@ test('the branches, lake, woods and snow routes all have separated dry encounter
     assert.ok(predators.some(s=>s.region===name),name);
   }
   assert.equal(spots.filter(s=>s.fish).length,3);
-  assert.ok(predators.filter(s=>terrain.pathDist(s.x,s.z)<10).length>=75);
+  assert.ok([...worldSites,...predators].filter(s=>terrain.pathDist(s.x,s.z)<14).length>=160);
   assert.ok(spots.filter(s=>s.kind==='snails').length>=25);
   assert.ok(spots.some(s=>s.kind==='bloom'));
   for(const s of spots) {
     assert.ok(s.z<-85 && terrain.pond(s.x,s.z)>1, s.id);
-    if(s.kind==='rats') assert.ok(s.homes.length>=3 && s.homes.length<=6);
+    if(s.kind==='rats') assert.equal(s.homes.length,s.size);
     if(s.kind==='cinder') assert.equal(s.homes.length,3);
     if(s.kind==='bloom') assert.ok(terrain.pathDist(s.x,s.z)>=4.4);
     if(s.kind==='snails') assert.ok(terrain.pathDist(s.x,s.z)>2.4);
@@ -85,11 +118,11 @@ test('a scout calls the far side of the meal, then the pack lets go beyond its r
   assert.ok(ctx.targets.every(t=>!t.engaged));
 });
 
-test('the patrol on a steep shelf adapts when the full nest cannot fit',()=>{
-  const terrain={...clearing(),pond:()=>4,pathDist:()=>2,blocked:(_x,_z,r)=>r>3,normal:()=>({y:.98})};
-  const spot=settle(terrain,{id:'pass',x:3,z:-117,kind:'vent',region:'rime',seed:179});
-  assert.equal(spot.kind,'rats');
-  assert.equal(spot.homes.length,4);
+test('a steep shelf where the full nest cannot fit stays empty',()=>{
+  const room=most=>({...clearing(),pond:()=>4,pathDist:()=>2,blocked:(_x,_z,r)=>r>most,normal:()=>({y:.985})});
+  const nest={id:'pass',x:3,z:-117,kind:'vent',region:'rime',seed:179};
+  assert.equal(settle(room(5),nest).kind,'vent');
+  assert.equal(settle(room(3),nest),null);
 });
 
 test('extended trails mix specialist hunters with packs and leave room for a rest',()=>{

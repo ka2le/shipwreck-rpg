@@ -23,7 +23,8 @@ test('every scent marks a grounded carcass, including on the far shore',()=>{
     const fish=scene.children[i];
     Object.assign(player,site);
     meals.update(1/60);
-    assert.ok(fish.visible && scene.children.some(o=>!o.visible));
+    assert.ok(fish.visible);
+    if(i!==1) assert.ok(scene.children.some(o=>!o.visible),'the far end of the walk is out of sight');
     assert.deepEqual(fish.position.toArray(),[site.x,site.y,site.z]);
     const patch=fish.children[0].geometry.attributes.position;
     for(let j=0;j<patch.count;j++) {

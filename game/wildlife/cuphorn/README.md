@@ -2,7 +2,7 @@
 
 The Cuphorn paws out a fresh hollow beside an older, vegetated one. Watch the rushes in the animal’s left horn as its head tips and water spills over the rim.
 
-Approach with hostility enabled. The animal raises its head, plants its front feet wide, then lowers both horns. It stops following your movement 0.39 seconds into the 0.96-second warning. Step sideways when the horns drop and cut across the shoulder during recovery. An early cut can stop the warning. A heavy cut can interrupt the committed scoop. The moving horns deal 31 damage once per rush.
+In [Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cuphorn-ridge) it lowers the horns from several metres away and gallops through whoever stands or backs off in its line. In the clearing, approach with hostility enabled. The animal raises its head, plants its front feet wide, then lowers both horns. It stops following your movement 0.39 seconds into the 0.96-second warning. Step sideways when the horns drop and cut across the shoulder during recovery. An early cut can stop the warning. A heavy cut can interrupt the committed scoop. The moving horns deal 31 damage once per rush.
 
 ## Asset and movement
 

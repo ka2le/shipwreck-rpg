@@ -1,10 +1,12 @@
 import {clamp, smooth} from '../../../prototypes/valley-01/util.js';
 import {growYew} from './yew.js';
 import {growRoots} from './roots.js';
+import {strength} from '../might.js';
 
-const loadTime = .2, warning = .93, snap = .255, restTime = 11;
 
 export function createEncounter(ctx, site) {
+  const wild = ctx.fullWorld, {damage} = strength(ctx,site,{damage:24});
+  const loadTime = wild ? .07 : .2, warning = wild ? .56 : .93, snap = wild ? .19 : .255, restTime = wild ? 4.5 : 11;
   const tree = growYew(site, ctx.quality, ctx.graft);
   const {pad, arms, animate, litter} = growRoots(tree,ctx.quality==='phone');
   const player = ctx.player, c = Math.cos(site.yaw), s = Math.sin(site.yaw);
@@ -90,7 +92,7 @@ export function createEncounter(ctx, site) {
         enter('windup');
       }
     } else if (state==='windup') {
-      lift = smooth(0,.64,age);
+      lift = smooth(0,Math.min(.64,warning*.9),age);
       if (age>=warning) enter('lunge');
     } else if (state==='lunge') {
       curl = smooth(0,snap,age);
@@ -115,7 +117,7 @@ export function createEncounter(ctx, site) {
     if (point) {
       result = ctx.hurt({source:targets[left ? 0 : 1], kind:'clasp',
         x:site.x+c*point.x+s*point.z, z:site.z-s*point.x+c*point.z,
-        damage:24, knockback:1.25, snare:.65});
+        damage, knockback:1.25, snare:wild ? 1 : .65});
       if (result==='hit') contacts++;
       enter(result==='hit' ? 'clasp' : 'release');
     } else if (age>=snap) {

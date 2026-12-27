@@ -1,12 +1,12 @@
 import {Bone, DoubleSide, Group, Skeleton} from 'three';
 import {Rand} from '../../../prototypes/valley-01/util.js';
 import {surface, loft, v, dye, smooth, grain, TAU, lerp} from '../scavenger/surfaces.js';
-import {wing} from './wing.js';
+import {wings} from './wing.js';
 
 const {sin,cos,abs,exp,max,PI}=Math;
 
-// Z along spine, height, half breadth, half depth. One shoulder has
-// a muscular keel. The other side runs smoothly into the neck.
+// Z along spine, height, half breadth, half depth. The flight muscles
+// swell both shoulders and run smoothly into the neck.
 const trunk=loft([
   [-.419,-.046,.003,.003],[-.377,-.037,.076,.083],[-.31,-.023,.124,.125],
   [-.2,-.019,.155,.155],[-.082,-.006,.17,.176],[.028,.018,.162,.174],
@@ -18,7 +18,7 @@ const trunk=loft([
 function coat(u,t) {
   const [z,y,w,h]=trunk(t), a=TAU*(u-.5);
   const p=v(-sin(a)*w,y+h*cos(a),z);
-  const muscle=exp(-((z-.025)**2)*76)*smooth(-.06,.105,p.y)*smooth(0,-.116,p.x);
+  const muscle=exp(-((z-.025)**2)*76)*smooth(-.06,.105,p.y)*smooth(0,.116,abs(p.x));
   const socket=exp(-((z-.323)**2+(p.y-.086)**2)*784);
   p.x*=1+.126*muscle-.103*socket;
   const brow=smooth(.15,.303,z)*smooth(.75,1,cos(a));
@@ -32,13 +32,13 @@ function coat(u,t) {
   return [p,c,0,1,smooth(.098,.223,z)];
 }
 
-function ears(head,light) {
+function ears(head,light,keep) {
   const ears=[];
   for (const side of [-1,1]) {
     const ear=new Group();
     ear.position.set(.079*side,.147,.226);
     head.add(ear);
-    const flesh=surface();
+    const flesh=surface(false,keep('ear'+side));
     function shell(t,u) {
       // A folded helix around a hollow, pink concha. The open face
       // turns outwards along its length, the tip rolls gently back.
@@ -74,11 +74,11 @@ function ears(head,light) {
   return ears;
 }
 
-function face(head,light) {
-  const pinnae=ears(head,light);
+function face(head,light,keep) {
+  const pinnae=ears(head,light,keep);
   const details=new Group();
   head.add(details);
-  const eyes=surface(), lids=surface(), catchlight=surface(), mouth=surface();
+  const [eyes,lids,catchlight,mouth]=['eyes','lids','glints','mouth'].map(part=>surface(false,keep(part)));
   const jaw=new Group(), blink=new Group();
   jaw.position.set(0,.01,.305);
   blink.position.y=.085;
@@ -154,7 +154,7 @@ function face(head,light) {
   };
 }
 
-function hindquarters(coat,light) {
+function hindquarters(coat,light,key) {
   const tail=loft([[-.332,-.043,.044],[-.42,-.057,.031],[-.52,-.084,.019],
     [-.68,-.102,.012],[-.883,-.141,.007],[-1.11,-.193,.001]]);
   coat.grid(11,24,(u,t)=>{
@@ -164,7 +164,7 @@ function hindquarters(coat,light) {
     if (t<.27) return [p,c,0,2,smooth(0,.27,t)];
     return t<.58 ? [p,c,2,3,smooth(.27,.58,t)] : [p,c,3,4,smooth(.58,.93,t)];
   },false,1,3);
-  const hooks=surface(true);
+  const hooks=surface(true,key);
   for(const side of [-1,1]) {
     const b=side>0 ? 5 : 6;
     const leg=loft([[-.207,-.082,.088,.053],[-.256,-.114,.105,.054],
@@ -188,8 +188,8 @@ function hindquarters(coat,light) {
   return hooks;
 }
 
-export function bat(quality,patagium) {
-  const light=quality==='phone', model=new Group();
+export function bat(quality,patagium,flock=false) {
+  const light=quality==='phone', model=new Group(), keep=part=>flock ? 'bat-'+part+'-'+quality : undefined;
   model.name='Singlewing';
   const pins=[v(),v(0,.046,.168),v(0,-.07,-.417),v(0,-.1,-.614),
     v(0,-.141,-.869),v(.104,-.115,-.26),v(-.104,-.115,-.26)];
@@ -209,14 +209,14 @@ export function bat(quality,patagium) {
   const head=new Group();
   head.position.copy(pins[1]).negate();
   bones[1].add(head);
-  const animate=face(head,light);
+  const animate=face(head,light,keep);
   model.updateMatrixWorld(true);
   const rig=new Skeleton(bones);
-  const pelt=surface(true), guard=surface(true);
+  const pelt=surface(true,keep('pelt')), guard=surface(true,keep('guard'));
   pelt.grid(light ? 36 : 52,light ? 33 : 53,coat,false,3,4);
   guard.guard(coat,light ? 2090 : quality==='high' ? 7700 : 5380,Rand(157),p=>
     lerp(.041,.009,smooth(.119,.361,p.z))*smooth(.37,.33,p.z),-1,.21);
-  const toes=hindquarters(pelt,light);
+  const toes=hindquarters(pelt,light,keep('toes'));
   const fur=grain(734,4.7);
   const skin=pelt.build('Singlewing • velvet',{map:fur,bumpMap:fur,bumpScale:.0011,roughness:.84},rig);
   skin.castShadow=true;
@@ -224,7 +224,7 @@ export function bat(quality,patagium) {
   details.add(toes.build('Singlewing • talons',{roughness:.43},rig),
     guard.build('Singlewing • guard hairs',{roughness:.93},rig));
   body.add(skin,details);
-  const sail=wing(model,light,patagium);
+  const sail=wings(model,light,patagium,keep);
   body.scale.setScalar(1.13);
 
   function pose(a,down,near) {

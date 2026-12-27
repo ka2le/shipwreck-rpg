@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { kin } from '../leaf.js';
 import { shoots } from './light.js';
 import { inGrove } from '../../../living-grove-01/wildlife/index.js';
+import { borrow } from '../../../../game/wildlife/pictures.js';
 import frames from './models/frames.json';
 
 const glb=new GLTFLoader();
@@ -134,12 +135,13 @@ export async function nursery(Q) {
       if(!id)return;
       if(!wildlife.has(id))wildlife.set(id,loadTree(id));
       const {scene}=await wildlife.get(id);
-      // Each animal owns its local movement and dissolve uniforms.
+      // Each animal owns its local movement and dissolve uniforms. The pictures are only lent to it.
       return (parent,x,y,z,scale,cut=0)=>{
         const tree=scene.clone();
         tree.traverse(m=>{
           if(!m.isMesh)return;
           m.material=m.material.clone();
+          for(const [key,map] of Object.entries(m.material)) if(map?.isTexture) m.material[key]=borrow(map);
           m.castShadow=true;
           if(m.name==='Bark' && cut){
             const g=m.geometry=m.geometry.clone(), p=g.attributes.position;

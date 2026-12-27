@@ -7,8 +7,10 @@ const {sin,cos,abs,PI}=Math;
 
 // Painted in fan coordinates. Load-bearing rays run from the gathering
 // point to the rim. Shorter filaments bow between adjacent rays.
+const spun=new Map();
 function spunSilk(phone) {
   if(typeof document==='undefined') return null;
+  if(spun.has(phone)) return spun.get(phone);
   const canvas=document.createElement('canvas'), size=phone?512:1024;
   canvas.width=canvas.height=size;
   const g=canvas.getContext('2d'), r=Rand(1818);
@@ -55,6 +57,7 @@ function spunSilk(phone) {
   fibre(1024,0,1024,1024,0,1,8);
   const texture=new CanvasTexture(canvas);
   texture.anisotropy=4;
+  spun.set(phone,texture);
   return texture;
 }
 
@@ -139,7 +142,7 @@ function half(rig,cloth,s) {
 }
 
 export function fans(rig) {
-  const cloth=surface(true);
+  const cloth=surface(true,'veilspinner cloth'+rig.phone);
   const left=half(rig,cloth,-1), right=half(rig,cloth,1);
   // A sparse hanging bridge between the two inside knees.
   function bridge(u,t) {
@@ -169,7 +172,7 @@ export function fans(rig) {
 // and spread in world metres also define the swept contact test.
 export function cast(map) {
   const model=new Group();
-  const silk=surface(),knot=surface();
+  const silk=surface(false,'veilspinner net'),knot=surface(false,'veilspinner snarl');
   const point=(u,t)=>{
     const angle=u*TAU;
     const lobe=cos(angle*8);

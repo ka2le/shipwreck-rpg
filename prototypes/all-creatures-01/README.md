@@ -31,7 +31,7 @@ Turn back and right from the clearing entrance. Watch each animal in peace, then
 - [Tapping Hunter](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=tappinghunter) leaves fingertip prints on the snow between the ice and the whale bones. Listen for three taps from each hand. Both hands rise before a rake.
 - [Singlewing](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=singlewing) banks around the low stone arch at the edge of the clearing. Watch the ears as it lines up its dive. Swing at the body on the way down.
 
-Find these four on [the path past the briars in Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=seedling).
+They hunt in larger groups in Full world, from [the briars beside the trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=seedling) to [the frozen pool](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell).
 
 ## The outer clearing
 

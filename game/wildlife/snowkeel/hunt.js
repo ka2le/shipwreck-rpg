@@ -4,6 +4,8 @@ import {createWake} from './wake.js';
 import {createTrail} from './trail.js';
 import {randomStream,smoothstep as step} from './sculpt.js';
 import {settle,delta,distance,facing} from './body.js';
+import {guard} from '../pursuit.js';
+import {strength} from '../might.js';
 
 const {sin,cos,hypot,atan2,abs,min,max,ceil,PI}=Math;
 const {clamp,damp}=MathUtils;
@@ -14,24 +16,30 @@ export const territory=18;
 const notice=16.5,hearing=20,escape=territory+1.5;
 const flanks=[0,-.5,.5],spine=[0],widths=[flanks,spine];
 const bends=[0,.35,.7,1.1,1.6,2.2,2.8];
+const alert=.84;  // from the first wake in the snow to the breach
+const lock=.37;   // the line freezes this long before it
+const wide=1.2;   // half the width of a breach
 
 // Full world: patrol, chase, circle, commit to a line, breach, lie exposed.
 // Posture still comes from the study's states; `intent` is the reason for
 // the current swim.
 export function createHunter(ctx,site) {
-  const {player,height}=ctx;
+  const {player,height}=ctx, power=strength(ctx,site);
   const root=new Group(),model=createModel(ctx.quality);
   const wake=createWake(ctx,site,root),trail=createTrail(ctx,root,loose);
   root.add(model.mesh);
-  const target={id:site.id+'-swimmer',kind:'snowkeel',maxHp:168,hit,
+  const target={id:site.id+'-swimmer',kind:'snowkeel',maxHp:power.hp,hit,
     // Diving to circle is part of the same fight. Keep the player from
     // healing until the hunter loses interest or is defeated.
     get engaged(){return this.hp>0 && b.intent!=='prowl';}
   };
+  const b={},from={},seen={},mark={},goal={},start={},end={};
   const rig={model,wake,target};
+  const brow=guard(b,alert-lock);
+  // Head on it wears the crust like a helmet. Lying on the snow after a miss it has none.
+  target.guard=(...blow)=>(b.state==='windup' || b.state==='lunge') && brow(...blow);
   const c=cos(site.yaw),s=sin(site.yaw);
   const feeding=[-1,1].map(side=>site.point(side*2.66,-side*1.005));
-  const b={},from={},seen={},mark={},goal={},start={},end={};
   let random,locked,spent,landed,hits,attacks;
 
   const fromSite=p=>distance(p,site);
@@ -98,7 +106,8 @@ export function createHunter(ctx,site) {
     b.age=0;
     b.duration=duration;
     target.state=b.state=state;
-    if(state!=='windup' && state!=='lunge') locked=false;
+    if(state!=='lunge') locked=false;
+    b.hold=0;
   }
   function reset() {
     random=randomStream(site.seed+277);
@@ -131,7 +140,7 @@ export function createHunter(ctx,site) {
     seen.x=player.x; seen.z=player.z;
   }
   function lead(seconds) {
-    const far=hypot(seen.vx,seen.vz)*seconds,most=.45*distance(b,player);
+    const far=hypot(seen.vx,seen.vz)*seconds,most=.9*distance(b,player);
     const t=far>most?seconds*most/far:seconds;
     mark.x=player.x+seen.vx*t;
     mark.z=player.z+seen.vz*t;
@@ -159,10 +168,10 @@ export function createHunter(ctx,site) {
       enter('dead');
     } else if(heavy && b.state==='windup' && b.poise<=0) {
       // One heavy blow can break a breach. Poise stops a chain of them.
-      b.poise=10;
+      b.poise=14;
       b.cruise=0;
       b.intent='circle';
-      enter('recover',1.4);
+      enter('recover',1);
     } else if(b.intent==='prowl') rouse();
     return 'hit';
   }
@@ -203,7 +212,7 @@ export function createHunter(ctx,site) {
     if(b.timer<=0) {
       b.intent='chase';
       // Following the fin at sword's reach should provoke a breach too.
-      if(distance(b,player)<=2.6) return enter('windup',1.25);
+      if(distance(b,player)<=2.6) return enter('windup',alert);
       return chase(dt);
     }
     const a=facing(player,b)+b.orbit*.8;
@@ -213,14 +222,13 @@ export function createHunter(ctx,site) {
   }
   function chase(dt) {
     const d=distance(b,player),way=facing(b,player);
-    if(d<2.1) return circle(.9);
+    if(d<2.1) return circle(.5);
     if(d<5.2 && abs(delta(way-b.yaw))<.5) {
       if(runway(way,d)<=d-1.5) return circle(.8);
-      locked=false;
-      return enter('windup',1.25);
+      return enter('windup',alert);
     }
     lead(.5);
-    travel(facing(b,mark),d>7?5.2:4.4,2.7,dt);
+    travel(facing(b,mark),d>7?6.9:5.8,3.1,dt);
   }
 
   // It surfaces and runs at the player while tracking. Then the yaw freezes,
@@ -231,14 +239,19 @@ export function createHunter(ctx,site) {
     else {
       if(lost()) return leave();
       const d=distance(b,player);
-      lead(.62);
-      b.yaw+=clamp(delta(facing(b,mark)-b.yaw),-2.4*dt,2.4*dt);
-      b.cruise=damp(b.cruise,d>3.4?5.2:d>2.6?1.6:0,6,dt);
-      if(left<=.56) {
-        const reach=runway(b.yaw,clamp(distance(b,mark)+1.1,3.4,7));
+      lead(left+.24);
+      const off=delta(facing(b,mark)-b.yaw);
+      b.yaw+=clamp(off,-4.2*dt,4.2*dt);
+      b.cruise=damp(b.cruise,d>3.4?6.2:d>2.6?2.2:0,6,dt);
+      // It does not commit to a line that misses. The wake shows how it still comes round.
+      if(left<=lock && abs(off)>.12 && b.hold<.6) {
+        b.hold+=dt;
+        b.age-=dt;
+      } else if(left<=lock) {
+        const reach=runway(b.yaw,clamp(distance(b,mark)+1.4,3.8,8.8));
         if(reach<2) {
           b.intent='circle';
-          return enter('dive',.79);
+          return enter('dive',.6);
         }
         locked=true;
         end.x=b.x+sin(b.yaw)*reach;
@@ -252,7 +265,7 @@ export function createHunter(ctx,site) {
     spent=landed=false;
     b.spray=1;
     start.x=b.x; start.z=b.z;
-    enter('lunge',.5+distance(b,end)*.056);
+    enter('lunge',.34+distance(b,end)*.038);
   }
   function breach() {
     const f=min(1,b.age/b.duration),u=f-.56*sin(2*PI*f)/(2*PI);
@@ -261,11 +274,11 @@ export function createHunter(ctx,site) {
     const dx=player.x-b.x,dz=player.z-b.z;
     const forward=sin(b.yaw)*dx+cos(b.yaw)*dz;
     const across=cos(b.yaw)*dx-sin(b.yaw)*dz;
-    if(!spent && f>.1 && f<.97 && forward>-.3 && forward<1.4 && abs(across)<1.1 &&
+    if(!spent && f>.1 && f<.97 && forward>-.3 && forward<1.4 && abs(across)<wide &&
         ctx.hostile() && abs(player.y-height(b.x,b.z)-1.6)<1 &&
         ctx.clearPath(b.x,b.z,player.x,player.z)) {
       spent=true;
-      const result=ctx.hurt({source:target,kind:'plow',x:b.x,z:b.z,damage:29,knockback:7.2});
+      const result=ctx.hurt({source:target,kind:'plow',x:b.x,z:b.z,damage:power.damage,knockback:7.2});
       if(result==='hit') {hits++; landed=true;}
     }
     if(f<1) return;
@@ -274,7 +287,7 @@ export function createHunter(ctx,site) {
     b.intent='circle';
     b.patience=14;
     // A dodged breach leaves it beached for longer.
-    enter('recover',landed?1.45:1.95);
+    enter('recover',landed?.8:1.05);
   }
 
   function live(dt) {
@@ -301,14 +314,14 @@ export function createHunter(ctx,site) {
         glide(dt);
         if(b.age<b.duration) break;
         if(b.state==='surface') enter('graze',3.2);
-        else enter('dive',.79);
+        else enter('dive',b.intent==='prowl' ? .79 : .52);
         break;
       case 'dive':
         travel(b.intent==='chase'?facing(b,player):b.yaw,2.6,1.6,dt);
         if(b.age<b.duration) break;
         if(b.intent==='prowl') wander();
         // Wounded, it comes round again sooner.
-        if(b.intent==='circle') circle((1.3+.8*random())*(target.hp<target.maxHp*.4?.6:1));
+        if(b.intent==='circle') circle((.55+.6*random())*(target.hp<target.maxHp*.5?.3:.5));
         else enter('swim');
         break;
       case 'swim':

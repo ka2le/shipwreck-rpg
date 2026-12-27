@@ -3,16 +3,18 @@ import {clamp,lerp,smooth,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {sculpt} from './animal.js';
 import {ledge} from './ledge.js';
 import {silk} from './silk.js';
+import {foresee,stagger} from '../pursuit.js';
+import {strength} from '../might.js';
 
 const {damp}=MathUtils;
-const {sin,cos,hypot,atan2,max}=Math;
-const lock=.32, release=.956, snap=.291, rest=2.74;
+const {sin,cos,hypot,atan2,max,min}=Math;
 
 export function createEncounter(ctx,site) {
-  const {player}=ctx, phone=ctx.quality==='phone';
+  const {player}=ctx, phone=ctx.quality==='phone', wild=ctx.fullWorld, power=strength(ctx,site,{hp:40,damage:18});
+  const lock=wild ? .44 : .32, release=wild ? .7 : .956, snap=wild ? .24 : .291, rest=wild ? 1.05 : 2.74, notice=wild ? 3.35 : 2.689;
   const root=new Group(), home=new Group();
   const c=cos(site.yaw), s=sin(site.yaw), ground=site.point(0,0).y;
-  const target={id:site.id+'-slug',kind:'silkslug',maxHp:40,radius:.602,bodyRadius:.555,hit};
+  const target={id:site.id+'-slug',kind:'silkslug',maxHp:power.hp,radius:.602,bodyRadius:.555,hit};
   const floor=ledge(home,site,phone);
   const animal=sculpt(home,ctx.quality,floor);
   const lay=silk(home,floor,animal,phone);
@@ -32,7 +34,7 @@ export function createEncounter(ctx,site) {
   }
   function reset() {
     Object.assign(a,{x:.252,z:.018,yaw:1.324,side:1,age:0,charge:0,
-      drive:0,impact:0,down:0,time:0,travel:0,distance:0,aim:0});
+      drive:0,impact:0,down:0,time:0,steadyUntil:-1,travel:0,distance:0,aim:0});
     elapsed=strikes=hits=0;
     caught=false;
     armed=true;
@@ -40,12 +42,12 @@ export function createEncounter(ctx,site) {
     enter('crawl');
     pose();
   }
-  function hit({damage,side=1}) {
+  function hit({damage,heavy,glancing,side=1}) {
     if(!ctx.hostile()||!target.hp) return 'miss';
     a.side=side;
     a.impact=1;
     target.hp=max(0,target.hp-damage);
-    enter(target.hp?'flinch':'dead');
+    if(!target.hp || stagger(ctx,a,heavy,glancing)) enter(target.hp?'flinch':'dead');
     return 'hit';
   }
   function pose() {
@@ -67,27 +69,27 @@ export function createEncounter(ctx,site) {
     const dx=jaw.x-last.x, dz=jaw.z-last.z;
     const t=clamp(((player.x-last.x)*dx+(player.z-last.z)*dz)/(dx*dx+dz*dz||1),0,1);
     const x=last.x+dx*t, z=last.z+dz*t, y=lerp(last.y,jaw.y,t);
-    if(hypot(player.x-x,player.z-z)>.27+.242||y>player.y+.16||y<player.y-1.654) return;
+    if(hypot(player.x-x,player.z-z)>.27+(wild ? .4 : .242)||y>player.y+.16||y<player.y-1.654) return;
     if(!ctx.clearPath(target.x,target.z,player.x,player.z)) return;
     caught=true;
     if(ctx.hurt({source:target,x:target.x,z:target.z,kind:'smear',
-      damage:18,knockback:1.76,snare:.56})==='hit') hits++;
+      damage:power.damage,knockback:1.76,snare:.56})==='hit') hits++;
   }
   function retreat(dt) {
-    const t=smooth(.12,1.63,a.age), back=.327*sin(t*Math.PI);
+    const t=smooth(.12,min(1.63,rest*.95),a.age), back=.327*sin(t*Math.PI);
     a.yaw=from.yaw+wrapPi(1.324+.128*sin(a.travel*1.241)-from.yaw)*t;
     a.x=lerp(from.x,.252+.42*sin(a.travel*.436),t)-back*sin(from.yaw);
     a.z=lerp(from.z,.018+.08*sin(a.travel*.917),t)-back*cos(from.yaw);
     a.charge=damp(a.charge,0,9,dt);
     a.drive=damp(a.drive,0,5.23,dt);
-    if(a.age>=rest) enter('crawl');
+    if(a.age>=rest) { armed||=wild; enter('crawl'); }
   }
   function update(dt) {
     const x=player.x-site.x,z=player.z-site.z;
     a.distance=hypot(x,z);
     a.range=a.distance/(ctx.sight ?? 1); // for what is drawn, not for what it does
     elapsed+=dt;
-    const distant=a.state==='crawl'&&target.hp&&a.distance>13;
+    const distant=a.state==='crawl'&&target.hp&&a.range>13;
     const still=a.state==='dead'&&a.age>1.3;
     if(dt&&(distant||still)&&elapsed<.144) return;
     dt=elapsed;
@@ -116,16 +118,19 @@ export function createEncounter(ctx,site) {
       a.x=.252+.42*sin(a.travel*.436);
       a.z=.018+.08*sin(a.travel*.917);
       a.yaw=1.324+.128*sin(a.travel*1.241);
-      if(armed&&active&&hypot(a.x-visitor.x,a.z-visitor.z)<2.689&&
+      if(armed&&active&&hypot(a.x-visitor.x,a.z-visitor.z)<notice&&
           ctx.clearPath(target.x,target.z,player.x,player.z)) {
         enter('windup');
         a.aim=atan2(visitor.x-a.x,visitor.z-a.z);
       }
     } else if(a.state==='windup') {
-      if(a.age<lock) a.aim=atan2(visitor.x-a.x,visitor.z-a.z);
+      if(a.age<lock) {
+        const at=wild ? foresee(target,player,release-a.age+snap*.6,.5) : player, u=at.x-site.x, w=at.z-site.z;
+        a.aim=atan2(u*c-w*s-a.x,u*s+w*c-a.z);
+      }
       const turn=wrapPi(a.aim-from.yaw);
-      a.yaw=from.yaw+turn*smooth(0,.721,a.age);
-      a.charge=smooth(.057,.817,a.age);
+      a.yaw=from.yaw+turn*smooth(0,min(.721,release*.8),a.age);
+      a.charge=smooth(.057,min(.817,release*.95),a.age);
       if(a.age>=release) {
         enter('lunge');
         strikes++;

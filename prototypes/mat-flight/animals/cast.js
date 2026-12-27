@@ -103,14 +103,14 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
     }};
   }
 
-  // Keep the bat's broad wing on the inside of a lazy circle, even if
-  // the mat hovers at the turn for a while.
+  // The bat leans into a lazy circle, even if the mat hovers at the turn
+  // for a while.
   async function singlewing(renderer) {
     const skin=await new TextureLoader().loadAsync(new URL('../../../game/wildlife/singlewing/patagium.webp',import.meta.url).href);
     skin.colorSpace=SRGBColorSpace;
     skin.wrapS=skin.wrapT=RepeatWrapping;
     renderer.initTexture(skin);
-    const flyer=bat('phone',skin), glide={lift:.065,brake:0,dive:0,alert:0,bank:-.36,roll:-.19,impact:0,tuck:0,sweep:0,look:0};
+    const flyer=bat('phone',skin), glide={lift:.065,brake:0,dive:0,alert:0,bank:-.36,roll:.28,impact:0,tuck:0,sweep:0,look:0};
     flyer.model.scale.setScalar(.85);
     return {...dress(flyer.model),air:true,show({x,y,z,yaw,lift=1.19},time,dt,pass) {
       const phase=time*10.3, turn=yaw-time*1.46-.17*sin(time*1.94);
@@ -203,7 +203,7 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
       new URL('../../../game/wildlife/mantleback/honey.webp',import.meta.url)]);
     const beast=mantle(ctx,{x:0,z:0,yaw:0,seed:1313,point:(x,z)=>new Vector3(x,0,z)}), [bed]=beast.root.children;
     await beast.ready;
-    const a={time:0,alarm:0,impact:0,side:1,turn:0,state:'feed',strike:new Vector3(),gills:new Vector3()}, up=new Vector3();
+    const a={time:0,alarm:0,impact:0,side:1,turn:0,pace:0,stride:0,thud:0,state:'feed',strike:new Vector3(),gills:new Vector3()}, up=new Vector3();
     const skull=beast.root.getObjectByName('Skull'), wash=ripples();
     beast.root.add(wash);
     let last;

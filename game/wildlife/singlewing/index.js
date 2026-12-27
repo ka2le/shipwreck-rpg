@@ -1,6 +1,8 @@
-import {Group, MathUtils, RepeatWrapping, SRGBColorSpace, TextureLoader, Texture} from 'three';
+import {Group, MathUtils} from 'three';
 import {bat} from './bat.js';
 import {roost} from './roost.js';
+import {maps} from './maps.js';
+import {createFlock} from './flock.js';
 import {lerp, smooth, wrapPi} from '../../../prototypes/valley-01/util.js';
 
 const {sin,cos,hypot,atan2,min,max,PI}=Math;
@@ -9,35 +11,18 @@ const range=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 const heading=(a,b)=>atan2(b.x-a.x,b.z-a.z);
 const warning=.92, lock=.49, rush=.74, rest=1.27;
 
-function maps() {
-  const ready=[];
-  function paint(url,pixel) {
-    // Keep a coloured fallback for headless simulation and interrupted loads.
-    if (typeof document==='undefined') return null;
-    const texture=new Texture(new ImageData(Uint8ClampedArray.from(pixel),1,1));
-    texture.colorSpace=SRGBColorSpace;
-    texture.wrapS=texture.wrapT=RepeatWrapping;
-    texture.needsUpdate=true;
-    ready.push(new TextureLoader().loadAsync(url.href).then(map=>{
-      map.colorSpace=SRGBColorSpace;
-      map.wrapS=map.wrapT=RepeatWrapping;
-      map.anisotropy=4;
-      texture.copy(map);
-    },()=>{}));
-    return texture;
-  }
-  const scale=paint(new URL('./calcite.webp',import.meta.url),[182,182,178,255]);
-  const skin=paint(new URL('./patagium.webp',import.meta.url),[171,91,125,221]);
-  return {scale,skin,ready:Promise.all(ready)};
+// Alone it guards the shelf it sleeps under. In the Full world a whole flock wheels over the walker.
+export function createEncounter(ctx,site) {
+  return ctx.fullWorld ? createFlock(ctx,site) : createStudy(ctx,site);
 }
 
-export function createEncounter(ctx,site) {
+function createStudy(ctx,site) {
   const {player,height}=ctx;
-  const notice=ctx.fullWorld ? 6.85 : 3.29;
+  const notice=3.29;
   const radius=notice+.67;
   const {scale,skin,ready}=maps();
   const root=new Group();
-  const den=roost(site,ctx.quality==='phone',scale,ctx.fullWorld);
+  const den=roost(site,ctx.quality==='phone',scale);
   const animal=bat(ctx.quality,skin);
   root.add(den.root,animal.model);
   const target={id:site.id+'-flier',kind:'singlewing',radius:.36,bodyRadius:0,maxHp:62,hit};
@@ -65,20 +50,21 @@ export function createEncounter(ctx,site) {
     a.x=site.x+dx/scale;
     a.z=site.z+dz/scale;
   }
-  // Clearance for the long outer hook along the direction of the span.
-  // In a tight turn raise the wrist, letting the fingers clear the lip.
+  // Room for the outer hook of either wing along its span. In a tight
+  // turn raise the wrists, letting the fingers clear the lip.
   function clearance() {
-    const yaw=a.yaw-site.yaw-.27-.25*a.dive-a.sweep;
+    const yaw=a.yaw-site.yaw, hang=.27+.25*a.dive+a.sweep;
     const x=c*(a.x-site.x)-s*(a.z-site.z),z=depth(a);
     const spread=(.31+.23*a.dive)*smooth(.14,1.9,x*x+z*z);
     let reach=4;
-    for (const angle of [yaw-spread,yaw,yaw+spread]) {
-      const along=-x*cos(angle)+z*sin(angle);
-      const side=Math.sqrt(along*along+(radius+.13)**2-x*x-z*z)-along;
-      const rear=(z+1.33)/max(.001,-sin(angle));
-      reach=min(reach,side,rear);
+    for (const side of [-1,1]) for (const angle of [-spread,0,spread]) {
+      const u=side*cos(yaw+side*hang+angle), w=-side*sin(yaw+side*hang+angle);
+      const along=x*u+z*w;
+      const edge=Math.sqrt(max(0,along*along+(radius+.13)**2-x*x-z*z))-along;
+      const rear=(z+1.33)/max(.001,-w);
+      reach=min(reach,edge,rear);
     }
-    return smooth(3.6,1.22,reach);
+    return smooth(2.3,.86,reach);
   }
   function circle() {
     const p=site.point(1.13*cos(a.theta),.85+.735*sin(a.theta));
@@ -88,7 +74,7 @@ export function createEncounter(ctx,site) {
   }
   function reset() {
     Object.assign(a,{theta:-.463,phase:-.076,time:0,water:0,look:0,brake:0,alert:0,lift:.065,
-      dive:0,bank:0,pitch:-.062,roll:-.123,tuck:0,impact:0,side:1,hitX:0,hitZ:0});
+      dive:0,bank:0,pitch:-.062,roll:0,tuck:0,impact:0,side:1,hitX:0,hitZ:0});
     Object.assign(a,circle());
     spent=false;
     attempts=hits=0;
@@ -96,14 +82,14 @@ export function createEncounter(ctx,site) {
     enter('circle');
     update(0);
   }
-  function hit({damage,glancing,heavy,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,side=1,knockback=2.4,dx=0,dz=0}) {
     if (!ctx.hostile() || !target.hp || !open(player)) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
     a.hitX=knockback*dx;
     a.hitZ=knockback*dz;
     if(!target.hp) enter('dead');
-    else if(!ctx.fullWorld || heavy || (!glancing && a.state!=='lunge')) enter('flinch');
+    else enter('flinch');
     return 'hit';
   }
 
@@ -218,8 +204,8 @@ export function createEncounter(ctx,site) {
     const out=(a.x-site.x)*sin(a.yaw)+(a.z-site.z)*cos(a.yaw);
     a.sweep=.59*smooth(1.59,3.54,range(site,a))*smooth(-1.28,1.96,out);
     a.tuck=damp(a.tuck,clearance(),24,dt);
-    const roll=-.08+.31*a.bank+.51*a.dive*curve+.66*a.impact*a.side;
-    a.roll=damp(a.roll,lerp(roll,-.39,a.tuck),13,dt);
+    const roll=-.62*a.bank+.51*a.dive*curve+.66*a.impact*a.side;
+    a.roll=damp(a.roll,lerp(roll,.4*roll,a.tuck),13,dt);
     a.pitch=damp(a.pitch,-.046-.21*a.alert+.29*a.dive-.29*a.impact+.065*sin(a.phase),9,dt);
     const gaze=tell?aim:player;
     a.look=damp(a.look,strike||range(gaze,a)>5?0:clamp(wrapPi(heading(a,gaze)-a.yaw),-.42,.42),8,dt);

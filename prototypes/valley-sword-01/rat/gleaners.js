@@ -1,5 +1,6 @@
 import { Rand, TAU } from '../../valley-01/util.js';
 import { SIGHT } from '../wildlife/sight.js';
+import { realmAt } from '../realms.js';
 import { createRat } from './index.js';
 
 const {sin,cos,hypot,max}=Math;
@@ -33,10 +34,10 @@ export function createGleaners(ctx,ratAt,seed=83) {
       if(seen(place,12) || terrain.pond(x,z)<1.15 || terrain.pathDist(x,z)<1.6 || terrain.normal(x,z).y<.8 || gap(constrain(x,z),place)>.05) continue;
       const near=fish.filter(f=>gap(f,place)<34).sort((p,q)=>gap(p,place)-gap(q,place));
       if(!near.slice(0,3).some(f=>clearPath(x,z,f.x,f.z))) continue;
-      const camp={x,z};
+      const camp={x,z}, {level}=realmAt(x,z);
       pack.filter(m=>!m.out).slice(0,near.length).forEach((m,k)=>{
         const b=a+k*2.1, home=constrain(x+(k ? 1.3*sin(b) : 0),z+(k ? 1.3*cos(b) : 0));
-        Object.assign(m.spawn,{x:home.x,z:home.z,y:height(home.x,home.z),camp});
+        Object.assign(m.spawn,{x:home.x,z:home.z,y:height(home.x,home.z),camp,level});
         m.out=true;
         m.actor.reset();
         targets.push(m.actor.target);

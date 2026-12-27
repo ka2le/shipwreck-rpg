@@ -29,7 +29,13 @@ export function loft(sections) {
 
 // Uneven, swept grain. A few deep tracks under the long fibres define
 // the direction of growth even after mipmapping.
+const grains=new Map();
 export function grain(seed, comb) {
+  const key=seed+'/'+comb;
+  if (!grains.has(key)) grains.set(key,weave(seed,comb));
+  return grains.get(key);
+}
+function weave(seed, comb) {
   const r = Rand(seed), n = 256, data = new Uint8Array(4*n*n);
   const fields = [8, 24, 64].map(h => {
     const pixels = Float32Array.from({length:n*h}, () => r() - .5);
@@ -55,9 +61,37 @@ export function grain(seed, comb) {
   return map;
 }
 
+// The same vertices under a geometry of their own, so that each wearer can
+// decide how much of it is drawn.
+const worn=new Map();
+function wear(kept) {
+  const g=new BufferGeometry();
+  Object.assign(g.attributes,kept.attributes);
+  g.setIndex(kept.index);
+  return g;
+}
+function dress(g,name,finish,skeleton,skin) {
+  const material=new MeshStandardMaterial({name,vertexColors:true,roughness:.8,...finish});
+  let mesh;
+  if (skin) {
+    mesh=new SkinnedMesh(g,material);
+    mesh.bind(skeleton);
+    mesh.boundingSphere=new Sphere(v(0,.45,0),1.35);
+  } else mesh=new Mesh(g,material);
+  mesh.name=name;
+  mesh.receiveShadow=true;
+  return mesh;
+}
+
 // One indexed surface per finish. Optional pairs of joint indices share
-// vertices through the neck, shoulders and limb flexures.
-export function surface(skin=false) {
+// vertices through the neck, shoulders and limb flexures. With a key it is
+// only modelled the first time, and whoever comes later wears the same skin.
+export function surface(skin=false,key) {
+  if (worn.has(key)) {
+    const already=()=>{};
+    return {kept:true,grid:already,oval:already,cord:already,guard:already,
+      build:(name,finish={},skeleton)=>dress(wear(worn.get(key)),name,finish,skeleton,skin)};
+  }
   const pos=[], colours=[], uvs=[], indices=[], bones=[], weights=[], seams=[], hairs=[];
   function vertex([p,c,b=0,d=0,w=0],u=0,t=0) {
     pos.push(p.x,p.y,p.z);
@@ -129,7 +163,7 @@ export function surface(skin=false) {
     }
   }
 
-  function build(name,finish={},skeleton) {
+  function build(name,finish={},skeleton,once) {
     const g=new BufferGeometry();
     g.setAttribute('position',new Float32BufferAttribute(pos,3));
     g.setAttribute('color',new Float32BufferAttribute(colours,3));
@@ -143,18 +177,14 @@ export function surface(skin=false) {
       normals.setXYZ(a+n,p.x,p.y,p.z);
     }
     for (const [a,p] of hairs) for (let j=a; j<a+3; j++) normals.setXYZ(j,p.x,p.y,p.z);
-    const material=new MeshStandardMaterial({name,vertexColors:true,roughness:.8,...finish});
-    let mesh;
     if (skin) {
-      g.setAttribute('skinIndex',new Uint16BufferAttribute(bones,4));
+      // Fractions right away where several share them: see plainBones.
+      g.setAttribute('skinIndex',key ? new Float32BufferAttribute(bones,4) : new Uint16BufferAttribute(bones,4));
       g.setAttribute('skinWeight',new Float32BufferAttribute(weights,4));
-      mesh=new SkinnedMesh(g,material);
-      mesh.bind(skeleton);
-      mesh.boundingSphere=new Sphere(v(0,.45,0),1.35);
-    } else mesh=new Mesh(g,material);
-    mesh.name=name;
-    mesh.receiveShadow=true;
-    return mesh;
+    }
+    once?.(g);
+    if (key) worn.set(key,g);
+    return dress(key ? wear(g) : g,name,finish,skeleton,skin);
   }
   return {grid,oval,cord,guard,build};
 }

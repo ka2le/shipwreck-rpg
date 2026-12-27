@@ -1,12 +1,14 @@
 import {BufferGeometry,Float32BufferAttribute,MathUtils,Points,PointsMaterial,Vector3} from 'three';
 import {Rand,lerp,smooth,wrapPi,TAU} from '../../../prototypes/valley-01/util.js';
 import {rig} from './rig.js';
+import {foresee} from '../pursuit.js';
+import {strength} from '../might.js';
 
 const {sin,cos,hypot,atan2,abs,min,max,PI}=Math;
 const {damp,clamp}=MathUtils;
-const warning=1.09,gap=1.77;
+const gap=1.77;
 // Full world only. Metres from the animal, the leash from its nest.
-const sight=9.5,giveUp=15,leash=17,reach=3.5,top=2.9,surge=1.6;
+const sight=10,giveUp=18,leash=23,reach=4.1,top=5.3;
 const intent=['notice','turn','chase','windup','lunge'];
 const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 
@@ -54,8 +56,10 @@ export function createEncounter(ctx,site) {
   const {root,ready}=animal;
   root.add(dust.cloud);
   // In Full world it hunts intruders. Studies keep the small defended nest.
-  const roam=!!ctx.fullWorld,lock=roam?.5:.38,stroke=roam?.42:.296;
-  const target={kind:'mantleback',id:site.id+'-grazer',radius:1.55,bodyRadius:1.49,maxHp:134,hit};
+  // Heavy, not slow: it charges behind its hood and keeps coming.
+  const roam=!!ctx.fullWorld,lock=roam?.6:.38,stroke=roam?.46:.296,warning=roam?.94:1.09;
+  const power=strength(ctx,site,{hp:134,damage:31});
+  const target={kind:'mantleback',id:site.id+'-grazer',radius:1.55,bodyRadius:1.49,maxHp:power.hp,hit};
   const a={roam,strike:new Vector3(),gills:new Vector3()},previous=new Vector3();
   const clear=()=>ctx.clearPath(a.x,a.z,player.x,player.z);
   const bearing=()=>atan2(player.x-a.x,player.z-a.z);
@@ -80,7 +84,7 @@ export function createEncounter(ctx,site) {
       a.spent=false;
       a.attempts++;
       a.course=a.aim;
-      a.lead=surge;
+      a.lead=a.surge;
       a.step=.33;
       a.beat++;
     }
@@ -116,7 +120,7 @@ export function createEncounter(ctx,site) {
     Object.assign(a,{x:site.x,z:site.z,yaw:forward,turn:0,alarm:0,time:1.76,
       side:1,impact:0,pair:1,aim:forward,spent:false,attempts:0,hits:0,
       speed:0,course:forward,spin:0,pace:0,stride:0,step:.46,beat:0,thud:0,lead:0,
-      guard:0,stuck:0,veer:1,lost:0,seenX:site.x,seenZ:site.z});
+      guard:0,surge:0,again:false,stuck:0,veer:1,lost:0,seenX:site.x,seenZ:site.z});
     target.hp=target.maxHp;
     enter('feed');
     dust.reset();
@@ -157,11 +161,14 @@ export function createEncounter(ctx,site) {
     const seen=clear();
     if(seen) Object.assign(a,{seenX:player.x,seenZ:player.z,lost:0});
     else a.lost+=dt;
-    if(seen && d<reach && abs(wrapPi(bearing()-a.yaw))<.4) return enter('windup');
+    if(seen && d<reach && abs(wrapPi(bearing()-a.yaw))<.4) {
+      a.again=false;
+      return enter('windup');
+    }
     if(d>giveUp || a.lost>2.5 || a.stuck>2.4 ||
       (d>=reach && distance(a,site)>leash)) return enter('return');
     const far=hypot(a.seenX-a.x,a.seenZ-a.z);
-    travel(a.seenX,a.seenZ,far>2.6?top:0,1.7,dt);
+    travel(a.seenX,a.seenZ,far>2.6?top:0,2.7,dt);
   }
   // Come well inside the leash before giving chase again.
   function goHome(dt,d) {
@@ -172,13 +179,13 @@ export function createEncounter(ctx,site) {
       a.stuck=.6;
       a.veer=-a.veer;
     }
-    travel(site.x,site.z,1.5*min(1,.2+nest/1.2),1.3,dt);
+    travel(site.x,site.z,(nest>8 ? 2.4 : 1.5)*min(1,.2+nest/1.2),1.3,dt);
   }
   // The whole body follows the snout along the locked line and stops on contact.
   function drive(dt) {
-    const covered=surge*smooth(0,.4,a.age);
-    a.lead=a.spent?0:surge-covered;
-    if(!a.spent) advance(covered-surge*smooth(0,.4,max(0,a.age-dt)),a.aim);
+    const covered=a.surge*smooth(0,.42,a.age);
+    a.lead=a.spent?0:a.surge-covered;
+    if(!a.spent) advance(covered-a.surge*smooth(0,.42,max(0,a.age-dt)),a.aim);
     if(a.age>=.36 && a.age-dt<.36) footfall(1.3);
   }
   function behaviour(dt,d) {
@@ -207,7 +214,7 @@ export function createEncounter(ctx,site) {
       pivot(forward+.13*sin(.68*a.time),.34,dt);
     } else if(state==='notice') {
       pivot(bearing(),1.1,dt);
-      if(age>=.85) enter('chase');
+      if(age>=.5) enter('chase');
     } else if(state==='chase') chase(dt,d);
     else if(state==='return') goHome(dt,d);
     else if(state==='turn') {
@@ -215,18 +222,31 @@ export function createEncounter(ctx,site) {
       pivot(bearing(),.75,dt);
       if(abs(wrapPi(bearing()-a.yaw))<.56) enter('windup');
     } else if(state==='windup') {
-      if(roam && age<lock && d>reach+1.7) return enter('chase');
+      if(roam && age<lock && d>reach+2.6) return enter('chase');
       if(age<lock) a.aim=bearing();
+      if(roam && age<lock) {
+        const mark=foresee(a,player,warning-age+.3,.75), step=min(4.7,(d-2.9)*6)*dt;
+        a.aim=mark.yaw;
+        a.surge=clamp(mark.gap-1.45,.9,4.7);
+        if(step>0) advance(step,a.yaw);
+      }
       if(age>=lock && age-dt<lock) dust.burst(a.gills);
-      pivot(a.aim,roam?1.15:.63,dt);
+      pivot(a.aim,roam?3:.63,dt);
       if(age>=warning) enter('lunge');
     } else if(state==='lunge') {
       if(roam) drive(dt);
-      if(age>=.55) enter('recover');
+      if(age>=.55) {
+        // Badly hurt, it shoves twice.
+        if(roam && !a.again && target.hp<target.maxHp*.5 && d<5) {
+          a.again=true;
+          enter('windup');
+          a.age=.26;
+        } else enter('recover');
+      }
     } else if(state==='flinch' && age>.39) enter(roam?'chase':'recover');
     else if(state==='recover' && roam) {
-      if(canDefend && age>.55) pivot(bearing(),.7,dt);
-      if(age>1.25) enter(canDefend?'chase':'return');
+      if(canDefend && age>.45) pivot(bearing(),1.3,dt);
+      if(age>1) enter(canDefend?'chase':'return');
     } else if(state==='recover' && age>1.41) enter('feed');
   }
   // Momentum and footfalls. The rig swings one diagonal pair on every beat.
@@ -274,7 +294,7 @@ export function createEncounter(ctx,site) {
     if(!a.age) previous.copy(a.strike);
     if(!a.spent && a.age>0 && a.age<=stroke && touches(previous,a.strike,player) && clear()) {
       a.spent=true;
-      if(ctx.hurt({source:target,kind:'shove',x:a.x,z:a.z,damage:31,knockback:7.8})==='hit') a.hits++;
+      if(ctx.hurt({source:target,kind:'shove',x:a.x,z:a.z,damage:power.damage,knockback:7.8})==='hit') a.hits++;
     }
     previous.copy(a.strike);
   }

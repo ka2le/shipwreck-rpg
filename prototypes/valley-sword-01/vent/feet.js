@@ -38,10 +38,11 @@ export function footholds(model) {
     return {x,z, pad:pads[i], elbow:model.getObjectByName(name+'_elbow'),
       upper:model.getObjectByName(name), diagonal:i===0 || i===3 ? 0 : 1};
   });
-  let support, phase, duration, direction;
+  let support, phase, duration, direction, ox, oz;
 
   function reset(body) {
     support=phase=direction=0;
+    ox=body.x; oz=body.z;
     for (const f of feet) {
       f.wx=body.x+cos(body.yaw)*f.x+sin(body.yaw)*f.z;
       f.wz=body.z-sin(body.yaw)*f.x+cos(body.yaw)*f.z;
@@ -53,7 +54,17 @@ export function footholds(model) {
   function update(dt,body,drop) {
     // A diagonal pair stays planted in world space until the other lands.
     // Lead each landing into the turn so the toes don't skid at the pivot.
-    const {x,z,yaw,vx,vz,turn}=body;
+    const {x,z,yaw,vx,vz,turn,hop=0}=body;
+    const dx=x-ox,dz=z-oz;
+    ox=x; oz=z;
+    if (hop) {
+      // All four leave the ground with the body and come down where it does.
+      phase=0;
+      for (const f of feet) {
+        f.wx+=dx; f.wz+=dz;
+        f.lift=hop*(f.x<0 ? .2 : .07);
+      }
+    }
     const haste = clamp((hypot(vx,vz)+Math.abs(turn)*1.75)/2.5,0,1);
     const step = lerp(.36,.178,haste);
     const lead = step*1.35;
@@ -64,7 +75,7 @@ export function footholds(model) {
       f.tz=z-sin(aim)*f.x+cos(aim)*f.z+vz*lead;
       reach=Math.max(reach,hypot(f.tx-f.wx,f.tz-f.wz));
     }
-    if (!phase && reach>.31 && body.target.hp>0) {
+    if (!phase && !hop && reach>.31 && body.target.hp>0) {
       duration=step;
       support=1-support;
       for (const f of feet) {

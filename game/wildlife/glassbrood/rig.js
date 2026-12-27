@@ -1,6 +1,7 @@
 import {
-  Bone,DoubleSide,Group,MathUtils,RepeatWrapping,Skeleton,SRGBColorSpace,TextureLoader,Vector2
+  Bone,DoubleSide,Group,MathUtils,RepeatWrapping,Skeleton,SRGBColorSpace,Texture,Vector2
 } from 'three';
+import {picture} from '../pictures.js';
 import {surface,v,smooth} from '../scavenger/surfaces.js';
 import {Rand,wrapPi} from '../../../prototypes/valley-01/util.js';
 import {sculpt,shoulder,mouth} from './body.js';
@@ -14,10 +15,8 @@ function textures() {
   const ready=[];
   function load(url,colour=true) {
     if(typeof document==='undefined') return null;
-    let map;
-    ready.push(new Promise((resolve,reject)=>{
-      map=new TextureLoader().load(url.href,resolve,undefined,reject);
-    }));
+    const map=new Texture();
+    ready.push(picture(url,{onto:map}));
     if(colour) map.colorSpace=SRGBColorSpace;
     map.wrapS=map.wrapT=RepeatWrapping;
     map.anisotropy=4;

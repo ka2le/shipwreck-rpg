@@ -9,8 +9,8 @@ const velvet=loft([
 ]);
 
 // Two folds turn the lip of each ear inwards around the listening cup.
-function ear(head,side,map,random,density) {
-  const shell=surface();
+function ear(head,side,map,random,density,key) {
+  const shell=surface(false,key('ear'+side));
   function fold(u,t) {
     const [y,w,h]=velvet(t), a=TAU*u;
     const x=cos(a), front=sin(a);
@@ -32,14 +32,14 @@ function ear(head,side,map,random,density) {
   return mesh;
 }
 
-export function face({j,bones,density}) {
+export function face({j,bones,density,key}) {
   const random=Rand(8335);
   const head=new Group(), blink=new Group();
   head.position.copy(bones[j.head].position).negate();
   bones[j.head].add(head);
   blink.position.y=.6;
   head.add(blink);
-  const nose=surface(), iris=surface(), lid=surface(), light=surface(), feelers=surface();
+  const [nose,iris,lid,light,feelers]=['nose','iris','lid','light','feelers'].map(part=>surface(false,key(part)));
   const bridge=loft([[.818,.481,.027,.02],[.838,.48,.042,.026],
     [.863,.478,.039,.022],[.873,.476,.017,.013],[.875,.477,.001,.001]]);
   nose.grid(30,14,(u,t)=>{
@@ -50,7 +50,7 @@ export function face({j,bones,density}) {
   const ears=[];
   const map=grain(535,3);
   for(const s of [-1,1]) {
-    ears.push(ear(head,s,map,random,density));
+    ears.push(ear(head,s,map,random,density,key));
     nose.oval(v(s*.024,.482,.871),.009,.006,.003,dye(0x0e0a0a),0,10,6);
     lid.cord(6,14,t=>[v(s*(.012+.085*sin(t*1.52)),.443+.038*t*t,.83-.104*t),
       .0043*sin(t*PI),dye(0x4a2d24)]);

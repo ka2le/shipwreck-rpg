@@ -98,16 +98,15 @@ function skinDetail(skin,pearls,r,phone,high) {
 
 // Only the thin overhang admits much light. The foot, recess and face
 // stay solid so the folds remain legible against a sunlit background.
-function glaze(mantle,count) {
-  const {color,uv}=mantle.geometry.attributes;
+function glaze(geometry,count) {
+  const {color,uv}=geometry.attributes;
   const rgba=new Float32BufferAttribute(new Float32Array(color.count*4),4);
   for(let i=0;i<color.count;i++) {
     const a=abs(uv.getX(i)-1),t=uv.getY(i)/3;
     const hem=smooth(.03,.372,a)*smooth(.531,.417,a)*smooth(.853,.755,t);
     rgba.setXYZW(i,color.getX(i),color.getY(i),color.getZ(i),i<count?1-.176*hem:1);
   }
-  mantle.geometry.setAttribute('color',rgba);
-  mantle.renderOrder=-1;
+  geometry.setAttribute('color',rgba);
 }
 
 const antennaRadius=curve([[0,.056],[.058,.096],[.196,.056],[.373,.035],
@@ -173,7 +172,7 @@ function feeler(side,joint,skin,pearls,light,phone) {
 
 export function sculpt(root,quality,floor) {
   const phone=quality==='phone', high=quality==='high';
-  const skin=surface(true), pearls=surface(true), light=surface(true);
+  const [skin,pearls,light]=['mantle','pearls','light'].map(part=>surface(true,'silkslug '+part+quality));
   const model=new Group(), bones=[];
   function joint(name,p) {
     const bone=new Bone();
@@ -185,15 +184,15 @@ export function sculpt(root,quality,floor) {
     return bone;
   }
   for(let i=0;i<=segments;i++) joint('Pedal wave '+i,v(0,0,length*(i/segments-.5)));
-  const mantleCount=skinDetail(skin,pearls,Rand(7261),phone,high);
+  const mantleCount=skin.kept ? 0 : skinDetail(skin,pearls,Rand(7261),phone,high);
   const tips=[-1,1].map(s=>feeler(s,joint,skin,pearls,light,phone));
   model.updateMatrixWorld(true);
   const rig=new Skeleton(bones);
   const map=nacre(phone);
   const mantle=skin.build('Opal mantle and pleated foot',{
     map,bumpMap:map,bumpScale:1.13,roughness:.218,metalness:.076,transparent:true
-  },rig);
-  glaze(mantle,mantleCount);
+  },rig,shape=>glaze(shape,mantleCount));
+  mantle.renderOrder=-1;
   const studs=pearls.build('Wet mantle beads and sensory pits',{roughness:.183},rig);
   const endGlow=new DataTexture(Uint8Array.from({length:64},(_,i)=>
     i%4===3 ? 255 : 255*smooth(.642,.917,Math.floor(i/4)/15)),1,16);
