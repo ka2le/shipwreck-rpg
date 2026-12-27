@@ -241,8 +241,9 @@ try{
   console.log('Sword in the Grove, opening, sidestep, sword, reset and touch controls passed');
   const valley=await open();
   const valleyStart=await grove(valley,'low',valleyUrl,true);
-  assert.equal(valleyStart.combat.carrion.length,2);
-  assert.equal(valleyStart.combat.rivals.members.length,3);
+  // Three octo-rats at each of three meals. Nobody else hunts on the first trail.
+  assert.equal(valleyStart.combat.carrion.length,3);
+  assert.equal(valleyStart.combat.rats.length,9);
   assert.equal(valleyStart.position.hp,100);
   // Keyboard activation must also work without focusing the button first.
   await valley.keyboard.press('Enter');
