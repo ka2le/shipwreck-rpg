@@ -10,6 +10,7 @@ import {swordHud, attackControls} from './hud.js';
 import {Sound} from './audio.js';
 import {sparks} from './sparks.js';
 import {canopy} from './canopy.js';
+import {inGrove} from '../../living-grove-01/wildlife/index.js';
 
 // ctx.gear is what the hero of the Full world carries, see gear.js. Without it this is the sword of the studies.
 export function createSword(ctx) {
@@ -198,6 +199,33 @@ export function createSword(ctx) {
     get attacking() { return !!rules.swing; },
     // How far the blow that is under way can be heard, see pursuit.js.
     get noise() { return rules.swing && (gear?.noise ?? true); },
+    // The same sword for the world, where it waits to be found.
+    replica() {
+      const copy = arm.sword.sword.clone(), here = {value: 1}, skins = new Map();
+      copy.traverse(o => {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        if (o.material.isShaderMaterial) return;
+        if (!skins.has(o.material)) {
+          const skin = o.material.clone(), woken = o.material.onBeforeCompile, key = o.material.customProgramCacheKey();
+          skin.metalness *= .4; // nothing out here is mirrored in it, so bare metal would be black
+          inGrove(skin, ctx.shared, here);
+          const grove = skin.onBeforeCompile;
+          // Rust and vine come with the material of the blade, the light and the air with the grove. It stands in a
+          // light of its own as well.
+          skin.onBeforeCompile = shader => {
+            if (o.name === 'blade') woken(shader);
+            grove(shader);
+            shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb*.14*(1.-metalnessFactor)', 'diffuseColor.rgb*.42');
+          };
+          skin.customProgramCacheKey = () => key + '-found';
+          skins.set(o.material, skin);
+        }
+        o.material = skins.get(o.material);
+      });
+      return copy;
+    },
+    call(id, {x, z}, near) { audio.call(id, Math.sin(bearing(player, {x, z})), near); },
     // The hands pull the old sword out of its place, or hold it up for an emerald. See moments.js.
     draw: site => moments.draw(site),
     set: (id, from) => moments.set(id, from),

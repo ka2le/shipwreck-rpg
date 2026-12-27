@@ -115,7 +115,7 @@ export class SwordArm {
 
   reset() {
     blendPose(this.rest, this.rest, 0, this.now);
-    this.carry = 1; this.act = null;
+    this.carry = 1; this.act = null; this.far = 0;
     this.points.length = 0; this.lag.setScalar(0); this.swing = null;
     this.lastT = this.step = this.stride = this.jolt = this.heat = this.drop = this.time = this.tilt = 0;
   }
@@ -249,7 +249,11 @@ export class SwordArm {
     this.sword.sword.visible = this.armed;
     this.held.matrixAutoUpdate = false; this.matrixFor(this.now, this.held.matrix); this.held.matrixWorldNeedsUpdate = true;
     const wrist = this.forearm.position.copy(this.wrist).applyMatrix4(this.held.matrix);
-    const forearm = V(.42 + wrist.x * .32, -.66, .02).sub(wrist).normalize();
+    const forearm = V(.42 + wrist.x * .32, -.66, .02).sub(wrist);
+    // Stretched out far, the elbow is still out of sight.
+    this.far += (Math.max(brace, this.act ? 1 : 0) - this.far) * (1 - Math.exp(-14 * dt));
+    this.forearm.scale.y = lerp(1, Math.max(1, forearm.length() / .58), Math.max(brace, this.far));
+    forearm.normalize();
     // Keep the bracer at least 37 degrees off the wrist-to-pommel line.
     // Bias the elbow right when they line up so it doesn't flip sides.
     const pommel = V(0, -.128, 0).applyMatrix4(this.held.matrix).sub(wrist).normalize();

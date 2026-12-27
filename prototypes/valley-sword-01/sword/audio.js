@@ -2,7 +2,7 @@
 import { clamp } from '../../../shared/walk.js';
 
 // Three notes for each emerald, all from one scale, so that they go together.
-const VOICE = {flame: [440, 554.4, 659.3], reach: [659.3, 987.8, 1318.5], ward: [293.7, 440, 587.3], haste: [587.3, 740, 880], life: [392, 493.9, 587.3]};
+const VOICE = {sword: [293.7, 440, 587.3], flame: [440, 554.4, 659.3], reach: [659.3, 987.8, 1318.5], ward: [293.7, 440, 587.3], haste: [587.3, 740, 880], life: [392, 493.9, 587.3]};
 
 export class Sound {
   constructor(forest) { this.forest = forest; }

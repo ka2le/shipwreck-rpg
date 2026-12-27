@@ -12,6 +12,7 @@ import { tumble } from './tumble.js';
 
 import { createSword } from './sword/index.js';
 import { createGear } from './sword/gear.js';
+import { createFinds } from './finds/index.js';
 import { createSatchel } from './satchel/index.js';
 import { goods } from './satchel/models.js';
 import { CARRIED } from './satchel/treasures.js';
@@ -75,6 +76,7 @@ export async function encounters(options) {
   ctx.hoist=()=>player.debugFlight ? null : footing.hoist;
   ctx.tracks=tracks(ctx);
   const sword=createSword(ctx);
+  ctx.sword=sword;
   const satchel=ctx.satchel=createSatchel({...options,captured:()=>!!ctx.bites?.captured},sword);
   function register(actor) {
     if(actor.target) targets.push(actor.target);
@@ -110,6 +112,7 @@ export async function encounters(options) {
   const piles=register(createCarrion(ctx,carrion));
   const drops=ctx.drops=register(createDrops(ctx));
   const sky=ctx.sky=register(createSkyEvent(ctx));
+  const finds=register(createFinds(ctx));
   const model=await ratModel.catch(error=>{throw Object.assign(error,{model:'octo-rat'});});
   function ratAt(id,site) {
     const body=clone(model.scene);
@@ -209,7 +212,7 @@ export async function encounters(options) {
       return {
         sword:sword.state(), footing:footing.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
         loot:loot?.state(),drops:drops.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
-        snails:valley.snails(),hollow:hollow.state(),
+        snails:valley.snails(),hollow:hollow.state(),finds:finds.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };
     },

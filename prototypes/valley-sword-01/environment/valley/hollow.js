@@ -79,6 +79,36 @@ function flare(geo,path,base,end,seg,moss) {
 }
 const sideOf=n=>new V(-n.z,0,n.x).normalize();
 
+// In the middle of the floor the roots have risen around the point of a sword and closed into a knot. It is low and
+// nothing solid, so nobody stumbles on the way through. finds/heartwood.js knows what stands in it.
+export const SEAT={ height:.34, reach:.62 };
+function seat(R,ground,seg,steps) {
+  const knot=new Geo({aBark:4}), turns=max(18,seg*4), rows=[[.86,-.17],[.7,-.03],[.58,.07],[.5,.15],[.43,.22],[.34,.285],[.23,.325],[.13,.335],[.055,.3],[.012,.2]], P=[];
+  // Old burls bulge where the bark has closed over a wound, with folds running up to the blade.
+  const lump=(a,k)=>1+.15*sin(a*3+k*1.1)+.1*sin(a*5-k*1.7+1)+.055*sin(a*11+k*3), fold=(a,k)=>.03*sin(a*7+k*2.3)+.018*sin(a*13-k*4);
+  rows.forEach(([r,h],k)=>{ const t=k/(rows.length-1); for(let j=0;j<turns;j++) {
+    const a=-j/turns*TAU, q=r*(1+(lump(a,t)-1)*(1-t*.7));
+    P.push(cos(a)*q,h+ground(cos(a)*q,sin(a)*q)*max(0,1-k/4)+fold(a,t)*(k>0 && k<8 ? 1 : .3),sin(a)*q);
+  } });
+  knot.surface(rows.length,turns,P,true,(i,j)=>[j/turns*4,rows[i][1]*1.3+i*.07],(i,j)=>[[i>5 ? .95 : .3+.24*sin(j*1.7+i),i>7 ? .3 : .7+.04*i,i>5 ? .05 : .46-.05*i+.2*sin(j*.9),i>7 ? .8 : .24]]);
+  // Stout roots reach in from all sides. Some fork before they go under the floor.
+  const root=(a,out,turn,w,from=.24)=>{
+    const pts=[];
+    for(const t of [0,.16,.36,.62,1]) {
+      const q=a+turn*(1-t)*(1-t)*1.2-turn*.5*t, r=lerp(from,out,t), x=cos(q)*r, z=sin(q)*r;
+      pts.push(new V(x,ground(x,z)+lerp(.2,-w*.9,t**.7)+.03*sin(t*9+a*3),z));
+    }
+    const line=new THREE.CatmullRomCurve3(pts).getPoints(steps);
+    limb(knot,line,w,w*.3,seg,{moss:.42,flare:.5});
+    return line;
+  };
+  for(const [a,out,turn,w] of [[.35,1.75,.5,.15],[1.35,1.2,-.6,.11],[2.2,1.62,.35,.16],[3.25,1.3,-.4,.12],[4.05,1.85,.55,.14],[5.15,1.25,-.35,.13],[5.8,1.5,.6,.1]]) {
+    root(a+R.range(-.1,.1),out,turn,w);
+    if(w>.12) root(a+turn*.3,out*.72,-turn*1.3,w*.62,.4);
+  }
+  return knot;
+}
+
 export function hollow(env) {
   const {Q,seed,mats,land,solids}=env, group=new THREE.Group(), R=Rand(seed*109+31);
   group.name='hollow-stump';
@@ -220,10 +250,18 @@ export function hollow(env) {
     }
   }
 
+  // Moonbells have led the walker here and stand round the knot.
+  const bells=[];
+  for (let i=0;i<tier(Q,17,13,8);i++) {
+    const a=R()*TAU, r=R.range(.5,1.45), x=cos(a)*r, z=sin(a)*r;
+    bells.push(place(x,ground(x,z)-.02,z,R()*TAU,R.range(.5,.95)));
+  }
+
   const material=once(mats.bark,'punkwood',punkwood);
+  still(group,seat(R,ground,seg,steps).build(),material,'stump-seat');
   still(group,bark.build(),material,'stump-bark');
   still(group,wood.build(),material,'stump-heartwood');
-  const small=furnish(env,group,{ hanging, 'limb-ferns':ferns, fungus:shelves, 'moss-cushions':cushions, 'fallen-leaves':litter });
+  const small=furnish(env,group,{ hanging, 'limb-ferns':ferns, fungus:shelves, 'moss-cushions':cushions, 'fallen-leaves':litter, moonbell:bells });
   small.push(still(group,ivy.build(),mats.ivy,'stump-ivy',{cast:false,order:1}));
   return settle(group,1100,small);
 }

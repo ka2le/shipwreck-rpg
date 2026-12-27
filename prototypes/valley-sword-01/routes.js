@@ -21,7 +21,7 @@ export function den(id,kind,x,z,yaw,many) {
 const homes={
   fern:{
     silkslug:[['fern',-67,-226,-.72], ['moss',-111,-320,1.81]],
-    singlewing:[['fern',-92,-235,1.79,4], ['gully',-108,-358,-1.32,4], ['ledge',-54,-134,-2.26,3]],
+    singlewing:[['fern',-92,-235,1.79,4], ['gully',-108,-358,-1.32,4], ['ledge',-63,-171,-1.7,3]],
     thornprowler:[['glade',-92,-267,1.56,3], ['cave',-81,-199,0,3]],
     veilspinner:[['glade',-89,-297,-1.7], ['mist',-125,-389,1.43], ['fern',-96,-203,-.82]]
   },
