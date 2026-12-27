@@ -21,16 +21,7 @@
 #open-satchel.fresh .glass-pane { animation: glimmer 1.7s ease-in-out infinite alternate }
 @keyframes glimmer { from { fill: #1d5a56 } to { fill: #d59a3c } }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-.caught { position: absolute; left: 0; top: 0; aspect-ratio: 1; will-change: transform; transform-origin: 50% 50% }
-.caught img { position: relative; display: block; width: 100%; filter: drop-shadow(0 8px 14px #000a) }
-.caught.first::before {
-  content: ''; position: absolute; inset: -46%; border-radius: 50%;
-  background: radial-gradient(closest-side, #ffe7a8b8, #ffcf6e55 38%, transparent 74%),
-    repeating-conic-gradient(#fff0c03d 0 7deg, transparent 13deg 23deg, #fff0c03d 30deg);
-  -webkit-mask: radial-gradient(closest-side, #000 25%, transparent); mask: radial-gradient(closest-side, #000 25%, transparent);
-  animation: rays 9s linear infinite;
-}
-@keyframes rays { to { transform: rotate(1turn) } }
+.caught { position: absolute; left: 0; top: 0; aspect-ratio: 1; will-change: transform; filter: drop-shadow(0 3px 5px #000a) }
 
 /* The satchel: a fitted tray in a sailor's chest. */
 #satchel {

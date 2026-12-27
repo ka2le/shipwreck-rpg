@@ -261,37 +261,28 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     if(!reduced) button.querySelector('svg').animate([{transform:'none'},{transform:'scale(1.22)',offset:.3},{transform:'scale(.95)',offset:.65},{transform:'none'}],{duration:380,easing:'ease-out'});
   }
 
-  // Something picked up travels from where it lay into the bag. The first of its kind shows itself on the way,
-  // and several of them wait for one another.
+  // Something picked up hops off the ground and flies straight into the bag, small enough to fight behind.
   const at=new Vector3();
-  let clear=0;
   function gather(id,place) {
     const first=bag.add(id), button=id===POTION.id ? flask : bagButton;
     said.textContent=thing(id).name;
     sounds.keep(id,first);
     if(reduced) { bump(button); return first; }
     at.copy(place).project(camera);
-    const ahead=at.z<1, w=innerWidth, h=innerHeight;
-    const x=ahead ? min(1.1,max(-1.1,at.x)) : 0, y=ahead ? min(1.1,max(-1.15,at.y)) : -1.1;
-    const goal=button.getBoundingClientRect(), size=min(230,.34*min(w,h));
-    const sprite=document.createElement('div');
-    sprite.className='caught'+(first ? ' first' : '');
+    const ahead=at.z<1, w=innerWidth, h=innerHeight, size=min(72,.13*min(w,h));
+    const x=(1+(ahead ? min(.95,max(-.95,at.x)) : 0))*w/2, y=(1-(ahead ? min(.95,max(-.9,at.y)) : -.9))*h/2;
+    const box=button.getBoundingClientRect(), gx=box.left+box.width/2, gy=box.top+box.height/2;
+    const sprite=document.createElement('img');
+    sprite.className='caught';
+    sprite.alt='';
+    sprite.src=picture(id);
     sprite.style.width=size+'px';
-    sprite.innerHTML=`<img alt="" src="${picture(id)}">`;
-    const now=performance.now(), delay=first ? max(0,clear-now) : 0;
-    if(first) clear=now+delay+1290;
-    sprite.style.opacity=0;
-    const pose=(px,py,k,turn=0)=>`translate(${px-size/2}px,${py-size/2}px) scale(${k}) rotate(${turn}deg)`;
-    const start=pose((x+1)*w/2,(1-y)*h/2,.32,-20), end=pose(goal.left+goal.width/2,goal.top+goal.height/2,.16,14);
+    const pose=(px,py,k)=>({transform:`translate(${px-size/2}px,${py-size/2}px) scale(${k})`});
     hud.append(sprite);
-    const show=pose(w/2,h*.33,1);
-    const flight=sprite.animate(first ? [
-      {transform:start,opacity:.2,easing:'cubic-bezier(.15,.8,.3,1)'},{transform:show,opacity:1,offset:.28,easing:'linear'},
-      {transform:pose(w/2,h*.325,1.04,3),opacity:1,offset:.72,easing:'cubic-bezier(.55,0,.75,.4)'},{transform:end,opacity:1}
-    ] : [
-      {transform:start,opacity:.3,easing:'cubic-bezier(.2,.7,.4,1)'},{transform:pose((x+1)*w/4+w/4,h*.56,.62,4),opacity:1,offset:.42,easing:'cubic-bezier(.5,0,.75,.5)'},{transform:end,opacity:1}
-    ],{duration:first ? 1750 : 720,delay});
-    flight.onfinish=()=>{ sprite.remove(); bump(button); };
+    sprite.animate([
+      {...pose(x,y,.6),opacity:0,easing:'cubic-bezier(.2,.8,.4,1)'},{...pose(x,y-size*.6,1),opacity:1,offset:.3,easing:'cubic-bezier(.5,0,.8,.5)'},
+      {...pose(gx,gy,.45),opacity:1}
+    ],{duration:560}).onfinish=()=>{ sprite.remove(); bump(button); };
     return first;
   }
 
