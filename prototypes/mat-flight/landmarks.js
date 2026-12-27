@@ -39,9 +39,9 @@ function hollow({scene,terrain,mats,noise,seed}) {
     trail:u=>({d:Math.abs(u-x-.8)})
   };
   // Replant the Elder's great roots on this slope. Its walking collision
-  // circles aren't needed in a guided flight.
+  // circles aren't needed in a guided flight, but it marks each one it gets.
   finish(growElder({ parent,root:scene.getObjectByName('first-walk'),land,
-    Q:{name:'low'},mats,noise,seed,bare:[],solids:{add(){}} }));
+    Q:{name:'low'},mats,noise,seed,bare:[],solids:{add:()=>({})} }));
 }
 
 // The lee side of the escarpment used to be buried in the mountainside.
