@@ -56,4 +56,4 @@ Which warning gives you enough time to dodge on your first try? Start at any ani
 
 ## Controls
 
-Move with WASD. Drag or use the arrow keys to look. With hostility on, click or hold Space to swing. On touchscreens, drag on the left to walk and on the right to look. Hold Swing to attack. Esc or Pause opens the controls. Press R or use Start over to return to the same clearing. A new page starts peaceful. Display, look speed and sound preferences are separate from the main game.
+Move with WASD. Drag or use the arrow keys to look. With hostility on, click or hold Space to swing. On touchscreens, drag on the left to walk and on the right to look. Hold the sword to attack. Esc or Pause opens the controls. Press R or use Start over to return to the same clearing. A new page starts peaceful. Display, look speed and sound preferences are separate from the main game.

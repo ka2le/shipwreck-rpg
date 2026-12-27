@@ -66,5 +66,5 @@ export function createLoot(ctx,{root,gltf}) {
     }
     prize(item);
   }
-  return {update,reset,state:race.state,dispose(){ motion.dispose(); }};
+  return {update,reset,state:()=>({...race.state(),shown:root.visible}),dispose(){ motion.dispose(); }};
 }

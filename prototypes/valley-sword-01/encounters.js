@@ -113,6 +113,7 @@ export async function encounters(options) {
     const burrows=createLoot(ctx,mole);
     mole.root.visible=false;
     await arrive(mole.root,ctx);
+    mole.root.visible=true;
     loot=register(burrows);
   }
   async function nestAt(site) {

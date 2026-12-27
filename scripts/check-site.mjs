@@ -257,6 +257,16 @@ try{
   await shot(valley,'valley-sword');
   await valley.keyboard.press('r');
   await valley.waitForFunction(()=>window.groveReport().position.walked===0);
+  // Health and satchel are always at hand. The sword button belongs to touch.
+  assert.ok(await valley.isVisible('#health'));
+  assert.equal(await valley.isVisible('#swing'),false);
+  await valley.keyboard.press('i');
+  await valley.waitForSelector('#satchel .rack button');
+  await shot(valley,'satchel');
+  await valley.keyboard.press('Escape');
+  await valley.waitForSelector('#satchel',{state:'hidden'});
+  // The mole once raced for treasure without being drawn.
+  await valley.waitForFunction(()=>window.groveReport().combat.loot?.shown);
   await valley.keyboard.press('f');
   await valley.waitForSelector('#flight-hud:visible');
   await valley.keyboard.down('e');
@@ -268,7 +278,7 @@ try{
   assert.equal(landed.position.y,valleyStart.position.y);
   assert.equal(landed.position.hp,100);
   await valley.close();
-  console.log('Full world first pack, restart, debug flight and landing passed');
+  console.log('Full world first pack, restart, satchel, debug flight and landing passed');
   const clearing=await open();
   await clearing.goto(base+'prototypes/all-creatures-01/?start=cuphorn&quality=phone',
     {waitUntil:'domcontentloaded'});

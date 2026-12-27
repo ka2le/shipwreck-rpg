@@ -111,6 +111,7 @@
 
 @media (pointer: coarse) {
   #belt { display: contents }
+  #belt kbd { display: none }
   #belt button { position: absolute }
   #open-satchel { right: calc(var(--side) + 62px); top: var(--top); width: 54px !important; height: 54px !important }
   #quaff { right: calc(max(5vw, var(--side)) + 88px); bottom: calc(max(7vh, 20px, env(safe-area-inset-bottom)) + 66px); width: 64px !important; height: 64px !important }

@@ -16,9 +16,9 @@ function landing(ctx, random, first, previous, peek) {
   const range = (first ? 3.32 : random.range(3.55,5.75)) + Math.min(3.5,speed*.73);
   // Keep the first fall clear of the blade in narrow portrait views.
   const bias = first ? -.022 : random.range(ctx.touch ? -.035 : -.17,.17);
-  function free(x,z) {
+  function free(x,z,room) {
     const q = constrain(x,z);
-    return Math.hypot(q.x-x,q.z-z)<.03 && terrain.pond(x,z)>1.09 && (!ctx.sky || ctx.sky.clear(x,z)) &&
+    return Math.hypot(q.x-x,q.z-z)<.03 && terrain.pond(x,z)>1.09 && (!ctx.sky || ctx.sky.clear(x,z,room)) &&
       Math.hypot(x+12,z+60)>4.1 &&
       !carrion.some(a=>Math.hypot(x-a.x,z-a.z)<1.17) &&
       !targets.some(a=>a.hp && Math.hypot(x-a.x,z-a.z)<1.25);
@@ -27,9 +27,11 @@ function landing(ctx, random, first, previous, peek) {
     const a = p.yaw + bias + (i ? random.range(-1,1)*(.13+.029*i) : 0);
     const d = i ? Math.max(2.6,range+random.range(-1.3,1.3)) : range;
     const x = p.x-d*Math.sin(a), z = p.z-d*Math.cos(a);
+    // Where much has come down already, the prize lands closer beside it.
+    const room = i<10 ? .61 : .3;
     // Favour exposed trail. Beyond the trail network use clear ground.
     const offTrail = i>=19 && terrain.pathDist(p.x,p.z)>2;
-    if((!offTrail && terrain.pathDist(x,z)>(i<14 ? .63 : 1.16)) || !free(x,z) ||
+    if((!offTrail && terrain.pathDist(x,z)>(i<14 ? .63 : 1.16)) || !free(x,z,room) ||
        previous && Math.hypot(previous.x-x,previous.z-z)<.85 ||
        !clearPath(p.x,p.z,x,z)) continue;
     const normal = terrain.normal(x,z);
@@ -48,7 +50,7 @@ function landing(ctx, random, first, previous, peek) {
       if(normal.y<.89) continue;
       rotation.setFromUnitVectors(up,normal).multiply(yaw);
       foot.add(offset(0,0));
-      if(!free(foot.x,foot.z) || Math.abs(foot.y-height(foot.x,foot.z))>.06) continue;
+      if(!free(foot.x,foot.z,room) || Math.abs(foot.y-height(foot.x,foot.z))>.06) continue;
     }
     return { x,y,z, site:{...foot,rotation,scale} };
   }

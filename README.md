@@ -8,7 +8,7 @@ These are the first playable studies for a PC-first melee RPG in The Hollow. Eac
 
 ## Try it
 
-**[Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/)** brings the trails, sword fights, wildlife and storms together. Look up at the first gust, then watch the trail as fish and broken timbers fall. Skirt the nest, walk through a hollow tree and follow the lake shore to a broken ship. [Controls and routes](prototypes/valley-sword-01/README.md) · [First valley walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v1/)
+**[Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/)** brings the trails, sword fights, wildlife and storms together. Look up at the first gust and dodge the wreckage that follows. Open the satchel to see what you have found. Skirt the nest, walk through a hollow tree and follow the lake shore to a broken ship. [Controls and routes](prototypes/valley-sword-01/README.md) · [First valley walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v1/)
 
 **[All creatures – Hostility test](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/)** starts peacefully. Approach the feeding rats, press H or tap Hostility and switch it off again during a leap. [Where to find each creature](prototypes/all-creatures-01/README.md)
 

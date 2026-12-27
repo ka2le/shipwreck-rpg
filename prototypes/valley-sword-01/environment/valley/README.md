@@ -25,6 +25,14 @@ To put a change into the world, append its stroke objects to `STROKES` in [brush
 * Paint wide areas first. Add smaller stands of `greenwood`, `fern`, `willow`, `meadow`, `amber`, `heath`, `cedar`, `snow`, `glacier` or `basalt` on top. Later strokes blend over earlier habitats. Width and strength affect how far the transition extends. The seed varies the fringe, the species mix and the spacing between plants.
 * Use `bluff` and `ravine` to shape the ground. Separate strokes add their height changes. Folding one stroke back on itself keeps its strongest imprint. The glade is protected and the trail survey grades paths after these changes. Check for steep shoulders and submerged approaches after moving a ridge or cutting a ravine.
 
+## Step off the edge
+
+Animals keep to the walker's ground from [roam.js](roam.js). The player also gets the loose ground in [scramble.js](scramble.js), where an edge only stops the way up. Both agree on open ground. Because rock and timber lie above other ground, each question to the loose one comes with the height of the feet.
+
+* [ledge.js](ledge.js) shapes the rock steps on closed slopes. The drawn tiles and the falling feet read the same function, so nobody lands above or below what is visible.
+* [crag.js](crag.js) turns the drawn rock of the gorge into something to stand on and bump into.
+* `SLIDE` in [gorge.js](gorge.js) is the scree cleft that leads from the river back up to the wood. Keep it open when you move rock or paint near the log bridge.
+
 ## Verify the walk
 
 The survey samples the marks once on a 4 m grid. The forest, ground cover, stone and snow share that survey across detail settings. For a tool, pass a complete stroke list to `createGrove` and read `world.land.paint(x, z)` for the brush values or `world.land.probe(x, z)` for the finished ground. Both reuse their result objects, so copy a sample before taking another. At the fallen tree, `world.height(x, z)` gives the deck and `probe` gives the riverbed.

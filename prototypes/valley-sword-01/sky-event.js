@@ -59,8 +59,8 @@ export function createSkyEvent(ctx,seed=521) {
   function approach(intro=false) {
     if(elapsed-start<REST) return false;
     const {x,z,yaw}=player, fx=-sin(yaw), fz=-cos(yaw), first=!showers;
-    const ahead=intro ? 126 : random.range(92,102), side=random.sign()*random.range(11,17), end=intro ? 9.6 : 14.6;
-    const speed=intro ? 4.5 : 8; // the first one stays in the gap between the trees that the walk sets out through
+    const ahead=intro ? 126 : random.range(92,102), side=intro ? -5 : random.sign()*random.range(11,17), end=intro ? 9.6 : 14.6;
+    const speed=intro ? 4.5 : 8; // the first one hangs in the gap between the trees that the walk sets out through
     course={intro,end,x:x+fx*ahead-fz*side,z:z+fz*ahead+fx*side,vx:-fx*speed,vz:-fz*speed};
     // It rides over the hills, always high enough to throw something down on the walker.
     const here=ctx.height(x,z);
