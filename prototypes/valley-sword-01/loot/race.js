@@ -195,5 +195,6 @@ export function createRace(ctx, cue=()=>{}, seed=Math.floor(Math.random()*2**32)
     return {...stats,item:item && {...item,site:undefined},mole:mole && {...mole,rotation:undefined}};
   }
   reset();
-  return {reset,update,contact,state,get mole(){return mole;},get item(){return item;}};
+  // The storm looks here, so that no wreckage comes down on the two of them.
+  return ctx.race={reset,update,contact,state,get mole(){return mole;},get item(){return item;}};
 }

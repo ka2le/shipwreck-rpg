@@ -17,7 +17,7 @@ The placement survey still supplies the trunk centres, scale, lean, collision ra
 
 ## Drawing distance
 
-The bark and leaves of each nearby form draw in separate shared batches, nearest first. The canopy shader works out light and mist at the vertices and looks up one texture per fragment. Ground plants and hanging sprays that fall outside the view still enter the sunlight pass. More distant trees cast shadows through crossed portraits. Close foliage moves with wind, storms and contact.
+The bark and leaves of each nearby form draw in separate shared batches, nearest first. The canopy shader works out light and mist at the vertices and looks up one texture per fragment. Ground plants and hanging sprays that fall outside the view still enter the sunlight pass. More distant trees cast shadows through crossed portraits. Close foliage moves with wind, storms and contact. A storm bends each tree from its root, bark, leaves and portrait alike, with the wind from [leaf.js](../leaf.js). The hanging sprays of the first wood follow the limb that carries them.
 
 At normal scale, Balanced keeps detailed willows out to 28 m. Narrow birches change to their portraits by 15.7 m, ash and beech by 20.2 m and the other valley trees by 22.7 m. The portrait fills in before the branches fade. Small plants use their own, shorter distances. Light, Balanced and High retain at most four, five and nine valley species respectively. The grove sprays, Elder and five small forms load separately. Wildlife carries its own planting as encounters load.
 

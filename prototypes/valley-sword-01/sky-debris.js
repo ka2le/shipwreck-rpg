@@ -160,12 +160,14 @@ export function createDebris(ctx,root,say) {
   function touchdown(kind,{aim=false,from=2.7,to=26,ahead=false},eta,scale) {
     const spec=KINDS[kind], {room}=spec, going=aim ? eta*.9 : eta*.74;
     const cx=player.x+player.vx*going, cz=player.z+player.vz*going;
+    // The mole and what it is after are left alone.
+    const {item,mole}=ctx.race ?? {}, spared=[item,item?.site,mole].filter(Boolean), berth=.7+(room ?? spec.lies[0]*scale);
     for(let i=0;i<(room ? 34 : 20);i++) {
       const facing=ahead || aim || random()<.62, a=player.yaw+(facing ? random.range(-1,1)*(ahead ? .3+.016*i : .74) : random.range(.74,TAU-.74));
       const r=aim ? random.range(.2,.85+.12*i) : lerp(from,to,random()**1.18), x=cx-r*sin(a), z=cz-r*cos(a);
       if(terrain.pond(x,z)<1.12+(room ?? 0) || hypot(x+12,z+60)<4.4+(room ?? 0) || !clear(x,z,room ?? .4) ||
           room && terrain.pathDist(x,z)<1.35+room || targets.some(t=>t.hp && gap(t,x,z)<1.1+(room ?? 0)) ||
-          carrion.some(c=>gap(c,x,z)<1.3+(room ?? 0)) || gap(constrain(x,z),x,z)>.035) continue;
+          carrion.some(c=>gap(c,x,z)<1.3+(room ?? 0)) || spared.some(s=>gap(s,x,z)<berth) || gap(constrain(x,z),x,z)>.035) continue;
       const normal=terrain.normal(x,z);
       if(normal.y<(room ? .84 : .87)) continue;
       const reach=(room ?? 0)*.85;

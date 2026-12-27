@@ -231,3 +231,27 @@ test('no storm interrupts combat, then the same trinket falls, lands and can be 
   assert.equal(race.state().stolen,stolen);
   sky.dispose();
 });
+
+test('no wreckage comes down on the mole or on what it is after',()=>{
+  const {ctx,debris,player}=shower();
+  const item={x:player.x,z:player.z-3.6,site:{x:player.x+.5,z:player.z-3.9}}, mole={x:player.x+.5,z:player.z-3.9};
+  const above=(x,z)=>new Vector3(x,player.y+40,z);
+  function round(race) {
+    let nearest=Infinity, landed=0;
+    ctx.race=race;
+    for(let seed=0;seed<40;seed++) {
+      debris.reset(seed);
+      for(const kind of ['plank','fish','barrel','crate','chest']) for(const how of [{ahead:true,from:2.7,to:5.5},{aim:true}]) {
+        const piece=debris.release(kind,above,{eta:2,...how});
+        if(!piece) continue;
+        landed++;
+        for(const spot of [item,item.site,mole]) nearest=Math.min(nearest,gap(piece.site,spot));
+      }
+    }
+    return {nearest,landed};
+  }
+  const before=round({item:null,mole:null}), during=round({item,mole});
+  assert.ok(before.nearest<.3,'they would come down there otherwise: '+before.nearest);
+  assert.ok(during.nearest>1,'within '+during.nearest.toFixed(2)+' m');
+  assert.ok(during.landed>.6*before.landed,during.landed+' of '+before.landed);
+});
