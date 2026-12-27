@@ -71,7 +71,7 @@ export function bow({ scene, sword, height, quality }) {
         if(d<20) sword.sound('crackle',seat,min(1,1.25-d/20));
       }
       const beat=.62+.12*sin(clock*2.7)+.08*sin(clock*7.1);
-      light.uK.value=k*(beat+flash*1.8)*2.6;
+      light.uK.value=k*(beat+flash*1.1)*2.6;
       shine.material.opacity=k*(.13+.05*sin(clock*2.7)+flash*.3);
       glitter.uniforms.uTime.value=clock; glitter.uniforms.uK.value=k;
       bolts.update(dt);
