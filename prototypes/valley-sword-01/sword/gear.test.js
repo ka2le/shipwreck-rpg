@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {combat} from './combat.js';
+import {EMERALDS, arms, createGear, emerald} from './gear.js';
+
+const ALL = EMERALDS.map(e => e.id);
+
+// A walker with what the names say, and somebody to fight in front of them.
+function setup(names, ...targets) {
+  const gear = createGear({read: () => JSON.stringify({sword: names.includes('sword'), emeralds: names})});
+  const player = {yaw: 0, pitch: 0, x: 0, y: 1.62, z: 0, vx: 0, vz: 0, maxHp: 100};
+  const burnt = [], sword = combat({player, targets, fullWorld: true, gear}, {burnt: t => burnt.push(t.id)});
+  const advance = (n, hold = false) => { for (let i = 0; i < n; i++) sword.update(1 / 120, hold); };
+  // One blow and its way back to rest.
+  const strike = () => { advance(1, true); advance(150); };
+  return {gear, player, sword, advance, strike, burnt};
+}
+function foe(id, {x = 0, z = -1.4, hp = 100, ...rest} = {}) {
+  return {
+    id, kind: 'rat', x, y: .28, z, radius: .48, hp, hits: [],
+    hit(hit) { this.hits.push(hit); this.hp = Math.max(0, this.hp - hit.damage); return 'hit'; }, ...rest
+  };
+}
+
+test('a hero comes with bare hands and grows with what the valley gives', () => {
+  const saved = [], heard = [], gear = createGear({save: text => saved.push(text)});
+  gear.watch(id => heard.push(id));
+  assert.equal(gear.bare, true);
+  assert.equal(gear.sword, false);
+
+  // An emerald that is found first waits in the bag. Nothing changes before there is a sword to hold it.
+  assert.equal(gear.take('flame'), true);
+  assert.equal(gear.take('flame'), false);
+  assert.equal(gear.found('flame'), true);
+  assert.equal(gear.has('flame'), false);
+  assert.equal(gear.burn, 0);
+  assert.equal(gear.take('ruby'), false);
+
+  assert.equal(gear.take('sword'), true);
+  assert.equal(gear.bare, false);
+  assert.equal(gear.power, 1);
+  assert.deepEqual([...gear.loose], ['flame']);
+  gear.take('flame');
+  assert.equal(gear.has('flame'), true);
+  assert.equal(gear.loose.size, 0);
+  assert.ok(gear.burn > 0 && gear.power > 1);
+  assert.deepEqual(heard, ['flame', 'sword', 'flame']);
+
+  // It is all there again on the next visit, and gone after a start with bare hands.
+  const next = createGear({read: () => saved.at(-1), save: text => saved.push(text)});
+  assert.deepEqual([next.sword, [...next.set]], [true, ['flame']]);
+  for (const id of ALL) next.take(id);
+  assert.deepEqual({power: next.power, pace: next.pace, reach: next.reach, ward: next.ward, health: next.health},
+    {power: 1.2, pace: 1.3, reach: 1, ward: .5, health: 150});
+  next.drop();
+  assert.equal(next.bare, true);
+  assert.equal(next.health, 100);
+  assert.equal(next.ward, 1);
+  assert.equal(createGear({read: () => saved.at(-1)}).found('sword'), false);
+  assert.equal(createGear({read: () => 'not json'}).bare, true);
+});
+
+test('the address can hand out a stage of the journey', () => {
+  assert.equal(arms(null), null);
+  assert.deepEqual(arms('bare'), ['bare']);
+  assert.deepEqual(arms('sword,flame'), ['sword', 'flame']);
+  assert.deepEqual(arms('all'), ['sword', ...ALL]);
+  for (const id of ALL) assert.ok(emerald(id).short && emerald(id).does, id + ' says nothing in the satchel');
+});
+
+test('fists have to come close and stop in the first body, the sword goes on through', () => {
+  const far = foe('far', {z: -2.6}), bare = setup([], far);
+  bare.strike();
+  assert.equal(far.hits.length, 0);
+  const near = foe('near'), beside = foe('beside', {x: .4, z: -1.45}), fists = setup([], near, beside);
+  fists.strike();
+  assert.equal(near.hits.length + beside.hits.length, 1);
+  assert.equal([...near.hits, ...beside.hits][0].kind, 'fist');
+
+  const first = foe('first'), second = foe('second', {x: .4, z: -1.45}), sword = setup(['sword'], first, second);
+  sword.strike();
+  assert.equal(first.hits.length + second.hits.length, 2);
+  const dealt = [first.hits[0].damage, second.hits[0].damage].sort((a, b) => b - a);
+  assert.deepEqual(dealt, [20, 6]);
+});
+
+test('Ember burns whoever it cut until they fall, but no barrels', () => {
+  const rat = foe('rat', {hp: 27}), keg = foe('keg', {x: 9, z: 9, prop: true}), {strike, burnt, sword, advance} = setup(['sword', 'flame'], rat, keg);
+  advance(1, true); advance(34);
+  assert.equal(rat.hits[0].damage, 24);
+  assert.ok(rat.hp > 0, 'the cut alone does not kill');
+  advance(400);
+  assert.equal(rat.hp, 0);
+  assert.equal(rat.hits.at(-1).kind, 'fire');
+  assert.deepEqual(burnt, ['rat']);
+  assert.equal(sword.state().kills, 1);
+  assert.equal(sword.burning.size, 0);
+  Object.assign(keg, {x: 0, z: -1.4});
+  strike();
+  assert.equal(keg.hits.length, 1);
+  assert.equal(sword.burning.size, 0);
+});
+
+test('somebody out of reach of every blow is not burnt to death either', () => {
+  const mole = foe('mole', {hp: 25}), {burnt, advance} = setup(['sword', 'flame'], mole);
+  advance(1, true); advance(34);
+  assert.equal(mole.hits.length, 1);
+  mole.hit = () => 'miss'; // it has dug itself in
+  advance(600);
+  assert.equal(mole.hp, 1);
+  assert.deepEqual(burnt, []);
+});
+
+test('Winter reaches a metre further and keeps its force through several', () => {
+  const plain = foe('plain', {z: -4.1}), kept = foe('kept', {z: -4.1});
+  setup(['sword'], plain).strike();
+  assert.equal(plain.hits.length, 0);
+  setup(['sword', 'reach'], kept).strike();
+  assert.equal(kept.hits.length, 1);
+  const pack = [foe('a'), foe('b', {x: .5}), foe('c', {x: -.5})], {strike} = setup(['sword', 'reach'], ...pack);
+  strike();
+  assert.deepEqual(pack.map(t => t.hits[0].damage).sort((a, b) => a - b), [16, 16, 20]);
+});
+
+test('Storm takes half of every blow, but does not soften the ground', () => {
+  const {player, sword, advance} = setup(['sword', 'ward']);
+  sword.hurt({source: 'rat', x: 0, z: -2, damage: 27});
+  assert.equal(player.hp, 86);
+  advance(60);
+  sword.hurt({source: 'gnat', x: 0, z: -2, damage: 1});
+  assert.equal(player.hp, 85);
+  sword.bruise({source: 'fall', damage: 30});
+  assert.equal(player.hp, 55);
+});
+
+test('Autumn follows faster and Spring makes the hero whole at a hundred and fifty', () => {
+  const count = names => { const {sword, advance} = setup(names, foe('oak', {hp: 1e6})); advance(4800, true); return sword.state().swings; };
+  const slow = count(['sword']), fast = count(['sword', 'haste']);
+  assert.ok(fast / slow > 1.2 && fast / slow < 1.4, slow + ' against ' + fast);
+  const {player, sword} = setup(['sword', 'life']);
+  assert.equal(player.hp, 150);
+  sword.hurt({source: 'rat', x: 0, z: -2, damage: 60});
+  assert.equal(sword.heal(500), 60);
+  assert.equal(player.hp, 150);
+});
