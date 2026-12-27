@@ -11,6 +11,7 @@ import { createFooting, EYE } from './footing.js';
 import { tumble } from './tumble.js';
 
 import { createSword } from './sword/index.js';
+import { createGear } from './sword/gear.js';
 import { createSatchel } from './satchel/index.js';
 import { goods } from './satchel/models.js';
 import { CARRIED } from './satchel/treasures.js';
@@ -37,13 +38,22 @@ const SIGHT={
   phone:{view:70,steps:[[16,.1],[34,.2]]},
 };
 
+const arms='shipwreck.valley-sword.arms';
+
+// options.arms names what the hero carries for this visit only, for trying things out.
 export async function encounters(options) {
   const {world, player, scene, camera, quality, shared, renderer, fail}=options;
   const loader=new GLTFLoader(), targets=[], actors=[], rats=[], placed=[];
   const obstacles=[];
   const carrion=remains.map(site=>groundPoint(world,site));
   const stock=goods({size:quality==='phone' ? 512 : 1024});
-  const ctx={...options,stock,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
+  const gear=createGear(options.arms ? {
+    read(){ return JSON.stringify({sword:options.arms.includes('sword'),emeralds:options.arms}); }
+  } : {
+    read(){ return localStorage.getItem(arms); },
+    save(text){ try { localStorage.setItem(arms,text); } catch {/* kept for this visit only */} }
+  });
+  const ctx={...options,stock,gear,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
     blocked:options.terrain?.blocked,
     clearPath(x,z,tx,tz) {
       const feet=player.y-EYE;
@@ -163,11 +173,14 @@ export async function encounters(options) {
           const rise=input.held('KeyE')-input.held('KeyQ');
           const boost=input.held('ShiftLeft') || input.held('ShiftRight');
           fly(world,player,side,forward,rise,boost,realDt);
-        } else footing.move(player,side*hollow.pace,forward*hollow.pace,dt,sword.attacking,bob);
+        } else {
+          const pace=hollow.pace*sword.pace;
+          footing.move(player,side*pace,forward*pace,dt,sword.attacking,bob);
+        }
       }
       sword.hurl(player.debugFlight ? 0 : footing.rush);
       sword.update(dt);
-      ctx.tracks.update(dt,sword.attacking);
+      ctx.tracks.update(dt,sword.noise);
       for (const actor of actors) actor.update(dt);
       approachNest();
       valley.update(dt);
@@ -177,7 +190,7 @@ export async function encounters(options) {
     },
     before(dt){ sword.camera(dt); },
     after(dt){ sword.render(dt); satchel.update(); },
-    satchel,
+    satchel,gear,
     reset(retry) {
       ctx.tracks.reset();
       sword.reset();

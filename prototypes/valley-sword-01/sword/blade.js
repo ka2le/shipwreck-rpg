@@ -1,0 +1,248 @@
+// A leaf-shaped fey blade with a vine cut into its fuller. In the studies the vine glows with sap, as if the sword had
+// never been lost. The Full world's sword has stood in the forest for a lifetime: rust has eaten into it, the vine is
+// dark and the five settings in its guard are empty. Every emerald wakes a part of it.
+import * as THREE from 'three';
+import {Sculpt} from './sculpt.js';
+import {EMERALDS} from './gear.js';
+import {cabochon, gemMaterial} from './gems.js';
+
+const {lerp} = THREE.MathUtils;
+const smoothstep = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+
+export const BLADE = {from: .125, to: 1.1};
+
+export function bladeGeometry() {
+  const pos = [], uv = [], rows = 40, p = [];
+  for (let i = 0; i <= rows; i++) {
+    const t = i / rows, w = .031 * (1 + .34 * Math.sin(Math.PI * Math.min(1, t * 1.12)) ** 2) * (t > .8 ? Math.sqrt(Math.max(0, 1 - ((t - .8) / .2) ** 1.9)) : 1) + (i === rows ? 0 : .0006);
+    const d = .0088 * (1 - t * .45) * Math.min(1, w / .02), f = lerp(d * .38, d, smoothstep(.62, .8, t)), y = lerp(BLADE.from, BLADE.to, t);
+    // Edge, bevel, shoulder, fuller, and back again.
+    p.push([[-w, 0], [-w * .56, d], [-w * .2, d], [0, f], [w * .2, d], [w * .56, d], [w, 0]].map(([x, z]) => [x, y, z, .5 + x / .09, t]));
+  }
+  for (const side of [1, -1]) for (let i = 0; i < rows; i++) for (let j = 0; j < 6; j++) {
+    const q = [p[i][j], p[i][j + 1], p[i + 1][j + 1], p[i + 1][j]];
+    for (const k of side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(q[k][0], q[k][1], q[k][2] * side); uv.push(q[k][3], q[k][4]); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+function engraving(old) {
+  // A climbing vine: bright in the glow map, slightly rough in the steel. The old sword's glow map holds the vine
+  // in red, how early a spot rusts in green and the grain of the rust in blue.
+  const make = () => { const c = document.createElement('canvas'); c.width = 128; c.height = 1024; return c; };
+  const glow = make(), g = glow.getContext('2d'), steel = make(), s = steel.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, 128, 1024);
+  const ramp = s.createLinearGradient(0, 0, 128, 0);
+  ramp.addColorStop(0, '#f7f3ea'); ramp.addColorStop(.3, '#aeb4b4'); ramp.addColorStop(.5, '#7f8688'); ramp.addColorStop(.7, '#b5bab8'); ramp.addColorStop(1, '#f7f3ea');
+  s.fillStyle = ramp; s.fillRect(0, 0, 128, 1024);
+  for (let i = 0; i < 900; i++) { s.fillStyle = `rgba(${i % 2 ? 255 : 30},${i % 2 ? 250 : 36},${i % 2 ? 235 : 40},.05)`; s.fillRect(Math.random() * 128, Math.random() * 1024, 1, 30 + Math.random() * 90); }
+  if (old) corrode(g);
+  const x = y => 64 + Math.sin(y * .034) * 5;
+  for (const [ctx, stroke, fill] of [[g, old ? '#f00' : '#ffb14a', old ? '#f00' : '#ffcf7a'], [s, '#5c4a34', '#6d5636']]) {
+    ctx.strokeStyle = stroke; ctx.fillStyle = fill; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    if (old && ctx === g) { ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = '#f00'; ctx.shadowBlur = 15; }
+    ctx.beginPath(); for (let y = 1010; y > 250; y -= 6) y === 1010 ? ctx.moveTo(x(y), y) : ctx.lineTo(x(y), y); ctx.stroke();
+    for (let y = 985, i = 0; y > 270; y -= 46, i++) {
+      const o = i % 2 ? 1 : -1, k = .55 + .45 * (y / 1024);
+      ctx.save(); ctx.translate(x(y), y); ctx.rotate(o * .75); ctx.scale(k, k);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(7, -14, 0, -31); ctx.quadraticCurveTo(-7, -14, 0, 0); ctx.fill(); ctx.restore();
+    }
+  }
+  return [steel, glow].map(c => { const t = new THREE.CanvasTexture(c); if (!old || c === steel) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
+}
+
+// Rust starts in pits and along the edges, runs in streaks and grows together.
+function corrode(g) {
+  const random = () => Math.random();
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 520; i++) {
+    const edge = i % 3 === 0, x = edge ? (i % 2 ? 128 - random() * 14 : random() * 14) : random() * 128, y = random() * 1024, r = 3 + random() ** 3 * 26, long = 1 + random() * 3.5;
+    g.save(); g.translate(x, y); g.scale(1, long);
+    const spot = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    spot.addColorStop(0, 'rgba(0,110,0,.42)'); spot.addColorStop(.45, 'rgba(0,64,0,.3)'); spot.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = spot; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
+  }
+  for (let i = 0; i < 9000; i++) { const k = Math.floor(20 + random() * 90); g.fillStyle = `rgba(0,${k >> 1},${k},.5)`; g.fillRect(random() * 128, random() * 1024, 1 + random() * 1.6, 1 + random() * 5); }
+  g.globalCompositeOperation = 'source-over';
+}
+
+// How the light runs along the vine: SAP colours from the guard to the point.
+const SAP = 16;
+function awaken(material) {
+  const uniforms = {sap: {value: Array.from({length: SAP}, () => new THREE.Color(0, 0, 0))}, age: {value: new THREE.Vector3(0, 0, 0)}, ember: {value: new THREE.Color(0, 0, 0)}};
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    const swap = (chunk, code) => { shader.fragmentShader = shader.fragmentShader.replace('#include <' + chunk + '>', code); };
+    swap('common', `#include <common>
+      uniform vec3 sap[${SAP}], ember;
+      uniform vec3 age; // rust below the passing light, rust above it and how far the light has come
+      vec3 vine;
+      float rust;`);
+    swap('map_fragment', `#include <map_fragment>
+      vine = texture2D(emissiveMap, vEmissiveMapUv).rgb;
+      float old = mix(age.x, age.y, smoothstep(age.z - .05, age.z + .05, vEmissiveMapUv.y));
+      rust = smoothstep(1.02 - old * .8, 1.32 - old * .55, vine.g * 1.25 + vine.b * .75 + .2) * min(1., old * 1.7);
+      // A grey skin over all of the steel, brown where it is eaten into.
+      diffuseColor.rgb = mix(diffuseColor.rgb * mix(vec3(1.), vec3(.4, .37, .34) * (.72 + .8 * vine.b), old), mix(vec3(.05, .021, .012), vec3(.3, .105, .034), vine.b * 1.7), rust);`);
+    swap('roughnessmap_fragment', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, .5, old), .92, rust);');
+    swap('metalnessmap_fragment', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, .2, rust);');
+    swap('emissivemap_fragment', `
+      float up = clamp(vEmissiveMapUv.y, 0., .9999) * float(${SAP - 1});
+      int low = int(up);
+      vec3 flow = mix(sap[low], sap[low + 1], up - float(low));
+      float brim = smoothstep(.24, .4, abs(vEmissiveMapUv.x - .5));
+      totalEmissiveRadiance = flow * (vine.r * (1. - rust * .5) * .92 + .015) + ember * brim * (.35 + .65 * vine.b) * (1. - rust);
+      diffuseColor.rgb *= 1. - .8 * vine.r;`);
+  };
+  material.customProgramCacheKey = () => 'woken-blade';
+  return uniforms;
+}
+
+// Where the emeralds sit on the guard, the first in the middle and the others outwards from it: x, y, width, height.
+// How far they stand out follows from the metal under them.
+const SETTINGS = [[0, .114, .0225, .028], [.0475, .1145, .0145, .0185], [-.0475, .1145, .0145, .0185], [.0855, .1275, .0125, .0155], [-.0855, .1275, .0125, .0155]];
+
+function hilt(old) {
+  const guard = new Sculpt(), bronze = '#b98a45', dark = '#6e4c22', group = new THREE.Group();
+  guard.ball([0, .113, 0], old ? [.031, .027, .02] : [.03, .024, .02], bronze, .012);
+  for (const s of [-1, 1]) {
+    guard.chain([[s * .012, .11, 0, .013], [s * .05, .113, 0, .0115], [s * .088, .128, .004, .01], [s * .112, .155, .006, .0065]], bronze, .012);
+    guard.ball([s * .078, .121, 0], [.036, .0125, .017], bronze, .01, [0, 0, s * .42]);
+    guard.chain([[s * .104, .146, .005, .007], [s * .12, .14, .006, .006], [s * .122, .127, .006, .005]], bronze, .006);
+    guard.limb([s * .03, .122, 0], [s * .012, .156, 0], .009, .005, bronze, .008);
+    if (old) guard.ball([s * .0475, .1145, 0], [.0125, .0135, .013], bronze, .008); // the arm swells around the setting
+  }
+  guard.ball([0, -.128, 0], [.0205, .026, .0205], bronze, .01).ball([0, -.153, 0], [.009, .012, .009], bronze, .008).ball([0, -.106, 0], [.018, .008, .018], dark, .006);
+  guard.relief = (x, y, z) => y < -.1 ? Math.sin(Math.atan2(x, z) * 8) * .0011 : Math.sin(Math.abs(x) * 260) * .0006;
+  // Darken the recessed ring around the amber cabochon and pick out the
+  // leaf ridges. Vertex paint survives even on the light renderer.
+  function patina(color, p) {
+    const r = Math.hypot(p.x, p.y - .113);
+    if (old) {
+      if (Math.abs(p.x) > .1) color.multiplyScalar(.91 + .23 * Math.cos((Math.abs(p.x) + p.y) * 295));
+      color.multiplyScalar(.62 + .2 * Math.sin(p.x * 91 + p.z * 160) * Math.sin(p.y * 130 + 2) + .26 * smoothstep(-.004, .016, Math.abs(p.z)));
+      color.lerp(new THREE.Color('#3f5a49'), .3 * smoothstep(.2, .9, Math.sin(p.x * 47 + 1.3) * Math.sin(p.y * 88 + p.z * 60)));
+    } else if (r < .017) color.multiplyScalar(.24);
+    else if (r < .021) color.multiplyScalar(1.6);
+    else if (Math.abs(p.x) > .052) color.multiplyScalar(.91 + .23 * Math.cos((Math.abs(p.x) + p.y) * 295));
+  }
+  if (old) group.beds = SETTINGS.map(([x, y, w, h]) => {
+    let z = .05;
+    while (z > 0 && guard.field(x, y, z) > 0) z -= .0004;
+    return [x, y, z + .0046, w, h];
+  });
+  const fittings = new THREE.Mesh(guard.mesh({cell: .004, margin: .008, occlusion: .02, paint: patina}), new THREE.MeshStandardMaterial({vertexColors: true, metalness: .85, roughness: old ? .46 : .38}));
+  const grip = new Sculpt();
+  grip.limb([0, -.11, 0], [0, .1, 0], .0145, .016, '#5a3a24', .01);
+  grip.relief = (x, y, z) => Math.sin(y * 420 + Math.atan2(x, z)) * .0014;
+  const wrap = new THREE.Mesh(grip.mesh({cell: .005, margin: .008, occlusion: .012}), new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8}));
+  group.add(fittings, wrap);
+  return group;
+}
+
+// The settings on both faces of the guard: a raised collar with four claws round a dark bed.
+function settings(beds) {
+  const position = [], color = [], normal = [], gold = new THREE.Color('#d8a854'), worn = new THREE.Color('#8a5f28'), bed = new THREE.Color('#0d0807');
+  const quad = (a, b, c, d, tint) => {
+    const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a)).normalize();
+    for (const p of [a, b, c, a, c, d]) { position.push(p.x, p.y, p.z); normal.push(n.x, n.y, n.z); color.push(tint.r, tint.g, tint.b); }
+  };
+  for (const [x, y, z, w, h] of beds) for (const face of [1, -1]) {
+    const ring = (k, out) => Array.from({length: 24}, (_, i) => {
+      const a = i / 24 * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), q = 1 / (Math.abs(c) ** 4.5 + Math.abs(s) ** 4.5) ** (1 / 4.5), claw = Math.max(0, Math.cos(4 * a - Math.PI)) ** 6;
+      return new THREE.Vector3(x + face * c * q * (w / 2 + k), y + s * q * (h / 2 + k), face * (z + out + claw * .0012));
+    });
+    const rows = [ring(.0046, -.0085), ring(.0036, .0008), ring(.0018, .0028), ring(-.0002, .0018), ring(-.0008, -.0034)];
+    for (let r = 1; r < rows.length; r++) for (let i = 0; i < 24; i++) {
+      const j = (i + 1) % 24;
+      quad(rows[r - 1][i], rows[r - 1][j], rows[r][j], rows[r][i], r === 4 ? bed : r === 3 ? worn : gold);
+    }
+    const middle = new THREE.Vector3(x, y, face * (z - .0036)), floor = rows.at(-1);
+    for (let i = 0; i < 24; i++) quad(floor[i], floor[(i + 1) % 24], middle, middle, bed);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({vertexColors: true, metalness: .85, roughness: .34}));
+}
+function gemPair([x, y, z, w, h]) {
+  const front = cabochon(w * .97, h * .97, w * .34).translate(x, y, z - .0014), back = front.clone().rotateY(Math.PI).translate(2 * x, 0, 0);
+  const g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal']) g.setAttribute(name, new THREE.Float32BufferAttribute([...front.attributes[name].array, ...back.attributes[name].array], 3));
+  return g;
+}
+
+// The sword as it always was, with its amber seed.
+function kept() {
+  const sword = hilt(false), [steel, glow] = engraving(false);
+  const blade = new THREE.Mesh(bladeGeometry(), new THREE.MeshStandardMaterial({map: steel, metalness: .94, roughness: .24, emissiveMap: glow, emissive: '#ff9a3a', emissiveIntensity: 1.1, envMapIntensity: 1.35}));
+  const seed = new THREE.Mesh(new THREE.SphereGeometry(.0125, 18, 12), new THREE.MeshStandardMaterial({color: '#b44106', emissive: '#ff7a0e', emissiveIntensity: .54, roughness: .15}));
+  seed.position.set(0, .113, .017); seed.scale.z = .8;
+  const back = seed.clone(); back.position.z *= -1;
+  sword.add(blade, seed, back);
+  blade.name = 'blade';
+  return {sword, blade, live(time, heat, heavy) { blade.material.emissiveIntensity = 1.1 + heat * 4 + (heavy ? 1.6 : 0) + Math.sin(time * 2.1) * .12; }};
+}
+
+// The sword that was lost. wake(id) lights an emerald's stone at once, set says how much each of them shines.
+function lost() {
+  const sword = hilt(true), [steel, glow] = engraving(true);
+  const material = new THREE.MeshStandardMaterial({map: steel, metalness: .94, roughness: .24, emissiveMap: glow, emissive: '#fff', envMapIntensity: 1.35});
+  const light = awaken(material), blade = new THREE.Mesh(bladeGeometry(), material);
+  blade.name = 'blade';
+  const stones = new Map(EMERALDS.map((e, i) => {
+    const mesh = new THREE.Mesh(gemPair(sword.beds[i]), gemMaterial(e));
+    mesh.visible = false;
+    return [e.id, {mesh, colour: new THREE.Color(e.colour), core: new THREE.Color(e.core), woken: 0, setting: new THREE.Vector3(...sword.beds[i])}];
+  }));
+  sword.add(blade, settings(sword.beds), ...[...stones.values()].map(s => s.mesh));
+  const tint = new THREE.Color();
+  // rust keeps its share of the blade until the last emerald is in place.
+  const RUST = [.8, .5, .33, .2, .09, 0];
+  let pulse = null;
+  return {
+    sword, blade, stones,
+    // The hero carries these. Without a moment to show it, the blade simply is as they have left it.
+    carry(ids) {
+      let n = 0;
+      for (const [id, s] of stones) { s.mesh.visible = ids.has(id); s.woken = +ids.has(id); n += s.woken; }
+      light.age.value.set(RUST[n], RUST[n], 0);
+      pulse = null;
+    },
+    // The light of a new stone runs up the vine and takes the rust along.
+    wake(id) {
+      const s = stones.get(id), before = light.age.value.y;
+      s.mesh.visible = true;
+      const n = [...stones.values()].filter(o => o.woken || o === s).length;
+      pulse = {s, t: 0};
+      light.age.value.set(RUST[n], before, -.1);
+    },
+    live(time, heat, heavy, dt = 0) {
+      const {sap, age, ember} = light, awake = [...stones.values()].filter(s => s.woken > .01);
+      if (pulse) {
+        pulse.t += dt;
+        pulse.s.woken = Math.min(1, pulse.t / .5);
+        age.value.z = -.1 + pulse.t * .95;
+        if (pulse.t > 1.6) { age.value.set(age.value.x, age.value.x, 0); pulse = null; }
+      }
+      const n = awake.length, glare = 1 + heat * 2.4 + (heavy ? 1.1 : 0) + Math.sin(time * 2.1) * .1;
+      for (let i = 0; i < SAP; i++) {
+        const y = i / (SAP - 1), c = sap.value[i].setRGB(0, 0, 0);
+        // The colours climb the vine one after another.
+        for (let k = 0; k < n; k++) {
+          const s = awake[k], at = y * 1.15 - time * .17 - k / n, wave = n > 1 ? Math.max(0, Math.cos(2 * Math.PI * at)) ** n : .84 + .16 * Math.cos(2 * Math.PI * at);
+          c.add(tint.copy(s.colour).multiplyScalar(wave * s.woken * glare));
+        }
+        if (pulse) { const near = Math.max(0, 1 - Math.abs(y - age.value.z) * 4.5); c.add(tint.copy(pulse.s.core).multiplyScalar(near * near * 7 * Math.max(0, 1 - pulse.t / 1.6))); }
+      }
+      const flame = stones.get('flame').woken;
+      ember.value.setRGB(1, .2, .03).multiplyScalar(flame * (.5 + heat * 1.6 + .18 * Math.sin(time * 5.3) * Math.sin(time * 3.1)));
+      for (const s of stones.values()) { s.mesh.material.uniforms.lit.value = s.woken * (1 + heat * .4) + (pulse?.s === s ? 2.2 * Math.max(0, 1 - pulse.t / .9) : 0); s.mesh.material.uniforms.time.value = time; }
+    }
+  };
+}
+export const makeSword = (old = false) => old ? lost() : kept();

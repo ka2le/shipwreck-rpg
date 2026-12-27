@@ -77,6 +77,18 @@ const sword={w:120,h:120,scale:2,parts:[
   {draw:turned(PI/4,lozenge(60,80,8,10),1.24),form:'chamfer',bevel:6,rise:7,base:5,skin:'gold'},
   {draw:turned(PI/4,lozenge(60,107,7.500,8.500),1.24),form:'chamfer',bevel:6,rise:7,base:4,skin:'gold'}
 ]};
+// A gloved fist, straight from the front, with a guard on every knuckle.
+const pad=(x,y,w,h,r)=>c=>{ c.beginPath(); c.roundRect(x,y,w,h,r); c.fill(); };
+const finger=i=>pad(16.500+i*21.500,[27,20,22,31][i],22.500,[52,60,58,47][i],10);
+const fist={w:120,h:120,scale:2,parts:[
+  {draw:shape([32,82],[88,82],[93,114],[27,114]),bevel:8,rise:7,base:1,skin:'leather'},
+  {draw:trace(5,[[28,104],[92,104]],false),bevel:2.500,rise:4,base:7,skin:'gold'},
+  {draw:pad(20,44,80,50,17),bevel:12,rise:9,base:2,skin:'leather'},
+  ...[0,3,1,2].map(i=>({draw:finger(i),bevel:9.500,rise:9.500,base:8,skin:'leather'})),
+  {draw:turned(.2,pad(20,68,67,23,11.500)),bevel:11,rise:11,base:13,skin:'leather'},
+  {draw:turned(.2,pad(66,71.500,17,16,7)),bevel:3,rise:2.500,base:23,skin:'gold'},
+  {draw:many(4,i=>lozenge(27.700+i*21.500,[42,36,38,46][i],8.500,11)),form:'chamfer',bevel:6,rise:7,base:16,skin:'gold'}
+]};
 const vial=c=>{ c.beginPath(); c.moveTo(51,40); c.bezierCurveTo(51,50,30,56,30,78); c.bezierCurveTo(30,97,44,104,60,110); c.bezierCurveTo(76,104,90,97,90,78); c.bezierCurveTo(90,56,69,50,69,40); c.closePath(); c.fill(); };
 const potion={w:120,h:120,scale:2,parts:[
   {draw:vial,bevel:26,rise:17,base:1,skin:'blood'},
@@ -130,4 +142,4 @@ const button={w:360,h:100,scale:2,parts:[
   {draw:trace(2,inner),join:'miter',bevel:1,rise:1.600,base:5,skin:'gold'},
   {draw:mirror(lozenge(9,50,8.500,12),{x:180}),form:'chamfer',bevel:6,rise:7,base:7,skin:'gold'}
 ]};
-export const pieces={health,heart,rim,sword,potion,satchel,pause,close,frame,button};
+export const pieces={health,heart,rim,sword,fist,potion,satchel,pause,close,frame,button};

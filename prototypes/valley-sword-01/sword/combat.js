@@ -1,6 +1,7 @@
 // The same three cuts, buffer, step and grace as Sword Island.
 // The Grove has left-positive yaw and live targets at several different heights.
 import { clamp } from '../../../shared/walk.js';
+import { createFire } from './fire.js';
 
 export const SWINGS = [
   {time: .52, hit: [.13, .235], chain: .35, damage: 20, arc: 1.2, reach: 2.75, from: 1, to: -1, push: 2.4},
@@ -26,11 +27,15 @@ function inPlane(p, target, distance) {
     Math.abs(tilt - p.pitch) < .78 + Math.atan2(target.radius, Math.max(1, distance));
 }
 
-export function combat({ player: p, targets, bites, clearPath = () => true, fullWorld = false }, effects = {}) {
+// gear says what the hero fights with, see gear.js. Without it this is the plain sword.
+export function combat({ player: p, targets, bites, clearPath = () => true, fullWorld = false, gear = {swings: SWINGS} }, effects = {}) {
+  const fire = createFire();
   let swing, combo, comboTime, buffer, grace, calm, stop, stats;
 
   function reset() {
     swing = null;
+    fire.clear();
+    if (gear.health) p.maxHp = gear.health;
     combo = comboTime = buffer = grace = calm = stop = 0;
     stats = {swings: 0, hits: 0, kills: 0, taken: 0, lastHit: null, lastHurt: null};
     p.hp = p.maxHp;
@@ -39,7 +44,8 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
 
   function hurt({source, x, z, kind, damage, knockback = 4.5}) {
     if (p.debugFlight || p.hp <= 0 || grace > 0 || !(damage > 0)) return 'miss';
-    const a = bearing(p, {x, z});
+    const a = bearing(p, {x, z}), warded = gear.ward < 1;
+    if (warded) damage = Math.max(1, Math.round(damage * gear.ward));
     p.hp = Math.max(0, p.hp - damage);
     grace = .3;
     calm = 0;
@@ -49,12 +55,12 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     stop = Math.max(stop, .04);
     stats.taken++;
     stats.lastHurt = {source: source?.id ?? source, kind, damage};
-    effects.hurt?.(a, damage, !p.hp);
+    effects.hurt?.(a, damage, !p.hp, warded);
     return 'hit';
   }
 
-  // A drop has no attacker to face or flee from, and no blow a moment
-  // earlier softens the ground.
+  // A drop has no attacker to face or flee from, and neither a blow a moment
+  // earlier nor any ward softens the ground.
   function bruise({source, kind, damage}) {
     if (p.debugFlight || p.hp <= 0 || !(damage > 0)) return 'miss';
     p.hp = Math.max(0, p.hp - damage);
@@ -74,10 +80,18 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     return p.hp - before;
   }
 
+  // What the hero carries makes the same cut quicker, harder and longer.
+  function tuned(cut) {
+    const {power = 1, pace = 1, reach = 0} = gear;
+    return {...cut, pace, time: cut.time / pace, hit: cut.hit.map(t => t / pace), chain: cut.chain / pace,
+      damage: cut.damage * power, reach: cut.reach + reach};
+  }
+
   function start() {
-    const n = comboTime > 0 ? combo % SWINGS.length : 0;
-    const spec = SWINGS[n];
-    swing = {n, spec, t: 0, struck: new Set(), tilt: 0};
+    const {swings, reach = 0} = gear;
+    const n = comboTime > 0 ? combo % swings.length : 0;
+    const spec = tuned(swings[n]);
+    swing = {n, spec, bare: !!gear.bare, t: 0, struck: new Set(), tilt: 0};
     combo = n + 1;
     comboTime = spec.time + .35;
     buffer = 0;
@@ -92,8 +106,8 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     }
     // Help close the opening cut. Chaining blindly should leave a player
     // swinging at air if the first opponent has moved out of reach.
-    if (!p.debugFlight && (!fullWorld || !n) && distance > 1.7 && distance < 4.3) {
-      const step = Math.min(4.6, (distance - 1.5) * 3.4);
+    if (!p.debugFlight && (!fullWorld || !n) && distance > 1.7 + reach && distance < 4.3) {
+      const step = Math.min(4.6, (distance - 1.5 - reach) * 3.4);
       p.vx -= Math.sin(p.yaw) * step;
       p.vz -= Math.cos(p.yaw) * step;
     }
@@ -102,6 +116,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
 
   function cut(before) {
     const {spec, struck, t} = swing;
+    const {through = fullWorld ? .32 : .5, burn = 0, mend = 0, bare} = gear;
     const [opening, end] = spec.hit;
     if (before >= end) return;
     const k = clamp((t - opening) / (end - opening), 0, 1);
@@ -128,6 +143,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     // A long frame can span several bodies. Resolve them in blade order.
     contacts.sort((a, b) => spec.from * (b.a - a.a) || a.d - b.d);
     for (const {target, a} of contacts) {
+      if (struck.size && !through) break; // a fist stops in the first body
       // The follow-through can nick a second body but cannot stagger a
       // whole group. A clean answer to a missed leap catches exposed flesh.
       const dx=Math.sin(a-p.yaw),dz=-Math.cos(a-p.yaw);
@@ -135,9 +151,9 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       const glancing=fullWorld && (guarded || !!struck.size || Math.abs(a)>.84);
       const heavy = !!spec.heavy && !glancing;
       const counter=fullWorld && !glancing && (target.state==='recover' || target.state==='reel');
-      const force=struck.size ? (fullWorld ? .32 : .5) : guarded ? .4 : glancing ? .55 : counter ? 1.5 : 1;
+      const force=struck.size ? through : guarded ? .4 : glancing ? .55 : counter ? 1.5 : 1;
       const damage = Math.round(spec.damage*force);
-      const hit = {kind:'sword',damage,heavy,glancing,dx,dz,side:spec.to,
+      const hit = {kind:bare ? 'fist' : 'sword',damage,heavy,glancing,dx,dz,side:spec.to,
         knockback:spec.push*(glancing ? .3 : 1)};
       const outcome = target.hit(hit);
       if (outcome === 'miss') continue;
@@ -145,6 +161,8 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       if (outcome !== 'hit') continue;
 
       const killed = !alive(target);
+      if (burn && !killed && !target.prop) fire.light(target, damage * burn);
+      if (mend && !target.prop) heal(mend);
       stop = Math.max(stop, killed ? .1 : heavy ? .085 : .052);
       stats.hits++;
       if (killed && !target.prop) stats.kills++;
@@ -153,9 +171,15 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     }
   }
 
+  function burnt(target) {
+    stats.kills++;
+    effects.burnt?.(target);
+  }
+
   function update(dt, attack) {
     if (p.hp <= 0) return;
     grace = Math.max(0, grace - dt);
+    fire.update(dt, burnt);
     if (bites?.captured) {
       swing=null;
       combo=comboTime=buffer=calm=0;
@@ -192,6 +216,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     reset, update, timeStep, hurt, bruise, heal,
     clear: () => { buffer = 0; },
     get swing() { return swing; },
+    burning: fire.lit,
     get calm() { return calm; },
     state: () => ({...stats, hp: p.hp, maxHp: p.maxHp, attacking: !!swing, time: swing?.t ?? 0,
       combo: comboTime > 0 ? combo : 0, grace, calm})

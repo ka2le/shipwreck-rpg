@@ -13,6 +13,7 @@ import { grounds } from './wildlife/ranges.js';
 import { STROKES } from './environment/valley/brushes.js';
 import { createEdges } from './edges.js';
 import { medal } from './sword/fittings.js';
+import { arms } from './sword/gear.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
@@ -335,7 +336,7 @@ async function boot(){
     }catch{/* Start normally if preferences are unavailable. */}
     reset(start);
     await world.prepareTrees(pose);
-    combat=await encounters({scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
+    combat=await encounters({arms:arms(args.get('arms')),scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
       player:pose,world,shared,terrain,tex,bites,active:()=>active,hold,muted:()=>forest.muted,reset,fail});
     if(start) {
       pose.hp=Math.min(pose.maxHp,Math.max(1,start.hp || pose.maxHp));

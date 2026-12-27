@@ -6,13 +6,14 @@ export function tracks({player,clearPath}) {
   const steps=[];
   let time=0,known=-1;
   return {
+    // swinging is how far off a blow can be heard. True stands for the plain sword.
     update(dt,swinging) {
       time+=dt;
       while(steps.length && steps[0].expires<time) steps.shift();
       const last=steps.at(-1),d=last?distance(player,last):0;
       if(d>3) steps.length=0;
       if(!last || d>.48) steps.push({x:player.x,z:player.z,expires:time+2.35});
-      this.noise=Math.max(time<known ? 15 : 0,swinging ? 4.5 : Math.min(3.2,Math.hypot(player.vx,player.vz)*.64));
+      this.noise=Math.max(time<known ? 15 : 0,swinging===true ? 4.5 : +swinging||0,Math.min(3.2,Math.hypot(player.vx,player.vz)*.64));
     },
     // Somebody called out where the walker is.
     betray(seconds) { known=time+seconds; },

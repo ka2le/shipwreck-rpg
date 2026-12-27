@@ -1,6 +1,6 @@
 // Both hands on the edge of a ledge while the walker gets up on it. They hold on to one place in the world, so
 // they sink out of sight as the body rises past them. The open left glove is worked out as a right hand and
-// then mirrored, like the one that holds the flask.
+// then mirrored, like the one that holds the flask. The right one opens as well while there is no sword in it.
 import { Group, MathUtils, Matrix4, Mesh, Vector3 } from 'three';
 import { Sculpt } from './sculpt.js';
 
@@ -27,22 +27,24 @@ function openHand(fist) {
 export class Grip {
   constructor(arm) {
     this.arm=arm;
-    this.root=new Group();
-    this.root.scale.x=-1;
-    this.root.visible=false;
     const { mesh,wrist }=openHand(arm.hand);
-    this.palm=new Group();
-    this.palm.matrixAutoUpdate=false;
     mesh.scale.setScalar(1.1);
-    this.palm.add(mesh);
     this.wrist=wrist.multiplyScalar(1.1);
-    this.forearm=arm.forearm.clone();
-    this.root.add(this.palm,this.forearm);
-    arm.scene.add(this.root);
+    this.hands=[-1,1].map(side=>{
+      const root=new Group(), palm=new Group(), forearm=arm.forearm.clone();
+      root.scale.x=side;
+      root.visible=false;
+      palm.matrixAutoUpdate=false;
+      palm.add(mesh.clone());
+      root.add(palm,forearm);
+      arm.scene.add(root);
+      return { side,root,palm,forearm };
+    });
     this.brace={ pose:[V(0,0,0),V(0,1,0),V(1,0,0)],weight:0 };
     this.of=null;
   }
-  reset() { this.of=null; this.root.visible=false; this.arm.brace=null; }
+  reset() { this.of=null; for (const { root } of this.hands) root.visible=false; if (this.arm.brace===this.brace) this.arm.brace=null; }
+  get on() { return !!this.of; }
 
   // hoist: what the feet are doing, see footing.js. left tells whether that hand is free.
   update(hoist,player,camera,ground,left=true) {
@@ -73,22 +75,26 @@ export class Grip {
     };
     const forward=this.way.clone().applyQuaternion(turn), up=V(0,1,0).applyQuaternion(turn), across=V(0,0,0).crossVectors(forward,up);
 
-    const right=seen(this.holds[1]), [at,blade,cut]=this.brace.pose;
-    // The fist lies on its knuckles, with the blade flat over the stone and out of the way.
-    at.copy(right).addScaledVector(up,.012).addScaledVector(forward,-.02);
-    blade.copy(forward).multiplyScalar(.74).addScaledVector(across,-.62).addScaledVector(up,.17).normalize();
-    cut.copy(up).multiplyScalar(-.35).addScaledVector(forward,-.6).addScaledVector(across,-.7);
-    this.brace.weight=on;
-    arm.brace=this.brace;
+    if (arm.armed) {
+      const right=seen(this.holds[1]), [at,blade,cut]=this.brace.pose;
+      // The fist lies on its knuckles, with the blade flat over the stone and out of the way.
+      at.copy(right).addScaledVector(up,.012).addScaledVector(forward,-.02);
+      blade.copy(forward).multiplyScalar(.74).addScaledVector(across,-.62).addScaledVector(up,.17).normalize();
+      cut.copy(up).multiplyScalar(-.35).addScaledVector(forward,-.6).addScaledVector(across,-.7);
+      this.brace.weight=on;
+      arm.brace=this.brace;
+    }
 
-    this.root.visible=left && on>.001;
-    if (!this.root.visible) return;
-    const flip=q=>{ q.x*=-1; return q; }, p=flip(seen(this.holds[0])), z=flip(forward.clone()).negate(), y=flip(up.clone());
-    p.lerp(V(AWAY.x*Math.min(1,.5+camera.aspect*.4),AWAY.y,AWAY.z),1-on);
-    const x=V(0,0,0).crossVectors(y,z).normalize();
-    this.palm.matrix.copy(new Matrix4().makeBasis(x,y,z)).setPosition(p);
-    this.palm.matrixWorldNeedsUpdate=true;
-    const wrist=this.forearm.position.copy(this.wrist).applyMatrix4(this.palm.matrix);
-    this.forearm.quaternion.setFromUnitVectors(DOWN,V(.34+wrist.x*.5,-.8,.1).sub(wrist).normalize());
+    this.hands.forEach(({ side,root,palm,forearm },i)=>{
+      root.visible=(side<0 ? left : !arm.armed) && on>.001;
+      if (!root.visible) return;
+      const flip=q=>{ q.x*=side; return q; }, p=flip(seen(this.holds[i])), z=flip(forward.clone()).negate(), y=flip(up.clone());
+      p.lerp(V(AWAY.x*Math.min(1,.5+camera.aspect*.4),AWAY.y,AWAY.z),1-on);
+      const x=V(0,0,0).crossVectors(y,z).normalize();
+      palm.matrix.copy(new Matrix4().makeBasis(x,y,z)).setPosition(p);
+      palm.matrixWorldNeedsUpdate=true;
+      const wrist=forearm.position.copy(this.wrist).applyMatrix4(palm.matrix);
+      forearm.quaternion.setFromUnitVectors(DOWN,V(.34+wrist.x*.5,-.8,.1).sub(wrist).normalize());
+    });
   }
 }

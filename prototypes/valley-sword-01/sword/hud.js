@@ -182,6 +182,14 @@ export function swordHud({player, targets, camera, fullWorld}) {
     }
   }
 
+  // The button shows what it swings.
+  function arm(bare) {
+    const button = el('#swing'), label = bare ? 'Punch' : 'Swing sword';
+    if (button.getAttribute('aria-label') === label) return;
+    button.setAttribute('aria-label', label);
+    button.querySelector('.medal').outerHTML = medal(bare ? 'fist' : 'sword');
+  }
+
   reset();
-  return {root, button: el('#swing'), update, reset, struck, hurt, refuse: health.beat};
+  return {root, button: el('#swing'), update, reset, struck, hurt, arm, refuse: health.beat};
 }

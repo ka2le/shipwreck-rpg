@@ -2,64 +2,57 @@ import * as THREE from 'three';
 import {SUN} from '../../valley-01/layout.js';
 import {combat, bearing} from './combat.js';
 import {SwordArm} from './arm.js';
+import {Fists} from './fists.js';
+import {Moments} from './moments.js';
 import {Draught} from './draught.js';
 import {Grip} from './grip.js';
 import {swordHud, attackControls} from './hud.js';
 import {Sound} from './audio.js';
 import {sparks} from './sparks.js';
+import {canopy} from './canopy.js';
 
-// The world is already lit and shadowed. Give polished steel a small
-// environment of its own to reflect without redrawing the entire grove.
-function canopy() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 128;
-  const g = canvas.getContext('2d');
-  const sky = g.createLinearGradient(0, 0, 0, 128);
-  for (const [at, color] of [[0, '#a3d8ff'], [.35, '#f7fff0'], [.46, '#829687'],
-      [.51, '#3c5343'], [.58, '#696b4c'], [1, '#3d3122']]) sky.addColorStop(at, color);
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 256, 128);
-  for (let i = 0; i < 15; i++) {
-    g.fillStyle = i % 2 ? '#0b241dc9' : '#203531bd';
-    g.fillRect(i * 17, 15 + Math.sin(i * 4) * 11, 3 + i % 7, 45);
-  }
-  g.fillStyle = '#fff6db';
-  g.fillRect(14, 14, 72, 26);
-  const texture = new THREE.CanvasTexture(canvas, THREE.EquirectangularReflectionMapping);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
+// ctx.gear is what the hero of the Full world carries, see gear.js. Without it this is the sword of the studies.
 export function createSword(ctx) {
-  const {player, targets, renderer, camera, scene, reduced} = ctx;
-  const arm = new SwordArm(ctx.fullWorld);
+  const {player, targets, renderer, camera, scene, reduced, gear} = ctx;
+  const arm = new SwordArm(ctx.fullWorld, !!gear), fists = gear && new Fists(arm), has = id => !!gear?.has(id);
   arm.resize(camera.aspect);
+  fists?.resize(camera.aspect);
   arm.scene.environment = canopy();
   const drinking = ctx.stock && new Draught(arm, ctx.stock), hoist = ctx.hoist || (() => null), grip = ctx.hoist && new Grip(arm);
+  const fx = sparks(scene), audio = new Sound(ctx.forest);
+  const moments = gear && new Moments(arm, {camera, audio, gear, quake: k => { shake = Math.max(shake, k); }});
   renderer.compile(arm.scene, arm.camera); // most of the arm is out of view until the first swing
   const hud = swordHud(ctx), controls = attackControls(ctx, hud.button);
-  const fx = sparks(scene), audio = new Sound(ctx.forest);
   const inverse = new THREE.Quaternion(), sun = new THREE.Vector3();
   const intensity = reduced ? .2 : 1, fov = camera.fov;
   const states = new Map();
-  let yaw, pitch, kick, roll, shake, punch, clock, fall, rush = 0, rushing = 0, lean = 1;
+  let yaw, pitch, kick, roll, shake, punch, clock, fall, rush = 0, rushing = 0, lean = 1, wary = 0;
+  const woken = new THREE.Vector3();
 
   const rules = combat(ctx, {
-    swing(n) { audio.swing(n); },
+    swing(n) { if (gear?.bare) audio.punch(n); else audio.swing(n, gear); },
     hit(target, hit, killed, a) {
-      const slain = killed && !target.prop;
+      const slain = killed && !target.prop, pan = Math.sin(a);
       arm.struck(hit.heavy);
       hud.struck(slain);
-      audio.hit(Math.sin(a), hit.heavy, slain);
-      fx.burst(player, target, hit, slain);
+      if (hit.kind === 'fist') audio.thud(pan, hit.heavy, slain); else audio.hit(pan, hit.heavy, slain);
+      if (has('flame') && !hit.glancing) audio.ignite(pan);
+      fx.burst(player, target, hit, slain, has);
       punch = Math.max(punch, hit.heavy || slain ? 1 : .55);
       roll += hit.side * (hit.heavy ? .012 : .007);
     },
+    // The fire has finished somebody the sword had already left alone.
+    burnt(target) {
+      const far = Math.hypot(target.x - player.x, target.z - player.z);
+      fx.flames(target, 0, true);
+      if (far < 16) { audio.burnt(Math.sin(bearing(player, target))); hud.struck(true); }
+    },
     // angle is null for a fall, which comes from below.
-    hurt(angle, damage, dead) {
+    hurt(angle, damage, dead, warded) {
       hud.hurt(angle, damage);
       arm.hurt();
       audio.hurt(Math.sin(angle));
+      if (warded) audio.ward(Math.sin(angle));
       if (dead) audio.death();
       shake = 1;
       kick += angle === null ? -.09 : .05;
@@ -72,19 +65,37 @@ export function createSword(ctx) {
     rules.clear();
   }
 
+  // The hands hold what the hero has. What an emerald changes on the sword, moments.js shows.
+  function equip(id) {
+    arm.armed = gear.sword;
+    if (id === null) arm.sword.carry(gear.set);
+    hud.arm(gear.bare);
+    const more = gear.health - player.maxHp;
+    if (!more) return;
+    player.maxHp = gear.health;
+    if (player.hp > 0) player.hp = Math.min(player.maxHp, player.hp + Math.max(0, more));
+  }
+
   function reset() {
     clear();
+    moments?.reset();
+    // A walk that ended while an emerald was on its way does not lose it.
+    if (gear?.sword) for (const id of [...gear.loose]) gear.take(id);
+    if (gear) equip(null);
+    fists?.reset();
+    wary = 0;
     rules.reset(); hud.reset(); fx.reset(); arm.reset(); drinking?.reset(); grip?.reset(); states.clear();
     yaw = player.yaw;
     pitch = player.pitch;
     kick = roll = shake = punch = clock = fall = rush = rushing = 0;
   }
+  gear?.watch(equip);
   reset();
 
   function update(dt) {
     // Both hands are taken while they pull the walker up. In a hop the sword is free.
     const wants = controls.read();
-    rules.update(dt, wants && !(hoist()?.low === false));
+    rules.update(dt, wants && !(hoist()?.low === false) && !moments?.pull);
     for (const t of targets) {
       if (states.get(t.id) === t.state) continue;
       states.set(t.id, t.state);
@@ -94,6 +105,10 @@ export function createSword(ctx) {
       if (t.state === 'windup') audio.windup(pan, Math.min(1, 1.4 - distance / 14), t.kind);
       if (t.state === 'leap' || t.state === 'lunge') audio.lunge(pan);
     }
+    // Bare fists come up for somebody who means harm and stay up for a while after a blow.
+    wary = Math.max(0, wary - dt);
+    if (fists && !arm.armed && (rules.swing || targets.some(t => t.hp > 0 && t.engaged && Math.hypot(t.x - player.x, t.z - player.z) < 9))) wary = rules.swing ? 2.6 : Math.max(wary, 1.2);
+    for (const target of rules.burning.keys()) fx.flames(target, dt);
     fx.update(dt);
   }
 
@@ -126,7 +141,7 @@ export function createSword(ctx) {
   }
 
   function render(dt) {
-    if (arm.camera.aspect !== camera.aspect) arm.resize(camera.aspect);
+    if (arm.camera.aspect !== camera.aspect) { arm.resize(camera.aspect); fists?.resize(camera.aspect); }
     const speed = reduced ? 0 : Math.hypot(player.vx, player.vz);
     const side = (player.vx * Math.cos(player.yaw) - player.vz * Math.sin(player.yaw)) / 5;
     const look = {x: (yaw - player.yaw) * intensity, y: (pitch - player.pitch) * intensity};
@@ -134,21 +149,27 @@ export function createSword(ctx) {
     inverse.copy(camera.quaternion).invert();
     sun.copy(SUN).applyQuaternion(inverse);
     arm.scene.environmentRotation.setFromQuaternion(inverse);
-    const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0};
-    grip?.update(player.hp > 0 ? hoist() : null, player, camera, ctx.world.loose, !drinking?.busy);
-    arm.update(pose, dt, look, sun, speed, side * intensity);
+    const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0, ready: wary > 0};
+    moments?.before(dt, !!rules.swing, pose.dead);
+    grip?.update(player.hp > 0 && !moments?.pull ? hoist() : null, player, camera, ctx.world.loose, !drinking?.busy);
+    arm.update(pose, dt, look, sun, speed, side * intensity, {woken: woken.set(+has('flame'), +has('reach'), +has('haste')), longer: has('reach') ? .75 : 0});
+    fists?.update(dt, pose, [grip?.on || moments?.pull ? 0 : 1, grip?.on || drinking?.busy ? 0 : 1]);
+    const arms = fists ? [arm.arm, fists.root] : [arm.arm];
     // Arms go up on the way down.
-    if (rush > .001) {
-      arm.arm.position.y += rush * .13;
-      arm.arm.position.x += rush * .05;
-      arm.arm.rotation.z -= rush * .3 + Math.sin(clock * 23) * rush * .02;
+    if (rush > .001) for (const part of arms) {
+      part.position.y += rush * .13;
+      part.position.x += rush * .05;
+      part.rotation.z -= rush * .3 + Math.sin(clock * 23) * rush * .02;
     }
     drinking?.update(dt, camera.aspect);
+    moments?.after(dt);
     if (ctx.bites) {
       const lower=ctx.bites.lowerArm;
-      arm.arm.position.y-=lower*.52;
-      arm.arm.rotation.x-=lower*.54;
-      arm.arm.rotation.z-=lower*.2;
+      for (const part of arms) {
+        part.position.y-=lower*.52;
+        part.rotation.x-=lower*.54;
+        part.rotation.z-=lower*.2;
+      }
       arm.trail.visible=!ctx.bites.captured;
       hud.button.hidden=ctx.bites.captured;
     }
@@ -175,6 +196,13 @@ export function createSword(ctx) {
     // How fast the walker is falling, 0 to 1.
     hurl(speed) { rushing = speed; },
     get attacking() { return !!rules.swing; },
-    state() { return {...rules.state(), held: controls.held}; }
+    // How far the blow that is under way can be heard, see pursuit.js.
+    get noise() { return rules.swing && (gear?.noise ?? true); },
+    // The hands pull the old sword out of its place, or hold it up for an emerald. See moments.js.
+    draw: site => moments.draw(site),
+    set: (id, from) => moments.set(id, from),
+    get pace() { return moments?.pace ?? 1; },
+    get busy() { return !!moments?.busy; },
+    state() { return {...rules.state(), held: controls.held, ...(gear && {armed: gear.sword, emeralds: [...gear.set], loose: [...gear.loose]})}; }
   };
 }
