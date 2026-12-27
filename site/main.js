@@ -179,11 +179,12 @@ function draw(now){
   elapsed+=dt;
   if(active) {
     const [side,forward]=input.move(dt);
-    const step=advance(pose,world,side,forward,dt,!reduced);
+    const step=(world.advance || advance)(pose,world,side,forward,dt,!reduced);
     forest.update(pose.walked,world.contact?.()||0,step>.001);
   }
   camera.position.set(pose.x,pose.y+pose.bob,pose.z);
   camera.rotation.set(pose.pitch,pose.yaw,0,'YXZ');
+  world.positionCamera?.(camera,pose,active);
   camera.updateMatrixWorld();
   world.update(elapsed,dt,camera);
   renderer.render(scene,camera);
@@ -207,7 +208,7 @@ function frame(now) {
 function report(){
   const sorted=[...frames].sort((a,b)=>a-b);
   return {ready,active,quality:quality.value,position:{...pose},size:[canvas.width,canvas.height],
-    loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions.trailCount,trailContact:world.interactions.trailContact(),frames:sorted.length,
+    loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions?.trailCount,trailContact:world.interactions?.trailContact?.(),frames:sorted.length,
     p50:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
     gpu:gpuName(renderer.getContext()),errors};
@@ -216,6 +217,8 @@ async function boot(){
   starting=true;started=performance.now();
   try{
     const walks={
+      'looped-hill-01':()=>import('../prototypes/looped-hill-01/trail.js'),
+      'tree-portal-01':()=>import('../prototypes/tree-portal-01/trail.js'),
       'treegen-01':()=>import('../prototypes/treegen-01/trail.js'),
       'treegen-02':()=>import('../prototypes/treegen-02/trail.js'),
       'treegen-03':()=>import('../prototypes/treegen-03/trail.js'),
@@ -241,7 +244,7 @@ async function boot(){
     ready=true;play.hidden=false;byId('controls').hidden=false;byId('loading').hidden=true;
     if(args.has('debug'))window.groveReport=report;
     document.body.dataset.ready='true';
-    world.ready?.(reset);
+    world.ready?.(reset,()=>pose);
     if(enterIfRequested) enterIfRequested();
     last=0; requestAnimationFrame(frame);
   }catch(error){fail(error);}
