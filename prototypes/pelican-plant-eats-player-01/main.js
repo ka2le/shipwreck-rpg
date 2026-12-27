@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { startPose, resolution, defaultQuality, qualities } from '../../shared/walk.js';
+import { createWalkRenderer, showWalkError } from '../../site/walk-renderer.js';
+import { startPose, resolution, qualities } from '../../shared/walk.js';
 import { Forest } from '../../site/sound.js';
 import { walkingControls } from '../../site/input.js';
 import { createBites } from '../valley-sword-01/wildlife/bites.js';
@@ -160,13 +161,7 @@ byId('reset').onclick=e=>{reset();begin(!touch&&e.detail>0);};
 function fail(error,model=error?.model){
   pause();ready=false;
   errors.push(String(error));
-  byId('error').hidden=false;
-  byId('error').querySelector('p').textContent=model
-    ? 'The '+model+' could not load. Check your connection and retry.'
-    : 'The grove could not draw in this browser. Check WebGL 2 support or retry with lighter detail.';
-  byId('error').querySelector('pre').textContent=String(error);
-  for(const id of ['play','reset','controls','loading'])byId(id).hidden=true;
-  byId('simplify').hidden=!!model || quality.value==='phone';
+  showWalkError(error,model);
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost');});
 
@@ -224,9 +219,7 @@ async function boot(){
     ]);
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
-    renderer=new THREE.WebGLRenderer({canvas,antialias:!touch && requested!=='phone',powerPreference:'high-performance'});
-    const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
-    if(!qualities.includes(requested)) quality.value=defaultQuality(touch,ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'');
+    renderer=createWalkRenderer(canvas,quality,{touch,requested});
     resize();
     let terrain;
     world=await createGrove({scene,renderer,quality:quality.value,seed:17653,
@@ -244,6 +237,7 @@ async function boot(){
     input=walkingControls({canvas,stick:byId('stick'),pose:()=>pose,active:()=>active,begin,pause,reset,mute,speed:()=>Number(speed.value)});
     draw(performance.now());
     if(renderer.info.programs?.some(p=>p.diagnostics?.runnable===false))throw new Error('Forest shader compilation failed.');
+    if(!byId('error').hidden)return;
     ready=true;play.hidden=false;byId('controls').hidden=false;byId('loading').hidden=true;
     if(args.has('debug')) window.groveReport=()=>({
       ready,active,quality:quality.value,position:{...pose},wildlife:world.interactions.wildlife(),

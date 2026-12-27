@@ -1,7 +1,8 @@
 // Independent start based on site/main.js. Keep this walk's saved position and settings local.
 import * as THREE from 'three';
+import { createWalkRenderer, gpuName, showWalkError } from '../../../site/walk-renderer.js';
 import {setupStudies} from '../../../site/studies.js';
-import { advance, startPose, resolution, defaultQuality, qualities } from '../../../shared/walk.js';
+import { advance, startPose, resolution, qualities } from '../../../shared/walk.js';
 import { Forest } from '../../../site/sound.js';
 import { walkingControls } from '../../../site/input.js';
 
@@ -164,11 +165,7 @@ byId('reset').onclick=e=>{reset();begin(!touch&&e.detail>0);};
 function fail(error){
   pause();ready=false;
   errors.push(String(error));
-  byId('error').hidden=false;
-  byId('error').querySelector('p').textContent='The grove could not draw in this browser. Check WebGL 2 support or retry with lighter detail.';
-  byId('error').querySelector('pre').textContent=String(error);
-  for(const id of ['play','reset','controls','loading'])byId(id).hidden=true;
-  byId('simplify').hidden=quality.value==='phone';
+  showWalkError(error);
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost');});
 
@@ -211,11 +208,7 @@ function report(){
     loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions.trailCount,trailContact:world.interactions.trailContact(),frames:sorted.length,
     p50:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
-    wildlife:world.interactions.wildlife(),gpu:gpu(),errors};
-}
-function gpu(){
-  const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
-  return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'Unknown';
+    wildlife:world.interactions.wildlife(),gpu:gpuName(renderer.getContext()),errors};
 }
 async function boot(){
   starting=true;started=performance.now();
@@ -223,8 +216,7 @@ async function boot(){
     const {createGrove}=await import('./grove.js');
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
-    renderer=new THREE.WebGLRenderer({canvas,antialias:!touch && requested!=='phone',powerPreference:'high-performance'});
-    if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
+    renderer=createWalkRenderer(canvas,quality,{touch,requested});
     resize();
     world=await createGrove({scene,renderer,quality:quality.value,seed:17653});
     reset();
@@ -236,6 +228,7 @@ async function boot(){
     draw(performance.now());
     if(renderer.info.programs?.some(p=>p.diagnostics?.runnable===false))throw new Error('Forest shader compilation failed.');
     firstFrame=performance.now();
+    if(!byId('error').hidden)return;
     ready=true;play.hidden=false;byId('controls').hidden=false;byId('loading').hidden=true;
     if(args.has('debug'))window.groveReport=report;
     document.body.dataset.ready='true';

@@ -60,6 +60,19 @@ h1 { margin:.12em 0 .36em -.035em; text-wrap:balance }
 @keyframes appear { from {opacity:.25} to {opacity:1} }
 #error { max-width:32em; max-height:44vh; overflow:auto }
 #error button { margin-right:18px }
+main.failed { max-height:calc(100dvh - var(--top) - 72px - max(10vh, 26px + env(safe-area-inset-bottom))); overflow:auto; pointer-events:auto }
+main.failed #error { max-height:none; overflow:visible }
+main.failed #error p { margin-top:0; user-select:text }
+main.failed :focus-visible { outline-offset:-2px }
+main.failed summary { padding:8px 0 }
+main.failed pre { cursor:text; margin:0 }
+@media(max-height:500px) {
+  main.failed { bottom:max(10px,env(safe-area-inset-bottom)); max-height:calc(100dvh - var(--top) - 74px - env(safe-area-inset-bottom)) }
+  main.failed .wordmark { display:none }
+  main.failed h1 { margin:.03em 0 .11em }
+  main.failed #error p { margin-bottom:6px }
+  main.failed details { margin-top:0 }
+}
 details { margin-top:12px; cursor:pointer }
 pre { user-select:text; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px }
 #pause { position:fixed; top:var(--top); right:var(--side); width:48px; height:48px }

@@ -1,4 +1,5 @@
-import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { PerspectiveCamera, Scene } from 'three';
+import { createWalkRenderer, showWalkError } from '../../site/walk-renderer.js';
 import { Forest } from '../../site/sound.js';
 import { enterShortcut, walkingControls } from '../../site/input.js';
 import { resolution, qualities } from '../../shared/walk.js';
@@ -131,12 +132,7 @@ addEventListener('resize',resize);
 function fail(error,model=error?.model) {
   pause();
   ready=false;
-  byId('error').hidden=false;
-  byId('error').querySelector('p').textContent=model?'Unable to load '+model+'. Retry the clearing.':
-    'The clearing could not load. Check WebGL 2 support or retry with lighter detail.';
-  byId('error').querySelector('pre').textContent=String(error);
-  for(const id of ['play','reset','controls','loading','hostility'])byId(id).hidden=true;
-  byId('simplify').hidden=quality.value==='phone';
+  showWalkError(error,model);
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost');});
 
@@ -166,7 +162,7 @@ async function boot(){
   try{
     const scene=new Scene();
     camera=new PerspectiveCamera(68,1,.045,4200);
-    renderer=new WebGLRenderer({canvas,antialias:!touch&&quality.value!=='phone',powerPreference:'high-performance'});
+    renderer=createWalkRenderer(canvas,quality,{touch,requested:quality.value});
     resize();
     game=await clearing({scene,renderer,camera,canvas,player,quality:quality.value,forest,reduced,touch,start:args.get('start'),
       active:()=>active,hostile:()=>hostile,clearInput:()=>input?.clear(),fail});
