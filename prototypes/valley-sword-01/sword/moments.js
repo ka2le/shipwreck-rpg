@@ -147,14 +147,14 @@ export class Moments {
     if (flight.home) { if (t > FLIGHT + 1.2 || !arm.act) { this.flight = null; } return; }
     if (!arm.act) { this.arrive(); return; }
     arm.arm.updateMatrixWorld(true);
-    const goal = arm.sword.stones.get(id).setting.clone(), hover = V(lerp(-.05, -.17, this.narrow), .055, -.66);
+    const goal = arm.sword.stones.get(id).setting.clone(), hover = V(lerp(-.05, -.15, this.narrow), .03, -.44); // nearer than the blade, so that it never hides the stone
     // Both faces of the guard have settings. Take the one that can be seen.
     goal.z *= Math.sign(V(0, 0, 1).transformDirection(arm.held.matrixWorld).z) || 1;
     goal.applyMatrix4(arm.held.matrixWorld);
     const up = smoothstep(t, 0, .5), down = clamp((t - .62) / (FLIGHT - .62), 0, 1) ** 2.2;
     mesh.position.copy(start).lerp(hover, up).lerp(goal, down);
     mesh.position.y += .05 * Math.sin(Math.PI * up) * (1 - down);
-    const wide = lerp(size, .105, up);
+    const wide = lerp(size, .07, up);
     mesh.scale.setScalar(lerp(wide, .024, down));
     mesh.rotation.set(.25 * Math.sin(t * 3) * (1 - down), flight.turn + t * lerp(3.4, 9, up), .3 * (1 - up));
     mesh.material.uniforms.lit.value = 1.15 + 1.1 * down + .25 * Math.sin(t * 17) * (1 - down);

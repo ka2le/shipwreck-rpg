@@ -51,7 +51,7 @@ export function createDrops(ctx,seed=Math.floor(Math.random()*2**32)) {
   function search() {
     for(const t of targets) {
       if(t.hp>0) { spent.delete(t); continue; }
-      if(spent.has(t)) continue;
+      if(t.empty || spent.has(t)) continue;
       spent.add(t);
       const id=remains(random,ctx.satchel.bag,{kind:t.kind,big:(t.radius ?? 0)>.75});
       if(!id) continue;

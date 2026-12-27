@@ -11,6 +11,7 @@ import { seasonal } from './habitat.js';
 import { rockGarden } from './rock-garden.js';
 import { surface } from './outcrop.js';
 import { AFAR, createUnderwood } from './underwood.js';
+import { thawed } from './keeps.js';
 
 const { abs, cos, sin, floor, hypot, max, round, sqrt }=Math, C=8, GRAZED=32;
 
@@ -36,6 +37,7 @@ const LIFE={
   winter:[['bilberry',1,.7,1],['spruce',.9,.4,1.1],['oat',1.4,.7,1.1],['hummock',.5,.7,1.1]],
   thaw:[['shuttlecock',3,.8,1.3],['fern',3,.8,1.3],['hummock',2.6,.8,1.9],['tongue',1.6,.9,1.4],['sorrel',2,.9,1.3],['moonbell',.6,.9,1.3],['anemone',1,.9,1.2]],
   stone:[['oat',1.5,.6,1],['hummock',.8,.6,1.1],['tongue',.7,.7,1]],
+  garden:[['anemone',4,1,1.5],['kingcup',2.6,.9,1.4],['violet',2.2,1,1.5],['moonbell',2.4,.9,1.4],['foxglove',1.3,.7,1],['shuttlecock',1.6,.6,1],['sorrel',2,.9,1.4],['fern',1.2,.6,.95]],
 };
 // In addition to the local plants, drifts recur in a particular wood. Each
 // entry shares its size range, spacing, bend and seasonal colours across tiers.
@@ -172,19 +174,22 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     };
     // A sward first. It thins under trees, in leaf litter and on stone, and stops at the snow.
     const mid=read(x0+4,z0+4), sward=(mid.depth>.1 ? .1 : 1)*(1-.62*mid.w)*(1-.85*mid.autumn)*(1-mid.snow)*(1-.96*mid.mineral)*(1-.7*mid.hot)*lerp(1,.6,smooth(70,130,mid.up));
-    const blades=distant ? 0 : round(C*C*(land.paint ? 2.85 : 1.55)*thick*sward*clamp(.86+.7*n2(x0*.045,z0*.045),.2,1.5));
+    const lush=dense && thawed(x0+4,z0+4,n2)>.5; // the garden on the summit
+    const blades=distant ? 0 : round(C*C*(land.paint ? 2.85 : 1.55)*thick*(lush ? 2.1 : sward)*clamp(.86+.7*n2(x0*.045,z0*.045),.2,1.5));
     for (let k=0; k<blades; k++) {
       const x=x0+R()*C, z=z0+R()*C, tall=lerp(.75,1.5,clamp(.5+.9*n2(x*.09,z*.09),0,1))*R.range(.75,1.2);
       set('grass',x,z,tall*(mid.up<9 ? 1.15 : .92)*(land.paint ? 1.18 : 1),mid);
     }
     // Then families. Each reads its own spot, so a seam can run through the middle of a cell.
     // A second round brings only what stands high enough to be seen from afar.
-    const families=round((land.paint ? 11.6 : 6.4)*thick*(1+.5*mid.w+.7*mid.autumn)), all=carries ? round(families*1.6) : families;
+    const families=round((land.paint ? 11.6 : 6.4)*thick*(lush ? 2 : 1+.5*mid.w+.7*mid.autumn)), all=carries ? round(families*1.6) : families;
     for (let k=0; k<all; k++) {
       if (carries) G=Rand((own^Math.imul(k+1,0x9e3779b1))>>>0);
       const x=x0+G()*C, z=z0+G()*C, f=read(x,z);
       let life, chance=1;
-      if (f.depth>.03) { if (f.depth>.38) continue; life='shallows'; f.wade=true; chance=.55; }
+      const garden=dense && thawed(x,z,n2)>.35;
+      if (garden) life='garden';
+      else if (f.depth>.03) { if (f.depth>.38) continue; life='shallows'; f.wade=true; chance=.55; }
       else if (f.depth>-.55 || f.wet<1.9) { life='reeds'; f.wade=true; }
       else if (f.mineral>.45) { life='stone'; chance=.16; }
       else if (f.snow>.5) { life='winter'; f.cold=true; chance=land.paint ? (k<families ? .17 : .42)+.46*f.w : .26; }
@@ -196,7 +201,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
       else life='meadow';
       if (G()>chance) continue;
       let list=LIFE[life];
-      if (land.paint && life!=='stone') {
+      if (land.paint && life!=='stone' && !garden) {
         const district=f.wade ? 'willow' : f.cold && f.brush!=='glacier' ? 'snow' : f.brush;
         const cluster=n2(x*.044+2,z*.044+11);
         if (DRIFTS[district] && G()<(f.cold ? .81 : .51)+.57*cluster) list=DRIFTS[district];

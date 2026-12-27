@@ -59,6 +59,42 @@ export class Sound {
   // Fire takes hold of somebody, and at last has them.
   ignite(pan) { if (!this.ctx) return; const o = this.out(pan, 1); this.hiss(o, {time: .45, from: 240, till: 900, q: .7, gain: .5, attack: .05, type: 'lowpass'}); this.hiss(o, {at: .04, time: .3, from: 3800, till: 1900, q: 1.4, gain: .13, attack: .05}); }
   burnt(pan) { if (!this.ctx) return; const o = this.out(pan, 1); this.hiss(o, {time: .9, from: 420, till: 110, q: .6, gain: .75, attack: .06, type: 'lowpass'}); this.tone(o, {at: .04, time: .6, from: 300, till: 66, gain: .13, type: 'sawtooth', attack: .05}); }
+  // Ice that is too cold to care, ice that has met a burning blade, and ice that gives way.
+  clink(pan, heavy) {
+    if (!this.ctx) return; const o = this.out(pan, 1), v = .94 + Math.random() * .12;
+    this.hiss(o, {time: .04, from: 6200 * v, till: 3800, q: 2.5, gain: .6});
+    for (const [f, g, l] of [[2093, .16, .5], [3322, .1, .38], [4978, .05, .22]]) this.tone(o, {time: l, from: f * v, till: f * v * .995, gain: g});
+    this.tone(o, {time: .1, from: heavy ? 170 : 230, till: 90, gain: .4});
+  }
+  sizzle(pan, heavy) {
+    if (!this.ctx) return; this.clink(pan, heavy); const o = this.out(pan, 1);
+    this.hiss(o, {at: .02, time: heavy ? 1.5 : 1.1, from: 5200, till: 1700, q: .8, gain: .5, attack: .05});
+    this.hiss(o, {at: .05, time: .7, from: 900, till: 380, q: .8, gain: .35, attack: .1});
+    for (let i = 0; i < 6; i++) this.tone(o, {at: .15 + Math.random() * .8, time: .09, from: 1300 + Math.random() * 900, till: 900, gain: .05});
+  }
+  shatter(pan) {
+    if (!this.ctx) return; this.sizzle(pan, true); const o = this.out(pan, 1);
+    this.tone(o, {time: .5, from: 120, till: 38, gain: .8});
+    for (let i = 0; i < 16; i++) { const f = 1700 * 1.12 ** Math.floor(Math.random() * 12), at = .02 + Math.random() ** 1.6 * 1.1; this.tone(o, {at, time: .28, from: f, till: f * .99, gain: .07}); if (i % 2) this.hiss(o, {at, time: .05, from: 5200 + Math.random() * 2400, q: 3, gain: .2}); }
+  }
+  // Dry leaves in a small wind, and the wind itself when it takes off.
+  rustle(pan, near = 1) {
+    if (!this.ctx) return; const o = this.out(pan, near * .5);
+    this.hiss(o, {time: .16 + Math.random() * .14, from: 2900 + Math.random() * 1800, till: 2300 + Math.random() * 900, q: .8, gain: .11, attack: .07});
+    if (Math.random() < .6) this.hiss(o, {at: Math.random() * .08, time: .03, from: 5200, q: 2.4, gain: .12});
+  }
+  dart(pan, near = 1) {
+    if (!this.ctx) return; const o = this.out(pan, near * .85);
+    this.hiss(o, {time: .75, from: 420, till: 2100, q: .9, gain: .5, attack: .12});
+    this.hiss(o, {at: .08, time: .6, from: 3400, till: 5200, q: .8, gain: .16, attack: .16});
+    [1318.5, 1661.2, 1975.5].forEach((f, i) => this.tone(o, {at: .05 + i * .06, time: .5, from: f, gain: .035, attack: .01}));
+  }
+  // Small lightning.
+  crackle(pan, near = 1) {
+    if (!this.ctx) return; const o = this.out(pan, near * near * .8);
+    for (let i = 0, at = 0; i < 7; i++) { this.hiss(o, {at, time: .018, from: 2600 + Math.random() * 4200, q: 1.5, gain: .5 * Math.random() + .1}); at += Math.random() * .035; }
+    this.tone(o, {time: .16, from: 132, till: 118, gain: .12, type: 'sawtooth'});
+  }
   // The aura takes the edge off a blow, like a bell under water.
   ward(pan) { if (!this.ctx) return; const o = this.out(pan * .6, 1); for (const [f, g] of [[196, .2], [293.7, .12], [587.3, .05]]) this.tone(o, {time: .85, from: f * 1.02, till: f, gain: g, attack: .006}); this.hiss(o, {time: .3, from: 5200, till: 2400, q: 3, gain: .07, attack: .01}); }
 

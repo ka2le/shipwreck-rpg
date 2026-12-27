@@ -36,8 +36,12 @@ export function createSword(ctx) {
       const slain = killed && !target.prop, pan = Math.sin(a);
       arm.struck(hit.heavy);
       hud.struck(slain);
-      if (hit.kind === 'fist') audio.thud(pan, hit.heavy, slain); else audio.hit(pan, hit.heavy, slain);
-      if (has('flame') && !hit.glancing) audio.ignite(pan);
+      // What stands in a place of its own, such as a block of ice, has a sound of its own as well.
+      if (target.rings) target.rings(pan, hit);
+      else {
+        if (hit.kind === 'fist') audio.thud(pan, hit.heavy, slain); else audio.hit(pan, hit.heavy, slain);
+        if (has('flame') && !hit.glancing) audio.ignite(pan);
+      }
       fx.burst(player, target, hit, slain, has);
       punch = Math.max(punch, hit.heavy || slain ? 1 : .55);
       roll += hit.side * (hit.heavy ? .012 : .007);
@@ -226,6 +230,8 @@ export function createSword(ctx) {
       return copy;
     },
     call(id, {x, z}, near) { audio.call(id, Math.sin(bearing(player, {x, z})), near); },
+    // One of the cues in audio.js by name. at is a pan from -1 to 1 or a place in the world.
+    sound(name, at, ...rest) { audio[name](typeof at === 'number' ? at : Math.sin(bearing(player, at)), ...rest); },
     // The hands pull the old sword out of its place, or hold it up for an emerald. See moments.js.
     draw: site => moments.draw(site),
     set: (id, from) => moments.set(id, from),

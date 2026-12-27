@@ -7,6 +7,7 @@ import { crag, still } from './relics.js';
 import { furnish, settle, tier, limb, snapped, oldTimber } from './deadwood.js';
 import { CAVE } from './gorge.js';
 import { litter } from './den-floor.js';
+import { HEARTH, firelight, warm } from './hearth.js';
 
 const V=THREE.Vector3, UP=new V(0,1,0), { abs, cos, sin, floor, max, min, round }=Math;
 
@@ -18,10 +19,11 @@ function limestone(stone,tex) {
   m.customProgramCacheKey=()=>key;
   m.onBeforeCompile=(shader,renderer)=>{
     stone.onBeforeCompile(shader,renderer);
-    shader.vertexShader='attribute vec4 aRock; varying vec4 vRock; attribute float aGlow; varying float vGlow;\n'+shader.vertexShader;
-    shader.fragmentShader='uniform sampler2D uEarth; varying vec4 vRock; varying float vGlow;\n'+shader.fragmentShader;
+    shader.vertexShader='attribute vec4 aRock; varying vec4 vRock; attribute float aGlow, aHearth; varying vec2 vGlow;\n'+shader.vertexShader;
+    shader.fragmentShader='uniform sampler2D uEarth; uniform float uHearth; varying vec4 vRock; varying vec2 vGlow;\n'+shader.fragmentShader;
     shader.uniforms.uEarth={value:tex.earth};
-    swap(shader,'vertexShader','#include <begin_vertex>','#include <begin_vertex>\n vRock=aRock; vGlow=aGlow;');
+    shader.uniforms.uHearth=firelight;
+    swap(shader,'vertexShader','#include <begin_vertex>','#include <begin_vertex>\n vRock=aRock; vGlow=vec2(aGlow,aHearth);');
     swap(shader,'fragmentShader','rp = vWP*1.04','rp = vWP*.76');
     swap(shader,'fragmentShader','bump*2.1','bump*1.26');
     // On the steep lip the valley's ground-facing moss would stretch into stripes.
@@ -56,7 +58,7 @@ function limestone(stone,tex) {
     swap(shader,'fragmentShader','float lie = smoothstep(.34, .72, land.r)','float lie = smoothstep(.38, .72, vRock.x)*smoothstep(.34, .72, land.r)');
     swap(shader,'fragmentShader','#include <lights_fragment_end>',`#include <lights_fragment_end>
       reflectedLight.indirectDiffuse *= .041 + 1.03*vRock.x;
-      reflectedLight.indirectDiffuse += vec3(1.,.51,.13)*diffuseColor.rgb*vGlow;
+      reflectedLight.indirectDiffuse += (vec3(1.,.51,.13)*vGlow.x + vec3(1.,.27,.055)*vGlow.y*uHearth)*diffuseColor.rgb;
       reflectedLight.directDiffuse *= smoothstep(.045,.6,vRock.x);
       { float graze = pow(1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
         vec3 bounce = vec3(.44,.55,.69)*diffuseColor.rgb*vRock.w;
@@ -282,6 +284,7 @@ export function cave(env) {
   const {Q,seed,mats,seasons,land,solids}=env, R=Rand(seed*107+27), group=new THREE.Group();
   group.name='boulder-shelter';
   for (const [x,z,r] of TALUS) solids.add(CAVE.x+x,CAVE.z+z,r);
+  solids.add(CAVE.x+HEARTH.x,CAVE.z+HEARTH.z,HEARTH.r);
   const ground=(x,z)=>land.height(CAVE.x+x,CAVE.z+z)-CAVE.y;
   const rock=formation(env,ground), {probe}=rock;
   const {position:P,normal:N,aRock:K}=rock.geometry.attributes, p=new V(), n=new V();
@@ -296,6 +299,7 @@ export function cave(env) {
   still(group,rock.geometry,stone,'shelter-stone');
   const remains=litter(env,group,stone,ground,probe);
   remains.push(brackets(env,group,probe,stone));
+  warm(group.children.filter(m=>m.material===stone),ground);
   // ---- a dead tree that held on to the topmost stone, and the roots that still do ----
   const bark=new Geo({aBark:4}), wood=new Geo({aBark:4}), seg=tier(Q,10,7,5), strands=[], ferns=[], cushions=[], shelves=[], x0=-2.94, z0=3.48, y0=rock.land(x0,z0);
   remains.push(curtain(env,group,probe,bark,ferns));

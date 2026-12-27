@@ -65,7 +65,7 @@ export function sparks(scene) {
     if (hit.kind === 'fist') {
       for (let i = 0; i < n * .6; i++) {
         add(dust, .16 + R() * .2, .8, .6 + R() * 2.4, .4 + R() * 1.8, 2.5, .2 + R() * .26, 2);
-        if (i % 2) add(foe.prop ? chaff : scales, .07 + R() * .07, .48, .6 + R() * 3, .8 + R() * 2.6, 10, .25 + R() * .3, 12);
+        if (i % 2) add(foe.chips ?? (foe.prop ? chaff : scales), .07 + R() * .07, .48, .6 + R() * 3, .8 + R() * 2.6, 10, .25 + R() * .3, 12);
       }
       return;
     }
@@ -74,7 +74,7 @@ export function sparks(scene) {
     if (has('flame')) for (let i = 0; i < n * .7; i++) add(tongues[i % 4], .16 + R() * .24, 1.5, .4 + R() * 3, 1 + R() * 2.4, -3, .24 + R() * .3);
     for (let i = 0; i < n; i++) {
       add(i % 2 ? edge : warm, .18 + R() * .24, .12, 3 + R() * 6, R() * 5 - .6, 9, .16 + R() * .26);
-      add(foe.prop ? chaff : foe.kind === 'rival' ? embers : scales, .08 + R() * .09, .48, .6 + R() * 4, .8 + R() * 3, 10, .25 + R() * .34, 12);
+      add(foe.chips ?? (foe.prop ? chaff : foe.kind === 'rival' ? embers : scales), .08 + R() * .09, .48, .6 + R() * 4, .8 + R() * 3, 10, .25 + R() * .34, 12);
       if (killed) add(edge, .08 + R() * .12, 1, .2, .5 + R(), -.4, .7 + R());
     }
     add(warm, hit.heavy || killed ? .74 : .52, 1, 0, 0, 0, .09);

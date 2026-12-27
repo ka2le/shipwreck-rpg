@@ -7,6 +7,7 @@ import { basinDistance, createRelief, MELT, meltCourse, survey, smin } from './r
 import { network, layStreams, layTrails } from './paths.js';
 import { paintDistricts } from './brushes.js';
 import { BRIDGE, EXCURSIONS, FALLS, SHELVES, gorge, onBridge } from './gorge.js';
+import { thawed } from './keeps.js';
 
 const { abs, hypot, max, min } = Math;
 export const INNER = { x:-640, z:-1480, step:4, nx:321, nz:401 };
@@ -114,6 +115,8 @@ export function* surveyLand(noise, home, {strokes,beds}={}) {
         if (bank<1) P.level=max(P.level,y+depth);
       }
     }
+    const garden=paint ? thawed(x,z,n2) : 0;
+    if (garden>0) { y-=.42*P.snow*garden; P.snow*=1-garden; }
     P.y=paint ? gorge(x,z,y,n2) : y;
     if (paint && x>FALLS.x-4 && x<-43 && abs(z-FALLS.z)<11 && P.y<FALLS.pool+.25) {
       P.level=FALLS.pool;

@@ -8,6 +8,7 @@ import { FLOORS, floorMaterial } from './ground.js';
 import { orderAt } from './cards.js';
 import { ledge } from './ledge.js';
 import { homePatch, sink } from './relief.js';
+import { thawed } from './keeps.js';
 
 const { hypot, max, min } = Math;
 const SIZE=24, TOP=5, X0=-2304, Z0=-2688, NX=6, NZ=5;
@@ -77,7 +78,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
         const wood=d<3 ? 0 : woodland(x,z,p.y)*smooth(3,8,d), snow=p.snow, q=land.season(x,z,snow);
         const wet=clamp(max(.27+.16*n2(x*.42,z*.4),wet0),0,1);
         A[o]=byte(path); A[o+1]=byte(wet);
-        A[o+2]=byte(.47+.47*n2(x*.14+2,z*.13-6)+.22*smooth(.1,.6,1-wood)-.68*path+.12*n2(x*.031,z*.031));
+        A[o+2]=byte(.47+.47*n2(x*.14+2,z*.13-6)+.22*smooth(.1,.6,1-wood)-.68*path+.12*n2(x*.031,z*.031)+(land.paint ? thawed(x,z,n2) : 0));
         A[o+3]=byte((1-.34*wood)*sky(x,z));
         L[o]=byte(snow); L[o+1]=byte(q.autumn); L[o+2]=byte(.5+.5*q.mineral-.5*q.hot); L[o+3]=byte(wood);
         if (y<lo) lo=y; if (y>hi) hi=y;

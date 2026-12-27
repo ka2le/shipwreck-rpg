@@ -19,7 +19,7 @@ const SWORD = {...HERO, bare: false, swings: SWINGS, through: .32, noise: 4.5};
 
 // In the order in which the valley gives them up. colour is the light in the stone, core its bright heart.
 export const EMERALDS = [
-  {id: 'flame', name: 'Ember emerald', colour: 0xff3d12, core: 0xffc26a, gives: {power: 1.2, burn: .3}},
+  {id: 'flame', name: 'Ember emerald', colour: 0xff2a0a, core: 0xff9a3a, gives: {power: 1.2, burn: .3}},
   {id: 'reach', name: 'Winter emerald', colour: 0x2f9dff, core: 0xc4f1ff, gives: {reach: 1, through: .8}},
   {id: 'ward', name: 'Storm emerald', colour: 0x9a4dff, core: 0xecc9ff, gives: {ward: .5}},
   {id: 'haste', name: 'Autumn emerald', colour: 0xffae17, core: 0xfff0a8, gives: {pace: 1.3}},

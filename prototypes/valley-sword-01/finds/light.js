@@ -94,3 +94,59 @@ export function glow(colour,radius,{strength=1,fit,rings=5,spokes=20}={}) {
   mesh.renderOrder=18; mesh.name='glow';
   return {mesh,uniforms};
 }
+
+// Small lightning. strike(from,to) lets one leap between two points of the world. It is gone in a sixth of a second.
+export function arcs(count,colour,width=.05) {
+  const STEPS=11, pos=new Float32Array(count*STEPS*6), way=new Float32Array(count*STEPS*6), side=new Float32Array(count*STEPS*4), index=[];
+  for(let i=0;i<count;i++) for(let j=0;j<STEPS;j++) {
+    const o=(i*STEPS+j)*2;
+    side.set([-1,0,1,0],o*2);
+    if(j) index.push(o-2,o-1,o,o-1,o+1,o);
+  }
+  const g=new T.BufferGeometry(), at=new T.BufferAttribute(pos,3), along=new T.BufferAttribute(way,3), edge=new T.BufferAttribute(side,2);
+  g.setAttribute('position',at.setUsage(T.DynamicDrawUsage));
+  g.setAttribute('aWay',along.setUsage(T.DynamicDrawUsage));
+  g.setAttribute('aSide',edge.setUsage(T.DynamicDrawUsage)); // which side of the line, and how bright
+  g.setIndex(index);
+  const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:{uColour:{value:new T.Color(colour)},uWide:{value:width}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute vec3 aWay; attribute vec2 aSide; uniform float uWide; varying vec2 v;
+      void main() {
+        vec3 out_=normalize(cross(aWay,cameraPosition-position)+vec3(1e-5));
+        v=aSide; gl_Position=projectionMatrix*viewMatrix*vec4(position+out_*aSide.x*uWide,1.);
+      }`,
+    fragmentShader:`
+      uniform vec3 uColour; varying vec2 v;
+      void main() { float x=1.-abs(v.x), core=smoothstep(.55,.95,x); gl_FragColor=vec4((uColour*x*x*1.2+vec3(1.)*core)*v.y,1.);
+        #include <colorspace_fragment>
+      }`}));
+  mesh.frustumCulled=false; mesh.renderOrder=23; mesh.name='arcs'; mesh.visible=false;
+  const life=new Float32Array(count), a=new T.Vector3(), p=new T.Vector3(), q=new T.Vector3();
+  let turn=0;
+  const paint=(i,k)=>{ for(let j=0;j<STEPS;j++) { const o=(i*STEPS+j)*2; side[o*2+1]=side[o*2+3]=k*(1-.6*(j/(STEPS-1))); } edge.needsUpdate=true; };
+  return {
+    mesh, count,
+    strike(from,to) {
+      const i=turn++%count, l=from.distanceTo(to);
+      q.copy(from);
+      for(let j=0;j<STEPS;j++) {
+        const t=j/(STEPS-1), stray=l*.11*Math.sin(Math.PI*t);
+        p.copy(from).lerp(to,t).add(a.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(2*stray));
+        const o=(i*STEPS+j)*6;
+        a.copy(p).sub(q); if(!j) a.copy(to).sub(from);
+        for(const s of [0,3]) { p.toArray(pos,o+s); a.toArray(way,o+s); }
+        q.copy(p);
+      }
+      life[i]=1; mesh.visible=true;
+      at.needsUpdate=along.needsUpdate=true;
+      paint(i,1);
+    },
+    update(dt) {
+      if(!mesh.visible || dt<=0) return;
+      let any=false;
+      for(let i=0;i<count;i++) if(life[i]>0) { life[i]=Math.max(0,life[i]-dt*6); any=true; paint(i,life[i]*(.6+.4*Math.random())); }
+      mesh.visible=any;
+    },
+    clear() { life.fill(0); mesh.visible=false; for(let i=0;i<count;i++) paint(i,0); }
+  };
+}

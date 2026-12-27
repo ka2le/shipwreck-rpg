@@ -61,8 +61,15 @@ export function createHolds() {
     const { min:a,max:b }=geometry.boundingBox, top=sheet({ position:geometry.attributes.position,index:geometry.index },[X,Z,Y]);
     return add((a.x+b.x)/2,(a.z+b.z)/2,max(b.x-a.x,b.z-a.z)/2,()=>({ top }),c=>!c.tree && top(c.x,c.z)>NONE);
   }
+  // Planks that lean over the ground: as thick as told, with room below wherever they are high enough.
+  function shell(geometry,thick) {
+    geometry.boundingBox ?? geometry.computeBoundingBox();
+    const { min:a,max:b }=geometry.boundingBox, faces={ position:geometry.attributes.position,index:geometry.index };
+    const top=sheet(faces,[X,Z,Y]), low=sheet(faces,[X,Z,Y],-1);
+    return add((a.x+b.x)/2,(a.z+b.z)/2,max(b.x-a.x,b.z-a.z)/2,()=>({ top,base:(x,z)=>low(x,z)-thick }),c=>!c.tree && hypot(c.x-(a.x+b.x)/2,c.z-(a.z+b.z)/2)<max(b.x-a.x,b.z-a.z));
+  }
   return {
-    stone, limb, rock, all:items,
+    stone, limb, rock, shell, all:items,
     get count() { return items.length; },
     // The highest top that is not above this.
     under(x,z,most) { best=NONE; limit=most; each(x,z,highest); return best; },

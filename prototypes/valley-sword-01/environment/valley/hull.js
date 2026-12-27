@@ -12,6 +12,26 @@ import { Remains } from './remains.js';
 const V=THREE.Vector3, UP=new V(0,1,0), { abs, acos, atan2, cos, sin, max, min, floor, PI }=Math;
 const BEAM=5.2, DEPTH=8.4, KEEL=1.9, HEEL=.10, BAY=1.9, WIDEST=1.309; // the keel lies KEEL metres under the meadow
 
+// The bow lies on its side with its nose in the air. Whoever walks in at the broken end can climb its planks as far
+// as the stem. BOW is where it lies, cheek a point of its skin: w metres toward the stem, f up from the keel.
+export const BOW={ x:92.5,z:-423.5 };
+export const bowMatrix=y=>new THREE.Matrix4().makeTranslation(BOW.x,y+.1,BOW.z).multiply(new THREE.Matrix4().makeRotationY(-.38)).multiply(new THREE.Matrix4().makeRotationZ(.36)).multiply(new THREE.Matrix4().makeRotationX(-.62));
+export const cheek=(w,side,f)=>new V(w,DEPTH*(1+.014*w)*(1-cos(f))/WIDEST-KEEL+.02*w*w,side*4.4*(1-Math.pow(max(0,w)/10.6,1.7))*Math.pow(sin(f),max(.6,.75+.05*w)));
+// The lower side of it as one surface, in metres of the world. out is how far outside the ribs it runs.
+export function bowFloor(matrix,{ out=0,from=-.6,to=9.7,low=1.85,high=.7,rows=36,cols=26 }={}) {
+  const pos=[], index=[], at=(w,u)=>cheek(w,u<0 ? -1 : 1,abs(u)), p=new V(), n=new V();
+  for (let i=0; i<=rows; i++) for (let j=0; j<=cols; j++) {
+    const w=lerp(from,to,i/rows), u=lerp(-low,high,j/cols), e=.03;
+    p.copy(at(w,u));
+    if (out) { n.copy(at(w,u+e)).sub(at(w,u-e)).cross(at(w+e,u).sub(at(w-e,u))).normalize(); p.addScaledVector(n,-out); }
+    p.applyMatrix4(matrix); pos.push(p.x,p.y,p.z);
+    if (i && j) { const o=i*(cols+1)+j; index.push(o-cols-2,o-1,o-cols-1,o-cols-1,o-1,o); }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(index);
+  return g;
+}
+
 // Squared or round timber along a line. The last hand's breadth is a splintered end.
 function flightSpar(geo, pts, r0, r1, seg, tint, moss=.3, square=true) {
   sweep(geo,pts,(t,a)=>lerp(r0,r1,t)*(square ? seg>4 ? min(1.28,1/max(abs(cos(a)),abs(sin(a)))) : 1.2 : 1)*(t>.97 ? .5 : 1)*(1+.06*sin(t*31+r0*90)),seg,
@@ -160,7 +180,6 @@ export function* layHull({ parent, land, solids, noise, Q, seed, root, mats }) {
 
   // ---- the bow, in its own frame: x along it, y up, z across ----
   const piece=new Remains(land), Z=new V(0,0,1);
-  const cheek=(w,side,f)=>new V(w,DEPTH*(1+.014*w)*(1-cos(f))/WIDEST-KEEL+.02*w*w,side*4.4*(1-Math.pow(max(0,w)/10.6,1.7))*Math.pow(sin(f),max(.6,.75+.05*w)));
   for (let i=0; i<6; i++) for (const side of [-1,1]) { const top=R.range(1.7,1.88), pts=[]; for (let k=0; k<=9; k++) pts.push(cheek(i*1.7,side,lerp(.2,top,k/9))); spar(piece,pts,.19,.12,seg,tone(),.4); }
   for (const side of [-1,1]) for (const f of strakes) {
     for (let w=-.6; w<9.6;) {
@@ -173,9 +192,10 @@ export function* layHull({ parent, land, solids, noise, Q, seed, root, mats }) {
     }
   }
   { const stem=[], sprit=[]; for (let k=0; k<=10; k++) { const t=k/10; stem.push(new V(8.9+4.1*t*t+.3*t,-2+11.4*t,0)); sprit.push(new V(8.2+10.5*t,7+4.6*t,.05*sin(t*6))); } spar(piece,stem,.30,.24,seg,.5,.3); spar(piece,sprit,.21,.09,high ? 9 : 5,.6,.2,false); }
-  const px=92.5, pz=-423.5, place3=new THREE.Matrix4().makeTranslation(px,land.height(px,pz)+.1,pz).multiply(new THREE.Matrix4().makeRotationY(-.38)).multiply(new THREE.Matrix4().makeRotationZ(.36)).multiply(new THREE.Matrix4().makeRotationX(-.62));
+  const place3=bowMatrix(land.height(BOW.x,BOW.z));
   piece.addTo(group,timber,'hull-bow',y0,place3);
   for (let w=0; w<11; w+=1.3) { const p=new V(w,0,0).applyMatrix4(place3); guard(p.x,p.z,lerp(3.7,1.2,w/11)); }
+  if (painted) land.holds?.shell(bowFloor(place3,{ out:.12 }),.4);
 
   // ---- what has moved in ----
   for (let i=0; i<(phone ? 10 : 34); i++) {
