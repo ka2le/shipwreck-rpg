@@ -103,9 +103,10 @@ export function createDebris(ctx,root,say) {
     return pools[kind]={kind,meshes,slots,...KINDS[kind]};
   }
   const school=shoal(shared,KINDS.fish.pool[phone]);
-  pool('fish',[school.mesh]).centre=new T.Vector3(0,.107,0);
+  // Fish and planks are built around their middle and lie this much above the soil. All else stands on it.
+  Object.assign(pool('fish',[school.mesh]),{centre:new T.Vector3(0,.107,0),level:0});
   const third=KINDS.plank.pool[phone]/3;
-  pool('plank',[45,97,33].map(seed=>new T.InstancedMesh(strake(seed),worn,third))).centre=new T.Vector3(0,.043,0);
+  Object.assign(pool('plank',[45,97,33].map(seed=>new T.InstancedMesh(strake(seed),worn,third))),{centre:new T.Vector3(0,.043,0),level:0});
   // The large ones are built when the first storm needs them, one at a time.
   function ready(kind) {
     if(pools[kind]) return pools[kind];
@@ -179,6 +180,11 @@ export function createDebris(ctx,root,say) {
       if(gap(constrain(x+dx,z+dz),x+dx,z+dz)>.07 || gap(constrain(x-dx,z-dz),x-dx,z-dz)>.07) continue;
       const left=height(x-dx,z-dz), right=height(x+dx,z+dz), y=height(x,z), middle=(left+right)*.5;
       if(abs(y-middle)>.07 || abs(left-right)>.7*long) continue;
+      if(spec.body) {
+        // As wide as it is long, so the ground has to be even that way too.
+        const wide=spec.lies[1]*scale, u=wide*sin(yaw), v=wide*cos(yaw);
+        if(abs((height(x-u,z-v)+height(x+u,z+v))*.5-y)>.07) continue;
+      }
       const rotation=new T.Quaternion().setFromUnitVectors(up,normal).multiply(turn.setFromAxisAngle(up,yaw));
       at.copy(east).applyQuaternion(rotation);
       rotation.multiply(turn.setFromAxisAngle(south,atan2(right-left,2*long)-asin(max(-1,min(1,at.y)))));
@@ -231,12 +237,12 @@ export function createDebris(ctx,root,say) {
     else { under.dark.setX(p.slot.shade,k); under.dark.needsUpdate=true; }
   }
   function pose(p,dx=0,dy=0,dz=0) {
-    const {slot,site,rotation,scale,kind}=p;
+    const {slot,site,rotation,scale,kind}=p, {centre,level=1}=pools[kind];
     // Turn about its own middle, not about the soil beneath it.
-    off.copy(pools[kind].centre).multiplyScalar(scale);
+    off.copy(centre).multiplyScalar(scale);
     at.copy(off).applyQuaternion(rotation).add(site);
     at.x+=dx; at.y+=dy; at.z+=dz;
-    at.sub(off.applyQuaternion(tilt));
+    at.addScaledVector(off.applyQuaternion(tilt),-level);
     slot.mesh.setMatrixAt(slot.index,matrix.compose(at,tilt,size.setScalar(scale)));
     slot.mesh.instanceMatrix.needsUpdate=true;
     p.at ??=new T.Vector3();
@@ -362,7 +368,8 @@ export function createDebris(ctx,root,say) {
     const tug=site.left>0 ? .012*sin(clock*31) : 0;
     pose(p,tug,-.085*scale*smooth(.1,.95,eaten),tug*.6);
     swim(p,0,0,eaten);
-    if(site.left<=0) { forget(carrion,site); shade(p,.35); }
+    shade(p,1-.7*eaten);
+    if(site.left<=0) forget(carrion,site);
   }
 
   function update(dt,dark) {

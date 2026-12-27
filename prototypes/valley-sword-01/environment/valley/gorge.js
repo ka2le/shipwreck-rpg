@@ -71,7 +71,8 @@ export function gorge(x,z,y,n2) {
   const lip=smooth(-31,-10,head)*smooth(27,2,head)*smooth(34,12,dz+rock);
   y=lerp(y,FALLS.top+rock*.54+dz*.17,lip);
   const gap=dz+rock*(1-landing)*.74-4.1*smooth(48,24,head), climb=slideAt(x);
-  const bed=FALLS.pool-2+(rock*.5+smooth(1,7,dz)*2.6)*smooth(8,0,climb)+climb+(climb>0 ? smooth(0,2,climb)*(.3*n2(x*.61,z*.61)+.11*n2(x*1.7,z*1.7)) : 0);
+  // Deep from wall to wall, so that the river catches whoever steps off the trunk above it.
+  const bed=FALLS.pool-2+(rock*.5+smooth(3.5,8,dz)*2.6)*smooth(8,0,climb)+climb+(climb>0 ? smooth(0,2,climb)*(.3*n2(x*.61,z*.61)+.11*n2(x*1.7,z*1.7)) : 0);
   if (bed>=y) return y;
   // Between the walls the cut is as wide as the river. Before they end it closes to a cleft, which opens again
   // the higher it comes.

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,Scene,Vector3} from 'three';
+import {Group,Matrix4,Scene,Vector3} from 'three';
 import {SPAWN} from '../valley-01/layout.js';
 import {makeTerrain} from '../valley-01/terrain.js';
 import {Noise} from '../valley-01/util.js';
@@ -102,6 +102,20 @@ test('the sky darkens, the wind rises and wreckage comes down all around, and th
   const fresh=carrion.slice(permanent.length);
   assert.equal(fresh.length,many('fish'));
   assert.ok(fresh.every(site=>site.fallen && site.left===1));
+  // It lies on the ground and not half inside it, and so do its bones.
+  const above=(name,site)=>{
+    let y=null;
+    scene.traverse(o=>{ if(o.name!==name) return; for(let i=0;i<o.count;i++) { const m=new Matrix4(); o.getMatrixAt(i,m); const [x,h,z]=m.elements.slice(12,15); if(m.determinant() && Math.hypot(x-site.x,z-site.z)<.1) y=h-site.y; } });
+    return y;
+  };
+  for(const {kind,site} of lying) if(kind==='fish' || kind==='plank') {
+    const [least,most]=kind==='fish' ? [.06,.17] : [.02,.09], y=above(kind==='fish' ? 'Silverfish' : 'plank',site);
+    assert.ok(y>least && y<most,kind+' '+y);
+  }
+  fresh[0].left=0;
+  run(.1);
+  assert.ok(above('Silverfish',fresh[0])>.01);
+  assert.equal(carrion.includes(fresh[0]),false);
   assert.equal(sky.state().eye,null);
   assert.equal(sky.state().rain,0);
   assert.equal(renderer.toneMappingExposure,1.05);
