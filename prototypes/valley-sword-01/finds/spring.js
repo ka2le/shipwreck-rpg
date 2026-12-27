@@ -109,7 +109,7 @@ export function spring({ scene, sword, height, shared, quality }) {
   };
   skin.customProgramCacheKey=()=>'spring-sprout';
   const plant=new T.Mesh(sprout(),skin);
-  plant.name='spring-sprout'; plant.castShadow=true;
+  plant.name='spring-sprout'; // it shines by itself and throws no shadow
   const gem=jewel('life',{ size:.3,shine:1.7,strength:.5 });
   gem.group.position.y=SEED;
   const pool=glow(0x36e07c,2.7,{ strength:.8,fit:(u,v)=>height(x+u,z+v)-y+.06 });
