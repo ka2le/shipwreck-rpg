@@ -89,8 +89,9 @@ function sapling({leaves,wood},mats,reach) {
 export async function nursery(Q) {
   const small={beechling:'beech',hazel:'hazel',spruce:'spruce',dogwood:'dogwood',bilberry:'whortleberry'};
   const names=[...Object.keys(small),'grove','pendant','elder'];
+  const light=Q.name==='phone' ? '-light' : '';
   const [colour,relief,far,bark,...models]=await Promise.all([
-    texture('crowns',true),texture('shading'),texture('vista',true),texture('grain'),...names.map(loadTree)
+    texture('crowns'+light,true),texture('shading'+light),texture('vista',true),texture('grain'),...names.map(loadTree)
   ]);
   bark.wrapS=bark.wrapT=THREE.RepeatWrapping;
   bark.anisotropy=Math.min(4,Q.aniso);

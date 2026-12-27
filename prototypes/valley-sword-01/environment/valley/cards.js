@@ -12,6 +12,20 @@ const { abs, atan2, floor, hypot, max, min, round, PI }=Math;
 // Leaves shade each other. Past the shadow map this is how much sun a spray gets by its depth in the crown and
 // by the wood around it. Models and portraits both use it, so they agree where one takes over from the other.
 export const CROWN=/* glsl */`float crownSun(float open, float wood){ return mix(.32, .95, smoothstep(.15, 1., open))*mix(1., .80, wood); }`;
+// The light on a crown of the generated trees and the tint of its sprays, as display values squared: what a leaf shows
+// is its own colour times the root of this. Close leaves reckon it at their corners (trees/light.js) and portraits at
+// every pixel, so a tree keeps its brightness, its autumn and its snow while one takes over from the other.
+export const LEAFLIGHT=/* glsl */`
+vec3 leafLight(float sky, float sun, float facing, float through, vec3 sunC){
+  float warm = .23 + .28*abs(facing) + .65*through*through*through;
+  return vec3(.72,.88,.99)*(.32 + .68*sky) + sun*warm*sunC*vec3(.81,.76,.49);
+}
+vec3 leafTint(float sky, float who){ return mix(vec3(.94,.88,.57), vec3(1.34,1.12,.73), who)*(.62 + .38*sky); }
+vec3 leafSeason(vec3 tint, float who, float tree, float autumn, float snow, float up, float sky){
+  if (autumn > .003) tint = turned(tint, fract(who*.45 + tree*1.7), autumn)*mix(vec3(1.), vec3(1.,.79,.65), autumn);
+  if (snow > .003) tint = mix(tint, vec3(3.35,2.7,4.7), snowLies(snow, who, up, .09, sky));
+  return tint;
+}`;
 // The two kinds of tree foliage, in the numbers that model and portrait share.
 export const BROAD={ tintA:[.78,.86,.80], tintB:[1.2,1.1,.88], trans:[1.5,1.32,.5,2.7], amb:1.48, under:.8 }, FIR={ tintA:[.60,.78,.78], tintB:[1.0,1.03,.78], trans:[.95,1,.5,1.3], amb:1.3, under:.8 };
 // A small tree gives way to its card nearer than a tall one, so that all of them do it at one size in the picture.
@@ -27,7 +41,11 @@ const VERTEX=/* glsl */`
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
 uniform vec2 uShow, uGone; uniform vec4 uTintA[KINDS], uTintB[KINDS], uTrans[KINDS];
 #ifdef STREAMED
-  uniform float uLoaded[KINDS];
+  uniform float uLoaded[KINDS]; uniform vec3 uFrame[KINDS];
+  varying vec4 vSpot, vSunAt; varying vec3 vSunIn;
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
+  #endif
 #endif
 ${VALLEY_AIR} ${AIR_AT}
 #ifndef LOWLY
@@ -82,6 +100,9 @@ void main(){
   float tone = instanceMatrix[2].x, VL = max(dot(normalize(p - cameraPosition), uSunDir), 0.);
   vT0 = (a.rgb + (b.rgb - a.rgb)*.6*rnd)*tone; vT1 = (b.rgb - a.rgb)*.4*tone;
   vThrough = vec4(tr.rgb*tr.a, .10 + .80*VL*VL*VL);
+  #ifdef STREAMED
+    vThrough.a = VL;
+  #endif
   #ifdef LOWLY
     vLight = vec2(mix(1., b.w, wood), 2.9*a.w)*.3183099;
   #else
@@ -92,7 +113,16 @@ void main(){
   // Across a valley a snowy wood shows the dark beneath its boughs more than the white on top of them.
   vOwn = vec3(rnd, instanceMatrix[0].w*(.72 + .5*fract(rnd*7.3))*mix(1., .58, smoothstep(140., 480., far)), instanceMatrix[1].w);
   #ifdef STREAMED
-    vOwn.x = instanceMatrix[0].z;
+    vLight.x = smoothstep(24., 90., far); // haze lies on close leaves as their own shader has it
+    vOwn.x = instanceMatrix[0].z; vOwn.y = instanceMatrix[0].w*mix(1., .58, smoothstep(140., 480., far));
+    // Where on the model this corner lies, in its own metres, and where the sun's shadow map sees it.
+    vec3 fr = uFrame[kind];
+    vSpot = vec4(position.x*2.*fr.x, mix(fr.y, fr.z, position.y), fr.x, fr.z);
+    vSunAt = vec4(9., 9., 0., low); vSunIn = vec3(0.);
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      vSunAt.xyz = (directionalShadowMatrix[0]*vec4(p, 1.)).xyz;
+      vSunIn = (directionalShadowMatrix[0]*vec4(toward*(.5*instanceMatrix[0].x*size), 0.)).xyz;
+    #endif
   #endif
   vAir = airAt(p);
   gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);
@@ -102,6 +132,24 @@ void main(){
 const FRAGMENT=/* glsl */`
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
 uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
+#ifdef STREAMED
+  varying vec4 vSpot, vSunAt; varying vec3 vSunIn; ${LEAFLIGHT}
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    uniform sampler2DShadow directionalShadowMap[NUM_DIR_LIGHT_SHADOWS];
+  #endif
+  // The sun on a spray: the shadow map's word where it reaches, elsewhere what the crown and its neighbours let by.
+  float sunOn(vec3 at, float wood){
+    // A flat picture only knows roughly where its sprays are, so none is shaded by what lies within 70 cm of it.
+    vec3 c = vec3(at.x, at.y - .55*vSpot.w, at.z)/vec3(vSpot.z, .5*vSpot.w, vSpot.z);
+    float sun = mix(.7, mix(mix(.2, .95, smoothstep(-.4, .5, dot(c, vL))), .8, wood), vLight.x)*vSunAt.w;
+    #if !defined(ONE_VIEW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      vec3 sc = vSunAt.xyz + vSunIn*(at.z/vSpot.z);
+      float rim = max(abs(sc.x - .5), abs(sc.y - .5));
+      if (rim < .5) sun = mix(texture(directionalShadowMap[0], vec3(sc.xy, sc.z - .006)), sun, smoothstep(.42, .5, rim));
+    #endif
+    return sun;
+  }
+#endif
 void main(){
   vec4 t = texture2D(uPlate, vUv.xy), q = texture2D(uRelief, vUv.xy);
   q.x = .5 + (q.x - .5)*vBoth.x;
@@ -122,19 +170,33 @@ void main(){
   #else
     if (t.a < .4) discard;
   #endif
+  #ifdef STREAMED
+    vec2 n = q.xy*2. - 1.; vec3 N = vec3(n, sqrt(max(.02, 1. - dot(n, n)))), at = vec3(vSpot.xy, (q.b*2. - 1.)*vSpot.z);
+    float wood = smoothstep(.001, .012, t.r - t.g), sun = sunOn(at, wood), NL = dot(N, vL);
+    // Timber stands in the light of the ground and the rocks, with the air of its place.
+    vec3 bark = uSunC*(sun*max(NL, 0.)) + mix(vec3(.23,.245,.13), vec3(.6,.75,.9), .5 + .5*dot(N, vH))*(2.9*(.42 + .58*vSunAt.w));
+    vec3 leaf = linearToOutputTexel(vec4(t.rgb, 1.)).rgb;
+    #ifdef SEASONS
+      t.rgb = mix(t.rgb, vec3(.80,.86,.94), smoothstep(.25, .78, vOwn.y*smoothstep(-.05, .62, N.y)));
+    #endif
+    gl_FragColor = vec4(t.rgb*bark*(.3183*wood*vAir.a) + vAir.rgb*max(wood, vLight.x), 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    float sky = clamp(.27 + .039*at.y + .09*length(at.xz), .22, 1.);
+    vec3 tint = leafTint(sky, q.a)*(.42 + .58*vSunAt.w);
+    #ifdef SEASONS
+      tint = leafSeason(tint, q.a, vOwn.x, vOwn.z, vOwn.y, N.y, sky);
+    #endif
+    leaf *= leaf*(leafLight(sky, sun, NL, vThrough.a, uSunC)*tint*vAir.a + vAir.rgb*(5.56*(1. - vLight.x)))*(1. - wood);
+    gl_FragColor.rgb = sqrt(gl_FragColor.rgb*gl_FragColor.rgb + leaf);
+  #else
   vec2 n = q.xy*2. - 1.; vec3 N = vec3(n, sqrt(max(.02, 1. - dot(n, n))));
   // The brown timber in a portrait never turns gold or transmits light like a leaf.
   float wood = smoothstep(.001, .012, t.r - t.g), NL = dot(N, vL), open = q.b;
   vec3 c = t.rgb*mix(vT0 + vT1*q.a, vec3(.82), wood)*mix(.62, 1., open);
   #ifdef SEASONS
     float tone = dot(c, vec3(.30,.55,.15)), own = .6*vOwn.x + .4*q.a;
-    #ifdef STREAMED
-      own = q.a;
-    #endif
     c = turned(c, fract(own*.45 + vOwn.x*1.7), vOwn.z*(1. - wood));
-    #ifdef STREAMED
-      c *= mix(vec3(1.),vec3(.87,1.22,1.),vOwn.z*(1.-wood));
-    #endif
     c = snowOn(c, tone, snowLies(vOwn.y, own, N.y, tone, open));
   #endif
   #ifdef LOWLY
@@ -144,14 +206,10 @@ void main(){
   #endif
   vec3 lit = uSunC*sun*(max(NL, 0.) + vThrough.rgb*((1. - wood)*(vThrough.a + .22*max(-NL, 0.))));
   lit += mix(vec3(.23,.245,.13), vec3(.6,.75,.9), .5 + .5*dot(N, vH))*(vLight.y*mix(.32, 1., open));
-  vec3 light = c*lit;
-  #ifdef STREAMED
-    // Soft bounce from the forest floor on the underside of layered sprays.
-    light += vec3(.009,.014,.006)*(1. - wood)*(1. - vOwn.z);
-  #endif
-  gl_FragColor = vec4(light*vAir.a + vAir.rgb, 1.);
+  gl_FragColor = vec4(c*lit*vAir.a + vAir.rgb, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  #endif
   #ifdef SOFT_EDGE
     gl_FragColor.a = edge;
   #endif
@@ -170,9 +228,9 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const uniforms={ ...Object.fromEntries(['uSunDir','uFogCool','uFogWarm','uFogP','uTime'].map(n=>[n,shared[n]])), uGale, uShock, uSunC, uPlate:{value:colour}, uRelief:{value:relief},
     uTintA:each(t=>[...t.tintA,t.amb]), uTintB:each(t=>[...t.tintB,t.under]), uTrans:each(t=>t.trans), uGone:{ value:new THREE.Vector2(...(gone ?? [1e5,2e5])) } };
   const soft=high && Q.a2c;
-  if(loaded)uniforms.uLoaded={value:loaded};
+  if(loaded) Object.assign(uniforms,THREE.UniformsUtils.clone(THREE.UniformsLib.lights),{ uLoaded:{value:loaded}, uFrame:{ value:frames.map(f=>new THREE.Vector3(f.half,f.low,f.high)) } });
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({
-    name:name+(far ? '-far' : '')+(turning ? '-season' : ''), side:THREE.DoubleSide, alphaToCoverage:soft,
+    name:name+(far ? '-far' : '')+(turning ? '-season' : ''), side:THREE.DoubleSide, alphaToCoverage:soft, lights:!!loaded,
     defines:{ KINDS:kinds.length, ...(loaded && {STREAMED:1}), ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }), ...(gone && { LOWLY:1 }), ...(phone && !gone && { FEW_PIXELS:1 }) },
     uniforms:{ ...uniforms, uShow:{ value:range } }, vertexShader:VERTEX, fragmentShader:FRAGMENT,
   });

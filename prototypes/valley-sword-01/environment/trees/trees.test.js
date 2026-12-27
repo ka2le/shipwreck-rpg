@@ -90,8 +90,7 @@ test('bark, crowns and hanging sprays all lean with the same storm', ()=>{
     assert.match(vertexShader,/\(dodgeAway\(root\.xz\)\+blown\)\*bendAt\(p\.y-root\.y\)/); // a tree of its own, from its root
     assert.match(vertexShader,/blown\*bendAt\(gw\.y - soil/);                          // a spray, with the limb it hangs from
   }
-  const material=new THREE.MeshStandardMaterial({map});
-  timber({material},shared,28);
+  const material=timber({material:new THREE.MeshStandardMaterial({map})},shared,28);
   const shader={uniforms:{},vertexShader:'void main(){\n#include <project_vertex>\n}',fragmentShader:''};
   material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.uGale,shared.uGale);

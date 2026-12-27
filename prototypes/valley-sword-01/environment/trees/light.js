@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { AIR } from '../../../valley-01/materials.js';
 import { DODGE_HEAD, GALE, bent, letGo } from '../leaf.js';
-import { GRADE } from '../valley/cards.js';
+import { GRADE, LEAFLIGHT } from '../valley/cards.js';
 import { TURN, SNOW } from '../valley/habitat.js';
 import { BEND } from '../valley/forest.js';
 
@@ -24,7 +24,7 @@ export function shoots({geometry,material:{map}},shared,reach,attached=false) {
       uniform vec4 uFieldR;
       varying vec2 vUv;
       varying vec4 vColorClip;
-      ${AIR} ${GALE} ${DODGE_HEAD} ${BEND} ${TURN} ${SNOW}
+      ${AIR} ${GALE} ${DODGE_HEAD} ${BEND} ${TURN} ${SNOW} ${LEAFLIGHT}
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
         uniform sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];
@@ -60,7 +60,7 @@ export function shoots({geometry,material:{map}},shared,reach,attached=false) {
         #else
           float sky=clamp(.17+.039*position.y+.09*length(position.xz)+.17*aWind.x,.22,1.);
           float distanceToTree=distance(root.xz,cameraPosition.xz)/${GRADE};
-          float fade=smoothstep(.86*uReach,uReach,distanceToTree);
+          float fade=smoothstep(.76*uReach,uReach,distanceToTree);
           p.xz+=(dodgeAway(root.xz)+blown)*bendAt(p.y-root.y);
           p.y-=instanceColor.r*aWind.x*.31;
         #endif
@@ -71,18 +71,11 @@ export function shoots({geometry,material:{map}},shared,reach,attached=false) {
         #endif
         float facing=dot(n,uSunDir);
         float through=max(dot(normalize(p-cameraPosition),uSunDir),0.);
-        float warm=.23+.28*abs(facing)+.65*through*through*through;
-        vec3 light=vec3(.72,.88,.99)*(.32+.68*sky)+sun*warm*uSunC*vec3(.81,.76,.49);
-        vec3 tint=mix(vec3(.94,.88,.57),vec3(1.34,1.12,.73),aWind.y)*(.62+.38*sky);
-        #ifndef ATTACHED
-          if(instanceColor.g>.003){
-            float turn=fract(aWind.y*.45+instanceColor.b*1.7);
-            tint=turned(tint,turn,instanceColor.g)*mix(vec3(1.),vec3(1.,.79,.65),instanceColor.g);
-          }
-          if(instanceColor.r>.003){
-            float frost=snowLies(instanceColor.r,aWind.y,n.y,.09,sky);
-            tint=mix(tint,vec3(3.35,2.7,4.7),frost);
-          }
+        vec3 light=leafLight(sky,sun,facing,through,uSunC);
+        #ifdef ATTACHED
+          vec3 tint=leafTint(sky,aWind.y);
+        #else
+          vec3 tint=leafSeason(leafTint(sky,aWind.y),aWind.y,instanceColor.b,instanceColor.g,instanceColor.r,n.y,sky);
         #endif
         vec3 gain=sqrt(max(vec3(.01),groveAir(color*light*tint*.18,p)/.18));
         float eyeFade=1.-smoothstep(.16,.50,distance(p,cameraPosition));
@@ -108,8 +101,10 @@ export function shoots({geometry,material:{map}},shared,reach,attached=false) {
 
 // Only the flared foot follows local slope. The anchor at breast height
 // still meets the solid trunk. Boughs share the same displacement as leaves.
-export function timber({material:m},shared,reach) {
-  m.side=THREE.FrontSide;
+export function timber(wood,shared,reach) {
+  // Matt bark needs no gloss worked out for every pixel of a trunk that fills half the picture.
+  const {map,normalMap,normalScale,vertexColors,name}=wood.material, m=new THREE.MeshLambertMaterial({map,normalMap,normalScale,vertexColors,name});
+  wood.material.dispose(); wood.material=m;
   m.map.anisotropy=1;
   m.customProgramCacheKey=()=>'valley-treegen-bark';
   m.onBeforeCompile=shader=>{

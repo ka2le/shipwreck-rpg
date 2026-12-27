@@ -100,17 +100,17 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
   group.name='treegen-woods';
   const near=index(trees);
   const boulders=createBoulders({rocks,land,Q,seed,rock:mats.rock,seasons,parent,near:index(rocks)});
-  const high=Q.name==='high', phone=Q.name==='phone', reach=high?43:phone?17:28;
+  const high=Q.name==='high', phone=Q.name==='phone', reach=high?48:phone?21:36;
   const kinds=[...species,'elder'].map(id=>{
     const broad=!conifers.has(id);
     // The willow carries individual hanging leaves into the middle distance.
     // Slender birches, seen through the outer crowns, yield much sooner.
     const range=high?1:phone?(id==='willow'?1:.86):
-      id==='willow'?1:id==='birch'?.56:id==='beech' || id==='ash'?.72:.81;
+      id==='willow'?.86:id==='birch'?.7:.8;
     return {broad,traits:broad?BROAD:FIR,range};
   });
   const loaded=new Float32Array(kinds.length), {plates}=art;
-  const cards=yield* createCards({parent:group,kinds,Q,shared,seasons,painted:true,plates,loaded,show:[reach*.68,reach*.86]});
+  const cards=yield* createCards({parent:group,kinds,Q,shared,seasons,painted:true,plates,loaded,show:[reach*.56,reach*.84]});
   const height=(source,i)=>source.tall?.[i] ?? source.s[i]*(.81+.38*source.h[i]);
   const size=(source,i)=>[source.s[i],height(source,i)];
   const rows=[], circle=new THREE.Matrix4();
@@ -140,7 +140,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
   const query=(x,z,r,visit)=>{
     for(const row of rows)if(row.host.visible && row.lookup)row.lookup(x,z,r,i=>visit(row.at(i)));
   };
-  const maxResident=high?9:phone?4:5, ahead=high?12:7;
+  const maxResident=high?9:phone?4:7, ahead=high?12:7;
   let changed=true, disposed=false, lx=0,lz=0, wasRevealed, pending=0, sway=0;
   function show(x,z,revealed) {
     const distance=hypot(x,z+30);
@@ -202,7 +202,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
     query(lx,lz,104,p=>{
       if(!inside(p.x,p.y+p.centre,p.z,p.radius))return;
       const slot=slots[p.k];
-      if(slot.model && (p.x-lx)**2+(p.z-lz)**2<(reach*.68*kinds[p.k].range*grade(p.s))**2)slot.cast.push(p);
+      if(slot.model && (p.x-lx)**2+(p.z-lz)**2<(reach*.5*kinds[p.k].range*grade(p.s))**2)slot.cast.push(p);
       else slot.flat.push(p);
     });
     for(const slot of slots){

@@ -10,7 +10,23 @@ import { portraits } from '../valley/plates.js';
 import { conifers, species, vista } from './species.js';
 
 const io=new NodeIO(), local=name=>fileURLToPath(new URL('./models/'+name,import.meta.url));
-const w=192, h=256, trees=[...species,'elder'];
+// The sizes of a leaf texture as the graphics card makes them, with a little of what lies between the leaves in
+// every texel, because that is the colour a crown has some way off. Its cut is lower there than that of a plate.
+function halves(data,W,H) {
+  const all=[{data:Buffer.from(data),width:W,height:H}];
+  while(W>8 && H>8) {
+    const {data:from}=all.at(-1), w=W>>1, h=H>>1, to=Buffer.alloc(w*h*4);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let c=0;c<4;c++) {
+      const o=(2*y*W+2*x)*4+c;
+      to[(y*w+x)*4+c]=Math.round((from[o]+from[o+4]+from[o+4*W]+from[o+4*W+4])/4);
+    }
+    all.push({data:to,width:w,height:h}); W=w; H=h;
+  }
+  for(const {data} of all.slice(1))for(let o=3;o<data.length;o+=4)data[o]=Math.min(255,data[o]*1.3);
+  return all;
+}
+
+const w=320, h=448, trees=[...species,'elder'];
 const models=[];
 for(const name of trees) {
   const file=['oak','willow','ash'].includes(name)
@@ -28,8 +44,9 @@ for(const name of trees) {
       // Retain bark ridges, pale birch stems, dark twig tips and the
       // bleached snag in the portraits. The trunk UVs repeat along limbs.
       g.userData.bark=await sharp(material.getBaseColorTexture().getImage())
-        .resize(512,512).removeAlpha().raw().toBuffer();
+        .resize(64,64).removeAlpha().raw().toBuffer();
       g.setAttribute('aPlate',new THREE.BufferAttribute(part.getAttribute('COLOR_0').getArray(),3,true));
+      g.userData.deep=true;
       // The grove's carved buttresses and walkable timber keep their own
       // texture coordinates. Pack the generator's ridges in the same channels
       // as their moss and lichen shader (value, normal XY, relief).
@@ -48,9 +65,9 @@ for(const name of trees) {
       continue;
     }
     g.setAttribute('aPlate',new THREE.BufferAttribute(part.getAttribute('COLOR_0').getArray(),3,true));
-    g.userData.gain=conifers.has(name)?1.72:name==='oak'?1.04:1.26;
+    g.userData.deep=true;
     const {data,info}=await sharp(material.getBaseColorTexture().getImage()).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-    model.map={image:{data,width:info.width,height:info.height}};
+    model.map={image:{data,width:info.width,height:info.height},mipmaps:halves(data,info.width,info.height)};
     g.computeBoundingBox();
     const wind=part.getAttribute('TEXCOORD_1'), p=g.attributes.position, top=g.boundingBox.max.y;
     const fx=new THREE.BufferAttribute(new Float32Array(p.count*4),4);
@@ -63,15 +80,20 @@ for(const name of trees) {
   }
   models.push(model);
 }
-const draw=portraits(models,[w,h]);
-let result;
-do result=draw.next(); while(!result.done);
-const {frames,colour,relief}=result.value;
-for(const [file,t] of [['crowns',colour],['shading',relief]]) {
-  const {data,width,height}=t.image;
-  await sharp(data,{raw:{width,height,channels:4}}).webp({quality:86,alphaQuality:file==='crowns'?100:66})
-    .toFile(local(file+'.webp'));
+// A phone keeps a small pair. Elsewhere a portrait takes over while the tree is some 300 pixels tall.
+async function sheets(w,h,suffix) {
+  const draw=portraits(models,[w,h]);
+  let result;
+  do result=draw.next(); while(!result.done);
+  for(const [file,t] of [['crowns',result.value.colour],['shading',result.value.relief]]) {
+    const {data,width,height}=t.image;
+    await sharp(data,{raw:{width,height,channels:4}}).webp({quality:86,alphaQuality:file==='crowns'?100:66,smartSubsample:true})
+      .toFile(local(file+suffix+'.webp'));
+  }
+  return result.value;
 }
+await sheets(192,256,'-light');
+const {frames,colour}=await sheets(w,h,'');
 await writeFile(local('frames.json'),JSON.stringify(Object.fromEntries(trees.map((id,i)=>[id,frames[i]])),null,2)+'\n');
 
 // The first view uses an eight-cell sheet. Preserve its gap to the peaks.
@@ -81,7 +103,14 @@ for(const [cell,k] of vista.entries()) {
   const elder=trees[k]==='elder', {half,high,low}=frames[k];
   const rows=elder?154:side, span=Math.min(side,Math.round(rows*2*half/(high-low)));
   const {data,width,height}=colour.image;
-  const tile=await sharp(data,{raw:{width,height,channels:4}}).extract({left:k*w,top:cell%4*h,width:w,height:h})
+  // The painted skyline has no light of its own, so its crowns carry theirs: brighter towards the top and the rim.
+  const lit=await sharp(data,{raw:{width,height,channels:4}}).extract({left:k*w,top:cell%4*h,width:w,height:h}).raw().toBuffer();
+  const gain=conifers.has(trees[k])?1.72:trees[k]==='oak'?1.04:1.26;
+  for(let o=0;o<lit.length;o+=4) if(lit[o+1]>lit[o]) {
+    const x=(o>>2)%w, y=Math.floor((o>>2)/w), g=(.30+.25*y/h+.20*Math.abs(x/w-.5))*gain;
+    for(let c=0;c<3;c++)lit[o+c]=Math.min(255,lit[o+c]*g);
+  }
+  const tile=await sharp(lit,{raw:{width:w,height:h,channels:4}})
     .resize(span,rows,{fit:'fill'}).flip().raw().toBuffer();
   const x=(cell%4)*side, y=(cell>>2)*side;
   for(let j=0;j<rows;j++)tile.copy(canvas,((j+y)*side*4+x+Math.floor((side-span)/2))*4,j*span*4,(j+1)*span*4);

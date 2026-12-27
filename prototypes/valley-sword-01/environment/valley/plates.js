@@ -52,7 +52,7 @@ function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, leve
     const [a,b,c]=v;
     if (levels) {
       const S=levels[0], du1=(U[b*2]-U[a*2])*S.width, dv1=(U[b*2+1]-U[a*2+1])*S.height, du2=(U[c*2]-U[a*2])*S.width, dv2=(U[c*2+1]-U[a*2+1])*S.height;
-      page=levels[min(levels.length-1,max(0,round(.5*Math.log2(abs(du1*dv2-du2*dv1)/abs(area)+1e-6))))];
+      page=levels[min(levels.length-1,max(0,round(.5*Math.log2(abs(du1*dv2-du2*dv1)/abs(area)+1e-6)-(g.userData.deep ? .8 : 0))))];
     }
     for (let y=ay; y<=by; y++) for (let x=ax; x<=bx; x++) {
       const X=x+.5, Y=y+.5, wa=((px[1]-X)*(py[2]-Y)-(px[2]-X)*(py[1]-Y))/area, wb=((px[2]-X)*(py[0]-Y)-(px[0]-X)*(py[2]-Y))/area, wc=1-wa-wb;
@@ -62,15 +62,14 @@ function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, leve
       let r=plain?.[0], gr=plain?.[1], bl=plain?.[2];
       const bark=g.userData.bark;
       if(bark) {
-        const u=floor((wa*U[a*2]+wb*U[b*2]+wc*U[c*2])*512)&511;
-        const v=floor((wa*U[a*2+1]+wb*U[b*2+1]+wc*U[c*2+1])*512)&511;
-        const o=(v*512+u)*3, tint=g.attributes.aPlate;
-        const shade=.77*Math.sqrt(wa*tint.getX(a)+wb*tint.getX(b)+wc*tint.getX(c));
-        // Encode warmer timber for the shared seasonal shader.
-        r=bark[o]*shade+5;
-        gr=min(r-10,bark[o+1]*shade);
-        bl=min(r-11,bark[o+2]*shade);
-        gr=max(0,gr);bl=max(0,bl);
+        const u=floor((wa*U[a*2]+wb*U[b*2]+wc*U[c*2])*64)&63;
+        const v=floor((wa*U[a*2+1]+wb*U[b*2+1]+wc*U[c*2+1])*64)&63;
+        const o=(v*64+u)*3, tint=g.attributes.aPlate;
+        const shade=Math.sqrt(wa*tint.getX(a)+wb*tint.getX(b)+wc*tint.getX(c));
+        r=bark[o]*shade; gr=bark[o+1]*shade; bl=bark[o+2]*shade;
+        // The shader knows timber by its being redder than it is green. Pale and mossy bark gets just enough of that.
+        const cold=7+gr-r;
+        if (cold>0) { r+=cold*.5; gr=max(0,gr-cold*.5); bl=min(bl,gr); }
       }
       if (K) { r=srgb(wa*K[a*3]+wb*K[b*3]+wc*K[c*3]); gr=srgb(wa*K[a*3+1]+wb*K[b*3+1]+wc*K[c*3+1]); bl=srgb(wa*K[a*3+2]+wb*K[b*3+2]+wc*K[c*3+2]); }
       if (page) {
@@ -79,10 +78,9 @@ function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, leve
         r=page.data[o]; gr=page.data[o+1]; bl=page.data[o+2];
         const tint=g.attributes.aPlate;
         if(tint){
-          const gain=(.30+.25*py[0]/h+.20*abs(px[0]/w-.5))*g.userData.gain;
-          r=min(255,r*gain*Math.sqrt(tint.getX(a)));
-          gr=min(255,gr*gain*Math.sqrt(tint.getY(a)));
-          bl=min(255,bl*gain*Math.sqrt(tint.getZ(a)));
+          // The very colour of the leaf up close. Its light is worked out when it is drawn (see LEAFLIGHT in cards.js),
+          // which also tells it from timber by being greener than it is red.
+          bl*=Math.sqrt(tint.getZ(a)); r*=Math.sqrt(tint.getX(a)); gr=min(255,max(r+4,gr*Math.sqrt(tint.getY(a))));
         }
       }
       depth[at]=near;
@@ -90,6 +88,7 @@ function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, leve
       let open=.8, own=.5;
       if (F && (page || K)) { open=wa*F[a*4+2]+wb*F[b*4+2]+wc*F[c*4+2]; own=F[a*4+1]; }
       else if (B) { const ao=wa*B[a*4+1]+wb*B[b*4+1]+wc*B[c*4+1]; open=.35+.5*ao; }
+      if (g.userData.deep) open=.5+.5*near/half; // how far in front of the trunk, for the sun's shadow and the open sky
       const o=((y0+y)*W+x0+x)*4;
       colour[o]=r; colour[o+1]=gr; colour[o+2]=bl; colour[o+3]=255;
       relief[o]=((nx*C-nz*S)/l*.5+.5)*255; relief[o+1]=(ny/l*.5+.5)*255; relief[o+2]=min(1,max(0,open))*255; relief[o+3]=min(1,max(0,own))*255;
