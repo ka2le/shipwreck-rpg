@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { corner, icons, porthole } from '../sword/brass.js';
+import { medal } from '../sword/fittings.js';
 import { healthGauge } from '../sword/hud.js';
 import { createBag } from './bag.js';
 import { fetchPictures, picture } from './pictures.js';
@@ -22,8 +22,8 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   const belt=document.createElement('div');
   belt.id='belt';
   belt.innerHTML=`
-    <button id="quaff" class="fitting" aria-keyshortcuts="Q">${porthole(icons.potion)}<b aria-hidden="true"></b><kbd class="keyboard" aria-hidden="true">Q</kbd></button>
-    <button id="open-satchel" class="fitting" aria-label="Open satchel" aria-haspopup="dialog" aria-keyshortcuts="I">${porthole(icons.satchel)}<kbd class="keyboard" aria-hidden="true">I</kbd></button>
+    <button id="quaff" class="fitting" aria-keyshortcuts="Q">${medal('potion')}<b aria-hidden="true"></b><kbd class="keyboard" aria-hidden="true">Q</kbd></button>
+    <button id="open-satchel" class="fitting" aria-label="Open satchel" aria-haspopup="dialog" aria-keyshortcuts="I">${medal('satchel')}<kbd class="keyboard" aria-hidden="true">I</kbd></button>
     <output class="unseen"></output>`;
   hud.append(belt);
   const [flask,bagButton]=belt.querySelectorAll('button'), said=belt.querySelector('output'), count=flask.querySelector('b');
@@ -32,14 +32,14 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   const dialog=document.createElement('dialog');
   dialog.id='satchel';
   dialog.setAttribute('aria-label','Satchel');
-  dialog.innerHTML=`<div class="case">${[0,1,2,3].map(corner).join('')}
+  dialog.innerHTML=`<div class="case">
     <div class="lining">
       <div class="gauge-here"></div>
       <div class="rack" role="group" aria-label="Healing potions"></div>
       <div class="tray" role="group" aria-label="Treasure"></div>
       <figure class="stage" tabindex="-1" hidden><canvas></canvas><figcaption><h2></h2><p></p></figcaption></figure>
     </div>
-    <button class="fitting shut" aria-label="Close satchel">${porthole(icons.close)}</button>
+    <button class="fitting shut" aria-label="Close satchel">${medal('close')}</button>
   </div>`;
   document.body.append(dialog);
   const el=query=>dialog.querySelector(query);
@@ -258,7 +258,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     if(e.code==='KeyQ') quaff();
   });
   function bump(button) {
-    if(!reduced) button.querySelector('svg').animate([{transform:'none'},{transform:'scale(1.22)',offset:.3},{transform:'scale(.95)',offset:.65},{transform:'none'}],{duration:380,easing:'ease-out'});
+    if(!reduced) button.querySelector('.medal').animate([{transform:'none'},{transform:'scale(1.22)',offset:.3},{transform:'scale(.95)',offset:.65},{transform:'none'}],{duration:380,easing:'ease-out'});
   }
 
   // Something picked up hops off the ground and flies straight into the bag, small enough to fight behind.

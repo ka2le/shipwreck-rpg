@@ -11,7 +11,7 @@ When the whirlpool opens, do you look for cover or run for the treasure? [Enter 
 - **Satchel.** Press **I** or tap it to see the potions and the treasure. There are sixteen trinkets and artefacts to find. Pick one up to turn it around. They come from storms, wreckage and the slain, though often nothing drops. A wreck-mole races you for the small ones. None of them does anything yet.
 - **Ledges.** Walk off any edge. Three metres are free, ten cost about half your health and about seventeen kill. Steep ground turns a fall into a slide. Step off the [log bridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge) and the river catches you. Swim ashore and climb the scree below the bridge to get back up.
 
-[footing.js](footing.js) holds the rules for falling, sliding, swimming and climbing. The [wind](environment/dodge.js) moves the plants and the trees together. The satchel shows the same [models](satchel/models.js) that lie on the ground. Its still pictures come from `node scripts/treasure-pictures.mjs`, which needs another run after a model changes.
+[footing.js](footing.js) holds the rules for falling, sliding, swimming and climbing. The [wind](environment/dodge.js) moves the plants and the trees together. The satchel shows the same [models](satchel/models.js) that lie on the ground. Its still pictures come from `node scripts/treasure-pictures.mjs`, which needs another run after a model changes. The iron and gold round the health, the buttons and the satchel are cast from the outlines in [hud-art](../../scripts/hud-art/pieces.js) by `node scripts/hud-art.mjs`.
 
 ## Ninth walk · Under the willows
 

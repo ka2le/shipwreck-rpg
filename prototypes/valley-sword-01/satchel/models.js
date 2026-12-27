@@ -293,22 +293,22 @@ const make={
   },
   potion(g,glass) {
     const flask=[[0,-.41],[.15,-.405],[.25,-.36],[.315,-.25],[.33,-.12],[.3,.0],[.22,.1],[.12,.165],[.097,.2],[.097,.31]];
-    lathe(glass,[...flask,[.125,.315],[.13,.345],[.115,.36],[.098,.355]],stuff(0xd6f3ea,0,.03),{seg:44,sharp:.014});
-    lathe(g,[...flask.slice(0,5).map(([r,y])=>[r*.945,y*.97]),[.29,-.035],[.283,-.026],[0,-.024]],stuff(0xb30a12,0,.12,.3),{seg:40,sharp:.01});
-    const random=Rand(5); for(let i=0;i<11;i++) { const a=random()*TAU, r=random.range(.08,.24); ball(g,r*cos(a),random.range(-.025,-.015),r*sin(a),random.range(.012,.026),stuff(0xff8d7c,0,.1,.55),8,6); }
-    lathe(g,[[0,.24],[.082,.24],[.092,.33],[.105,.44],[.09,.46],[0,.465]],CORK,{seg:24});
-    lathe(g,[[.105,.352],[.116,.37],[.112,.42],[.114,.452],[.09,.475],[0,.48]],WAX,{seg:32,sharp:.014,wave:(a,y)=>1+.05*smooth(.42,.36,y)*sin(a*5+1)});
-    for(const y of [.215,.24]) part(g,move(0,y),()=>hoop(g,.103,.0125,ROPE,{n:40,twist:11,seg:6}));
-    wire(g,bend(16,t=>[.1*sin(t*1.4),.22-.15*t-.02*sin(PI*t),.095+.16*t]),.007,ROPE,5);
-    part(g,move(.115,-.02,.28,.32+PI/2,0,-.16),()=>plate(g,[[-.085,-.09],[.0,-.125],[.085,-.09],[.085,.11],[-.085,.11]],-.005,.005,PAPER,seen('label',.1,.11)));
+    lathe(glass,[...flask,[.125,.315],[.13,.345],[.115,.36],[.098,.355]],stuff(0x4a1512,0,.05),{seg:44,sharp:.014});
+    lathe(g,[...flask.slice(0,5).map(([r,y])=>[r*.945,y*.97]),[.29,-.035],[.283,-.026],[0,-.024]],stuff(0x8a0309,0,.12,.2),{seg:40,sharp:.01});
+    const random=Rand(5); for(let i=0;i<7;i++) { const a=random()*TAU, r=random.range(.08,.24); ball(g,r*cos(a),random.range(-.025,-.015),r*sin(a),random.range(.01,.02),stuff(0xd23a30,0,.1,.4),8,6); }
+    // Four claws of old gold hold the glass, and a spired stopper closes it.
+    for(let i=0;i<4;i++) { const a=(i+.5)*TAU/4; wire(g,bend(18,t=>{ const k=t*7, j=min(6,Math.floor(k)), r=lerp(flask[j][0],flask[j+1][0],k-j)+.012; return [r*cos(a),lerp(flask[j][1],flask[j+1][1],k-j),r*sin(a)]; }),t=>.011+.012*(1-t),GOLD,8); }
+    hoop(g,.108,.02,GOLD,{n:40,seg:8});
+    part(g,move(0,.205),()=>hoop(g,.108,.02,GOLD,{n:40,seg:8}));
+    lathe(g,[[0,.29],[.1,.3],[.125,.325],[.125,.365],[.09,.385],[.06,.42],[.075,.445],[.05,.475],[0,.56]],OLD_BRASS,{seg:8,sharp:.008});
   }
 };
 
 // The flask in the walker's hand has lost its cork and has a neck to hold.
 make.draught=(g,glass)=>{
   const flask=[[0,-.5],[.14,-.495],[.23,-.45],[.29,-.35],[.3,-.24],[.27,-.13],[.19,-.04],[.11,.03],[.085,.1]];
-  lathe(glass,[...flask,[.083,.6],[.112,.62],[.115,.66],[.085,.67],[.074,.6],[.074,.2]],stuff(0xd6f3ea,0,.03),{seg:36,sharp:.012});
-  lathe(g,[...flask.slice(0,6).map(([r,y])=>[r*.94,y*.98]),[0,-.125]],stuff(0xb30a12,0,.12,.3),{seg:32,sharp:.01});
+  lathe(glass,[...flask,[.083,.6],[.112,.62],[.115,.66],[.085,.67],[.074,.6],[.074,.2]],stuff(0x4a1512,0,.05),{seg:36,sharp:.012});
+  lathe(g,[...flask.slice(0,6).map(([r,y])=>[r*.94,y*.98]),[0,-.125]],stuff(0x8a0309,0,.12,.2),{seg:32,sharp:.01});
 };
 export const kinds=Object.keys(make).filter(id=>id!=='draught');
 

@@ -1,14 +1,38 @@
-/* The rest of the screen follows the ship's fittings of sword/brass.js. */
+/* The rest of the screen follows the forged fittings of sword/fittings.js. */
 #pause { width: 54px; height: 54px }
-#pause .porthole { width: 100%; height: 100% }
 #pause:hover { background: none }
-#pause:is(:hover, :focus-visible) .glass-pane { fill: #24706c }
 #stick {
   border: 0;
-  background: radial-gradient(closest-side, #06191b66 0 80%, #2c1a0ab3 81% 83%, #e2b86ed9 84% 87%, #98692fd9 90%, #6f4820d9 94%, #140c0699 96% 98%, transparent);
+  background: url('./sword/fittings/rim.webp') center / 118% no-repeat, radial-gradient(closest-side, #0a070766 0 76%, transparent 78%);
 }
 #stick span {
   border: 0;
-  background: radial-gradient(circle at 36% 28%, #ffeec4, #dcae64 38%, #8a5d2a 74%, #5b3a18);
-  box-shadow: 0 3px 7px #000a, 0 0 0 2px #140c0699;
+  background: radial-gradient(circle at 40% 28%, #6b6165, #262022 48%, #0b0909);
+  box-shadow: 0 3px 7px #000a, 0 0 0 2px #c08d46, 0 0 0 3.500px #0c0909;
+}
+.glass, #settings, #studies { background: linear-gradient(#1b1516f0, #0b0808f0); border: 1px solid #94692f; border-radius: 4px; backdrop-filter: none; box-shadow: 0 0 0 3px #0a0707, 0 0 0 4px #4d371b, 0 10px 30px #0009 }
+#tools button { border-radius: 2px }
+#tools button:hover, #open-studies:hover, #close:hover, button[aria-expanded=true] { background-color: #3a1d14 }
+#tools button::after, #pause::after { background: #0e0a0aee; border: 1px solid #6b4e28; border-radius: 2px }
+#settings { border-radius: 4px }
+select { background: #1a1213; border-color: #94692f; border-radius: 2px }
+.wordmark { color: #d9b26d }
+h1 {
+  font-weight: 700; letter-spacing: -.015em; padding-bottom: .06em;
+  color: #e9c582; background: linear-gradient(#fff0cb 18%, #e0b063 48%, #8f5a24 82%); background-clip: text; -webkit-text-fill-color: transparent;
+  text-shadow: none; filter: drop-shadow(0 2px 1px #0b0605) drop-shadow(0 5px 16px #000b);
+}
+#play, #retry {
+  min-width: 214px; min-height: 60px; padding: 0 44px; border-radius: 0; background: none; box-shadow: none; color: #f4d28f;
+  border-style: solid; border-color: transparent; border-width: 0; position: relative; isolation: isolate;
+  font: 700 25px/1 'Cormorant Garamond', Georgia, serif; letter-spacing: .03em; text-shadow: 0 1px 3px #000;
+}
+#play::before, #retry::before { content: ''; position: absolute; inset: 0; z-index: -1; border-style: solid; border-color: transparent; border-width: 0 34px; border-image: url('./sword/fittings/button.webp') 0 114 fill / 0 34px stretch; filter: drop-shadow(0 4px 8px #000a) }
+#play:is(:hover, :focus-visible), #retry:is(:hover, :focus-visible) { background: none; color: #fff0cf }
+#play:is(:hover, :focus-visible)::before, #retry:is(:hover, :focus-visible)::before { filter: drop-shadow(0 0 9px #ff9a3dc0) brightness(1.25) }
+#settings kbd, #flight-hud kbd {
+  padding: 0 5px;
+  border: 1px solid #94692f;
+  border-radius: 2px;
+  font: 13px/1.4 system-ui, sans-serif;
 }

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { turn } from '../../../shared/walk.js';
-import { GAUGE, brass, gauge, icons, porthole } from './brass.js';
+import { gauge, medal } from './fittings.js';
 import './sword.css';
 
 // Keep the ordinary Grove drag and pointer-lock paths. On touch the thumb
@@ -53,7 +53,7 @@ export function attackControls({canvas, player, active}, button) {
   };
 }
 
-// The heart and its trough of blood. Losses drop at once and leave a pale
+// The heart-stone and its trough of blood. Losses drop at once and leave a pale
 // trail behind them. What a potion gives back rises into place.
 export function healthGauge(host) {
   host.classList.add('health');
@@ -65,7 +65,7 @@ export function healthGauge(host) {
   const [ghost, fill] = ['.ghost', '.fill'].map(part => host.querySelector(part));
   let full, trail, last;
   function stretch(part, k) {
-    part.setAttribute('transform', 'matrix(' + k.toFixed(4) + ' 0 0 1 ' + (GAUGE.from * (1 - k)).toFixed(2) + ' 0)');
+    part.style.transform = 'translateX(' + (100 * (k - 1)).toFixed(2) + '%)';
   }
   return {
     reset() { full = trail = last = undefined; },
@@ -98,8 +98,7 @@ export function swordHud({player, targets, camera, fullWorld}) {
     <div class="direction"></div>
     <div class="reticle"><b></b><b></b><b></b><b></b></div>
     <div id="health"></div>
-    <button id="swing" class="fitting" aria-label="Swing sword">${porthole(icons.sword, 8)}</button>`;
-  brass();
+    <button id="swing" class="fitting" aria-label="Swing sword">${medal('sword')}</button>`;
   document.body.append(root);
   const el = query => root.querySelector(query);
   const wound = el('.wound'), direction = el('.direction'), cross = el('.reticle');

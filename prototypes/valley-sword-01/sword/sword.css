@@ -1,3 +1,4 @@
+@import '@fontsource/cormorant-garamond/latin-700.css';
 #sword-hud {
   position: fixed;
   inset: 0;
@@ -47,49 +48,53 @@ body:not(.walking) #sword-hud, #swing { display: none }
 #sword-hud .reticle b:nth-child(3) { --angle: 225deg }
 #sword-hud .reticle b:nth-child(4) { --angle: 315deg }
 
-/* Ship's fittings, see brass.js. */
-.porthole, .gauge { display: block; width: 100%; height: auto; overflow: visible; stroke: none; filter: drop-shadow(0 3px 4px #000a) }
-.porthole { height: 100% }
+/* Forged fittings, see fittings.js. */
 .fitting { border-radius: 50%; min-width: 0; min-height: 0; padding: 0; touch-action: none; -webkit-user-select: none; -webkit-touch-callout: none }
-.fitting .porthole { transition: transform .09s ease-out }
-.fitting .glass-pane { transition: fill .12s }
-.fitting:active .porthole { transform: scale(.92) }
-.fitting:active .glass-pane { fill: #a9602a }
-#sword-hud { --wide: clamp(230px, 23.5vw, 360px) }
+.medal { position: absolute; inset: -9%; display: block; filter: drop-shadow(0 2px 4px #000c); transition: transform .09s ease-out }
+.medal > * { position: absolute; display: block; pointer-events: none }
+.medal .pane { inset: 17%; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #3a2b26, #17100f 58%, #070505); transition: background-color .12s }
+.medal .pane::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 50% 62%, #ffb14ecc, #c4461e99 45%, #5a120a55 80%); opacity: 0; transition: opacity .12s }
+.medal .rim { inset: 0; width: 100%; height: 100% }
+.medal .glyph { inset: 19.5%; width: 61%; height: 61%; filter: drop-shadow(0 1px 1px #000) }
+.fitting:active .medal { transform: scale(.93) }
+.fitting:active .pane::after { opacity: 1 }
+@media (hover: hover) { .fitting:hover .pane::after { opacity: .55 } }
+.fitting:focus-visible .pane::after { opacity: .55 }
+#sword-hud { --wide: clamp(270px, 27vw, 420px) }
 .health { position: relative; width: var(--wide) }
+.gauge { position: relative; display: block; aspect-ratio: 560 / 150; filter: drop-shadow(0 2px 4px #000b) }
+.gauge img { position: absolute; left: 0; top: 0; height: 100%; display: block }
+.trough { position: absolute; left: 21.4%; width: 72%; top: 39.5%; height: 21%; overflow: hidden; background: linear-gradient(#050203, #1d0a0b) }
+.trough i { position: absolute; inset: 0; will-change: transform }
+.trough .ghost { background: linear-gradient(#fff0c9, #d9a24f) }
+.trough .fill { background: linear-gradient(#ffb09a00 12%, #ffb7a266 22%, #ffb09a00 40%), linear-gradient(90deg, #6d0710, #a80f16 45%, #cf1a1c); box-shadow: inset 0 -.35em .5em #2a0206cc, inset -2px 0 1px #ffc78a }
+.trough::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 3px 4px #000c }
 .health strong {
-  position: absolute; left: 23.5%; top: 50%;
-  transform: translateY(-52%);
-  font: 700 calc(var(--wide) * .046)/1 system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  color: #fff6e2;
-  text-shadow: 0 0 2px #2b0506, 0 1px 1px #2b0506, 0 0 3px #2b0506;
+  position: absolute; left: 30%; top: 50%;
+  transform: translateY(-51%);
+  font: 700 calc(var(--wide) * .057)/1 'Cormorant Garamond', Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: .03em;
+  color: #ffeccb;
+  text-shadow: 0 0 2px #1a0204, 0 1px 2px #1a0204, 0 0 4px #1a0204;
 }
-.health .heart { transform-box: view-box; transform-origin: 50px 50px }
+.health .heart { transform-origin: 50% 50% }
 .health.low .heart { animation: heartbeat .92s ease-in-out infinite }
-.health.low .glass-pane { fill: #5a1414 }
 .health.healed .gauge { animation: mended .9s ease-out }
 .health.beat .heart { animation: heartbeat .5s ease-in-out }
-@keyframes heartbeat { 0%, 55%, 100% { transform: none } 12% { transform: scale(1.17) } 26% { transform: scale(.97) } 38% { transform: scale(1.1) } }
-@keyframes mended { 0% { filter: drop-shadow(0 0 0 #ffe9ad) } 25% { filter: drop-shadow(0 0 11px #ffdf96) brightness(1.35) } 100% { filter: drop-shadow(0 3px 4px #000a) } }
-#health { position: absolute; left: var(--side); bottom: max(3.4vh, 18px, env(safe-area-inset-bottom)) }
-#sword-hud .foe {
-  position: absolute;
-  top: 0; left: 0;
-  height: 9px; width: clamp(54px, 9vmin, 82px);
-  border: 1.5px solid #d6a55c;
-  border-radius: 5px;
-  outline: 1px solid #140c06c9;
-  background: #1c0b0a;
-  box-shadow: 0 2px 6px #000a;
-  overflow: hidden;
-}
-#sword-hud .foe i { display: block; position: absolute; inset: 0; transform-origin: left; background: linear-gradient(#ffb08c, #e0442f 38%, #8d1a1a) }
-#sword-hud .foe.warn { border-color: #fff4d6; outline-color: #ff6b3a; box-shadow: 0 0 10px 2px #ff5a2ad9 }
+@keyframes heartbeat { 0%, 55%, 100% { transform: none; filter: none } 12% { transform: scale(1.07); filter: brightness(1.9) } 26% { transform: scale(.99); filter: brightness(1) } 38% { transform: scale(1.04); filter: brightness(1.55) } }
+@keyframes mended { 0% { filter: drop-shadow(0 0 0 #ffe9ad) } 25% { filter: drop-shadow(0 0 10px #ffcf7a) brightness(1.4) } 100% { filter: drop-shadow(0 2px 4px #000b) } }
+#health { position: absolute; left: var(--side); bottom: max(2.6vh, 14px, env(safe-area-inset-bottom)) }
+#sword-hud .foe { --tip: polygon(0 50%, 5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%); position: absolute; top: 0; left: 0; height: 10px; width: clamp(58px, 10vmin, 92px) }
+#sword-hud .foe::before, #sword-hud .foe::after { content: ''; position: absolute; inset: 0; clip-path: var(--tip); background: linear-gradient(#f3d08a, #94632a 55%, #4b2c10) }
+#sword-hud .foe::after { inset: 1.500px 2.500px; background: #0c0607 }
+#sword-hud .foe i { display: block; position: absolute; inset: 2.500px 6px; z-index: 1; transform-origin: left; background: linear-gradient(#ee4a37, #b3141a 45%, #5b060d) }
+#sword-hud .foe.warn { filter: drop-shadow(0 0 5px #ff5a2a) }
+#sword-hud .foe.warn::before { background: linear-gradient(#fff3cf, #ff8a3d) }
 @media (pointer: coarse) {
   /* Beside Pause, with the thumbs free below. */
-  #sword-hud { --wide: min(236px, calc(100vw - 2 * var(--side) - 126px)) }
-  #health { top: var(--top); bottom: auto }
+  #sword-hud { --wide: min(270px, calc(100vw - 2 * var(--side) - 130px)) }
+  #health { top: calc(var(--top) + 27px - var(--wide) * .134); bottom: auto; left: calc(var(--side) - 4px) }
   body.walking #meter { top: calc(var(--top) + 60px) }
   #swing {
     display: flex;

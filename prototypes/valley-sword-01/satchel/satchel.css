@@ -1,29 +1,27 @@
 /* The belt, beside the health. */
-#belt button { pointer-events: auto; position: relative; width: 58px; height: 58px; flex: none }
-#belt { --low: max(3.4vh, 18px, env(safe-area-inset-bottom)); position: absolute; display: flex; gap: 10px; align-items: center;
-  left: calc(var(--side) + var(--wide) + 12px); bottom: var(--low); height: calc(var(--wide) * .217) }
+#belt button { pointer-events: auto; position: relative; width: 62px; height: 62px; flex: none }
+#belt { --low: max(2.6vh, 14px, env(safe-area-inset-bottom)); position: absolute; display: flex; gap: 14px; align-items: center;
+  left: calc(var(--side) + var(--wide) + 14px); bottom: var(--low); height: calc(var(--wide) * .268) }
 #belt b {
-  position: absolute; right: -3px; bottom: -2px; min-width: 21px; height: 21px; padding: 0 5px;
+  position: absolute; right: -5px; bottom: -5px; min-width: 22px; height: 22px; padding: 0 5px;
   display: grid; place-items: center;
-  font: 700 13px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums;
-  color: #2a1707; text-shadow: 0 1px 0 #ffe9b888;
-  background: linear-gradient(#ffe6ae, #c5924a); border: 1.5px solid #2c1a0a; border-radius: 11px;
+  font: 700 17px/1 'Cormorant Garamond', Georgia, serif; font-variant-numeric: lining-nums tabular-nums;
+  color: #ffe2a6; background: linear-gradient(#2b2324, #0c0909); border: 1.5px solid #b98a45; border-radius: 4px; box-shadow: 0 1px 4px #000a;
 }
 #belt b:empty { display: none }
 #belt kbd {
-  position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
-  min-width: 19px; height: 19px; display: grid; place-items: center;
-  font: 700 11px/1 system-ui, sans-serif; color: #ffe9bd; text-shadow: none;
-  background: #1c1009e8; border: 1px solid #a87a3e; border-radius: 5px;
+  position: absolute; left: 50%; top: -13px; transform: translateX(-50%);
+  min-width: 20px; height: 20px; display: grid; place-items: center;
+  font: 700 15px/1 'Cormorant Garamond', Georgia, serif; color: #f3d596;
+  background: #0e0a0ae8; border: 1px solid #8e662f; border-radius: 3px;
 }
-#quaff.none .porthole { opacity: .62 }
-#quaff.none path[fill="url(#blood)"], #quaff.none circle[opacity] { display: none }
-#open-satchel.fresh .glass-pane { animation: glimmer 1.7s ease-in-out infinite alternate }
-@keyframes glimmer { from { fill: #1d5a56 } to { fill: #d59a3c } }
+#quaff.none .medal { filter: grayscale(.85) brightness(.6) }
+#open-satchel.fresh .pane::after { animation: glimmer 1.7s ease-in-out infinite alternate }
+@keyframes glimmer { from { opacity: .1 } to { opacity: .8 } }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .caught { position: absolute; left: 0; top: 0; aspect-ratio: 1; will-change: transform; filter: drop-shadow(0 3px 5px #000a) }
 
-/* The satchel: a fitted tray in a sailor's chest. */
+/* The satchel: an iron frame round a dark tray. */
 #satchel {
   --s: clamp(62px, min(10.6vw, 22vh), 128px);
   --gap: calc(var(--s) * .1);
@@ -32,50 +30,43 @@
   backdrop-filter: none;
 }
 #satchel[open] { animation: unfold .26s cubic-bezier(.2,.9,.3,1) }
-#satchel::backdrop { background: radial-gradient(ellipse at center, #07181890, #020909e8); backdrop-filter: blur(4px) }
+#satchel::backdrop { background: radial-gradient(ellipse at center, #0a060690, #030202ee); backdrop-filter: blur(4px) }
 @keyframes unfold { from { opacity: 0; transform: translateY(26px) scale(.96) } }
 #satchel :focus { outline: none }
 #satchel.keys :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
-.case {
-  position: relative; padding: clamp(11px, 1.7vmin, 19px); border-radius: 20px;
-  background:
-    repeating-linear-gradient(90.7deg, transparent 0 5px, #1b0c0333 5px 6px, transparent 6px 13px, #ffd79c12 13px 15px, transparent 15px 22px),
-    linear-gradient(173deg, #9a6839, #6b4221 38%, #4a2b14 78%, #5d381b);
-  box-shadow: 0 0 0 1.5px #1c0e05, inset 0 1.5px 0 #ffd9a366, inset 0 -3px 6px #1b0c0399, 0 24px 60px #000c;
+.case { --edge: clamp(74px, 15vmin, 124px); position: relative; padding: calc(var(--edge) * .2); filter: drop-shadow(0 20px 40px #000) }
+.case::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  border: var(--edge) solid transparent; border-image: url('../sword/fittings/frame.webp') 200 / 1 stretch;
 }
-.case > .corner { position: absolute; width: clamp(46px, 8vmin, 74px); height: auto; aspect-ratio: 1; stroke: none; overflow: visible; filter: drop-shadow(0 2px 3px #000a); pointer-events: none; z-index: 1 }
-.corner:nth-of-type(1) { left: -5px; top: -5px }
-.corner:nth-of-type(2) { right: -5px; top: -5px; transform: scaleX(-1) }
-.corner:nth-of-type(3) { right: -5px; bottom: -5px; transform: scale(-1) }
-.corner:nth-of-type(4) { left: -5px; bottom: -5px; transform: scaleY(-1) }
 .lining {
-  position: relative; overflow: hidden; border-radius: 11px;
-  padding: calc(var(--s) * .16) calc(var(--s) * .2) calc(var(--s) * .2);
+  position: relative; overflow: hidden;
+  padding: calc(var(--s) * .2) calc(var(--s) * .3) calc(var(--s) * .3);
   display: grid; grid-template: auto auto / auto 1fr; align-items: end; gap: calc(var(--s) * .13) calc(var(--s) * .3);
-  background: radial-gradient(ellipse 80% 90% at 50% 0, #28665f, #153f3c 52%, #0b2726);
-  box-shadow: inset 0 0 0 1.5px #0a1210, inset 0 7px 18px #000b, inset 0 0 50px #0006;
+  background: radial-gradient(ellipse 80% 90% at 50% 0, #34231d, #1a1110 55%, #0a0707);
+  box-shadow: inset 0 0 60px #000a;
 }
-.gauge-here { --wide: clamp(236px, 25vw, 320px); align-self: center }
+.gauge-here { --wide: clamp(250px, 27vw, 350px); align-self: center }
 .rack { display: flex; align-items: end; min-width: 0; padding: 0 calc(var(--s) * .1); height: calc(var(--s) * 1.06); position: relative }
 .rack::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--s) * .13); border-radius: 4px;
-  background: linear-gradient(#a8723e, #6a4020 40%, #43260f); box-shadow: 0 5px 9px #0008, inset 0 1px 0 #ffd9a377;
+  background: linear-gradient(#4a4346, #1d191b 45%, #0b090a); box-shadow: 0 5px 9px #0008, inset 0 1.5px 0 #c9974e;
 }
 .flask { flex: 0 1 calc(var(--s) * .94); min-width: calc(var(--s) * .34); min-height: 0; aspect-ratio: .94; position: relative; display: block; overflow: visible; margin-bottom: calc(var(--s) * .06) }
 .flask img { position: absolute; bottom: 0; left: 0; width: calc(var(--s) * .97); max-width: none; display: block; filter: drop-shadow(0 5px 4px #0009); transition: transform .16s cubic-bezier(.2,.9,.3,1.4); transform-origin: 50% 95% }
-.flask:disabled img { filter: brightness(0) drop-shadow(0 1px 0 #8fd6c84d); opacity: .3 }
+.flask:disabled img { filter: brightness(0) drop-shadow(0 1px 0 #d8ab70a0); opacity: .3 }
 .flask.leaving { position: absolute; margin: 0; pointer-events: none; z-index: 3 }
 .tray { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, var(--s)); gap: var(--gap) }
 .recess {
-  position: relative; display: block; width: var(--s); height: var(--s); min-width: 0; min-height: 0; border-radius: 19%;
-  background: radial-gradient(circle at 50% 34%, #0e3331, #061a19 78%);
-  box-shadow: inset 0 5px 11px #000d, inset 0 -1px 1px #8fd6c840, 0 1px 0 #8fd6c826;
+  position: relative; display: block; width: var(--s); height: var(--s); min-width: 0; min-height: 0; border-radius: 3px;
+  background: radial-gradient(circle at 50% 40%, #2c2220, #100b0b 75%);
+  box-shadow: inset 0 0 0 1px #6b4e28, inset 0 0 0 3px #0a0707, inset 0 5px 14px #000d;
 }
-.recess.rare { box-shadow: inset 0 5px 11px #000d, inset 0 0 0 1.5px #c08d468f, 0 1px 0 #ffe0a333 }
+.recess.rare { background: radial-gradient(circle at 50% 45%, #5a2417, #1c0b0a 78%); box-shadow: inset 0 0 0 1.5px #d9a657, inset 0 0 0 4px #0a0707, inset 0 5px 14px #000b }
 .recess img { display: block; width: 100%; transform: scale(.98); filter: drop-shadow(0 5px 4px #000b); transition: transform .18s cubic-bezier(.2,.9,.3,1.5) }
-.recess.empty img { filter: brightness(0) drop-shadow(0 1px 0 #8fd6c84d); opacity: .34; transform: scale(.86) }
+.recess.empty img { filter: brightness(0) drop-shadow(0 1px 0 #d8ab70a0); opacity: .34; transform: scale(.86) }
 .recess.lifted img { visibility: hidden }
-.recess b { position: absolute; right: 7%; bottom: 5%; font: 700 clamp(12px, calc(var(--s) * .15), 17px)/1 system-ui, sans-serif; color: #ffe3a8; text-shadow: 0 1px 2px #000, 0 0 4px #000 }
+.recess b { position: absolute; right: 7%; bottom: 5%; font: 700 clamp(16px, calc(var(--s) * .2), 23px)/1 'Cormorant Garamond', Georgia, serif; font-variant-numeric: lining-nums; color: #ffe3a8; text-shadow: 0 1px 2px #000, 0 0 4px #000 }
 @media (hover: hover) { :is(button.recess, .flask:enabled):hover img { transform: translateY(-5%) scale(1.08) } }
 :is(button.recess, .flask:enabled):active img { transform: scale(.94) }
 .recess.fresh::after {
@@ -88,7 +79,7 @@
   position: absolute; inset: 0; margin: 0; z-index: 2; cursor: grab; touch-action: none;
   display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center;
   animation: veil .3s ease-out;
-  background: radial-gradient(ellipse 70% 80% at 32% 46%, #2f746b, #123b38 55%, #081f1e);
+  background: radial-gradient(ellipse 60% 75% at 32% 46%, #6b3420, #28140f 55%, #0c0707);
 }
 .stage.closing { background: none; transition: background .2s }
 .stage.closing figcaption { opacity: 0 }
@@ -96,26 +87,25 @@
 .stage:active { cursor: grabbing }
 .stage canvas { position: static; width: min(100%, calc(var(--s) * 3.3)); height: auto; aspect-ratio: 1 }
 .stage figcaption { justify-self: start; padding-right: 9%; transition: opacity .15s }
-.stage h2 { font-size: clamp(30px, calc(var(--s) * .48), 60px); letter-spacing: -.03em; color: #ffe3ac; margin: 0 0 .22em; text-wrap: balance }
-.stage p { margin: 0; font-size: clamp(15px, calc(var(--s) * .155), 19px); line-height: 1.5; color: #e9efe2; text-wrap: balance; max-width: 22em }
-.shut { position: absolute; right: -16px; top: -16px; width: 52px; height: 52px; z-index: 3 }
+.stage h2 { font-size: clamp(30px, calc(var(--s) * .48), 60px); font-weight: 700; letter-spacing: -.01em; line-height: 1; color: #f2cf8c; text-shadow: 0 2px 10px #000; margin: 0 0 .22em; text-wrap: balance }
+.stage p { margin: 0; font: 700 clamp(18px, calc(var(--s) * .19), 24px)/1.3 'Cormorant Garamond', Georgia, serif; color: #ddcfb8; text-wrap: balance; max-width: 22em }
+.shut { position: absolute; right: calc(var(--edge) * .206 - 28px); top: calc(var(--edge) * .206 - 28px); width: 56px; height: 56px; z-index: 3 }
 
 @media (pointer: coarse) {
   #belt { display: contents }
   #belt kbd { display: none }
   #belt button { position: absolute }
-  #open-satchel { right: calc(var(--side) + 62px); top: var(--top); width: 54px !important; height: 54px !important }
+  #open-satchel { right: calc(var(--side) + 67px); top: var(--top); width: 54px !important; height: 54px !important }
   #quaff { right: calc(max(5vw, var(--side)) + 88px); bottom: calc(max(7vh, 20px, env(safe-area-inset-bottom)) + 66px); width: 64px !important; height: 64px !important }
 }
 @media (max-width: 620px) {
-  #satchel { --s: min(calc((100vw - 48px) / 4.52), 12.2vh) }
-  .lining { grid-template: auto auto auto / 1fr; justify-items: center; padding: calc(var(--s) * .2) calc(var(--s) * .1) calc(var(--s) * .16) }
+  #satchel { --s: min(calc((100vw - 76px) / 4.6), 12.2vh) }
+  .lining { grid-template: auto auto auto / 1fr; justify-items: center; padding: calc(var(--s) * .2) calc(var(--s) * .14) calc(var(--s) * .4) }
   .rack { width: 100% }
   .tray { grid-template-columns: repeat(4, var(--s)) }
   .gauge-here { --wide: min(236px, 58vw); justify-self: start; margin-left: 6px }
-  .stage { grid-template: minmax(0, 1.55fr) minmax(0, 1fr) / 1fr; background: radial-gradient(ellipse 90% 60% at 50% 34%, #2f746b, #123b38 55%, #081f1e) }
+  .stage { grid-template: minmax(0, 1.55fr) minmax(0, 1fr) / 1fr; background: radial-gradient(ellipse 90% 55% at 50% 34%, #6b3420, #28140f 55%, #0c0707) }
   .stage canvas { width: min(94%, 47vh) }
   .stage figcaption { justify-self: center; align-self: start; padding: 0 8%; text-align: center }
   .stage p { margin-inline: auto }
-  .shut { right: -4px; top: -14px }
 }

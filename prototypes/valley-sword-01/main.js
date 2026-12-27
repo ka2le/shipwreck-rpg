@@ -12,7 +12,7 @@ import { clearings, paintStart, trailStart } from './routes.js';
 import { grounds } from './wildlife/ranges.js';
 import { STROKES } from './environment/valley/brushes.js';
 import { createEdges } from './edges.js';
-import { brass, icons, porthole } from './sword/brass.js';
+import { medal } from './sword/fittings.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
@@ -204,8 +204,7 @@ function hold(){
 play.onclick=e=>begin(!touch && e.detail>0);
 const enterIfRequested=enterShortcut(canvas,play);
 const pauseButton=byId('pause');
-brass();
-pauseButton.innerHTML=porthole(icons.pause);
+pauseButton.innerHTML=medal('pause');
 pauseButton.onclick=pause;
 // Chromium can suppress the click after orientation changes, even for a tap
 // whose pointer events both reached Pause. Keep holds and drags non-activating.

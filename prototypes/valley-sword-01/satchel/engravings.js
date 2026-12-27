@@ -7,7 +7,7 @@ const {PI,sin,cos}=Math, TAU=2*PI, GRID=4;
 const CELLS={
   blank:[0,0,1,1], coin:[1,0,1,1], compass:[2,0,1,1], filigree:[3,0,1,1],
   china:[0,1,2,1], sitter:[2,1,1,1], scratched:[3,1,1,1],
-  band:[0,2,2,1], stars:[2,2,1,1], label:[3,2,1,1],
+  band:[0,2,2,1], stars:[2,2,1,1],
   leather:[0,3,1,1], stone:[1,3,1,1], coral:[2,3,1,1], crest:[3,3,1,1]
 };
 
@@ -166,13 +166,6 @@ export function engravings(size=1024) {
       for(let i=-3;i<=3;i++) { q.beginPath(); q.arc(i*.9,1.5,1.62,0,TAU); q.stroke(); }
       q.restore();
     }
-  });
-  on('label',(c,b)=>{
-    c.fillStyle='#ecd9ae'; c.fillRect(-1.1,-1.1,2.2,2.2);
-    c.globalAlpha=.25; speckle(c,60,.09,['#a8804a','#fff3d2']); c.globalAlpha=1;
-    c.fillStyle='#a3201c'; c.beginPath(); c.moveTo(0,.62); c.bezierCurveTo(-.95,0,-.62,-.72,0,-.28); c.bezierCurveTo(.62,-.72,.95,0,0,.62); c.fill();
-    c.strokeStyle='#7b5a2c'; c.lineWidth=.04; c.strokeRect(-.88,-.88,1.76,1.76);
-    b.globalAlpha=.4; speckle(b,40,.1,['#5a5a5a','#a5a5a5']);
   });
   on('leather',(c,b)=>{ b.globalAlpha=.65; speckle(b,420,.06,['#4d4d4d','#b5b5b5','#6b6b6b']); c.globalAlpha=.3; speckle(c,90,.16,['#1f0c04','#e7b27c']); });
   on('stone',(c,b)=>{ c.globalAlpha=.3; speckle(c,150,.16,['#08130f','#9fd0b4','#3f6d58']); b.globalAlpha=.4; speckle(b,220,.06,['#3f3f3f','#b0b0b0']); });
