@@ -270,13 +270,16 @@ export class SwordArm {
       }
       this.lastT = t; this.sample(n, t, this.now);
     } else blendPose(this.now, this.rest, 1 - Math.exp(-11 * dt), this.now);
+    // On the edge of a ledge the fist holds on to the stone, see grip.js.
+    const brace = this.brace?.weight || 0;
+    if (brace) { this.carry *= 1 - brace; blendPose(this.now, this.brace.pose, brace, this.now); }
     while (this.points.length && (this.points[0].age > .15 || this.points.length > this.trailMax)) this.points.shift();
 
     // Weight: the arm trails the view, bobs with each step and leans into strafes.
     const ease = 1 - Math.exp(-13 * dt);
     this.lag.x += (clamp(look.x * 1.5, -.13, .13) - this.lag.x) * ease; this.lag.y += (clamp(look.y * 1.5, -.1, .1) - this.lag.y) * ease; this.lag.z += (strafe * .05 - this.lag.z) * ease;
     this.stride += (Math.min(1, speed / 4) - this.stride) * (1 - Math.exp(-9 * dt)); this.step = player.stride * 1.95;
-    const calm = swing ? .3 : 1, bobX = Math.cos(this.step) * .014 * this.stride * calm, bobY = -Math.abs(Math.sin(this.step)) * .02 * this.stride * calm, breath = Math.sin(this.time * 1.6) * .0045 * calm, jolt = this.jolt * this.jolt;
+    const calm = swing ? .3 : 1 - brace, bobX = Math.cos(this.step) * .014 * this.stride * calm, bobY = -Math.abs(Math.sin(this.step)) * .02 * this.stride * calm, breath = Math.sin(this.time * 1.6) * .0045 * calm, jolt = this.jolt * this.jolt;
     this.arm.position.set(bobX - this.lag.x * .32, bobY + breath + this.lag.y * .3 - jolt * .06 - this.drop * .7, jolt * .05);
     const lean = swing && swing.t < swing.spec.hit[1] + .02 ? swing.tilt : 0;
     this.tilt = lerp(this.tilt, lean, 1 - Math.exp(-(lean ? 21 : 12) * dt));

@@ -5,7 +5,9 @@ import './sword.css';
 
 // Keep the ordinary Grove drag and pointer-lock paths. On touch the thumb
 // swinging the sword can also aim without lifting, leaving the other to walk.
-export function attackControls({canvas, player, active}, button) {
+// Where the walker can jump, Space does that and E swings the sword.
+export function attackControls({canvas, player, active, jump}, button) {
+  const cut = jump ? 'KeyE' : 'Space';
   const sources = new Set();
   const speed = document.getElementById('speed');
   let touch = null, pressed = false;
@@ -40,12 +42,17 @@ export function attackControls({canvas, player, active}, button) {
   for (const event of ['pointerup', 'pointercancel']) addEventListener(event, drop, true);
   button.addEventListener('lostpointercapture', drop);
   addEventListener('keydown', e => {
-    if (!active() || e.code !== 'Space' || e.altKey || e.ctrlKey || e.metaKey ||
-        (e.target !== button && e.target.closest?.('button,input,select,dialog'))) return;
+    if (!active() || e.code !== 'Space' && e.code !== cut || e.altKey || e.ctrlKey || e.metaKey ||
+        (e.target !== button && e.target.closest?.(jump ? 'input,select,dialog' : 'button,input,select,dialog'))) return;
     e.preventDefault();
-    if (!e.repeat) press('space');
+    if (e.repeat || player.debugFlight && jump) return;
+    if (e.code === cut) press('key'); else jump();
   });
-  addEventListener('keyup', e => { if (e.code === 'Space') sources.delete('space'); });
+  addEventListener('keyup', e => {
+    if (e.code === cut) sources.delete('key');
+    // A button that still has the focus would take the key for a click.
+    else if (jump && e.code === 'Space' && active()) e.preventDefault();
+  });
   return {
     clear() { pressed = false; sources.clear(); touch = null; },
     get held() { return sources.size > 0; },

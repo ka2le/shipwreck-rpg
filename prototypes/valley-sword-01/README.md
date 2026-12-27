@@ -2,6 +2,16 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Eleventh walk · Up on the stones
+
+Does getting up on a stone feel like something your own body does? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and walk straight at the mossy boulders along the trail. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/b053007/prototypes/valley-sword-01).
+
+- **Climbing.** Keep walking at a stone, a root, a log or a ledge. Up to about waist height you hop onto it at a run. Up to your own height you take hold of the edge with both hands and pull yourself up. Anything higher is still a wall. Passing beside a stone, backing into it or sidestepping leaves you on the ground.
+- **Jumping.** On a keyboard **Space** jumps, and climbs right away when there is an edge in front. The hands also catch an edge that a jump falls just short of. The sword is on the mouse button and on **E**. There is no jump button on touch screens, because everything that can be climbed is climbed by walking.
+- **High ground.** Animals can strike at somebody on a stone, and the sword reaches down to them. Neither reaches further than about two and a half metres.
+
+[holds.js](environment/valley/holds.js) keeps the tops of the loose stones, roots and logs. [footing.js](footing.js) decides what to climb and moves the body, and [grip.js](sword/grip.js) lays the hands on the edge.
+
 ## Tenth walk · Wreckage, wounds and ledges
 
 When the whirlpool opens, do you look for cover or run for the treasure? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/), stand still for about four seconds and look at the gap between the trees. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/6ff69b6/prototypes/valley-sword-01).
@@ -23,7 +33,7 @@ Compare [the eighth walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v
 
 ## Debug flight and sword carry
 
-[Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and hold **W**. The top third of the resting blade moves with your stride. Swing with **Space** and watch the sword settle again. [Compare the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/22973a7/prototypes/valley-sword-01).
+[Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and hold **W**. The top third of the resting blade moves with your stride. Swing with a click and watch the sword settle again. [Compare the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/22973a7/prototypes/valley-sword-01).
 
 Press **F** during play to fly and become invincible. **W** flies where you look, **E** rises and **Q** descends. Hold **Shift** to boost from 40 to 120 metres per second. Release the controls to hover. On touch, enable **Debug flight** under **Display and controls**, drag on the left to fly and aim on the right.
 
@@ -47,8 +57,8 @@ One sculpted formation repeats 4,000 times across the valley. The builder rotate
 
 Can you travel from the grove to the high country on three potions? Moving quickly or swinging gives several hunters a longer warning. Lose them by leaving their territory or breaking sight around a trunk and waiting for your trail to go cold. Duskcoil follows motion across territories. Hold still and let the sword rest when you hear it hiss.
 
-- **First meal.** [Start in the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/). Walk straight for about two and a half seconds. Stop when the first rat charges and hold **Space** facing down the trail. Keep the others in front. You can also keep running past the meal.
-- **Shore.** [Walk toward the wreck](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Four rats share a catch. Advance a few metres, hold **Space** and back up with **S** as they leap. On the [west strand](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=glassbrood-strand), let the Glassbrood aim and then step across the spit.
+- **First meal.** [Start in the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/). Walk straight for about two and a half seconds. Stop when the first rat charges and hold the **mouse button** facing down the trail. Keep the others in front. You can also keep running past the meal.
+- **Shore.** [Walk toward the wreck](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Four rats share a catch. Advance a few metres, hold the **mouse button** and back up with **S** as they leap. On the [west strand](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=glassbrood-strand), let the Glassbrood aim and then step across the spit.
 - **Woodland.** [Follow the amber trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). A Mantleback guards the first bend. Deeper among the [oaks](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-oak) and [cedars](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-cedars), two prowlers close from different sides. Circle as the nearer wolf crouches and turn to cut across its shoulder.
 - **High country.** Cross the [snow pass](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snow-pass) toward the [thermal pools](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell-pools). Sidestep when the bell lights up. Farther up the [cedar cut](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=tappinghunter-cut), wait until the hunter shows its hands, step right and turn left to answer.
 
@@ -63,7 +73,7 @@ For comparison, see [the first pack revision](https://github.com/ka2le/shipwreck
 Can you read all three wolves in time to keep a way out? Walk through the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow) and follow the path to the [fallen trunk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge). Look left halfway across. The [falls](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls) break over ledges into the river. Take the bend to the cave on the far bank.
 
 1. [Start outside the den](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave). Walk to the ribs at the entrance. The sentry lowers its head while two more Thorn Prowlers fan out along the walls. Three slashes can kill you.
-2. Stop advancing. When the central wolf crouches, hold **Space** and take one short step back with **S** on each heavy third cut. Turn toward any wolf that slips around you. A sideways step just after its ears flatten can leave it striking empty ground.
+2. Stop advancing. When the central wolf crouches, hold the **mouse button** and take one short step back with **S** on each heavy third cut. Turn toward any wolf that slips around you. A sideways step just after its ears flatten can leave it striking empty ground.
 3. If surrounded, retreat up the approach. The wolves pursue beyond the cave mouth, then turn home. Press **R** to try all three again. [Compare the previous solitary wolf](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v4/?start=cave).
 
 ## Fourth walk · Archive
@@ -139,7 +149,7 @@ Can you spot the moment each animal commits to a strike? From a linked start, wa
 
 ## Controls and repeat route
 
-Move with WASD. Look with the mouse or arrow keys. Click or press Space to cut. Hold to chain two crossing cuts and a heavy third. Sidestep with A or D. Esc pauses. R starts a fresh walk. M toggles sound. On touch screens drag on the left to move and the right to look. Hold the sword and drag to aim. **Q** drinks a potion and **I** opens the satchel, or tap them.
+Move with WASD. Look with the mouse or arrow keys. Click or press E to cut. Hold to chain two crossing cuts and a heavy third. Space jumps. Walk at anything up to your own height to climb it. Sidestep with A or D. Esc pauses. R starts a fresh walk. M toggles sound. On touch screens drag on the left to move and the right to look. Hold the sword and drag to aim. **Q** drinks a potion and **I** opens the satchel, or tap them.
 
 Try again returns you to the approach with three potions, keeping cleared encounters. The display settings are separate from [Forest sword fights](../grove-sword-01/README.md) at `995bd8c`. Changing detail reloads the scene at your current position and resets the encounters. Found treasure stays in this browser. Nothing else lasts from one walk to the next.
 

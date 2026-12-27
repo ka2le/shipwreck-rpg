@@ -6,7 +6,7 @@ import ratUrl from '../octo-rat-02/model/octo-rat-game.glb?url';
 import moleUrl from '../wreck-mole-01/model/wreck-mole.glb?url';
 import parentUrl from '../ventback-02/model/ventback.glb?url';
 import clutchUrl from '../ventback-02/model/clutch.glb?url';
-import { groundPoint, nests, remains, clearPath } from './trail.js';
+import { groundPoint, nests, remains, clearPath, clearFrom } from './trail.js';
 import { createFooting, EYE } from './footing.js';
 import { tumble } from './tumble.js';
 
@@ -44,9 +44,14 @@ export async function encounters(options) {
   const carrion=remains.map(site=>groundPoint(world,site));
   const stock=goods({size:quality==='phone' ? 512 : 1024});
   const ctx={...options,stock,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
-    clearPath:(...p)=>clearPath(world,...p),
+    clearPath(x,z,tx,tz) {
+      const feet=player.y-EYE;
+      if(x===player.x && z===player.z) return clearFrom(world,feet,x,z,tx,tz);
+      if(tx===player.x && tz===player.z) return clearFrom(world,feet,tx,tz,x,z);
+      return clearPath(world,x,z,tx,tz);
+    },
     hurt(hit) {
-      if(!options.active() || ctx.bites?.captured || !clearPath(world,player.x,player.z,hit.x,hit.z)) return 'miss';
+      if(!options.active() || ctx.bites?.captured || !ctx.clearPath(player.x,player.z,hit.x,hit.z)) return 'miss';
       // Nobody bites from the foot of a cliff, or down from its edge.
       if(Math.abs(world.height(hit.x,hit.z)-player.y+EYE)>3.2+.8*Math.hypot(hit.x-player.x,hit.z-player.z)) return 'miss';
       return sword.hurt(hit);
@@ -55,6 +60,8 @@ export async function encounters(options) {
     quake(strength) { sword.quake(strength); }
   };
   const footing=createFooting(ctx,tumble(ctx));
+  ctx.jump=()=>{ if(!ctx.bites?.captured) footing.jump(); };
+  ctx.hoist=()=>player.debugFlight ? null : footing.hoist;
   ctx.tracks=tracks(ctx);
   const sword=createSword(ctx);
   const satchel=ctx.satchel=createSatchel({...options,captured:()=>!!ctx.bites?.captured},sword);

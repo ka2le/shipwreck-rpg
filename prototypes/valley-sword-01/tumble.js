@@ -29,10 +29,25 @@ export function tumble(ctx) {
       noise(false,0,.3,1.2,340,120,.5);
       splash(k,1.4);
     },
-    climb(metres) {
-      noise(false,.2,0,.3,1500,300,.3);
-      noise(false,-.2,.16,.34,2100,380,.22);
-      if(metres>.9) noise(false,.1,.42,.3,1200,260,.24);
+    // A hop: a boot pushes off and the other comes down on stone. A climb: two hands, scraping boots, a last step.
+    climb(metres,low) {
+      if(low) {
+        noise(false,-.15,0,.12,1500,340,.2);
+        noise(false,.12,.2+.1*metres,.14,300,84,.6);
+        noise(false,.12,.2+.1*metres,.11,2300,620,.13);
+        return;
+      }
+      noise(false,0,0,.16,900,200,.26);
+      noise(false,.25,.1,.09,760,190,.42); noise(false,-.25,.15,.09,820,200,.42);
+      noise(false,.25,.11,.16,2600,900,.12);
+      const up=.34+.1*metres;
+      noise(false,-.1,up*.8,.3,1900,420,.2);
+      noise(false,.14,up*1.25,.26,1500,330,.24);
+      noise(false,0,up*1.9,.15,290,80,.62);
+    },
+    jump() {
+      noise(false,0,0,.13,1300,260,.24);
+      noise(false,.1,.01,.16,3000,900,.05);
     },
     // Longer and louder the faster it goes.
     rush(dt,speed) {

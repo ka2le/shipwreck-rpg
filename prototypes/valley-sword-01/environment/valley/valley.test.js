@@ -37,7 +37,7 @@ function firstWalk() {
   }
   return root;
 }
-function record(circles) { const laid=[], add=circles.add; circles.add=(x,z,r)=>{ laid.push([x,z,r]); add(x,z,r); }; return laid; }
+function record(circles) { const laid=[], add=circles.add; circles.add=(x,z,r,tree)=>{ laid.push([x,z,r]); return add(x,z,r,tree); }; return laid; }
 function furnish(name) {
   const value=v=>({ value:v }), tex={}, laid=record(solids);
   for (const k of ['wild','far','plants','water','rock']) tex[k]=new THREE.Texture({ width:8, height:8 });

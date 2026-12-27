@@ -31,6 +31,7 @@ Animals keep to the walker's ground from [roam.js](roam.js). The player also get
 
 * [ledge.js](ledge.js) shapes the rock steps on closed slopes. The drawn tiles and the falling feet read the same function, so nobody lands above or below what is visible.
 * [crag.js](crag.js) turns the drawn rock of the gorge into something to stand on and bump into.
+* [holds.js](holds.js) does the same for loose stones, columns, low roots and logs. Whoever adds a stone with a solid circle registers its drawn shape there as well, otherwise the walker bumps into it and cannot get up.
 * `SLIDE` in [gorge.js](gorge.js) is the scree cleft that leads from the river back up to the wood. Keep it open when you move rock or paint near the log bridge.
 
 ## Verify the walk

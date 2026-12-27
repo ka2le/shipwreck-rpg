@@ -15,6 +15,23 @@ export function groundPoint(world, [px,pz]) {
 
 // The terrain solver includes clearance for shoulders. A grazing cut can
 // slip past a root. A blade or bite cannot reach straight through a trunk.
+// The same for somebody who stands on a stone at x,z. The stone itself is not in the way of a blow, up or down,
+// unless it is so high that nobody reaches.
+export function clearFrom(world,feet,x,z,tx,tz) {
+  const { holds }=world.land, on=(u,v)=>holds.under(u,v,feet+.3)-world.height(u,v);
+  let rise=on(x,z), d=0;
+  if (rise<.3) return clearPath(world,x,z,tx,tz);
+  if (rise>2.4) return false;
+  const far=Math.hypot(tx-x,tz-z);
+  while (rise>=.3) {
+    d+=.2;
+    if (d>=far) return true;
+    rise=on(x+(tx-x)*d/far,z+(tz-z)*d/far);
+  }
+  d+=.36; // the ground right beside it is closed to feet as well
+  return d>=far || clearPath(world,x+(tx-x)*d/far,z+(tz-z)*d/far,tx,tz);
+}
+
 export function clearPath(world,x,z,tx,tz) {
   const distance=Math.hypot(tx-x,tz-z), n=Math.ceil(distance/.26);
   const beds=world.land?.beds || world.beds;

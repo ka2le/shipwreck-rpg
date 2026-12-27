@@ -5,7 +5,7 @@ import {makeTerrain} from '../valley-01/terrain.js';
 import {SPAWN} from '../valley-01/layout.js';
 import {lowerTerrain} from '../living-grove-01/landscape/terrain.js';
 import {startPose} from '../../shared/walk.js';
-import {clearPath,groundPoint,nests,remains,retreat,walker} from './trail.js';
+import {clearFrom,clearPath,groundPoint,nests,remains,retreat,walker} from './trail.js';
 import {walkBeds} from './environment/valley/walk-beds.js';
 
 const world={...lowerTerrain(makeTerrain(Noise(17653))),spawn:SPAWN};
@@ -31,6 +31,17 @@ test('the first meal draws a rat towards the trail while leaving the opening saf
   const animal=groundPoint(world,nests[0]), meal=groundPoint(world,remains[0]);
   assert.ok(clearPath(world,animal.x,animal.z,meal.x,meal.z));
   assert.ok(meal.z>animal.z);
+});
+
+test('somebody on a stone can strike and be struck, unless the stone is too high',()=>{
+  const top=h=>({...flat,constrain:(x,z)=>{ const d=Math.hypot(x,z); return d && d<1.1 ? {x:x/d*1.1,z:z/d*1.1} : {x,z}; },
+    land:{holds:{under:(x,z,most)=>Math.hypot(x,z)<.8 && h<=most ? h : -Infinity}}});
+  const low=top(1.4), high=top(3);
+  assert.ok(!clearPath(low,.2,0,2.4,0));
+  assert.ok(clearFrom(low,1.4,.2,0,2.4,0));
+  assert.ok(clearFrom(low,1.9,.2,0,2.4,0),'also in a jump');
+  assert.ok(!clearFrom(low,0,-1.4,0,1.4,0),'the stone is in the way of somebody behind it');
+  assert.ok(!clearFrom(high,3,.2,0,2.4,0));
 });
 
 test('a strafe clears a bite in time, even at 15 fps, and diagonal movement is bounded',()=>{

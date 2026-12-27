@@ -139,7 +139,7 @@ export function fallenTree(env) {
   for (const [r,end,points] of buttresses) {
     const line=limbLine(points,r,end,.44);
     // All but the one that still reaches overhead can be climbed over.
-    if (r!==.58) env.land.holds?.limb(line.map((p,i)=>[BRIDGE.x+p.x,BRIDGE.y+p.y,BRIDGE.z+p.z,lerp(r,end,i/(line.length-1))]));
+    if (r!==.58) env.land?.holds?.limb(line.map((p,i)=>[BRIDGE.x+p.x,BRIDGE.y+p.y,BRIDGE.z+p.z,lerp(r,end,i/(line.length-1))]));
     if (end>.05) broken(line,end,.46);
     // The broken-off, finer roots hang loose where the wet soil fell away.
     for (let k=0;k<forks+1;k++) {

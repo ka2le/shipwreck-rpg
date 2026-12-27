@@ -11,6 +11,7 @@ test('the shoulders and splinters leave the entire crossing walkable at each det
   for (const name of ['phone','low','high']) {
     const solids={add(x,z,r){
       assert.ok(Math.abs(x-BRIDGE.x)-r-.3>=BRIDGE.width,'root intrudes on the path');
+      return {};
     }};
     const tree=fallenTree({Q:{name},seed,noise,solids,root:new THREE.Group(),mats:{bark:new THREE.MeshLambertMaterial()}});
     for (let i=-20;i<=20;i++) {

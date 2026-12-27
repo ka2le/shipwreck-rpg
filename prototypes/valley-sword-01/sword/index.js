@@ -3,6 +3,7 @@ import {SUN} from '../../valley-01/layout.js';
 import {combat, bearing} from './combat.js';
 import {SwordArm} from './arm.js';
 import {Draught} from './draught.js';
+import {Grip} from './grip.js';
 import {swordHud, attackControls} from './hud.js';
 import {Sound} from './audio.js';
 import {sparks} from './sparks.js';
@@ -34,14 +35,14 @@ export function createSword(ctx) {
   const arm = new SwordArm(ctx.fullWorld);
   arm.resize(camera.aspect);
   arm.scene.environment = canopy();
-  const drinking = ctx.stock && new Draught(arm, ctx.stock);
+  const drinking = ctx.stock && new Draught(arm, ctx.stock), hoist = ctx.hoist || (() => null), grip = ctx.hoist && new Grip(arm);
   renderer.compile(arm.scene, arm.camera); // most of the arm is out of view until the first swing
   const hud = swordHud(ctx), controls = attackControls(ctx, hud.button);
   const fx = sparks(scene), audio = new Sound(ctx.forest);
   const inverse = new THREE.Quaternion(), sun = new THREE.Vector3();
   const intensity = reduced ? .2 : 1, fov = camera.fov;
   const states = new Map();
-  let yaw, pitch, kick, roll, shake, punch, clock, fall, rush = 0, rushing = 0;
+  let yaw, pitch, kick, roll, shake, punch, clock, fall, rush = 0, rushing = 0, lean = 1;
 
   const rules = combat(ctx, {
     swing(n) { audio.swing(n); },
@@ -73,7 +74,7 @@ export function createSword(ctx) {
 
   function reset() {
     clear();
-    rules.reset(); hud.reset(); fx.reset(); arm.reset(); drinking?.reset(); states.clear();
+    rules.reset(); hud.reset(); fx.reset(); arm.reset(); drinking?.reset(); grip?.reset(); states.clear();
     yaw = player.yaw;
     pitch = player.pitch;
     kick = roll = shake = punch = clock = fall = rush = rushing = 0;
@@ -81,7 +82,9 @@ export function createSword(ctx) {
   reset();
 
   function update(dt) {
-    rules.update(dt, controls.read());
+    // Both hands are taken while they pull the walker up. In a hop the sword is free.
+    const wants = controls.read();
+    rules.update(dt, wants && !(hoist()?.low === false));
     for (const t of targets) {
       if (states.get(t.id) === t.state) continue;
       states.set(t.id, t.state);
@@ -106,6 +109,14 @@ export function createSword(ctx) {
     const cut = s ? smoothstep(s.t, 0, s.spec.hit[0]) * (1 - smoothstep(s.t, s.spec.hit[1], s.spec.time)) : 0;
     const way = s ? s.spec.from : 0, tremor = shake * shake * .028;
     camera.position.y -= fall * 1.1 * intensity;
+    // Getting up on something: the head goes down over the edge and the shoulders follow one after the other.
+    const up = hoist();
+    if (up) {
+      const {t, low} = up, arc = Math.sin(Math.PI * t);
+      if (t < .1) lean = -Math.sign(lean) * (low ? .5 : 1) * Math.min(1, .55 + up.rise * .4);
+      camera.rotation.x -= (low ? .055 * arc * arc : .17 * smoothstep(t, .16, .56) * (1 - smoothstep(t, .62, 1)) - .05 * smoothstep(t, 0, .12) * (1 - smoothstep(t, .12, .3))) * intensity;
+      camera.rotation.z += lean * (low ? .022 * arc : .05 * Math.sin(2 * Math.PI * smoothstep(t, .1, 1))) * intensity;
+    }
     camera.rotation.x += (kick + Math.sin(clock * 31) * tremor - (s?.spec.heavy ? cut * .022 : 0)) * intensity;
     camera.rotation.y += (Math.sin(clock * 40) * tremor + way * cut * .012) * intensity;
     camera.rotation.z += (roll + way * cut * .012 + fall * .46) * intensity;
@@ -124,6 +135,7 @@ export function createSword(ctx) {
     sun.copy(SUN).applyQuaternion(inverse);
     arm.scene.environmentRotation.setFromQuaternion(inverse);
     const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0};
+    grip?.update(player.hp > 0 ? hoist() : null, player, camera, ctx.world.loose, !drinking?.busy);
     arm.update(pose, dt, look, sun, speed, side * intensity);
     // Arms go up on the way down.
     if (rush > .001) {

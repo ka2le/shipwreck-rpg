@@ -12,6 +12,7 @@ test('both breaks in the stump clear a walker, with solid flanks at every detail
   for(const name of ['phone','low','high']) {
     const solids={add(x,z,r){
       assert.ok(Math.abs(z-HOLLOW.z)-r>=radius+.3,`${name} root blocks the trail`);
+      return {};
     }};
     const mats={bark:new THREE.MeshLambertMaterial({side:THREE.DoubleSide}),ivy:new THREE.MeshLambertMaterial({side:THREE.DoubleSide})};
     const tree=hollow({seed,noise,land,solids,mats,Q:{name},root:new THREE.Group()});
