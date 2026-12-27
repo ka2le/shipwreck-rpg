@@ -21,6 +21,8 @@
 | Peaceful meadow residents | Chosen | Glowing, translucent marine snails graze algae off rocks. A pelican-jawed rosette catches falling fish and armors itself against shipwrecks. |
 | Three.js for studies | In use | Reuse browser and combat experience from Sword Island. |
 | Native engine | Open | Compare the accepted grove in Godot 4 before locking in the game runtime. |
-| Final trees, hit detection, creature standard | Open | Await direct play feedback on independent prototypes. |
+| Tree art and rendering | Chosen | Carry the detailed willow, oak and ash from [Test 2](../../prototypes/treegen-02/README.md) and the faster drawing method from [Test 3](../../prototypes/treegen-03/README.md) into Full world. |
+| Full world forest | In review | Check the [ninth walk](../../prototypes/valley-sword-01/README.md) for readable silhouettes, movement, contact and traversal speed in the grove and on the exposed trails. |
+| Hit detection and creature standard | Open | Await direct play feedback on independent prototypes. |
 
 Record further decisions with a link to the relevant study and review revision. A decision about the goal need not freeze a particular implementation.

@@ -60,11 +60,30 @@ function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, leve
       const near=wa*pz[0]+wb*pz[1]+wc*pz[2], at=y*w+x;
       if (near<=depth[at]) continue;
       let r=plain?.[0], gr=plain?.[1], bl=plain?.[2];
+      const bark=g.userData.bark;
+      if(bark) {
+        const u=floor((wa*U[a*2]+wb*U[b*2]+wc*U[c*2])*512)&511;
+        const v=floor((wa*U[a*2+1]+wb*U[b*2+1]+wc*U[c*2+1])*512)&511;
+        const o=(v*512+u)*3, tint=g.attributes.aPlate;
+        const shade=.77*Math.sqrt(wa*tint.getX(a)+wb*tint.getX(b)+wc*tint.getX(c));
+        // Encode warmer timber for the shared seasonal shader.
+        r=bark[o]*shade+5;
+        gr=min(r-10,bark[o+1]*shade);
+        bl=min(r-11,bark[o+2]*shade);
+        gr=max(0,gr);bl=max(0,bl);
+      }
       if (K) { r=srgb(wa*K[a*3]+wb*K[b*3]+wc*K[c*3]); gr=srgb(wa*K[a*3+1]+wb*K[b*3+1]+wc*K[c*3+1]); bl=srgb(wa*K[a*3+2]+wb*K[b*3+2]+wc*K[c*3+2]); }
       if (page) {
         const s=min(page.width-1,max(0,floor((wa*U[a*2]+wb*U[b*2]+wc*U[c*2])*page.width))), q=min(page.height-1,max(0,floor((wa*U[a*2+1]+wb*U[b*2+1]+wc*U[c*2+1])*page.height))), o=(q*page.width+s)*4;
         if (page.data[o+3]<CUT) continue;
         r=page.data[o]; gr=page.data[o+1]; bl=page.data[o+2];
+        const tint=g.attributes.aPlate;
+        if(tint){
+          const gain=(.30+.25*py[0]/h+.20*abs(px[0]/w-.5))*g.userData.gain;
+          r=min(255,r*gain*Math.sqrt(tint.getX(a)));
+          gr=min(255,gr*gain*Math.sqrt(tint.getY(a)));
+          bl=min(255,bl*gain*Math.sqrt(tint.getZ(a)));
+        }
       }
       depth[at]=near;
       let nx=wa*N[a*3]+wb*N[b*3]+wc*N[c*3], ny=wa*N[a*3+1]+wb*N[b*3+1]+wc*N[c*3+1], nz=wa*N[a*3+2]+wb*N[b*3+2]+wc*N[c*3+2]; const l=hypot(nx,ny,nz)||1;

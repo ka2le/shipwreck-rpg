@@ -100,6 +100,9 @@ export const clearings=[
 ];
 
 export function trailStart(id) {
+  // The reviewed lake view is already open. Reserving another clearing
+  // here would move the very trees the walk starts under.
+  if(id==='willow')return {x:22,z:-695,yaw:-2.88,pitch:.27};
   return worldSites.find(site=>site.id===id)?.start ??
     overlooks.find(place=>place.id===id) ?? VIEWS.find(place=>place.id===id);
 }

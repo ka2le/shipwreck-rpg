@@ -1,0 +1,251 @@
+import * as THREE from 'three';
+import { BROAD,FIR,createCards,grade } from '../valley/cards.js';
+import { index } from '../valley/forest.js';
+import { GIRTH } from '../valley/timber.js';
+import { createBoulders } from '../valley/boulders.js';
+import { seasonAt } from '../valley/habitat.js';
+import { plantView } from '../vegetation.js';
+import { conifers,species,variety } from './species.js';
+import { loadTree,releaseTree } from './assets.js';
+import { shoots,timber } from './light.js';
+
+const {cos,sin,hypot,abs,max,min}=Math;
+const cap=200;
+
+function batch(group,geometry,material,name,order,shadow=false) {
+  const b=new THREE.InstancedMesh(geometry,material,cap);
+  b.name=name;
+  b.castShadow=shadow;
+  b.receiveShadow=!shadow;
+  b.renderOrder=order;
+  b.frustumCulled=b.matrixAutoUpdate=b.visible=false;
+  b.count=0;
+  b.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(b);
+  return b;
+}
+
+function upload(attribute,n) {
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,n*attribute.itemSize);
+  attribute.needsUpdate=true;
+}
+
+function place(mesh,entries) {
+  const n=mesh.count=min(cap,entries.length);
+  mesh.visible=n>0;
+  if(!n)return;
+  for(let i=0;i<n;i++)mesh.setMatrixAt(i,entries[i].matrix);
+  upload(mesh.instanceMatrix,n);
+}
+
+function detail(group,id,file,shared,reach) {
+  const {wood,leaves}=file;
+  const foot=new THREE.InstancedBufferAttribute(new Float32Array(3*cap),3);
+  wood.geometry.setAttribute('aFoot',foot);
+  const bole=batch(group,wood.geometry,timber(wood,shared,reach),id+'-bark',-2);
+  const crown=leaves && batch(group,leaves.geometry,shoots(leaves,shared,reach),id+'-leaves',-1);
+  if(crown)crown.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(3*cap),3);
+  const draw=crown?[bole,crown]:[bole];
+  const shade=draw.map(b=>batch(group,b.geometry,b.material,id+'-shadow',0,true));
+  if(crown)shade[1].instanceColor=crown.instanceColor;
+  return {
+    draw(entries) {
+      entries.sort((a,b)=>a.d-b.d);
+      for(const b of draw)place(b,entries);
+      if(!bole.visible)return;
+      for(let j=0;j<bole.count;j++){
+        const {dx,dz,snow,autumn,tone}=entries[j];
+        foot.setXYZ(j,dx,dz,snow);
+        crown?.instanceColor.setXYZ(j,snow,autumn,tone);
+      }
+      upload(foot,bole.count);
+      if(crown)upload(crown.instanceColor,bole.count);
+    },
+    stage(entries){ for(const b of shade)place(b,entries); },
+    strike(){ for(const b of shade)b.visible=false; },
+    dispose(){
+      for(const b of [...draw,...shade]){ b.removeFromParent(); b.dispose(); }
+      crown?.material.dispose();
+      releaseTree(file);
+    }
+  };
+}
+
+// A pair of crossing views agrees with each tree's own yaw. Reuse the
+// portrait alpha channel in the shadow pass beyond the detailed shadows.
+function shadow(group,plates,k) {
+  const {half,low,high}=plates.frames[k], n=plates.frames.length;
+  const g=new THREE.BufferGeometry(), p=[], uv=[], indices=[];
+  for(const row of [0,2]){
+    const b=p.length/3;
+    for(const v of [0,1])for(const u of [0,1]){
+      const x=(u*2-1)*half;
+      p.push(row?0:x,v?high:low,row?-x:0);
+      uv.push((k+.003+.994*u)/n,(row+.003+.994*v)/4);
+    }
+    indices.push(b,b+1,b+3,b,b+3,b+2);
+  }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(indices);
+  const m=new THREE.MeshBasicMaterial({map:plates.colour,side:THREE.DoubleSide,alphaTest:.42,colorWrite:false,depthWrite:false});
+  return batch(group,g,m,'tree-shadow',0,true);
+}
+
+// The terrain survey remains the sole authority for solids, undergrowth,
+// wildlife and rock shelves. The render list has its own species column.
+export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
+  const step=.45, {trees,slopes,rocks}=plan, group=new THREE.Group(), view=plantView(step,.025);
+  group.name='treegen-woods';
+  const near=index(trees);
+  const boulders=createBoulders({rocks,land,Q,seed,rock:mats.rock,seasons,parent,near:index(rocks)});
+  const high=Q.name==='high', phone=Q.name==='phone', reach=high?43:phone?17:28;
+  const kinds=[...species,'elder'].map(id=>{
+    const broad=!conifers.has(id);
+    // The willow carries individual hanging leaves into the middle distance.
+    // Slender birches, seen through the outer crowns, yield much sooner.
+    const range=high?1:phone?(id==='willow'?1:.86):
+      id==='willow'?1:id==='birch'?.56:id==='beech' || id==='ash'?.72:.81;
+    return {broad,traits:broad?BROAD:FIR,range};
+  });
+  const loaded=new Float32Array(kinds.length), {plates}=art;
+  const cards=yield* createCards({parent:group,kinds,Q,shared,seasons,painted:true,plates,loaded,show:[reach*.68,reach*.86]});
+  const height=(source,i)=>source.tall?.[i] ?? source.s[i]*(.81+.38*source.h[i]);
+  const size=(source,i)=>[source.s[i],height(source,i)];
+  const rows=[], circle=new THREE.Matrix4();
+  function add(source,mode,portraitOnly=false) {
+    const host=new THREE.Group(), form=source.form ?? source.kind.map((_,i)=>variety(source,i,land));
+    cards.group.add(host);
+    cards.sow({...source,kind:form},k=>k,size,mode==='stand'?[150,186]:null,host);
+    const lookup=!portraitOnly && index(source), cache=[];
+    function at(i) {
+      if(cache[i])return cache[i];
+      const x=source.x[i],y=source.y[i],z=source.z[i],s=source.s[i],k=form[i],t=height(source,i);
+      const c=cos(source.a[i])*s, a=sin(source.a[i])*s;
+      circle.set(c,source.leanX[i]*t,a,x,0,t,0,y,-a,source.leanZ[i]*t,c,z,0,0,0,1);
+      const [snow,autumn]=seasonAt(seasons,x,z,[]);
+      const {half,high:top}=plates.frames[k], centre=top*t*.5;
+      const spread=half*s+.55+centre*2*hypot(source.leanX[i],source.leanZ[i]);
+      return cache[i]={x,y,z,k,s,centre,spread,radius:hypot(spread,centre+.6),
+        matrix:circle.clone(),tone:source.h[i],snow:snow*(kinds[k].broad?.85:1),
+        autumn:autumn*(kinds[k].broad?1:.19)};
+    }
+    rows.push({host,mode,lookup,at});
+  }
+  add(trees,'valley');yield;
+  if(slopes){ add(slopes,'valley',true); yield; }
+  for(const [mode,source] of Object.entries(art.rows))add(source,mode,mode==='stand');
+  const slots=species.map((id,k)=>({id,k,proxy:shadow(group,plates,k),visible:[],cast:[],flat:[],d:Infinity}));
+  const query=(x,z,r,visit)=>{
+    for(const row of rows)if(row.host.visible && row.lookup)row.lookup(x,z,r,i=>visit(row.at(i)));
+  };
+  const maxResident=high?9:phone?4:5, ahead=high?12:7;
+  let changed=true, disposed=false, lx=0,lz=0, wasRevealed, pending=0, sway=0;
+  function show(x,z,revealed) {
+    const distance=hypot(x,z+30);
+    for(const {mode,host} of rows)host.visible=mode==='valley'?revealed:
+      mode==='stand'?distance>149:mode==='upper'? !revealed:mode==='lower'?revealed:true;
+  }
+  function queue(x,z,first=false) {
+    for(const s of slots)s.d=Infinity;
+    query(x,z,reach*1.2+ahead+4,({x:tx,z:tz,k,s})=>{
+      const d=hypot(x-tx,z-tz)-reach*kinds[k].range*grade(s);
+      slots[k].d=min(slots[k].d,d);
+    });
+    // Keep an extra four metres on the way out. Otherwise repeated short
+    // steps along a boundary continually discard and re-decode the same GLB.
+    const priority=s=>s.d-(s.model || s.loading?4:0);
+    const wanted=slots.filter(s=>priority(s)<ahead).sort((a,b)=>priority(a)-priority(b)).slice(0,maxResident);
+    for(const slot of slots)slot.wanted=wanted.includes(slot);
+    for(const slot of slots)if(slot.model && !wanted.includes(slot)){
+      slot.model.dispose();slot.model=null;loaded[slot.k]=0;
+    }
+    const jobs=[];
+    for(const slot of wanted) {
+      if(slot.model || slot.loading || slot.retry>performance.now())continue;
+      if(first ? slot.d>0 : pending>=2)break;
+      slot.loading=true;pending++;
+      const job=loadTree(slot.id).then(file=>{
+        if(disposed || !slot.wanted){ releaseTree(file);return; }
+        slot.model=detail(group,slot.id,file,shared,reach*kinds[slot.k].range);
+        loaded[slot.k]=1;
+      }).catch(error=>{
+        slot.retry=performance.now()+15000;
+        console.warn('Using the '+slot.id+' portraits until its mesh is available.',error);
+      }).finally(()=>{ slot.loading=false;pending--;changed=true; });
+      jobs.push(job);
+    }
+    if(first)return Promise.all(jobs);
+  }
+  function gather(x,z) {
+    for(const s of slots)s.visible.length=0;
+    query(x,z,reach*1.2+step,p=>{
+      const slot=slots[p.k];
+      if(!slot.model)return;
+      p.d=(p.x-x)**2+(p.z-z)**2;
+      if(p.d>(grade(p.s)*reach*kinds[p.k].range+step)**2 || !view.includes(p.x,p.y+p.centre,p.z,p.spread+sway,p.centre+.7))return;
+      if(p.dx===undefined){
+        const d=p.s*1.12, dx=land.height(p.x+d,p.z)-land.height(p.x-d,p.z);
+        const dz=land.height(p.x,p.z+d)-land.height(p.x,p.z-d), div=max(d*2,hypot(dx,dz));
+        p.dx=dx/div;p.dz=dz/div;
+      }
+      slot.visible.push(p);
+    });
+    for(const slot of slots)slot.model?.draw(slot.visible);
+    if(parent.visible)boulders.gather(x,z,view);
+  }
+  function stage({axes:[U,V],at,half}) {
+    const inside=(x,y,z,r)=>abs(x*U.x+y*U.y+z*U.z-at[0])<half[0]+r && abs(x*V.x+y*V.y+z*V.z-at[1])<half[1]+r;
+    if(parent.visible)boulders.stage(lx,lz,inside);
+    for(const slot of slots)slot.cast.length=slot.flat.length=0;
+    query(lx,lz,104,p=>{
+      if(!inside(p.x,p.y+p.centre,p.z,p.radius))return;
+      const slot=slots[p.k];
+      if(slot.model && (p.x-lx)**2+(p.z-lz)**2<(reach*.68*kinds[p.k].range*grade(p.s))**2)slot.cast.push(p);
+      else slot.flat.push(p);
+    });
+    for(const slot of slots){
+      slot.model?.stage(slot.cast);
+      place(slot.proxy,slot.flat);
+    }
+  }
+
+  return {
+    group,stage,
+    async prepare({x,z}) {
+      show(x,z,z<7);
+      await queue(x,z,true);
+    },
+    eachTrunk(x,z,r,visit) {
+      near(x,z,r,i=>visit(trees.x[i],trees.z[i],GIRTH[trees.kind[i]]*trees.s[i],trees.kind[i]));
+    },
+    strike(){
+      for(const slot of slots){ slot.model?.strike();slot.proxy.visible=false; }
+      boulders.strike();
+    },
+    update(x,z,camera){
+      // The first pass has no camera. Select all four distance and season
+      // shaders before compile() so crossing the grove lip just reveals them.
+      cards.update(x,z);
+      if(!camera)return;
+      show(x,z,parent.visible);
+      // In a storm a crown can lean into the picture from just outside it.
+      const lean=shared.uGale?.value.z>.05?1.5:0;
+      if(lean!==sway){ sway=lean;changed=true; }
+      if(!view.update(camera.position,camera,changed || wasRevealed!==parent.visible))return;
+      changed=false;wasRevealed=parent.visible;lx=x;lz=z;
+      queue(x,z);gather(x,z);
+    },
+    standIn(){},day(){},
+    counts:{trees:trees.x.length,young:trees.x.length-trees.young,slopes:slopes?.x.length??0,rocks:rocks.x.length},
+    report:()=>({models:slots.filter(s=>s.model).map(s=>s.id),visible:slots.map(s=>s.visible.length),pending}),
+    dispose(){
+      disposed=true;
+      for(const {model,proxy} of slots){
+        model?.dispose();proxy.material.dispose();proxy.geometry.dispose();
+      }
+      cards.dispose();boulders.dispose();art.dispose();
+    }
+  };
+}

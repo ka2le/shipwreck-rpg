@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import {setupStudies} from './studies.js';
 import { advance, startPose, resolution, defaultQuality, qualities } from '../shared/walk.js';
 import { Forest } from './sound.js';
-import { walkingControls } from './input.js';
+import { enterShortcut, walkingControls } from './input.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
 const settings=byId('settings'), options=byId('options'), meter=byId('meter'), speed=byId('speed');
 const args=new URLSearchParams(location.search);
-const namespace='shipwreck.grove.';
+const study=document.body.dataset.study || '';
+const namespace='shipwreck.'+(study || 'grove')+'.';
 function read(key) { try{return localStorage.getItem(namespace+key);}catch{return null;} }
 function save(key,value) { try{localStorage.setItem(namespace+key,value);}catch{/* preference is session-only */} }
 const forest=new Forest(read('mute')==='yes');
@@ -93,7 +94,7 @@ function closeStudies(){
   history.replaceState(null,'',location.pathname+location.search);
   showStudies(); byId('open-studies').focus();
 }
-setupStudies(studies,'',closeStudies);
+setupStudies(studies,study,closeStudies);
 addEventListener('hashchange',showStudies);
 
 function detailChanged(next){
@@ -143,6 +144,7 @@ function pause(){
   forest.pause();
 }
 play.onclick=e=>begin(!touch && e.detail>0);
+const enterIfRequested=study && enterShortcut(canvas,play);
 const pauseButton=byId('pause');
 pauseButton.onclick=pause;
 // Chromium can suppress the click after orientation changes, even for a tap
@@ -164,10 +166,13 @@ function fail(error){
   pause();ready=false;
   errors.push(String(error));
   byId('error').hidden=false;
-  byId('error').querySelector('p').textContent='The grove could not draw in this browser. Check WebGL 2 support or retry with lighter detail.';
+  byId('error').querySelector('p').textContent=error?.model
+    ? 'The '+error.model+' could not load. Check your connection and retry.'
+    : 'The grove could not draw in this browser. Check WebGL 2 support or retry with lighter detail.';
   byId('error').querySelector('pre').textContent=String(error);
   for(const id of ['play','reset','controls','loading'])byId(id).hidden=true;
-  byId('simplify').hidden=quality.value==='phone';
+  byId('simplify').hidden=!!error?.model || quality.value==='phone';
+  if(byId('compare')) byId('compare').hidden=true;
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost');});
 
@@ -188,6 +193,7 @@ function draw(now){
   camera.updateMatrixWorld();
   world.update(elapsed,dt,camera);
   renderer.render(scene,camera);
+  world.afterRender?.(camera);
   if(seconds>0){
     if(active && args.has('debug')) {
       frames.push(1000*seconds);
@@ -212,20 +218,35 @@ function report(){
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
     gpu:gpu(),errors};
 }
-function gpu(){
-  const gl=renderer.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
+function gpu(gl=renderer.getContext()){
+  const ext=gl?.getExtension('WEBGL_debug_renderer_info');
   return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'Unknown';
 }
 async function boot(){
   starting=true;started=performance.now();
   try{
-    const {createGrove}=await import('../prototypes/valley-01/grove.js');
+    const walks={
+      'treegen-01':()=>import('../prototypes/treegen-01/trail.js'),
+      'treegen-02':()=>import('../prototypes/treegen-02/trail.js'),
+      'treegen-03':()=>import('../prototypes/treegen-03/trail.js'),
+      '':()=>import('../prototypes/valley-01/grove.js')
+    };
+    const {createGrove}=await walks[study]();
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
-    renderer=new THREE.WebGLRenderer({canvas,antialias:!touch && requested!=='phone',powerPreference:'high-performance'});
-    if(!qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
+    // Match Full world's edge pass on the detailed trail. Choose the
+    // default before creating the canvas so Balanced never pays for MSAA.
+    const probe=(study==='treegen-02' || study==='treegen-03') && !touch && !qualities.includes(requested);
+    if(probe) {
+      const gl=document.createElement('canvas').getContext('webgl2');
+      quality.value=defaultQuality(false,gpu(gl));
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    const antialias=!touch && (study && (probe || qualities.includes(requested)) ? quality.value==='high' : requested!=='phone');
+    renderer=new THREE.WebGLRenderer({canvas,antialias,powerPreference:'high-performance'});
+    if(!probe && !qualities.includes(requested)) quality.value=defaultQuality(touch,gpu());
     resize();
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653});
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,touch,read,save});
     reset();
     try{
       const data=sessionStorage.getItem(namespace+'return');
@@ -238,6 +259,8 @@ async function boot(){
     ready=true;play.hidden=false;byId('controls').hidden=false;byId('loading').hidden=true;
     if(args.has('debug'))window.groveReport=report;
     document.body.dataset.ready='true';
+    world.ready?.(reset);
+    if(enterIfRequested) enterIfRequested();
     last=0; requestAnimationFrame(frame);
   }catch(error){fail(error);}
 }

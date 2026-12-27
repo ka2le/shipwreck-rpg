@@ -1,0 +1,30 @@
+#compare,#back-to-trees {
+  position:fixed; top:var(--top); left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; padding:3px; font-size:14px;
+}
+#compare button { min-height:40px; padding:0 16px; border-radius:24px }
+#compare button:hover { color:var(--gold) }
+#compare button[aria-pressed=true] { background:var(--gold); color:var(--ink); font-weight:600 }
+#back-to-trees { padding:0 16px }
+kbd { border:1px solid #fff5; border-radius:5px; font:13px system-ui; padding:0 5px; margin:0 10px 0 5px }
+main { left:var(--side); bottom:max(5vh,env(safe-area-inset-bottom)) }
+h1 { font-size:clamp(46px,5.2vw,80px) }
+#shade { background:linear-gradient(0deg,#02111197,transparent 34%) }
+@media(max-width:620px){
+  body:not(.walking) :is(#compare,#back-to-trees) { top:calc(var(--top) + 60px) }
+  body.walking :is(#compare,#back-to-trees) { left:var(--side); transform:none }
+  #meter { top:calc(var(--top) + 115px) }
+  body.walking #meter { top:calc(var(--top) + 56px) }
+  #compare button { min-height:44px }
+}
+@media(max-height:500px){
+  h1 { font-size:38px; margin-bottom:12px }
+  #actions { flex-wrap:wrap }
+}
+@media(max-width:620px) and (max-height:420px) {
+  h1 { display:none }
+}
+[data-study=treegen-02] #compare { white-space:nowrap }
+@media(max-width:370px) {
+  [data-study=treegen-02] #compare button { padding:0 10px }
+}

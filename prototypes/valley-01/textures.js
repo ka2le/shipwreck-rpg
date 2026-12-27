@@ -571,14 +571,14 @@ function farAtlas(R, s) { // 4 x 2 cells of s
   return dataTex(cutout(c, x, css([54, 72, 48])), s * 4, s * 2, { srgb: true, repeat: false, aniso: 2 });
 }
 
-export function* makeTextures(Q, seed, noise, maxAniso, { worn = false } = {}) {
+export function* makeTextures(Q, seed, noise, maxAniso, { worn = false, art } = {}) {
   const a = Math.min(Q.aniso, maxAniso), R = Rand(seed * 31 + 7), t = {};
   t.noise = noiseTile(noise, 256);
-  t.bark = barkTile(noise, Q.bark, Q.bark * 2, a); yield 'bark';
+  t.bark = art?.bark ?? barkTile(noise, Q.bark, Q.bark * 2, a); yield 'bark';
   t.moss = mossTile(noise, R, Q.tile, a); t.earth = earthTile(noise, R, Q.tile, a, worn); t.rock = rockTile(noise, Q.tile, a, worn); yield 'ground';
   [t.litter, t.litterN] = litterTiles(R, Q.litter, a); yield 'litter';
   t.plants = plantAtlas(R, Q.plants, Math.min(a, 4)); yield 'plants';
   t.leaves = closeAtlas(Rand(seed * 59 + 5), Q.leafTex, Math.min(a, 4)); yield 'close leaves';
-  t.sprays = sprayAtlas(R, Q.spray, Math.min(a, 2)); t.far = farAtlas(R, Q.farCell); yield 'leaves';
+  t.sprays = sprayAtlas(R, Q.spray, Math.min(a, 2)); t.far = art?.far ?? farAtlas(R, Q.farCell); yield 'leaves';
   return t;
 }

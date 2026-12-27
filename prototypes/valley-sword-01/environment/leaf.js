@@ -68,7 +68,8 @@ const DODGE = /* glsl */`
 // The trees of the first two groves are built of many parts. Each part goes with the air by where it is and how
 // high above the soil, so that stem, limb, moss and leaf stay together. uSoil holds the height of that soil.
 export const SOIL = [-64, -100, 128, 140], PLACE = 'vWP = gw.xyz;';
-const FIELD = '/*gale*/', bent = (push) => `${FIELD}if (uGale.z + uShock.w > 0. && gw.z > ${SOIL[1]}.) {
+const FIELD = '/*gale*/';
+export const bent = (push) => `${FIELD}if (uGale.z + uShock.w > 0. && gw.z > ${SOIL[1]}.) {
         float soil = textureLod(uSoil, (gw.xz - vec2(${SOIL[0]}., ${SOIL[1]}.))/vec2(${SOIL[2]}., ${SOIL[3]}.), 0.).r;
         gw.xz += ${push}*bendAt(gw.y - soil - .8)*smoothstep(${SOIL[1]}., ${SOIL[1] + 6}., gw.z);
       }${FIELD}`;

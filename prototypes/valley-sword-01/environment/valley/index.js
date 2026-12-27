@@ -39,11 +39,11 @@ export function reserveClearings(clearings) {
   };
 }
 
-export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], camps=[], dense=false, flightStart }) {
+export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], camps=[], dense=false, flightStart, art, plant=createForest }) {
   const { land, solids }=ways, group=new THREE.Group(); group.name='wide-valley'; group.visible=false;
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
   // dense closes the woods, lets them climb and plants more beside the trails. Studies in one clearing do without.
-  const woodland=createWoodland(land,dense), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[], camps, dense };
+  const woodland=createWoodland(land,dense), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[], camps, dense, art };
   if (land.paint) env.reserved=reserveClearings(clearings);
   env.seasons=yield* paintLand(land,woodland);
   // The same small map tells every leaf and stone how much shade to expect beyond the shadow map.
@@ -52,7 +52,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   const beds=land.beds && drawBeds(env); yield;
   // Landmarks settle first. Trees and plants then keep clear of them.
   const marks=yield* createLandmarks(env); yield;
-  const plan=yield* plantForest(env), forest=yield* createForest({ ...env, plan }); yield;
+  const plan=yield* plantForest(env), forest=yield* plant({ ...env, plan }); yield;
   if (land.paint) env.eachTrunk=forest.eachTrunk;
   // Keep the grazing grounds and snow beds clear of knee-high plants.
   env.bare.push(...clearings);
@@ -73,7 +73,10 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
       const k=smooth(-40,out,eye.z), P=shared.uFogP.value;
       P.set(k>0 ? lerp(base.x,thin*base.x/.0115,k) : base.x,lerp(base.y,CLEAR[1],k),lerp(base.z,CLEAR[2],k),lerp(base.w,CLEAR[3],k));
       shared.uFogCool.value.setRGB(lerp(cool.r,COOL[0],k),lerp(cool.g,COOL[1],k),lerp(cool.b,COOL[2],k));
-      if (!group.visible) { tiles.update(eye.x,eye.z,{ hidden:true }); return; } // ready before it is seen again
+      if (!group.visible) {
+        if(art)forest.update(eye.x,eye.z,camera); // the opening wood shares the model cache
+        tiles.update(eye.x,eye.z,{ hidden:true }); return;
+      }
       tiles.update(eye.x,eye.z);
       forest.update(eye.x,eye.z,land.paint ? camera : null);
       if (beds) beds.update(eye,camera);
@@ -89,8 +92,8 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
       forest.standIn(d);
     },
     // Around the drawing of the shadow map: what throws a shadow without being seen, and off again.
-    stage(map) { if (group.visible) forest.stage(map); },
-    strike() { forest.strike(); },
+    stage(map) { if (group.visible || art) forest.stage(map); if (art && group.visible) cover.stage(); },
+    strike() { forest.strike(); if (art) cover.strike(); },
     overcast(density) { for (const part of [forest,waters,weather]) part.day(1-.42*density); },
     // Compile and upload during loading, not on the step that brings the valley into view. The drawing goes to
     // a few unseen pixels in one plain material. also lists what else appears on that step.

@@ -226,7 +226,7 @@ function duff(parent, green, rng, noise, ground, shade, light) {
   }
 }
 
-export function growYew(site, quality) {
+export function growYew(site, quality, graft) {
   const root = new Group(), parent = new Group();
   root.name = 'Claspwood';
   parent.position.copy(site.point(0,0));
@@ -239,7 +239,8 @@ export function growYew(site, quality) {
   bole(timber,green,rng,noise,light);
   const shade = limbs(timber,green,mats,rng,noise,ground,light);
   duff(parent,green,Rand(site.seed+5),noise,ground,shade,light);
-  crown(parent,timber,leaves,Rand(site.seed+65),light);
+  if(graft)graft(parent,.16,.17,-.14,1.34,1.55);
+  else crown(parent,timber,leaves,Rand(site.seed+65),light);
   batch(parent,'Buttresses',timber.build(),wood).castShadow = true;
   batch(parent,'Cushion moss',mats.build(),moss);
   const details = batch(parent,'Moss and bracken',green.build(),leaves);

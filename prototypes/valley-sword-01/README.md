@@ -2,9 +2,9 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
-## Ninth walk · Wreckage, wounds and ledges
+## Tenth walk · Wreckage, wounds and ledges
 
-When the whirlpool opens, do you look for cover or run for the treasure? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/), stand still for about four seconds and look at the gap between the trees. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/15175ac/prototypes/valley-sword-01).
+When the whirlpool opens, do you look for cover or run for the treasure? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/), stand still for about four seconds and look at the gap between the trees. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/6ff69b6/prototypes/valley-sword-01).
 
 - **Storms.** Outside of fights one comes every minute or two. Fish, planks, barrels and crates land all over the valley and some of them fly straight at you. Step out of the shadows on the ground. A plank costs 8 health, a barrel or crate 16 and a ship's bow 45. The forest sways around the eye, and a heavy piece bends the trees where it lands. Break crates, barrels and chests open with the sword. Octo-rats run for the fallen fish and strip them to the bones.
 - **Wounds.** Health only comes back from a potion, 45 at a time. Press **Q** or tap the flask. Every walk starts with three.
@@ -12,6 +12,14 @@ When the whirlpool opens, do you look for cover or run for the treasure? [Enter 
 - **Ledges.** Walk off any edge. Three metres are free, ten cost about half your health and about seventeen kill. Steep ground turns a fall into a slide. Step off the [log bridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge) and the river catches you. Swim ashore and climb the scree below the bridge to get back up.
 
 [footing.js](footing.js) holds the rules for falling, sliding, swimming and climbing. The [wind](environment/dodge.js) moves the plants and the trees together. The satchel shows the same [models](satchel/models.js) that lie on the ground. Its still pictures come from `node scripts/treasure-pictures.mjs`, which needs another run after a model changes.
+
+## Ninth walk · Under the willows
+
+[Start under the hanging leaves](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=willow). Press **Enter**, look up and hold **W** for a second to walk between the trunks toward the lake. **R** returns to the start. On touch, tap **Enter**, drag on the left to walk and on the right to look. The same storms and creatures visit this shore.
+
+Try the [grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) for silver birches, red-stemmed dogwoods and low bilberries. Follow [the amber trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber) through autumn woods or cross [the snow pass](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snow-pass) under firs and cedars. How well can you follow the path and spot movement through the new foliage?
+
+Compare [the eighth walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v8/) or the [quiet lake study](https://ka2le.github.io/shipwreck-rpg/prototypes/treegen-03/). The [tree and shrub guide](environment/trees/README.md) lists the models, recipes and drawing distances.
 
 ## Debug flight and sword carry
 
