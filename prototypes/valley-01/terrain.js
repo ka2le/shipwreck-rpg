@@ -64,13 +64,14 @@ export function makeTerrain(noise) {
   const zMin = (x) => -18.7 + clamp((Math.abs(x - 2.6) - 3) * 0.24, 0, 1.8);
   const zMax = (x) => 18.6 - 0.5 * Math.sin(x * 0.6);
 
-  const constrain = (x, z, ox, oz) => {
+  // skip lets somebody who climbs decide which solids do not hold them.
+  const constrain = (x, z, ox, oz, skip) => {
     let nx = x, nz = z, worst = 0;
     for (let it = 0; it < 5; it++) {
       nz = clamp(nz, zMin(nx), zMax(nx)); nx = clamp(nx, xMin(nz), xMax(nz)); worst = 0;
       for (const c of solids) {
         const dx = nx - c.x, dz = nz - c.z, rr = c.r + BODY, d2 = dx * dx + dz * dz;
-        if (d2 >= rr * rr) continue;
+        if (d2 >= rr * rr || skip?.(c)) continue;
         const d = Math.sqrt(d2); worst = Math.max(worst, rr - d);
         if (d > 1e-4) { nx = c.x + (dx / d) * rr; nz = c.z + (dz / d) * rr; } else nx = c.x + rr;
       }
@@ -83,7 +84,7 @@ export function makeTerrain(noise) {
   const blocked = (x, z, pad = 0) => { for (const c of solids) { const r = c.r + pad; if ((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z) < r * r) return true; } return false; };
   const trunkDist = (x, z) => { let d = 99; for (const m of mounds) d = Math.min(d, Math.hypot(x - m.x, z - m.z) - m.r); return d; };
 
-  return { height, normal, pathX, pathDist, pathFade, wetness, constrain, blocked, trunkDist, valleyX, noise };
+  return { height, normal, pathX, pathDist, pathFade, wetness, constrain, blocked, solids, trunkDist, valleyX, noise };
 }
 
 export function buildGround(terrain, mat, Q) {

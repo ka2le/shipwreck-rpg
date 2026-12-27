@@ -2,7 +2,7 @@
 // collision field and trees. Only the plants, stone and water change here.
 import * as THREE from 'three';
 import { Noise, clamp, smooth } from '../../valley-01/util.js';
-import { SPAWN, SUN, BOUGHS, PATH_FERNS } from '../../valley-01/layout.js';
+import { SPAWN, SUN, BOUGHS, LOG, PATH_FERNS } from '../../valley-01/layout.js';
 import { makeTextures } from '../../valley-01/textures.js';
 import { createShared, createMaterials } from '../../valley-01/materials.js';
 import { makeTerrain, buildGround } from '../../valley-01/terrain.js';
@@ -218,6 +218,15 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   if (ways.land.paint) { Object.assign(flora,districtFlora({Q,seed,mats,tex})); await breathe(); }
   const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,camps,dense,flightStart,art,plant:trees?.plant}));
   onForest?.(valley.forest,shared);
+  // The stones of the first two woods can be climbed like those of the valley. So can the log beside the path.
+  { const {holds}=ways.land, stones=[];
+    root.traverse(o=>{ if(o.name==='stone' && o.isInstancedMesh) stones.push(o); if(/^(spring-bedrock|ledge-crags)$/.test(o.name)) holds.rock(o.geometry); });
+    woods.traverse(o=>{ if(o.name==='stone' && o.isInstancedMesh) stones.push(o); if(/^(spring-bedrock|ledge-crags)$/.test(o.name)) holds.rock(o.geometry); });
+    for(const {geometry,instanceMatrix:{array},count} of stones) for(let i=0;i<count*16;i+=16) if(Math.hypot(array[i+4],array[i+5],array[i+6])>.2) holds.stone(geometry,array,i);
+    const [ax,az]=LOG.from, [bx,bz]=LOG.to, a=terrain.height(ax,az), b=terrain.height(bx,bz), trunk=[];
+    for(let i=0;i<=22;i++) { const t=i/22; trunk.push([ax+(bx-ax)*t,a+(b-a)*t+LOG.r*.6,az+(bz-az)*t+Math.sin(t*5)*.12,LOG.r*(1-.16*t)]); }
+    holds.limb(trunk).mine=c=>c.r===LOG.r && trunk.some(([x,,z])=>Math.hypot(c.x-x,c.z-z)<.2);
+    for(const list of [ways.solids.all,...lower.solids]) holds.claim(list); }
   woods.visible=false;
   root.add(woods,herbs);
   // From the far side of the valley the whole first walk is put away at once.
@@ -332,7 +341,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     constrain(x,z,ox,oz) { return amongAnimals(wide.constrain(x,z,ox,oz),ox,oz); },
     // The same ground for feet that may leave it. Animals keep to the one above.
     loose: Object.assign(Object.create(ways.loose),{
-      walk:(x,z,ox,oz,feet)=>amongAnimals(ways.loose.walk(x,z,ox,oz,feet),ox,oz),
+      walk:(x,z,ox,oz,feet,bold)=>amongAnimals(ways.loose.walk(x,z,ox,oz,feet,bold),ox,oz),
       fall:(x,z,ox,oz,feet)=>amongAnimals(ways.loose.fall(x,z,ox,oz,feet),ox,oz),
     }),
     update,

@@ -60,7 +60,7 @@ export function lowerTerrain(original) {
   const {n2} = original.noise;
   const solids = [], trunks = [];
   function solid(x,z,r,tree=false) {
-    const item = {x,z,r};
+    const item = {x,z,r,tree};
     solids.push(item);
     if(tree) trunks.push(item);
   }
@@ -117,14 +117,14 @@ export function lowerTerrain(original) {
   };
   // Match the old boundary at the narrowest part of the neck. Continue using
   // the original solver throughout the wake-up grove, including its buttresses.
-  function constrain(x,z,ox,oz) {
-    if(z>=-16.5) return original.constrain(x,z,ox,oz);
+  function constrain(x,z,ox,oz,skip) {
+    if(z>=-16.5) return original.constrain(x,z,ox,oz,skip);
     let worst=0;
     for(let i=0;i<5;i++){
       z=Math.max(z,end(x)); x=clamp(x,west(z),east(z)); worst=0;
       for(const c of solids) {
         const dx=x-c.x, dz=z-c.z, r=c.r+.30, d2=dx*dx+dz*dz;
-        if(d2>=r*r) continue;
+        if(d2>=r*r || skip?.(c)) continue;
         const d=Math.sqrt(d2); worst=Math.max(worst,r-d);
         if(d<1e-4) x=c.x+r;
         else {x=c.x+r*dx/d; z=c.z+r*dz/d;}
@@ -134,7 +134,7 @@ export function lowerTerrain(original) {
     if(worst>.03 && Number.isFinite(ox) && Number.isFinite(oz)) return {x:ox,z:oz};
     return {x,z};
   }
-  return {height,normal,pathDist,pond,solid,gap,blocked,trunkDist,constrain,east,west,end};
+  return {height,normal,pathDist,pond,solid,solids:[solids,original.solids],gap,blocked,trunkDist,constrain,east,west,end};
 }
 
 // Continue from the exact vertices of the old lip. Warp into a second dense

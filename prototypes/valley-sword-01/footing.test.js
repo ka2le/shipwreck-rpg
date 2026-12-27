@@ -6,6 +6,8 @@ import {lowerTerrain} from './environment/terrain.js';
 import {finish} from './environment/valley/land.js';
 import {openValley} from './environment/valley/roam.js';
 import {BRIDGE,FALLS,SLIDE} from './environment/valley/gorge.js';
+import {looseStone} from './environment/valley/mineral.js';
+import {place} from '../valley-01/util.js';
 import {createFooting,EYE,fallen,toll} from './footing.js';
 import {clearings,trailStart} from './routes.js';
 import {walker} from './trail.js';
@@ -16,7 +18,7 @@ const world={...terrain,land,loose}, {hypot,max,min,sin,cos,PI}=Math;
 function stand(x,z,yaw=0,y=loose.floor(x,z,world.height(x,z))) {
   const p={x,z,yaw,pitch:0,y:y+EYE,vx:0,vz:0,walked:0,bob:0,hp:100,maxHp:100}, heard=[];
   const ctx={world,targets:[],obstacles:[],bruise({damage}) { p.hp=max(0,p.hp-damage); }};
-  const felt=Object.fromEntries(['land','plunge','climb'].map(name=>[name,what=>heard.push([name,what])]));
+  const felt=Object.fromEntries(['land','plunge','climb','jump'].map(name=>[name,what=>heard.push([name,what])]));
   const footing=createFooting(ctx,felt);
   footing.move(p,0,0,1/90,false,false);
   return {p,ctx,footing,heard,feet:()=>footing.state().feet,mode:()=>footing.state().mode,
@@ -77,18 +79,18 @@ test('a low shelf is a step down, a high one hurts, and nothing holds the walker
   assert.equal(high.heard.filter(([name,{damage}])=>name==='land' && damage>0).length,1);
 });
 
-test('the way up a rock face is still closed, until somebody has fallen down it',()=>{
+test('a rock face higher than the walker is closed, until somebody has fallen down it',()=>{
   const w=stand(107.39,-864.17,-2.36), top=w.feet();
   w.go(1.6); w.go(.6,0);
   const {x,z}=w.p, back=w.p.yaw+PI;
   assert.ok(w.feet()<top-2);
   assert.equal(w.footing.state().astray,true);
-  w.p.yaw=back; w.go(6);
+  w.p.yaw=back; w.go(6,1,0,60,()=>w.mode()==='walk' && w.feet()>top-1);
   assert.ok(w.heard.some(([name])=>name==='climb'));
   assert.ok(Math.abs(w.feet()-top)<1,'back on the shelf');
   // The same face, met on a walk.
   const again=stand(x,z,back);
-  again.go(6);
+  again.go(3);
   assert.equal(again.heard.length,0);
   assert.ok(again.feet()<top-2);
 });
@@ -126,4 +128,73 @@ test('cliffs all over the valley can be walked off, and every fall ends on groun
   assert.ok(tried>=50,`${tried} found`);
   assert.ok(over>tried*.85,`${over} of ${tried} went over`);
   assert.ok(dead<tried*.35,`${dead} of ${tried} were deadly`);
+});
+
+// A loose stone on the flat trail by the overlook, as wide and as high as asked.
+const flat=trailStart('overlook'), stone=looseStone(noise,5,13,0);
+function boulder(x,z,r,h) {
+  const seat=place(x,world.height(x,z)-.1*h,z,0,r,null,0,h,r).toArray(new Float32Array(16));
+  land.holds.stone(stone,seat);
+  solids.add(x,z,r*.86);
+  land.holds.claim(solids.all);
+  return land.holds.under(x,z,1e4)-world.height(x,z);
+}
+let row=0;
+// Each test has its own piece of level ground, with the stone three metres ahead.
+function approach(r,h) {
+  for(;;row++) {
+    const x=flat.x+(row%9-4)*2.5, z=flat.z-Math.floor(row/9)*7, y=world.height(x,z);
+    if([0,1,2,3,4,5].every(d=>loose.beaten(x,z-d) && Math.abs(world.height(x,z-d)-y)<.35) && !solids.hits(x,z-3,3.4) && !solids.hits(x,z,1)) break;
+    assert.ok(row<400,'level ground');
+  }
+  const x=flat.x+(row%9-4)*2.5, z=flat.z-Math.floor(row/9)*7, top=boulder(x,z-3,r,h), w=stand(x,z,0);
+  row+=2;
+  return {...w,x,z:z-3,top,over:()=>w.feet()-world.height(w.p.x,w.p.z)};
+}
+
+test('a stone up to the height of the walker is climbed by walking at it',()=>{
+  for(const [r,h,low] of [[.7,.75,true],[1,.95,true],[1.1,1.3,false],[1.3,1.7,false]]) for(const fps of [20,60]) {
+    const w=approach(r,h);
+    let highest=0, sudden=0, y=w.p.y;
+    w.go(3,1,0,fps,()=>{ highest=max(highest,w.over()); sudden=max(sudden,Math.abs(w.p.y-y)*fps); y=w.p.y; return w.p.z<w.z+.1 && w.mode()==='walk'; });
+    assert.ok(highest>w.top-.25,`${r} ${h}: ${highest.toFixed(2)} of ${w.top.toFixed(2)}`);
+    assert.equal(w.heard.filter(([name])=>name==='climb').length,1,`${r} ${h}`);
+    assert.ok(sudden<8,`the eyes move at ${sudden.toFixed(1)} m/s`);
+    assert.equal(w.p.hp,100);
+    assert.equal(low,w.heard.find(([name])=>name==='climb')[1]<.95);
+    w.go(3);
+    assert.ok(w.over()<.05 && w.p.z<w.z-1,'and down on the other side');
+  }
+});
+
+test('a taller stone is walked round, and nobody climbs backwards, sideways or in passing',()=>{
+  const tall=approach(.75,4);
+  tall.go(3);
+  assert.equal(tall.heard.filter(([name])=>name==='climb').length,0);
+  assert.ok(tall.over()<.3);
+  const back=approach(1,1);
+  back.p.yaw=PI; back.go(3,-1);
+  assert.equal(back.heard.length,0,'backwards');
+  const past=approach(1,1);
+  past.p.x+=1.25; past.go(2);
+  assert.equal(past.heard.length,0,'past it');
+  assert.ok(past.p.z<past.z-2);
+});
+
+test('the jump key leaves the ground once, and means the edge when there is one',()=>{
+  const w=approach(1.1,1.3), start=w.p.z;
+  w.footing.jump();
+  let peak=0;
+  w.go(.4,0,0,60,()=>{ peak=max(peak,w.over()); });
+  assert.ok(peak>.75 && peak<1.05,`${peak.toFixed(2)} m`);
+  w.footing.jump(); // still in the air
+  w.go(.5,0);
+  assert.equal(w.mode(),'walk');
+  assert.ok(w.over()<.02 && Math.abs(w.p.z-start)<.2);
+  assert.equal(w.p.hp,100);
+  assert.deepEqual(w.heard.map(([name])=>name),['jump','land']);
+  w.go(3,1,0,60,()=>w.p.z<w.z+1.9);
+  w.go(.3,0); w.footing.jump(); w.go(1.2,0);
+  assert.equal(w.heard.at(-1)[0],'climb');
+  assert.ok(w.over()>w.top-.3);
 });

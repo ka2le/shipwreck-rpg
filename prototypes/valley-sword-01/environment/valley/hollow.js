@@ -97,8 +97,11 @@ export function hollow(env) {
     // Only the high projecting knees extend the solid arcs in landmarks.js.
     // Use fixed control points for collision, independent of tessellation.
     for (const [x,h,z] of pts) {
-      if (h>.35 && h<1.6) solids.add(HOLLOW.x+z,HOLLOW.z-x,min(w*.85,h*.72));
+      if (h>.35 && h<1.6) solids.add(HOLLOW.x+z,HOLLOW.z-x,min(w*.85,h*.72)).hold=true;
     }
+    // Low enough to step or climb over from there on.
+    const low=path.map((p,i)=>[HOLLOW.x+p.z,HOLLOW.y+p.y,HOLLOW.z-p.x,lerp(w,.07,i/steps)]).filter(([x,y,z])=>y-land.height(x,z)<1.6);
+    if (low.length>1) land.holds?.limb(low);
     for (const sign of [-1,1]) {
       const t=sign<0?.59:.71, p=path[round(steps*t)], a=atan2(p.z,p.x)+sign*R.range(.54,1.02);
       const points=[p];

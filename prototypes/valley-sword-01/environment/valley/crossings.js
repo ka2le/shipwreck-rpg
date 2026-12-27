@@ -138,6 +138,8 @@ export function fallenTree(env) {
   ];
   for (const [r,end,points] of buttresses) {
     const line=limbLine(points,r,end,.44);
+    // All but the one that still reaches overhead can be climbed over.
+    if (r!==.58) env.land.holds?.limb(line.map((p,i)=>[BRIDGE.x+p.x,BRIDGE.y+p.y,BRIDGE.z+p.z,lerp(r,end,i/(line.length-1))]));
     if (end>.05) broken(line,end,.46);
     // The broken-off, finer roots hang loose where the wet soil fell away.
     for (let k=0;k<forks+1;k++) {
@@ -159,7 +161,7 @@ export function fallenTree(env) {
   }
   for (const [x,z,r] of [[2.10,11.3,.53],[2.15,12.32,.56],[2.82,12.67,.43],[3.69,13.42,.34],
     [-2.04,11.66,.44],[-2.18,12.79,.39],[-2.28,13.61,.34],[-2.97,12.72,.33],[-3.54,13.42,.18]]) {
-    solids.add(BRIDGE.x+x,BRIDGE.z+z,r);
+    solids.add(BRIDGE.x+x,BRIDGE.z+z,r).hold=x<0 || x>2.5;
   }
 
   // The limbs were pointing away from the roots before the tree came down.

@@ -111,6 +111,7 @@ function* columns({ land, solids, noise, Q, seed, bare, reserved }, group, stone
   piles.forEach((pile,i)=>{
     const shape=land.paint ? basalt(seed+71*i,Q.name==='phone') : column(Q.name==='high' ? 3 : 2);
     const m=new THREE.InstancedMesh(shape,stone,pile.length); pile.forEach((q,i)=>m.setMatrixAt(i,q));
+    for (const q of pile) land.holds?.stone(shape,q.elements);
     m.name='basalt-columns'; m.castShadow=m.receiveShadow=true; m.matrixAutoUpdate=false; m.computeBoundingSphere(); group.add(m);
   });
 }

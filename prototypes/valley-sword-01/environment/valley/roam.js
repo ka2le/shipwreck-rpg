@@ -8,6 +8,7 @@ import { crossingRoom, slideRoom } from './gorge.js';
 import { layBeds } from './beds.js';
 import { walkBeds } from './walk-beds.js';
 import { scramble } from './scramble.js';
+import { createHolds } from './holds.js';
 
 const { abs, floor, hypot, max, min, sqrt } = Math;
 const BODY=.30, CELL=8;
@@ -16,15 +17,18 @@ export const CLEAR=.6, GATE=-72, CEILING=112;
 // Circles listed by cell. Trees and stones may be added at any time during loading.
 export function circles() {
   const cells=new Map(), key=(i,j)=>(i+512)*4096+j+2048;
+  const all=[];
   let count=0;
   return {
     get count() { return count; },
-    add(x,z,r) {
-      const c={ x, z, r }, e=r+BODY+.3; count++;
+    add(x,z,r,tree=false) {
+      const c={ x, z, r, tree }, e=r+BODY+.3; count++; all.push(c);
       for (let i=floor((x-e)/CELL); i<=floor((x+e)/CELL); i++) for (let j=floor((z-e)/CELL); j<=floor((z+e)/CELL); j++) {
         const k=key(i,j), list=cells.get(k); if (list) list.push(c); else cells.set(k,[c]);
       }
+      return c;
     },
+    all,
     near:(x,z)=>cells.get(key(floor(x/CELL),floor(z/CELL))),
     hits(x,z,pad=0) {
       // A wide margin can reach past the listed cell.
@@ -83,8 +87,9 @@ function field(open) {
 export function* openValley(noise, lower, options) {
   const land=yield* surveyLand(noise,lower,options), room=yield* chart(land), solids=circles();
   if (land.paint && options?.beds) land.beds=yield* layBeds(land,options.beds.clearings);
+  land.holds=createHolds();
   const push=solidsPush(solids), terrain={ ...lower, height:land.height, normal:land.normal, pathDist:land.pathDist, pond:land.pond,
-    solid(x,z,r,tree) { lower.solid(x,z,r,tree); solids.add(x,z,r); },
+    solid(x,z,r,tree) { lower.solid(x,z,r,tree); solids.add(x,z,r,tree); },
     blocked:(x,z,pad=0)=>lower.blocked(x,z,pad) || solids.hits(x,z,pad),
     constrain:walker(lower,room,solids,push) };
   // Animals keep to the walker's ground. Only somebody who may fall takes the loose one.
@@ -95,12 +100,12 @@ export function* openValley(noise, lower, options) {
 // Out of every trunk and stone nearby. Returns how deep the worst was, and where to go in out.
 function solidsPush(solids) {
   const out={ x:0, z:0 };
-  function push(x,z) {
+  function push(x,z,skip) {
     let worst=0;
     const list=solids.near(x,z);
     if (list) for (let k=0; k<list.length; k++) {
       const c=list[k], dx=x-c.x, dz=z-c.z, r=c.r+BODY, d2=dx*dx+dz*dz;
-      if (d2>=r*r) continue;
+      if (d2>=r*r || skip?.(c)) continue;
       const d=sqrt(d2); worst=max(worst,r-d);
       if (d<1e-4) x=c.x+r; else { x=c.x+r*dx/d; z=c.z+r*dz/d; }
     }

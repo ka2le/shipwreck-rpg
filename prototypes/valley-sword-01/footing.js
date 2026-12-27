@@ -1,5 +1,6 @@
 // The walker's own two feet. On open ground they carry exactly as the shared walk does. An edge no longer stops
-// them: they step off, fall, slide down what is too steep to stand on, and swim out of what is too deep.
+// them: they step off, fall, slide down what is too steep to stand on, and swim out of what is too deep. What is
+// no higher than the walker they get up on by themselves: a hop onto a low stone, both hands for a tall one.
 import { clamp } from '../../shared/walk.js';
 import { smooth } from '../valley-01/util.js';
 import { STEP } from './environment/valley/scramble.js';
@@ -8,7 +9,9 @@ const {abs, cos, exp, hypot, max, min, sin, sqrt}=Math;
 export const EYE=1.62;
 const G=13, PACE=5.1, TERMINAL=36;
 const STAND={soil:1.15,rock:1.5,wood:9}; // steeper than this and the boots lose their hold
-const FLOAT=1.27, WADE=1.15, DEEP=1.3, REACH=2, HIGHEST=9; // metres the arms pull somebody up
+const FLOAT=1.27, WADE=1.15, DEEP=1.3, HIGHEST=9;
+const REACH=1.85, HOP=.95;                    // metres: about as high as the walker, and where the hands are needed
+const LEAP=4.85, GRACE=.1, EARLY=.13;         // m/s off the ground, and seconds a key may come too late or too soon
 
 // How far somebody fell to hit the ground this hard, and what it costs of 100. Three metres are a jump. Deep
 // water swallows six more and most of what is left.
@@ -19,37 +22,103 @@ export function toll(height,depth=0) {
 }
 
 // felt is told what happens: land({speed,height,damage,depth,steep}), plunge({speed,…}), rush(dt,speed),
-// scrape(dt,speed), stroke(dt,speed) and climb(metres).
+// scrape(dt,speed), stroke(dt,speed), climb(metres,low) and jump().
 export function createFooting(ctx,felt={}) {
   const {world,targets,obstacles}=ctx, ground=world.loose, groups=[targets,obstacles];
   const slope={x:0,z:0};
   let mode, feet, vy, lag, dip, dipping, stagger, stuck, grip, air, battered, astray, pushing, pull, toil, camp, last={};
+  let held, look, bold, leap, leapt, ahead=true, busy=false, wedged=false; // held back for, next look for an edge, walk up to it, a jump that is wanted, one that was taken
 
   // Somebody else may have moved the walker: a reset, a landing after flight or the plant.
   function settle(p) {
     if(p.x===last.x && p.z===last.z && p.y===last.y) return;
-    mode='walk'; vy=dip=dipping=stagger=stuck=grip=air=battered=pushing=toil=0; astray=false; camp={x:p.x,z:p.z};
+    mode='walk'; vy=dip=dipping=stagger=stuck=grip=air=battered=pushing=toil=held=look=bold=leap=0; astray=leapt=false; pull=null; camp={x:p.x,z:p.z};
     feet=ground.floor(p.x,p.z,p.y-EYE);
     lag=p.y-EYE-feet;
   }
   function enter(name) {
-    mode=name; stuck=air=pushing=0;
+    mode=name; air=pushing=held=0;
+    if(name!=='air' && name!=='slide') stuck=0;
+    if(name!=='climb') pull=null;
+    if(name!=='air') leapt=false;
     if(name==='slide' || name==='swim') astray=true;
     if(!astray) toil=0;
   }
+  // How steep it is under one pair of boots, where a wall or a drop counts as well.
+  function pitch(x,z,y) {
+    const r=.13, at=(a,b)=>ground.floor(a,b,y+1);
+    return hypot(at(x+r,z)-at(x-r,z),at(x,z+r)-at(x,z-r))/(2*r);
+  }
+  // What stands in the way u,v: the first edge that is too high for a stride, and a place on top of it to stand.
+  // far is how many metres to look, reach how high the hands come.
+  function edge(p,u,v,far,reach) {
+    const trail=Array(7).fill(feet);
+    for(let d=.07,at=0;d<=far;d+=.07) {
+      const x=p.x+u*d, z=p.z+v*d, y=ground.floor(x,z,feet+reach-STEP);
+      const rock=ground.on==='rock';
+      if(y>feet+reach || !ground.free(x,z,y)) return null;
+      // A bank may rise for as long as it likes, a stone gets steep sooner.
+      const from=rock ? trail[at%7] : trail[(at+3)%7];
+      if(y-from<=STEP) { trail[at++%7]=y; continue; }
+      let best=null, least=1e9, crest=y, top=y;
+      for(let e=d;e<d+1.05;e+=.075) {
+        const a=p.x+u*e, b=p.z+v*e, h=ground.floor(a,b,feet+reach-STEP);
+        if(h>feet+reach || !ground.free(a,b,h)) break;
+        top=max(top,h);
+        if(h-from<STEP*.75) { if(best) break; continue; }
+        const grade=pitch(a,b,h), over=e-d;
+        if(grade>.95) continue;
+        const cost=grade+.9*max(0,over-.35)+(over<.2 ? 4*(.2-over) : 0);
+        if(cost<least && top-h<.45) { least=cost; crest=top; best={x:a,y:h,z:b}; }
+      }
+      if(!best) return null;
+      // Not into a trunk, nor under a roof, nor onto somebody's back.
+      const q=ground.fit(best.x,best.z,best.y);
+      if(!q) return null;
+      const y1=ground.floor(q.x,q.z,best.y);
+      if(hypot(q.x-best.x,q.z-best.z)>.3 || abs(y1-best.y)>.35 || !ground.free(q.x,q.z,y1) || !ground.free(p.x,p.z,y1)) return null;
+      const s=aside(q.x,q.z);
+      if(hypot(s.x-q.x,s.z-q.z)>.05) return null;
+      // Where the hands come to lie: just inside the edge.
+      let hx=x, hz=z, hy=y;
+      for(const e of [d+.07,d+.14]) { const a=p.x+u*e, b=p.z+v*e, h=ground.floor(a,b,feet+reach-STEP); if(h>hy+.04 && h<feet+reach) { hx=a; hz=b; hy=h; } }
+      return {d,x:hx,y:hy,z:hz,crest,to:{x:q.x,y:y1,z:q.z}};
+    }
+    return null;
+  }
+  // Off the ground and onto it. A low edge is taken in one stride and costs hardly any pace.
+  function hoist(p,{x,y,z,to,crest},low=to.y-feet<HOP) {
+    const rise=to.y-feet, way=hypot(to.x-p.x,to.z-p.z), pace=hypot(p.vx,p.vz);
+    pull={x:p.x,y:feet,z:p.z,to,edge:{x,y,z},rise,way,low,t:0,
+      hump:max(0,crest-to.y)+(low ? .1+.05*rise : 0),
+      time:low ? clamp(way/max(2.7,pace),.24,.44)+.13*rise : .44+.26*max(rise,0)};
+    enter('climb');
+    felt.climb?.(rise,low);
+  }
+  // Is there an edge to climb this way? Held up by it, or about to run into it head on.
+  function scale(p,u,v,far,square) {
+    const e=edge(p,u,v,far,REACH);
+    if(!e) return false;
+    if(square) for(const s of [-.24,.24]) {
+      const o=edge({x:p.x-v*s,z:p.z+u*s},u,v,far+.3,REACH);
+      if(!o || abs(o.d-e.d)>.4) return false;
+    }
+    hoist(p,e);
+    return true;
+  }
   // Whoever has gone over an edge can climb back up a low face, and a higher one the longer they have tried, so
-  // that no pit between the rocks holds them. Once they are on a trail again, rocks are just rocks.
+  // that no pit between the rocks holds them. Once they are on a trail again, high rocks are just rocks.
   function clamber(p,tx,tz) {
-    const l=hypot(tx,tz), u=tx/l, v=tz/l, reach=min(HIGHEST,REACH+max(0,toil-2.5)*.9);
+    const l=hypot(tx,tz), u=tx/l, v=tz/l, reach=min(HIGHEST,2+max(0,toil-2.5)*.9);
     for(const d of [.4,.6,.85,1.1]) {
       const x=p.x+u*d, z=p.z+v*d, y=ground.floor(x,z,feet+reach-STEP);
       if(y>feet+reach) return;
       if(y<=feet+STEP) continue;
-      const q=ground.fall(x+.12*u,z+.12*v,x,z,y);
-      if(hypot(q.x-x,q.z-z)>.3 || !ground.free(q.x,q.z,y)) continue;
-      pull={x:p.x,y:feet,z:p.z,to:{x:q.x,y:ground.floor(q.x,q.z,y),z:q.z},t:0,time:.42+.34*(y-feet)};
-      enter('climb');
-      felt.climb?.(y-feet);
+      const q=ground.fit(x+.12*u,z+.12*v,y);
+      if(!q || hypot(q.x-x,q.z-z)>.4 || !ground.free(q.x,q.z,y)) continue;
+      const y1=ground.floor(q.x,q.z,y);
+      if(abs(y1-y)>.35) continue;
+      hoist(p,{x,y,z,crest:y,to:{x:q.x,y:y1,z:q.z}});
       return;
     }
   }
@@ -107,9 +176,10 @@ export function createFooting(ctx,felt={}) {
   function step(p,tx,tz,k,h) {
     if(mode==='walk') {
       p.vx+=(tx-p.vx)*k; p.vz+=(tz-p.vz)*k;
-      const to=aside(p.x+p.vx*h,p.z+p.vz*h), q=ground.walk(to.x,to.z,p.x,p.z,feet), way=hypot(q.x-p.x,q.z-p.z);
-      const y=ground.floor(q.x,q.z,feet), drop=feet-y;
+      const to=aside(p.x+p.vx*h,p.z+p.vz*h), q=ground.walk(to.x,to.z,p.x,p.z,feet,bold>0), way=hypot(q.x-p.x,q.z-p.z);
+      const y=ground.floor(q.x,q.z,feet), drop=feet-y, pace=hypot(p.vx,p.vz), gain=((q.x-p.x)*p.vx+(q.z-p.z)*p.vz)/(pace*pace*h || 1);
       p.walked+=way; p.x=q.x; p.z=q.z;
+      if(up(p,tx,tz,pace,gain,h)) return;
       if(astray && grasp(p,tx,tz,way,h)) return;
       if(drop>way*1.25+.12) {
         // Over the edge. Carry on far enough that the heels come clear of it.
@@ -128,9 +198,20 @@ export function createFooting(ctx,felt={}) {
       return;
     }
     if(mode==='climb') {
-      const {to}=pull, t=pull.t=min(1,pull.t+h/pull.time), up=smooth(0,.8,t), on=smooth(.4,1,t);
-      feet=pull.y+(to.y-pull.y)*up; p.x=pull.x+(to.x-pull.x)*on; p.z=pull.z+(to.z-pull.z)*on; p.vx=p.vz=0;
-      if(t===1) { enter('walk'); grip=1.1; }
+      const {to,low,rise,hump,time,way}=pull, t=pull.t=min(1,pull.t+h/time);
+      // Low: one bound in an arc. High: a spring to reach the edge, a pull until the chest is over it, then the step.
+      const high=low ? smooth(-.12,.62,t) : .34*smooth(0,.26,t)+.66*smooth(.24,.84,t);
+      const on=low ? t*(.72+.28*t) : .12*smooth(0,.3,t)+.88*smooth(.52,1,t), wx=pull.x+(to.x-pull.x)*on, wz=pull.z+(to.z-pull.z)*on;
+      const base=smooth(-.12,.62,0), share=low ? (high-base)/(1-base) : high;
+      feet=pull.y+rise*share+hump*4*t*(1-t);
+      p.vx=(wx-p.x)/h; p.vz=(wz-p.z)/h; p.walked+=low ? hypot(wx-p.x,wz-p.z) : 0; p.x=wx; p.z=wz;
+      if(t===1) {
+        const l=way || 1, keep=low ? min(PACE,way/time) : 1.7;
+        p.vx=(to.x-pull.x)/l*keep; p.vz=(to.z-pull.z)/l*keep;
+        feet=to.y; vy=0; dipping=max(dipping,low ? 1.1 : .7);
+        enter('walk'); grip=1.1; look=.12;
+        astray||=!ground.beaten(p.x,p.z);
+      }
       return;
     }
     if(mode==='swim') {
@@ -159,7 +240,7 @@ export function createFooting(ctx,felt={}) {
       const a=.75*h; p.vx+=tx*a; p.vz+=tz*a;
       if(!steep && hypot(p.vx,p.vz)<PACE) { vy=0; enter('walk'); return; }
       // Wedged behind a trunk or in a cleft: let the walker climb out.
-      stuck=v<.7 ? stuck+h : 0;
+      if(v<.7) stuck+=h; else if(!wedged) stuck=0;
       if(stuck>.45) { vy=0; enter('walk'); grip=1.2; return; }
       // Too fast for the hands to slow it, stones and roots take their share.
       battered+=max(0,v-8)*2.2*h;
@@ -168,6 +249,12 @@ export function createFooting(ctx,felt={}) {
     } else {
       air+=h;
       vy=max(-TERMINAL,vy-G*h);
+      // The hands find an edge that the jump falls short of.
+      if((look-=h)<=0 && vy<1.5 && vy>-4 && ahead && (tx || tz)) {
+        look=.03;
+        const l=hypot(tx,tz), e=edge(p,tx/l,tz/l,.62,1.3);
+        if(e && e.to.y>feet+.25) { hoist(p,e); return; }
+      }
       const a=1-exp(-(tx||tz ? 1.5 : .35)*h);
       p.vx+=(tx-p.vx)*a; p.vz+=(tz-p.vz)*a;
       if(air>.28) felt.rush?.(h,hypot(p.vx,vy,p.vz));
@@ -175,6 +262,8 @@ export function createFooting(ctx,felt={}) {
     const wx=p.x+p.vx*h, wz=p.z+p.vz*h, q=ground.fall(wx,wz,p.x,p.z,feet);
     // Whatever stopped the body took that part of its speed.
     if(abs(q.x-wx)+abs(q.z-wz)>.004) { const m=1/h; p.vx=clamp((q.x-p.x)*m,-abs(p.vx)-1,abs(p.vx)+1); p.vz=clamp((q.z-p.z)*m,-abs(p.vz)-1,abs(p.vz)+1); }
+    wedged=sliding && hypot(q.x-p.x,q.z-p.z)<.4*h;
+    if(wedged) stuck+=h;
     p.x=q.x; p.z=q.z;
     const y=ground.floor(p.x,p.z,feet), next=feet+vy*h, level=ground.level(p.x,p.z);
     if(level-y>DEEP && next<level-.5) {
@@ -190,7 +279,63 @@ export function createFooting(ctx,felt={}) {
       return;
     }
     const {steep}=touch(p,y,h);
-    if(!sliding || steep) { if(steep) mode='slide'; else if(hypot(p.vx,p.vz)>PACE*1.15) mode='slide'; else { vy=0; enter('walk'); } }
+    if(!sliding || steep) {
+      if(steep || hypot(p.vx,p.vz)>PACE*1.15) enter('slide');
+      else { vy=0; enter('walk'); astray||=!ground.beaten(p.x,p.z); }
+    }
+  }
+
+  // Edges are climbed without being asked, but only those the walker is looking at and going for.
+  function up(p,tx,tz,pace,gain,h) {
+    bold=max(0,bold-h);
+    if(!ahead || !tx && !tz || pace<.5) { held=0; return false; }
+    held=gain<.62 ? held+h : max(0,held-3*h);
+    if(held>.6 && gain<.01 && wedgedIn(p) && wriggle(p)) return true;
+    if((look-=h)>0) return false;
+    const l=hypot(tx,tz), u=tx/l, v=tz/l;
+    if(held>(busy ? .3 : .07)) {
+      look=.1;
+      if(scale(p,u,v,1.05)) return true;
+      // The ground closes some way before a face that could be climbed. Go right up to it.
+      if(bold<=0 && !ground.beaten(p.x+u,p.z+v) && edge(p,u,v,2.8,REACH)) { bold=.7; held=0; }
+    } else if(!busy && pace>2.4 && (p.vx*u+p.vz*v)>.9*pace) {
+      look=.045;
+      return scale(p,u,v,.3+.075*pace,true);
+    }
+    return false;
+  }
+  // Between trunks there may be a place that can be reached, but not left again. From there it takes one stride
+  // out to the nearest open ground.
+  function wedgedIn(p) {
+    for(let k=0;k<8;k++) {
+      const u=.06*cos(k*Math.PI/4), v=.06*sin(k*Math.PI/4);
+      let q=p;
+      for(let i=0;i<5;i++) q=ground.walk(q.x+u,q.z+v,q.x,q.z,feet);
+      if(hypot(q.x-p.x,q.z-p.z)>.15) return false;
+    }
+    return true;
+  }
+  function wriggle(p) {
+    for(let r=.2;r<1.7;r+=.15) for(let k=0;k<12;k++) {
+      const x=p.x+r*cos(k*Math.PI/6+p.yaw), z=p.z-r*sin(k*Math.PI/6+p.yaw), q=ground.fit(x,z,feet);
+      if(!q || hypot(q.x-x,q.z-z)>.02 || !ground.free(x,z,feet)) continue;
+      const y=ground.floor(x,z,feet);
+      if(feet-y>1.5) continue;
+      hoist(p,{x,y,z,crest:max(y,feet),to:{x,y,z}},true);
+      return true;
+    }
+    return false;
+  }
+  // The key was pressed a moment ago. With an edge in front it means that one, otherwise it is a jump.
+  function jump(p,tx,tz,dt) {
+    leap-=dt;
+    const steady=mode==='walk' || mode==='air' && !leapt && air<GRACE;
+    if(!steady) return;
+    leap=0;
+    const l=hypot(tx,tz), facing=ahead && l>0, u=facing ? tx/l : -sin(p.yaw), v=facing ? tz/l : -cos(p.yaw);
+    if((!l || facing) && scale(p,u,v,l ? 1.25 : .95)) return;
+    enter('air'); vy=LEAP; leapt=true; look=.12;
+    felt.jump?.();
   }
 
   // Takes the place of the shared walk: the same arguments and the same pace.
@@ -198,6 +343,8 @@ export function createFooting(ctx,felt={}) {
     settle(p);
     const pace=PACE*(attacking ? .84 : 1)*(forward<0 ? .82 : 1)*(1-.62*stagger), speed=pace/max(1,hypot(side,forward));
     const s=sin(p.yaw), c=cos(p.yaw), tx=(side*c-forward*s)*speed, tz=-(side*s+forward*c)*speed;
+    ahead=forward>.5*hypot(side,forward); busy=!!attacking;
+    if(leap>0) jump(p,tx,tz,dt);
     const before=p.walked, steps=max(1,Math.ceil(dt*90)), h=dt/steps, response=side||forward?13:16;
     for(let i=0;i<steps && p.hp!==0;i++) {
       const k=1-exp(-response*h);
@@ -216,6 +363,10 @@ export function createFooting(ctx,felt={}) {
     return moving;
   }
   return {move,
+    // Wants to jump as soon as the feet allow it.
+    jump() { leap=EARLY; },
+    // While the walker gets up on something: how far (0..1), how high, where the edge is.
+    get hoist() { return mode==='climb' ? pull : null; },
     // 0 on the ground to 1 in a long fall.
     get rush() { return mode==='air' ? clamp((-vy-5)/14,0,1) : 0; },
     // For tools and tests: as after a fall.

@@ -29,6 +29,8 @@ export function createBoulders({ rocks, land, Q, seed, rock, seasons, parent, ne
     from=to-band;
     return tier;
   });
+  // From knee height down to the smallest that lifts a foot, somebody who climbs can stand on every one of them.
+  if (land.holds) for (let i=0; i<rocks.x.length; i++) if (rocks.h[i]>.22) land.holds.stone(tiers[0].batches[floor(rocks.v[i]*SHAPES)%SHAPES].geometry,seats,i*16);
   // The sun needs the stones behind the walker as well. They go into the shadow map alone.
   const veil=new THREE.MeshBasicMaterial({ colorWrite:false, depthWrite:false }), casters=tiers[0].batches.map(b=>{
     const c=new THREE.InstancedMesh(b.geometry,veil,160);

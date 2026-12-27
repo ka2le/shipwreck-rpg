@@ -77,13 +77,15 @@ export function* growElder({ parent, land, solids, noise, Q, seed, root, mats, b
   // ---- roots like fallen trunks ----
   const seats=[];
   for (const q of roots) {
-    const pts=[];
+    const pts=[], crest=[];
     for (let i=0; i<=13; i++) {
       const t=i/13, r=lerp(6.2,6.2+q.L,t), a=q.a+.16*sin(t*5+q.wave)*t, x=at.x+cos(a)*r, z=at.z+sin(a)*r, w=q.r*(1.05-.86*t), g=land.height(x,z);
       const y=g+w*lerp(.75,-.25,t)+.35*sin(t*9+q.wave)*t*(1-t);
       pts.push(new V(x,y,z));
-      if (i>1 && w*lerp(1.75,.75,t)>.46) { solids.add(x,z,w*.95); if (i<11) seats.push([x,y+w*.93,z,w]); }
+      if (i>1 && w*lerp(1.75,.75,t)>.46) { solids.add(x,z,w*.95).hold=true; if (i<11) seats.push([x,y+w*.93,z,w]); }
+      crest.push([x,y,z,lerp(q.r*1.12,.16,t)]);
     }
+    land.holds?.limb(crest);
     for (const [r,w] of [[7.9,1.2],[9.2,1.02]]) solids.add(at.x+cos(q.a)*r,at.z+sin(q.a)*r,w*q.r);
     limb(pts,q.r*1.12,.16,seg,.62);
     if (!phone) for (const s of [-1,1]) {
