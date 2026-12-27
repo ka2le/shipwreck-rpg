@@ -2,9 +2,7 @@
 
 The valley can be seen long before it can be crossed. Each region has a fixed strength, and the hero is the one who grows. This page says by how much, in which order and where. All of it is in [the thirteenth walk](../../prototypes/valley-sword-01/README.md). It gives away where everything lies.
 
-![The valley coloured by danger, with the places first proposed for the sword and the five emeralds](regions.jpg)
-
-The map shows the first proposal. Three stones have moved a little since then, see [where they lie](#where-they-lie).
+![The valley coloured by danger, with the places of the sword and the five emeralds](regions.jpg)
 
 ## Chosen
 
