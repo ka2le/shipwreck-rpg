@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
 import {combat} from './combat.js';
 import {EMERALDS, arms, createGear, emerald} from './gear.js';
 
@@ -65,7 +66,15 @@ test('the address can hand out a stage of the journey', () => {
   assert.deepEqual(arms('bare'), ['bare']);
   assert.deepEqual(arms('sword,flame'), ['sword', 'flame']);
   assert.deepEqual(arms('all'), ['sword', ...ALL]);
-  for (const id of ALL) assert.ok(emerald(id).short && emerald(id).does, id + ' says nothing in the satchel');
+});
+
+test('the satchel has words and pictures for every stone', () => {
+  const drawn = name => existsSync(new URL('../satchel/pictures/' + name + '.webp', import.meta.url));
+  for (const id of ALL) {
+    assert.ok(emerald(id).short && emerald(id).does, id + ' says nothing in the satchel');
+    assert.ok(drawn(id) && drawn('sword-' + id), id + ' has no picture. Run node scripts/sword-pictures.mjs');
+  }
+  assert.ok(drawn('sword') && drawn('sword-clean'));
 });
 
 test('fists have to come close and stop in the first body, the sword goes on through', () => {
