@@ -62,6 +62,38 @@ export function motes({count=36,radius=1.2,height=3,rise=.12,size=.02,colour=0xf
   return {points,uniforms};
 }
 
+// Fireflies that drift along a path as if something drew them: loosely, each at a pace of its own, closer together
+// towards the end. path is a list of places in the world, spread how far they stray from it.
+export function drift({path,count=60,pace=1.1,size=.42,spread=.8,colour=0xffa52e}) {
+  const N=path.length, seat=new Float32Array(count*3), way=new Float32Array(count*3);
+  for(let i=0;i<count;i++) { seat.set([(i+Math.random())/count,Math.random(),Math.random()],i*3); way.set([Math.random(),Math.random(),Math.random()],i*3); }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(seat,3));
+  g.setAttribute('aWay',new T.BufferAttribute(way,3));
+  const uniforms={uPath:{value:path},uPace:{value:pace/path.reduce((sum,p,i)=>sum+(i ? p.distanceTo(path[i-1]) : 0),0)},uSpread:{value:spread},uTime:{value:0},uK:{value:1},uColour:{value:new T.Color(colour)},uSize:{value:size},uPx:{value:600}};
+  const points=new T.Points(g,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute vec3 aWay; uniform vec3 uPath[${N}]; uniform float uTime, uSize, uPx, uPace, uSpread; varying float vA;
+      void main() {
+        float t=fract(position.x+uTime*uPace*(.65+.7*aWay.x)), s=t*${(N-1).toFixed(1)}, w=uTime*.55+aWay.y*60.; int i=int(s);
+        vec3 p=mix(uPath[i],uPath[min(i+1,${N-1})],fract(s));
+        vec3 stray=vec3(.7*sin(w*1.3+position.y*7.)+.45*sin(w*.47+position.z*9.),.45*sin(w*.9+position.z*8.)+.2*sin(w*2.3),.7*cos(w*1.1+position.z*7.)+.45*sin(w*.53+position.y*9.));
+        p+=stray*uSpread*(1.-.75*smoothstep(.82,1.,t));
+        vec4 mv=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv;
+        float d=max(.2,-mv.z), px=uSize*(.6+.7*aWay.z)*uPx/d;
+        gl_PointSize=clamp(px,2.,48.);
+        // Each of them glows up and dies down in its own time, as fireflies do.
+        vA=smoothstep(0.,.05,t)*(1.-smoothstep(.95,1.,t))*(.15+.85*smoothstep(.2,.8,.5+.5*sin(uTime*(1.1+aWay.x)+aWay.y*40.)))*min(1.,px/4.)*smoothstep(.4,1.4,d);
+      }`,
+    fragmentShader:`
+      uniform vec3 uColour; uniform float uK; varying float vA;
+      void main() { float r=length(gl_PointCoord-.5)*2., a=max(0.,1.-r); gl_FragColor=vec4((uColour*a*a*a*1.3+vec3(1.,.9,.62)*smoothstep(.76,.92,a)*1.4)*vA*uK,1.);
+        #include <colorspace_fragment>
+      }`}));
+  points.frustumCulled=false; points.renderOrder=21; points.name='fireflies';
+  return {points,uniforms};
+}
+
 // A soft round light in the air.
 export function halo(colour,size,strength=.6) {
   const s=new T.Sprite(new T.SpriteMaterial({map:glowMap(),color:colour,depthWrite:false,transparent:true,blending:T.AdditiveBlending,opacity:strength}));

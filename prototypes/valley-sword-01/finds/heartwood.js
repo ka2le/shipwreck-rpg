@@ -2,14 +2,23 @@
 // through the broken crown. Whoever walks up to it takes hold of it by themselves, see sword/moments.js.
 import * as T from 'three';
 import { SUN } from '../../valley-01/layout.js';
-import { HOLLOW } from '../environment/valley/gorge.js';
+import { EXCURSIONS, HOLLOW } from '../environment/valley/gorge.js';
 import { SEAT } from '../environment/valley/hollow.js';
-import { glow, halo, motes, shaft } from './light.js';
+import { drift, glow, halo, motes, shaft } from './light.js';
 
 const { hypot, sin, cos, max, min, exp }=Math;
 const V=(x,y,z)=>new T.Vector3(x,y,z), STRENGTH=.42;
 
-export function heartwood({ scene, gear, sword, height }) {
+// Fireflies cross the ridge trail just before it parts and drift along the narrower way to the hilt. Without them many
+// a walker would pass by a hero's whole journey.
+function lure(height,count) {
+  const fork=EXCURSIONS.find(t=>t.id==='crossing').pts, ways=[[3.5,-137.5],[-3,-143.5],[-10.5,-148],...fork.slice(1,3),[HOLLOW.x+2.2,HOLLOW.z],[HOLLOW.x,HOLLOW.z]];
+  const line=new T.CatmullRomCurve3(ways.map(([x,z],i)=>V(x,height(x,z)+(i===ways.length-1 ? 1.35 : 1.15),z))), path=line.getSpacedPoints(18);
+  for(const p of path) p.y=max(p.y,height(p.x,p.z)+.9);
+  return drift({ path,count });
+}
+
+export function heartwood({ scene, gear, sword, height, quality }) {
   const group=new T.Group(), floor=height(HOLLOW.x,HOLLOW.z), old=sword.replica();
   group.name='heartwood';
   group.position.set(HOLLOW.x,floor,HOLLOW.z);
@@ -24,12 +33,12 @@ export function heartwood({ scene, gear, sword, height }) {
   // the trail it can be seen coming down through the leaves.
   const slant=.2/hypot(SUN.x,SUN.z), way=V(SUN.x*slant,1,SUN.z*slant).normalize();
   const beam=shaft({from:V(HOLLOW.x,floor+.15,HOLLOW.z),to:V(HOLLOW.x,floor,HOLLOW.z).addScaledVector(way,23),narrow:1.5,wide:4,strength:STRENGTH});
-  const dust=motes({count:44,radius:1.15,height:4.2,rise:-.09});
+  const dust=motes({count:44,radius:1.15,height:4.2,rise:-.09}), flies=lure(height,quality==='phone' ? 46 : 70);
   const pool=glow(0xffd99a,1.9,{strength:3.4,fit:(x,z)=>height(HOLLOW.x+x,HOLLOW.z+z)-floor+max(0,SEAT.height*1.02*(1-hypot(x,z)/SEAT.reach))+.03});
   const gleam=halo(0xffe9bd,.5,.0);
   gleam.position.copy(rest).addScaledVector(out,-.1);
   group.add(dust.points,pool.mesh,gleam);
-  scene.add(group,beam.mesh);
+  scene.add(group,beam.mesh,flies.points);
 
   let light=1, clock=0, freed=9, taken;
   const site={
@@ -67,13 +76,15 @@ export function heartwood({ scene, gear, sword, height }) {
       if(!old.visible && !taken) taken=true;
       const flash=max(0,1-freed/.7), goal=taken ? .3 : 1;
       light+=(goal-light)*(1-exp(-(freed<9 ? .5 : 3)*dt));
-      beam.uniforms.uTime.value=dust.uniforms.uTime.value=clock;
+      beam.uniforms.uTime.value=dust.uniforms.uTime.value=flies.uniforms.uTime.value=clock;
       beam.uniforms.uK.value=STRENGTH*light*(1+.12*sin(clock*.6))+flash*.5;
       dust.uniforms.uK.value=.3+.7*light+flash*2;
+      flies.uniforms.uK.value=max(0,(light-.3)/.7);
+      flies.points.visible=flies.uniforms.uK.value>.01;
       pool.uniforms.uK.value=3.4*light*(1+.08*sin(clock*.6+1))+flash*2;
       // Now and then the light runs along the guard.
       gleam.material.opacity=taken ? 0 : .5*max(0,sin(clock*.9))**24*min(1,hypot(eye.x-HOLLOW.x,eye.z-HOLLOW.z)/3);
     },
-    show(on) { beam.mesh.visible=on; }
+    show(on) { beam.mesh.visible=on; if(!on) flies.points.visible=false; }
   };
 }

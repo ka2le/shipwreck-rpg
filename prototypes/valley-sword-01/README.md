@@ -14,7 +14,7 @@ How far do you dare to go before you have found something to fight with? [Enter 
 
 <details><summary>Where everything lies</summary>
 
-- The sword stands in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow), a short way off the ridge trail, where the light comes in through the broken crown.
+- The sword stands in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow), a short way off the ridge trail, where the light comes in through the broken crown. Fireflies drift there from the place where the trail parts.
 - The red Ember emerald glows in a split stone at the back of the [boulder cave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave). Three Thorn Prowlers live there.
 - The blue Winter emerald is frozen into a thorn of ice on the pond of the [winter hollow](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell). Only a burning blade opens it.
 - The violet Storm emerald hangs in the tip of the broken bow, across the grass from the [great ship](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Walk in where the bow has broken off and climb the planks.

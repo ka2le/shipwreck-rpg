@@ -68,9 +68,9 @@ These heroes never panic, look the wrong way or get stuck on a root. One who onl
 
 ## Where they lie
 
-Each find is within reach of a hero who has the ones before it. Nothing on the screen points to it. From afar a light, a shaft of sun, a small storm or a green star shows that something is there, and close by it can be heard.
+Each find is within reach of a hero who has the ones before it. Nothing on the screen points to it. From afar a light, fireflies, a small storm or a green star shows that something is there, and close by it can be heard.
 
-1. **The sword** stands in a knot of roots in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow), a short way off the ridge trail. Light falls through the broken crown onto the hilt. Whoever reaches for it pulls it out by hand. Two or three groups of rats lie on the way, and somebody who watches them can slip past. No other den is closer than 38 m.
+1. **The sword** stands in a knot of roots in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow), a short way off the ridge trail. Fireflies cross the trail just before it parts and all drift that way, because a hero who walks past the sword has no journey. They are gone once somebody has it. Light falls through the broken crown onto the hilt. Whoever reaches for it pulls it out by hand. Two or three groups of rats lie on the way, and somebody who watches them can slip past. No other den is closer than 38 m.
 2. **Ember** glows in a split stone at the back of the [boulder cave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave), the only warm light in the dark. The log bridge right after the hollow tree leads there. Three Thorn Prowlers live in the cave.
 3. **Winter** is frozen into a thorn of ice on the pond of the winter hollow. Fists and a cold blade only chip it. Three cuts of the burning sword open it, so the first emerald leads to the second. Three Stormbells drift above.
 4. **Storm** hangs in the tip of the bow that broke off the [great ship](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Violet light runs along the ribs and out between the planks. The way in is over the side that lies lowest, and then up the planks. Singlewings sleep nearby.

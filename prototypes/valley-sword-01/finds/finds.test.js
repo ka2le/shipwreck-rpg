@@ -7,6 +7,7 @@ import {makeTerrain} from '../../valley-01/terrain.js';
 import {lowerTerrain} from '../environment/terrain.js';
 import {openValley} from '../environment/valley/roam.js';
 import {finish} from '../environment/valley/land.js';
+import {TRAILS} from '../environment/valley/geography.js';
 import {worldSites} from '../routes.js';
 import {createGear} from '../sword/gear.js';
 
@@ -107,6 +108,26 @@ test('what has been found stays found until somebody starts over with bare hands
   assert.ok(Object.values(finds.state()).every(found => !found));
   assert.equal(place('reach').target.hp, 3);
   assert.equal(scene.getObjectByName('heartwood').children.some(o => o.isGroup && o.visible), true);
+});
+
+test('fireflies lead from the ridge trail to the sword until somebody has it', () => {
+  const {scene, gear, live, stand, place} = valley(), tree = place('sword'), flies = scene.getObjectByName('fireflies'), {uPath, uK} = flies.material.uniforms, path = uPath.value;
+  const ridge = TRAILS.find(t => t.id === 'elder-walk').pts, off = p => Math.min(...ridge.slice(1).map(([x, z], i) => {
+    const [u, v] = ridge[i], k = Math.min(1, Math.max(0, ((p.x - u) * (x - u) + (p.z - v) * (z - v)) / ((x - u) ** 2 + (z - v) ** 2)));
+    return hypot(p.x - u - k * (x - u), p.z - v - k * (z - v));
+  }));
+  assert.ok(off(path[0]) < 1.5 && off(path[2]) < 1.5, 'nobody on the trail meets them');
+  stand('sword', 1.1, Math.PI / 2);
+  assert.ok(hypot(path.at(-1).x - tree.x, path.at(-1).z - tree.z) < .1);
+  for (const p of path) assert.ok(p.y - terrain.height(p.x, p.z) > .8 && p.y - terrain.height(p.x, p.z) < 2.2, 'they fly at the height of the eyes');
+  live(.05);
+  assert.ok(flies.visible && uK.value > .9);
+  live(9);
+  assert.equal(gear.sword, true);
+  assert.equal(flies.visible, false);
+  gear.drop();
+  live(.1);
+  assert.ok(flies.visible && uK.value > .9);
 });
 
 test('every place has firm ground, no den on top of it and is seen or heard before it is reached', () => {
