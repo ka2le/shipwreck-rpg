@@ -1,0 +1,6 @@
+h1 { font-size:clamp(36px,4.7vw,86px); line-height:1; max-width:none }
+body:not(.walking) #turn { display:none !important }
+#turn { position:fixed; right:var(--side); bottom:max(26px, env(safe-area-inset-bottom)); font-size:14px; padding:0 18px }
+@media (max-height:500px) {
+  h1 { font-size:clamp(30px,7vw,40px) }
+}
