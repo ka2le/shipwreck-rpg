@@ -2,6 +2,29 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Thirteenth walk · Bare hands
+
+How far do you dare to go before you have found something to fight with? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/50ca676/prototypes/valley-sword-01), where the sword was in your hand from the start.
+
+- **Fists.** You begin with bare hands, and three octo-rats are really difficult. A punch deals 5 and every third one 10, against 48 health each. It only lands at arm's length and stops in the first body. It is also quieter than a blade, and slipping past is often the better idea.
+- **Discovery.** Something better waits in the valley, and five stones that belong to it. No text and no marker says where. Each of them shows from afar that something is there, and calls softly to somebody who has come close without seeing it.
+- **Stones.** They go into the guard of the sword one by one, and each wakes a part of the dark vine along the blade. Red burns what it cuts. Blue reaches a metre further and goes on through a whole pack. Violet halves every blow. Gold makes the cuts 1.3 times as fast. Green adds half as much health again. Whoever finds a stone before the sword keeps it in the satchel until then.
+- **Keeping.** The sword and its stones stay in this browser like the treasure. **Start over** asks whether to take them along or to begin with bare hands again.
+- **Trying a stage.** Add `?arms=bare`, `?arms=sword`, `?arms=sword,flame,reach` or `?arms=all` to the address. The names of the stones are `flame`, `reach`, `ward`, `haste` and `life`. This only lasts for the visit and leaves what you have found as it is.
+
+<details><summary>Where everything lies</summary>
+
+- The sword stands in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow), a short way off the ridge trail, where the light comes in through the broken crown.
+- The red Ember emerald glows in a split stone at the back of the [boulder cave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave). Three Thorn Prowlers live there.
+- The blue Winter emerald is frozen into a thorn of ice on the pond of the [winter hollow](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell). Only a burning blade opens it.
+- The violet Storm emerald hangs in the tip of the broken bow, across the grass from the [great ship](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Walk in where the bow has broken off and climb the planks.
+- The golden Autumn emerald has been caught by a whirlwind where the trail enters the [autumn wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). It flees three times.
+- The green Spring emerald grows in a garden in the snow, behind the standing stones on the highest summit. A green star stands over it.
+
+</details>
+
+[gear.js](sword/gear.js) holds every number a find changes, [finds](finds/index.js) the places and [moments.js](sword/moments.js) what the hands do by themselves. The pictures of the sword in the satchel come from `node scripts/sword-pictures.mjs`, which needs another run after the blade or a stone changes.
+
 ## Twelfth walk · Home ground
 
 Can you tell from the animals where in the valley you are? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail down to the giant tree. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/7421bef/prototypes/valley-sword-01).
@@ -162,9 +185,9 @@ Can you spot the moment each animal commits to a strike? From a linked start, wa
 
 ## Controls and repeat route
 
-Move with WASD. Look with the mouse or arrow keys. Click or press E to cut. Hold to chain two crossing cuts and a heavy third. Space jumps. Walk at anything up to your own height to climb it. Sidestep with A or D. Esc pauses. R starts a fresh walk. M toggles sound. On touch screens drag on the left to move and the right to look. Hold the sword and drag to aim. **Q** drinks a potion and **I** opens the satchel, or tap them.
+Move with WASD. Look with the mouse or arrow keys. Click or press E to strike. Hold to chain two crossing blows and a heavy third. Space jumps. Walk at anything up to your own height to climb it. Sidestep with A or D. Esc pauses. R starts a fresh walk. M toggles sound. On touch screens drag on the left to move and the right to look. Hold the big round button to strike and drag it to aim. **Q** drinks a potion and **I** opens the satchel, or tap them.
 
-Try again returns you to the approach with three potions, keeping cleared encounters. The display settings are separate from [Forest sword fights](../grove-sword-01/README.md) at `995bd8c`. Changing detail reloads the scene at your current position and resets the encounters. Found treasure stays in this browser. Nothing else lasts from one walk to the next.
+Try again returns you to the approach with three potions, keeping cleared encounters. The display settings are separate from [Forest sword fights](../grove-sword-01/README.md) at `995bd8c`. Changing detail reloads the scene at your current position and resets the encounters. Treasure, the sword and its emeralds stay in this browser. Nothing else lasts from one walk to the next.
 
 ## Painting a route
 

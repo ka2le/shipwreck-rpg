@@ -245,6 +245,7 @@ try{
   assert.equal(valleyStart.combat.carrion.length,3);
   assert.equal(valleyStart.combat.rats.length,9);
   assert.equal(valleyStart.position.hp,100);
+  assert.equal(valleyStart.combat.sword.armed,false);
   // Keyboard activation must also work without focusing the button first.
   await valley.keyboard.press('Enter');
   await valley.waitForSelector('body.walking #pause');
@@ -281,8 +282,30 @@ try{
   assert.equal(landed.position.debugFlight,false);
   assert.equal(landed.position.y,valleyStart.position.y);
   assert.equal(landed.position.hp,100);
-  await valley.close();
   console.log('Full world first pack, restart, satchel, debug flight and landing passed');
+  // The sword waits in the hollow tree, comes to whoever walks up to it and is still there after a reload.
+  const hollow=async()=>{
+    await valley.goto(valleyUrl+'?debug&quality=phone&start=hollow',{waitUntil:'domcontentloaded'});
+    await valley.locator('#play:visible,#error:visible').waitFor({timeout:110000});
+    assert.equal(await valley.isVisible('#error'),false,await valley.locator('#error').textContent());
+    return (await report(valley)).combat;
+  };
+  assert.equal((await hollow()).finds.sword,false);
+  await valley.keyboard.press('Enter');
+  await valley.waitForSelector('body.walking #pause');
+  await valley.keyboard.down('w');
+  await valley.waitForFunction(()=>window.groveReport().combat.sword.armed,null,{timeout:process.env.CI?240000:90000});
+  await valley.keyboard.up('w');
+  assert.equal((await hollow()).sword.armed,true);
+  await valley.keyboard.press('Enter');
+  await valley.waitForSelector('body.walking #pause');
+  await valley.keyboard.press('Escape');
+  await valley.click('#reset');
+  await valley.click('#bare');
+  await valley.waitForSelector('body.walking #pause');
+  assert.equal((await report(valley)).combat.sword.armed,false);
+  await valley.close();
+  console.log('Full world sword found, kept and given back passed');
   const trees=await open();
   await trees.goto(treeUrl+'?quality=phone&debug',{waitUntil:'domcontentloaded'});
   await trees.locator('#play:visible,#error:visible').waitFor({timeout:110000});

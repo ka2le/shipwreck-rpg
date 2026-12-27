@@ -24,7 +24,8 @@
 | Tree art and rendering | Chosen | Carry the detailed willow, oak and ash from [Test 2](../../prototypes/treegen-02/README.md) and the faster drawing method from [Test 3](../../prototypes/treegen-03/README.md) into Full world. |
 | Full world forest | In review | Check the [ninth walk](../../prototypes/valley-sword-01/README.md) for readable silhouettes, movement, contact and traversal speed in the grove and on the exposed trails. |
 | Regions with a strength of their own | Chosen | Only octo-rats, three at a time, live where the walk begins. Every other region has its own animals, more health and harder blows. The red Cinder Rootknives keep to the autumn wood. Regions may be too hard until the hero has grown. |
-| Bare hands, a found sword and five emeralds | Chosen | Three octo-rats are really difficult with bare hands and the easiest fight with the sword. Emeralds of different colours give reach, fire, haste and an aura that halves every blow. The power of the fifth is open. [Order, numbers and places](../vision/progression.md) are proposals. |
+| Bare hands, a found sword and five emeralds | Chosen | Three octo-rats are really difficult with bare hands and the easiest fight with the sword. Emeralds of different colours give reach, fire, haste and an aura that halves every blow. The power of the fifth is open, and it gives more health for now. |
+| Order, numbers and places of the finds | In review | Built in the [thirteenth walk](../../prototypes/valley-sword-01/README.md). [The way from bare hands to five emeralds](../vision/progression.md) says what each step should open. |
 | Sidestepping | Chosen | Backing away from a blow no longer helps. An animal follows until it commits, and a step to the side after that is the dodge. |
 | Hit detection and creature standard | Open | Await direct play feedback on independent prototypes. |
 
