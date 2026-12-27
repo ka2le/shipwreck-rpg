@@ -4,6 +4,8 @@ import {combat, bearing} from './combat.js';
 import {SwordArm} from './arm.js';
 import {Fists} from './fists.js';
 import {Moments} from './moments.js';
+import {Powers} from './powers.js';
+import {createAura} from './aura.js';
 import {Draught} from './draught.js';
 import {Grip} from './grip.js';
 import {swordHud, attackControls} from './hud.js';
@@ -22,13 +24,14 @@ export function createSword(ctx) {
   const drinking = ctx.stock && new Draught(arm, ctx.stock), hoist = ctx.hoist || (() => null), grip = ctx.hoist && new Grip(arm);
   const fx = sparks(scene), audio = new Sound(ctx.forest);
   const moments = gear && new Moments(arm, {camera, audio, gear, quake: k => { shake = Math.max(shake, k); }});
+  const powers = gear && new Powers(arm), aura = gear && createAura(ctx);
   renderer.compile(arm.scene, arm.camera); // most of the arm is out of view until the first swing
   const hud = swordHud(ctx), controls = attackControls(ctx, hud.button);
   const inverse = new THREE.Quaternion(), sun = new THREE.Vector3();
   const intensity = reduced ? .2 : 1, fov = camera.fov;
   const states = new Map();
   let yaw, pitch, kick, roll, shake, punch, clock, fall, rush = 0, rushing = 0, lean = 1, wary = 0;
-  const woken = new THREE.Vector3();
+  const woken = new THREE.Vector3(), up = new THREE.Vector3(), LONGER = .75; // the part of its reach the frost shows
 
   const rules = combat(ctx, {
     swing(n) { if (gear?.bare) audio.punch(n); else audio.swing(n, gear); },
@@ -57,7 +60,7 @@ export function createSword(ctx) {
       hud.hurt(angle, damage);
       arm.hurt();
       audio.hurt(Math.sin(angle));
-      if (warded) audio.ward(Math.sin(angle));
+      if (warded) { audio.ward(Math.sin(angle)); aura.struck(angle, damage); }
       if (dead) audio.death();
       shake = 1;
       kick += angle === null ? -.09 : .05;
@@ -84,6 +87,8 @@ export function createSword(ctx) {
   function reset() {
     clear();
     moments?.reset();
+    powers?.reset();
+    aura?.reset();
     // A walk that ended while an emerald was on its way does not lose it.
     if (gear?.sword) for (const id of [...gear.loose]) gear.take(id);
     if (gear) equip(null);
@@ -143,6 +148,7 @@ export function createSword(ctx) {
     const next = fov + (rush * 11 - punch * 2.2) * intensity;
     if (camera.fov !== next) { camera.fov = next; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
+    aura?.update(dt, {on: arm.armed ? arm.sword.stones.get('ward').woken : 0, danger: rules.calm < 2 ? 1 : 0, eye: camera.position});
   }
 
   function render(dt) {
@@ -157,7 +163,7 @@ export function createSword(ctx) {
     const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0, ready: wary > 0};
     moments?.before(dt, !!rules.swing, pose.dead);
     grip?.update(player.hp > 0 && !moments?.pull ? hoist() : null, player, camera, ctx.world.loose, !drinking?.busy);
-    arm.update(pose, dt, look, sun, speed, side * intensity, {woken: woken.set(+has('flame'), +has('reach'), +has('haste')), longer: has('reach') ? .75 : 0});
+    arm.update(pose, dt, look, sun, speed, side * intensity, {woken: woken.set(+has('flame'), +has('reach'), +has('haste')), longer: has('reach') ? LONGER : 0});
     fists?.update(dt, pose, [grip?.on || moments?.pull ? 0 : 1, grip?.on || drinking?.busy ? 0 : 1]);
     const arms = fists ? [arm.arm, fists.root] : [arm.arm];
     // Arms go up on the way down.
@@ -178,6 +184,7 @@ export function createSword(ctx) {
       arm.trail.visible=!ctx.bites.captured;
       hud.button.hidden=ctx.bites.captured;
     }
+    powers?.update(dt, {swing: rules.swing, up: up.set(0, 1, 0).applyQuaternion(inverse), alert: rules.calm < 2 ? 1 : 0, longer: LONGER});
     hud.update(dt, rules.calm, !!rules.swing);
 
     // Keep Sword Island's independent depth pass so the blade never sinks

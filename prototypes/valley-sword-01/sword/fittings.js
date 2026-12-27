@@ -7,4 +7,4 @@ const picture=(name,kind)=>`<img class="${kind}" alt="" draggable="false" src="$
 export const medal=glyph=>`<span class="medal" aria-hidden="true"><i class="pane"></i>${picture('rim','rim')}${picture(glyph,'glyph')}</span>`;
 
 // The gauge reads from the stone outward. The blood lies behind the iron and is moved by whoever owns the health.
-export const gauge=()=>`<span class="gauge" aria-hidden="true"><span class="trough"><i class="ghost"></i><i class="fill"></i></span>${picture('health','iron')}${picture('heart','heart')}</span>`;
+export const gauge=()=>`<span class="gauge" aria-hidden="true"><span class="trough"><i class="ghost"></i><i class="fill"></i><b class="more"><i></i></b></span>${picture('health','iron')}${picture('heart','heart')}</span>`;

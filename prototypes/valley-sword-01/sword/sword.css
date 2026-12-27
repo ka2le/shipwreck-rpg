@@ -68,6 +68,8 @@ body:not(.walking) #sword-hud, #swing { display: none }
 .trough i { position: absolute; inset: 0; will-change: transform }
 .trough .ghost { background: linear-gradient(#fff0c9, #d9a24f) }
 .trough .fill { background: linear-gradient(#ffb09a00 12%, #ffb7a266 22%, #ffb09a00 40%), linear-gradient(90deg, #6d0710, #a80f16 45%, #cf1a1c); box-shadow: inset 0 -.35em .5em #2a0206cc, inset -2px 0 1px #ffc78a }
+.trough .more { position: absolute; inset: 0; overflow: hidden }
+.trough .more i { background: linear-gradient(#c9ffb000 12%, #d2ffbd77 22%, #c9ffb000 40%), linear-gradient(90deg, #0d6b2a, #1fa347 55%, #43d56c); box-shadow: inset 0 -.35em .5em #02200acc, inset 2px 0 2px #043d14, inset -2px 0 1px #eaffb8 }
 .trough::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 3px 4px #000c }
 .health strong {
   position: absolute; left: 30%; top: 50%;

@@ -69,17 +69,23 @@ export function healthGauge(host) {
   host.setAttribute('aria-valuemin', 0);
   host.innerHTML = gauge() + '<strong aria-hidden="true"></strong>';
   const number = host.querySelector('strong');
-  const [ghost, fill] = ['.ghost', '.fill'].map(part => host.querySelector(part));
-  let full, trail, last;
+  const [ghost, fill, more] = ['.ghost', '.fill', '.more'].map(part => host.querySelector(part));
+  let full, trail, last, own;
   function stretch(part, k) {
     part.style.transform = 'translateX(' + (100 * (k - 1)).toFixed(2) + '%)';
   }
   return {
-    reset() { full = trail = last = undefined; },
+    reset() { full = trail = last = own = undefined; },
     // Nothing to mend. The heart says so itself.
     beat() { host.classList.remove('beat'); void host.offsetWidth; host.classList.add('beat'); },
     update(dt, {hp, maxHp}) {
       const h = hp / maxHp, n = Math.ceil(hp);
+      // What the Spring emerald adds to a hundred is green and goes first.
+      if (own !== maxHp) {
+        own = maxHp;
+        more.hidden = maxHp <= 100;
+        more.style.left = 1e4 / maxHp + '%';
+      }
       if (full === undefined) full = trail = h;
       if (last !== n) {
         if (n > last) { host.classList.remove('healed'); void host.offsetWidth; host.classList.add('healed'); }
@@ -93,6 +99,7 @@ export function healthGauge(host) {
       trail = Math.max(full, trail - dt * .35);
       stretch(fill, full);
       stretch(ghost, trail);
+      if (!more.hidden) stretch(more.firstChild, Math.max(0, full * maxHp - 100) / (maxHp - 100));
     }
   };
 }
