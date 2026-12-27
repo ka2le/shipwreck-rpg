@@ -3,6 +3,10 @@ import './studies.css';
 
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
+  ['looped-hill-01', 'Walk upside down on a curling hill – Test 1', 'Follow the path past the golden birches and over the lip.'],
+  ['tree-portal-01', 'Walk between the portal trees – Test 1', 'Pass between the oaks, then turn around.'],
+  ['white-stag-01', 'Watch the white rabbit become a stag – Test 1', 'Approach the rabbit and watch its ears as it leaps.', '?start=rabbit'],
+  ['rising-falls-01', 'Ride the waterfall uphill – Test 1', 'Step off the log into the current facing the falls.'],
   ['treegen-03', 'TreeGen on the lake trail – Test 3', 'Compare optimized trees with the originals.'],
   ['mat-flight', 'Ellie & Lumi’s Flying Mat', 'Pick a picture and help two friends catch the stars. No reading needed.'],
   ['all-creatures-01', 'All creatures – Hostility test', 'Switch attacks on or off in one clearing.'],
@@ -40,9 +44,9 @@ export function setupStudies(dialog, scene, close) {
   const section = (column,title,items) => {
     const group = add(column,'section');
     if (title) add(group,'h3',title);
-    for (const [slug,label,hint] of items) {
+    for (const [slug,label,hint,query=''] of items) {
       const link = add(group,'a',label);
-      link.href = slug ? root+'prototypes/'+slug+'/' : root;
+      link.href = slug ? root+'prototypes/'+slug+'/'+query : root;
       if (hint) add(link,'small',hint);
       // Re-selecting a paused walk must keep the player's position and query.
       if (scene === slug) {
