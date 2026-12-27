@@ -217,6 +217,9 @@ async function boot(){
   starting=true;started=performance.now();
   try{
     const walks={
+      'root-door-01':()=>import('../prototypes/root-door-01/trail.js'),
+      'sleeping-hill-01':()=>import('../prototypes/sleeping-hill-01/trail.js'),
+      'season-tree-01':()=>import('../prototypes/season-tree-01/trail.js'),
       'rising-falls-01':()=>import('../prototypes/rising-falls-01/trail.js'),
       'looped-hill-01':()=>import('../prototypes/looped-hill-01/trail.js'),
       'tree-portal-01':()=>import('../prototypes/tree-portal-01/trail.js'),
@@ -228,7 +231,8 @@ async function boot(){
     const {createGrove}=await walks[study]();
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
-    const edgePass=study==='rising-falls-01' || study==='treegen-02' || study==='treegen-03' || (study==='treegen-01' && qualities.includes(requested));
+    const edgePass=['root-door-01','season-tree-01','rising-falls-01','treegen-02','treegen-03'].includes(study)
+      || (study==='treegen-01' && qualities.includes(requested));
     renderer=createWalkRenderer(canvas,quality,{touch,requested,edgePass});
     resize();
     world=await createGrove({scene,renderer,quality:quality.value,seed:17653,touch,read,save,forest});
