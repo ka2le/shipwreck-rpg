@@ -77,7 +77,7 @@ export async function encounters(options) {
   ctx.tracks=tracks(ctx);
   const sword=createSword(ctx);
   ctx.sword=sword;
-  const satchel=ctx.satchel=createSatchel({...options,captured:()=>!!ctx.bites?.captured},sword);
+  const satchel=ctx.satchel=createSatchel({...options,gear,captured:()=>!!ctx.bites?.captured},sword);
   function register(actor) {
     if(actor.target) targets.push(actor.target);
     if(actor.targets) targets.push(...actor.targets);

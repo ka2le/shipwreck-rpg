@@ -49,6 +49,11 @@ byId('fps').onchange=()=>{
 function setOptions(open){
   settings.hidden=!open;options.setAttribute('aria-expanded',String(open));
 }
+// Whoever carries the sword may take it along when they start over, or begin as they once came, with bare hands.
+const again=byId('reset'), fresh=byId('fresh');
+function askAgain(open){
+  fresh.hidden=!open;again.setAttribute('aria-expanded',String(open));
+}
 options.onclick=()=>setOptions(settings.hidden);
 settings.addEventListener('focusout',e=>{ if(e.relatedTarget && !settings.contains(e.relatedTarget) && e.relatedTarget!==options) setOptions(false); });
 document.addEventListener('pointerdown',e=>{
@@ -172,6 +177,7 @@ function begin(capture){
   if(pose.hp<=0)reset(route.retry(pose),true);
   updateFlight();
   setOptions(false);
+  askAgain(false);
   clearTimeout(silence);
   last=0;
   active=true; document.body.classList.add('walking');canvas.focus({preventScroll:true});
@@ -221,7 +227,16 @@ pauseButton.addEventListener('pointerup',e=>{
   if(moved>10 || pauseButton.classList.contains('help')) return;
   if(pauseButton.contains(document.elementFromPoint(e.clientX,e.clientY))) pause();
 });
-byId('reset').onclick=e=>{reset();begin(!touch&&e.detail>0);};
+function startOver(e){reset();begin(!touch&&e.detail>0);}
+again.onclick=e=>{
+  const {sword,loose}=combat.gear;
+  if(!sword && !loose.size) {startOver(e);return;}
+  byId('keep').textContent=sword?'With the sword':'With the emeralds';
+  askAgain(fresh.hidden);
+  if(!fresh.hidden) byId('keep').focus({preventScroll:true});
+};
+byId('keep').onclick=startOver;
+byId('bare').onclick=e=>{combat.gear.drop();startOver(e);};
 addEventListener('keydown',e=>{
   if(ready && !active && pose.hp<=0 && !document.querySelector('dialog[open]') && !e.repeat && e.code==='KeyR'){
     reset(); begin(false);
@@ -235,7 +250,7 @@ function fail(error,model=error?.model){
     ? 'The '+model+' could not load. Check your connection and retry.'
     : 'The grove could not draw in this browser. Check WebGL 2 support or retry with lighter detail.';
   byId('error').querySelector('pre').textContent=String(error);
-  for(const id of ['play','reset','controls','loading'])byId(id).hidden=true;
+  for(const id of ['play','reset','fresh','controls','loading'])byId(id).hidden=true;
   byId('simplify').hidden=!!model || quality.value==='phone';
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost');});

@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { medal } from '../sword/fittings.js';
 import { healthGauge } from '../sword/hud.js';
+import { about, layArms, visitors } from './arms.js';
 import { createBag } from './bag.js';
 import { fetchPictures, picture } from './pictures.js';
 import { satchelSounds } from './sounds.js';
@@ -11,12 +12,12 @@ import './satchel.css';
 const {hypot,min,max}=Math;
 const store='shipwreck.valley-sword.satchel';
 
-export function createSatchel({canvas,camera,forest,player,reduced,active,hold,captured},{hud,heal,refuse,drinking}) {
+export function createSatchel({canvas,camera,forest,player,reduced,active,hold,captured,gear},{hud,heal,refuse,drinking,exhibit}) {
   const bag=createBag({
     read(){ return localStorage.getItem(store); },
     save(text){ try { localStorage.setItem(store,text); } catch {/* kept for this visit only */} }
   });
-  const sounds=satchelSounds(forest);
+  const sounds=satchelSounds(forest), news=new Set(); // what has come to the sword since the last look into the satchel
 
   // On the belt, beside the health.
   const belt=document.createElement('div');
@@ -36,14 +37,15 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     <div class="lining">
       <div class="gauge-here"></div>
       <div class="rack" role="group" aria-label="Healing potions"></div>
+      <div class="arms" role="group" aria-label="Sword and emeralds" hidden></div>
       <div class="tray" role="group" aria-label="Treasure"></div>
-      <figure class="stage" tabindex="-1" hidden><canvas></canvas><figcaption><h2></h2><p></p></figcaption></figure>
+      <figure class="stage" tabindex="-1" hidden><canvas></canvas><figcaption><h2></h2><p></p><ul class="powers"></ul></figcaption></figure>
     </div>
     <button class="fitting shut" aria-label="Close satchel">${medal('close')}</button>
   </div>`;
   document.body.append(dialog);
   const el=query=>dialog.querySelector(query);
-  const rack=el('.rack'), tray=el('.tray'), stage=el('.stage'), view=stage.querySelector('canvas'), shut=el('.shut'), caseEl=el('.case');
+  const rack=el('.rack'), armsRow=el('.arms'), tray=el('.tray'), stage=el('.stage'), view=stage.querySelector('canvas'), shut=el('.shut'), caseEl=el('.case');
   const health=healthGauge(el('.gauge-here'));
   let resume, table, shown, drag, last, homing;
 
@@ -52,7 +54,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     count.textContent=n || '';
     flask.classList.toggle('none',!n);
     flask.setAttribute('aria-label',n ? 'Drink a healing potion, '+n+' left' : 'No healing potions');
-    bagButton.classList.toggle('fresh',bag.fresh.size>0);
+    bagButton.classList.toggle('fresh',bag.fresh.size+news.size>0);
     if(!dialog.open) return;
     while(rack.children.length>max(1,n)) rack.lastChild.remove();
     while(rack.children.length<max(1,n)) {
@@ -82,6 +84,12 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     }));
   }
   bag.watch(fill);
+  gear.watch(id=>{
+    if(id===null) news.clear();
+    else { news.add(id); said.textContent=about(id,gear).name; }
+    fill();
+  });
+  const turntable=()=>table??=createTurntable(view,visitors(exhibit));
 
   function drinkHere(bottle) {
     if(!bag.potions) return;
@@ -99,13 +107,15 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
 
   // Lift one out of its place to look at it from all sides.
   function lift(place) {
-    const {id}=place.dataset, {name,story}=thing(id);
-    table??=createTurntable(view);
+    const {id}=place.dataset, {name,story,powers=''}=about(id,gear) ?? thing(id);
+    turntable();
     shown=place; homing=false;
     place.classList.remove('fresh');
     bag.fresh.delete(id);
+    if(id==='sword') news.clear(); else news.delete(id);
     stage.querySelector('h2').textContent=name;
     stage.querySelector('p').textContent=story;
+    stage.querySelector('ul').innerHTML=powers;
     stage.hidden=false;
     shut.setAttribute('aria-label','Put back the '+name.toLowerCase());
     fit();
@@ -119,8 +129,9 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   function travel(back) {
     if(reduced) return;
     const from=shown.querySelector('img').getBoundingClientRect(), to=view.getBoundingClientRect();
-    const k=from.width/to.width;
-    const there={transform:`translate(${from.left+from.width/2-to.left-to.width/2}px,${from.top+from.height/2-to.top-to.height/2}px) scale(${k})`};
+    // The sword lies flat in its recess and stands from corner to corner on the stage.
+    const long=shown.dataset.id==='sword', k=long ? .73*from.width/to.width : from.width/to.width;
+    const there={transform:`translate(${from.left+from.width/2-to.left-to.width/2}px,${from.top+from.height/2-to.top-to.height/2}px) ${long ? 'rotate(45deg) ' : ''}scale(${k})`};
     const path=[there,{transform:'none'}];
     const timing={duration:back ? 260 : 380,easing:back ? 'cubic-bezier(.5,0,.7,.6)' : 'cubic-bezier(.16,.9,.3,1)',fill:'backwards'};
     stage.animate(back ? [{opacity:1},{opacity:1,offset:.55},{opacity:1}] : [{'--veil':0},{'--veil':1}],timing);
@@ -186,15 +197,20 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     resume=hold();
     health.reset();
     dialog.showModal();
+    layArms(armsRow,gear,news,lift);
     lay(); fill();
     health.update(0,player);
-    (tray.querySelector('button') ?? shut).focus({preventScroll:true});
+    (dialog.querySelector('.arms button,.tray button') ?? shut).focus({preventScroll:true});
     // The first focus is for the keyboard. Nobody needs a ring around it who came by touch.
     dialog.classList.remove('keys');
     sounds.open();
     last=0;
     requestAnimationFrame(run);
-    if(!table && bag.found.size) setTimeout(()=>{ if(dialog.open) table??=createTurntable(view); },420);
+    if(!table && bag.found.size+gear.sword+gear.loose.size) setTimeout(()=>{
+      if(!dialog.open || table) return;
+      turntable();
+      if(gear.sword) table.prepare('sword');
+    },420);
   }
   function close() {
     if(!dialog.open) return;
@@ -204,6 +220,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     if(shown) { shown.classList.remove('lifted'); stage.hidden=true; stage.classList.remove('closing'); shown=null; homing=false; shut.setAttribute('aria-label','Close satchel'); }
     drag=null;
     bag.fresh.clear();
+    news.clear();
     fill();
     sounds.shut();
     resume?.();
@@ -216,12 +233,18 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     if(e.code==='KeyQ' && !e.repeat && bag.potions && !shown) rack.firstChild.click();
     const step={ArrowLeft:-1,ArrowRight:1}[e.code];
     if(step && !shown) {
-      const all=[...dialog.querySelectorAll('.rack button:enabled,.tray button')], i=all.indexOf(document.activeElement);
+      const all=[...dialog.querySelectorAll('.rack button:enabled,.arms button,.tray button')], i=all.indexOf(document.activeElement);
       all[(i+step+all.length)%all.length]?.focus();
       e.preventDefault();
     }
   });
   dialog.addEventListener('pointerdown',e=>{ if(e.target===dialog) close(); });
+  // The tap that opens the satchel ends on whatever lies under the finger by then, and that may be the way out again.
+  let opener=null;
+  dialog.addEventListener('click',e=>{
+    if(opener!==null && e.pointerId===opener) { e.preventDefault(); e.stopImmediatePropagation(); }
+    opener=null;
+  },true);
   shut.onclick=()=>shown ? putBack() : close();
   document.addEventListener('visibilitychange',()=>{ if(dialog.open) document.hidden ? forest.pause() : forest.start(); });
 
@@ -241,6 +264,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
       if(e.pointerType==='mouse' || e.button!==0) return;
       e.preventDefault();
       touched=e.timeStamp;
+      opener=e.pointerId;
       act();
     });
     button.addEventListener('contextmenu',e=>e.preventDefault());
@@ -264,10 +288,19 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   // Something picked up hops off the ground and flies straight into the bag, small enough to fight behind.
   const at=new Vector3();
   function gather(id,place) {
-    const first=bag.add(id), button=id===POTION.id ? flask : bagButton;
+    const first=bag.add(id);
     said.textContent=thing(id).name;
     sounds.keep(id,first);
-    if(reduced) { bump(button); return first; }
+    fly(id,place,id===POTION.id ? flask : bagButton);
+    return first;
+  }
+  // An emerald that comes to somebody without a sword.
+  function pocket(id,place) {
+    sounds.keep(id,true);
+    fly(id,place,bagButton);
+  }
+  function fly(id,place,button) {
+    if(reduced) { bump(button); return; }
     at.copy(place).project(camera);
     const ahead=at.z<1, w=innerWidth, h=innerHeight, size=min(72,.13*min(w,h));
     const x=(1+(ahead ? min(.95,max(-.95,at.x)) : 0))*w/2, y=(1-(ahead ? min(.95,max(-.9,at.y)) : -.9))*h/2;
@@ -283,13 +316,12 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
       {...pose(x,y,.6),opacity:0,easing:'cubic-bezier(.2,.8,.4,1)'},{...pose(x,y-size*.6,1),opacity:1,offset:.3,easing:'cubic-bezier(.5,0,.8,.5)'},
       {...pose(gx,gy,.45),opacity:1}
     ],{duration:560}).onfinish=()=>{ sprite.remove(); bump(button); };
-    return first;
   }
 
   fill();
   fetchPictures();
   return {
-    bag, gather, quaff, open,
+    bag, gather, pocket, quaff, open,
     update() { belt.hidden=captured(); },
     // A new walk starts with full loops on the belt. Treasure is kept.
     reset(potions) { bag.potions=potions; },

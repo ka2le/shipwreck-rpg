@@ -1,9 +1,11 @@
 import * as T from 'three';
+import { canopy } from '../sword/canopy.js';
 import { goods } from './models.js';
 
 // A small stage that shows one treasure at a time. The still pictures in the tray are taken on it too
-// (scripts/treasure-pictures.mjs), so a picture and the thing it shows line up exactly.
-export function createTurntable(canvas) {
+// (scripts/treasure-pictures.mjs), so a picture and the thing it shows line up exactly. What is not treasure comes from
+// visitor(id) with a model and a stand of its own: { root, pose(pitch,yaw), live(dt), sky }.
+export function createTurntable(canvas,visitor=()=>null) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.05;
@@ -16,9 +18,18 @@ export function createTurntable(canvas) {
   scene.add(key,rim,new T.HemisphereLight(0xdceaf2,0x5b4a30,.9));
   const stock=goods(), piece=stock.piece();
   scene.add(piece);
-  let yaw=0, pitch=0, spin=0;
+  let yaw=0, pitch=0, spin=0, guest=null, sky;
   return {
-    show(id) { piece.become(id); yaw=pitch=spin=0; },
+    show(id) {
+      if(guest) scene.remove(guest.root);
+      guest=visitor(id);
+      piece.visible=!guest;
+      if(guest) scene.add(guest.root); else piece.become(id);
+      scene.environment=guest?.sky ? sky ??= canopy() : null; // steel is black without something to reflect
+      yaw=pitch=spin=0;
+    },
+    // So that the first look does not have to wait for its shaders.
+    prepare(id) { this.show(id); this.draw(0,{held:true}); },
     size(pixels) { renderer.setSize(pixels,pixels,false); },
     turn(x,y,dt) {
       yaw+=x;
@@ -35,7 +46,8 @@ export function createTurntable(canvas) {
         yaw+=spin*dt;
         pitch*=Math.exp(-.35*dt);
       }
-      piece.rotation.set(pitch,yaw,0,'XYZ');
+      if(guest) { guest.pose(pitch,yaw); guest.live?.(dt); }
+      else piece.rotation.set(pitch,yaw,0,'XYZ');
       renderer.render(scene,camera);
     },
     dispose() { stock.dispose(); renderer.dispose(); }

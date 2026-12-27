@@ -56,6 +56,27 @@
 .flask img { position: absolute; bottom: 0; left: 0; width: calc(var(--s) * .97); max-width: none; display: block; filter: drop-shadow(0 5px 4px #0009); transition: transform .16s cubic-bezier(.2,.9,.3,1.4); transform-origin: 50% 95% }
 .flask:disabled img { filter: brightness(0) drop-shadow(0 1px 0 #d8ab70a0); opacity: .3 }
 .flask.leaving { position: absolute; margin: 0; pointer-events: none; z-index: 3 }
+/* The sword has a long recess of its own with the stones beside it. */
+.arms { grid-column: 1 / -1; display: flex; gap: var(--gap); min-width: 0; width: 100% }
+.arms[hidden] { display: none }
+.recess.blade { width: 100%; height: calc(var(--s) * 1.02); display: flex; align-items: center; justify-content: space-between; padding: 0 2.2% 0 0; background: radial-gradient(ellipse 60% 130% at 30% 42%, #64291a, #1c0b0a 78%) }
+.blade .steel { position: relative; height: 100%; aspect-ratio: 5; flex: none; transition: transform .18s cubic-bezier(.2,.9,.3,1.4) }
+.recess.blade img { transform: none; filter: none; transition: none }
+.blade .steel img { position: absolute; inset: 0; width: 100%; height: 100% }
+.blade .steel img:first-child { filter: drop-shadow(0 6px 4px #000b) }
+.recess.blade.lifted .steel { visibility: hidden }
+@media (hover: hover) { button.blade:hover .steel { transform: translateY(-3%) scale(1.02) } }
+.powers { list-style: none; margin: 0; padding: 0; text-align: left; font: 700 clamp(17px, calc(var(--s) * .165), 22px)/1.15 'Cormorant Garamond', Georgia, serif; color: #ddcfb8 }
+.powers b, .recess .powers b { position: static; font: inherit; color: #f2cf8c; text-shadow: none }
+.powers li { display: flex; align-items: center; gap: .5em; min-height: 1.55em }
+.recess.blade .powers img, .powers img { width: 1.5em; height: 1.5em; flex: none; filter: drop-shadow(0 2px 2px #000a) }
+.powers i { flex: none; width: .86em; height: 1.12em; margin: 0 .32em; background: #0b0706; clip-path: polygon(28% 0, 72% 0, 100% 24%, 100% 76%, 72% 100%, 28% 100%, 0 76%, 0 24%); box-shadow: inset 0 0 0 1px #7a5a30 }
+.blade .powers { margin: 0 auto; font-size: clamp(16px, calc(var(--s) * .148), 19px) }
+.blade .powers li { min-height: 1.26em; line-height: 1 }
+.recess.blade .powers img { width: 1.3em; height: 1.3em }
+.blade .powers i { width: .74em; height: .98em; margin: 0 .28em }
+.stage .powers { margin-top: .7em }
+.stage .powers .none { display: none }
 .tray { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, var(--s)); gap: var(--gap) }
 .recess {
   position: relative; display: block; width: var(--s); height: var(--s); min-width: 0; min-height: 0; border-radius: 3px;
@@ -98,11 +119,20 @@
   #open-satchel { right: calc(var(--side) + 67px); top: var(--top); width: 54px !important; height: 54px !important }
   #quaff { right: calc(max(5vw, var(--side)) + 88px); bottom: calc(max(7vh, 20px, env(safe-area-inset-bottom)) + 66px); width: 64px !important; height: 64px !important }
 }
+@media (max-height: 560px) {
+  /* A phone on its side: smaller recesses, and what the stones do is told when the sword is lifted out. */
+  #satchel:has(.arms:not([hidden])) { --s: clamp(54px, min(10.6vw, 17.6vh), 128px) }
+  .blade .powers { display: none }
+  .recess.blade { justify-content: center; padding: 0 }
+}
 @media (max-width: 620px) {
   #satchel { --s: min(calc((100vw - 76px) / 4.6), 12.2vh) }
   .lining { grid-template: auto auto auto / 1fr; justify-items: center; padding: calc(var(--s) * .2) calc(var(--s) * .14) calc(var(--s) * .4) }
   .rack { width: 100% }
   .tray { grid-template-columns: repeat(4, var(--s)) }
+  .recess.blade { height: calc(var(--s) * .9); padding: 0; justify-content: center }
+  .blade .steel { height: auto; width: 98% }
+  .blade .powers { display: none }
   .gauge-here { --wide: min(236px, 58vw); justify-self: start; margin-left: 6px }
   .stage { grid-template: minmax(0, 1.55fr) minmax(0, 1fr) / 1fr; background: radial-gradient(ellipse 90% 55% at 50% 34%, #6b3420, #28140f 55%, #0c0707) }
   .stage canvas { width: min(94%, 47vh) }

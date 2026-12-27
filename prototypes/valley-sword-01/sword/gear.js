@@ -17,13 +17,14 @@ const HERO = {power: 1, pace: 1, reach: 0, burn: 0, ward: 1, health: 100, mend: 
 const BARE = {...HERO, bare: true, swings: FISTS, through: 0, noise: 2.6};
 const SWORD = {...HERO, bare: false, swings: SWINGS, through: .32, noise: 4.5};
 
-// In the order in which the valley gives them up. colour is the light in the stone, core its bright heart.
+// In the order in which the valley gives them up. colour is the light in the stone, core its bright heart. short and
+// does together say in the satchel what it is good for.
 export const EMERALDS = [
-  {id: 'flame', name: 'Ember emerald', colour: 0xff2a0a, core: 0xff9a3a, gives: {power: 1.2, burn: .3}},
-  {id: 'reach', name: 'Winter emerald', colour: 0x2f9dff, core: 0xc4f1ff, gives: {reach: 1, through: .8}},
-  {id: 'ward', name: 'Storm emerald', colour: 0x9a4dff, core: 0xecc9ff, gives: {ward: .5}},
-  {id: 'haste', name: 'Autumn emerald', colour: 0xffae17, core: 0xfff0a8, gives: {pace: 1.3}},
-  {id: 'life', name: 'Spring emerald', colour: 0x22d873, core: 0xccffd8, gives: {health: 150}},
+  {id: 'flame', name: 'Ember emerald', short: 'Ember', does: 'burns what it cuts', colour: 0xff2a0a, core: 0xff9a3a, gives: {power: 1.2, burn: .3}},
+  {id: 'reach', name: 'Winter emerald', short: 'Winter', does: 'reaches further', colour: 0x2f9dff, core: 0xc4f1ff, gives: {reach: 1, through: .8}},
+  {id: 'ward', name: 'Storm emerald', short: 'Storm', does: 'halves every blow', colour: 0x9a4dff, core: 0xecc9ff, gives: {ward: .5}},
+  {id: 'haste', name: 'Autumn emerald', short: 'Autumn', does: 'swings faster', colour: 0xffae17, core: 0xfff0a8, gives: {pace: 1.3}},
+  {id: 'life', name: 'Spring emerald', short: 'Spring', does: 'adds to your health', colour: 0x22d873, core: 0xccffd8, gives: {health: 150}},
 ];
 export const emerald = id => EMERALDS.find(e => e.id === id);
 

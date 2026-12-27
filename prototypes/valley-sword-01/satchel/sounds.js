@@ -1,7 +1,7 @@
 import { Sound } from '../sword/audio.js';
 
-const METAL={coin:[2350,.5],key:[2900,.35],bell:[1180,1.7],ring:[3100,.3],compass:[1900,.35],spyglass:[1500,.35],astrolabe:[1650,.8],crown:[1320,.5],locket:[3300,.4],nautilus:[1750,.6]};
-const GLASS={pearl:[2700,.3],seaglass:[2500,.4],cup:[1850,.6],float:[1450,.5],bottle:[1580,.5],potion:[1700,.35],idol:[620,.22]};
+const METAL={coin:[2350,.5],key:[2900,.35],bell:[1180,1.7],ring:[3100,.3],compass:[1900,.35],spyglass:[1500,.35],astrolabe:[1650,.8],crown:[1320,.5],locket:[3300,.4],nautilus:[1750,.6],sword:[1240,1.1]};
+const GLASS={pearl:[2700,.3],seaglass:[2500,.4],cup:[1850,.6],float:[1450,.5],bottle:[1580,.5],potion:[1700,.35],idol:[620,.22],flame:[2093,.7],reach:[2637,.8],ward:[1760,.8],haste:[2349,.7],life:[1976,.8]};
 
 export function satchelSounds(forest) {
   const s=new Sound(forest);

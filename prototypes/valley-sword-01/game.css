@@ -36,3 +36,9 @@ h1 {
   border-radius: 2px;
   font: 13px/1.4 system-ui, sans-serif;
 }
+/* Start over asks whoever has the sword how. */
+#reset[aria-expanded=true] { background: none; border-bottom-color: transparent; color: #d9b26d }
+#fresh { display: flex; gap: clamp(14px, 2.1vw, 34px); align-items: center }
+#fresh[hidden] { display: none }
+#fresh button { color: #ffe9bd; text-shadow: 0 1px 5px #000; border-bottom: 1px solid currentColor }
+#fresh button:hover { color: #fff7e2 }

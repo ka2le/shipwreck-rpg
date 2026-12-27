@@ -236,12 +236,18 @@ export function createSword(ctx) {
       });
       return copy;
     },
+    // The same sword once more for the satchel, as it is now. live keeps its light moving while the world stands still.
+    exhibit() { return {model: arm.sword.sword.clone(), live(dt) { arm.time += dt; arm.sword.live(arm.time, 0, false, dt); }}; },
     call(id, {x, z}, near) { audio.call(id, Math.sin(bearing(player, {x, z})), near); },
     // One of the cues in audio.js by name. at is a pan from -1 to 1 or a place in the world.
     sound(name, at, ...rest) { audio[name](typeof at === 'number' ? at : Math.sin(bearing(player, at)), ...rest); },
     // The hands pull the old sword out of its place, or hold it up for an emerald. See moments.js.
     draw: site => moments.draw(site),
-    set: (id, from) => moments.set(id, from),
+    set(id, from) {
+      if (gear.sword) { moments.set(id, from); return; }
+      gear.take(id);
+      ctx.satchel.pocket(id, from.at);
+    },
     get pace() { return moments?.pace ?? 1; },
     get busy() { return !!moments?.busy; },
     state() { return {...rules.state(), held: controls.held, ...(gear && {armed: gear.sword, emeralds: [...gear.set], loose: [...gear.loose]})}; }
