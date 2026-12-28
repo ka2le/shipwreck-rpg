@@ -2,7 +2,7 @@
 
 Can you spot the change from filtering leaf litter to defending the garden?
 
-In [Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=mantleback) the grazer spots you from up to 9.5 m away. It lifts its head, leaves the leaf litter and follows. The neck draws in as the grazer braces for a second. The harmless spore puff in the middle of that warning marks its commitment. Up to then it follows you, also when you back away. Step sideways right after the puff, then strike while the grazer rests. Only a heavy cut can stagger it, and then not again for a while.
+In [Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=mantleback) the grazer spots you from up to 10 m away. It lifts its head, leaves the leaf litter and follows. From five metres out it tucks its neck and keeps coming. About a third of a second later a puff of spores marks the line of the shove. Backing straight away leaves you in reach of its snout. Step sideways as the spores fly, then turn and cut while it rests. A clean heavy cut before the puff can stagger it once. Watch for a second shove when it’s badly hurt.
 
 In [All creatures – Hostility test](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/?start=mantleback) watch the mouth lift a bundle of leaves, press **H** and walk straight ahead for about half a second. Here the grazer defends the litter within 3.36 m of its body and commits after 0.38 seconds. The outstretched snout deals 31 damage once per shove here. In Full world [might.js](../might.js) sets it by region.
 

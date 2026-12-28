@@ -1,14 +1,14 @@
 import {BufferGeometry,Float32BufferAttribute,MathUtils,Points,PointsMaterial,Vector3} from 'three';
 import {Rand,lerp,smooth,wrapPi,TAU} from '../../../prototypes/valley-01/util.js';
 import {rig} from './rig.js';
-import {foresee} from '../pursuit.js';
+import {foresee,stagger} from '../pursuit.js';
 import {strength} from '../might.js';
 
 const {sin,cos,hypot,atan2,abs,min,max,PI}=Math;
 const {damp,clamp}=MathUtils;
 const gap=1.77;
 // Full world only. Metres from the animal, the leash from its nest.
-const sight=10,giveUp=18,leash=23,reach=4.1,top=5.3;
+const sight=10,giveUp=18,leash=23,reach=5.1,top=6.9;
 const intent=['notice','turn','chase','windup','lunge'];
 const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 
@@ -56,8 +56,7 @@ export function createEncounter(ctx,site) {
   const {root,ready}=animal;
   root.add(dust.cloud);
   // In Full world it hunts intruders. Studies keep the small defended nest.
-  // Heavy, not slow: it charges behind its hood and keeps coming.
-  const roam=!!ctx.fullWorld,lock=roam?.6:.38,stroke=roam?.46:.296,warning=roam?.94:1.09;
+  const roam=!!ctx.fullWorld,lock=roam?.32:.38,stroke=roam?.46:.296,warning=roam?.66:1.09;
   const power=strength(ctx,site,{hp:134,damage:31});
   const target={kind:'mantleback',id:site.id+'-grazer',radius:1.55,bodyRadius:1.49,maxHp:power.hp,hit};
   const a={roam,strike:new Vector3(),gills:new Vector3()},previous=new Vector3();
@@ -97,30 +96,30 @@ export function createEncounter(ctx,site) {
     if(state==='flinch') a.speed*=.35;
     if(state==='feed'||state==='lunge'||state==='dead') a.speed=0;
   }
-  // A roaming animal can be interrupted once, then barges through its next
-  // attack. Cuts always wound it, and a cut never shortens its recovery.
-  function staggers(heavy) {
-    if(roam && (a.guard>0||a.state==='recover')) return a.state==='return';
-    return heavy || a.state!=='lunge';
+  function locked() {
+    return a.state==='lunge'||(a.state==='windup'&&a.age>=lock);
   }
-  function hit({damage,heavy,side=1}) {
+  function staggers(heavy,glancing) {
+    if(!roam) return heavy || a.state!=='lunge';
+    return !locked() && stagger(ctx,a,heavy,glancing,true);
+  }
+  function hit({damage,heavy,glancing,side=1}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
     a.impact=heavy?1:.66;
-    dust.burst(a.gills);
+    // Keep the spore puff unambiguous. A clean heavy can break the brace
+    // before the puff, but once committed the animal follows through.
+    if(!roam) dust.burst(a.gills);
     if(!target.hp) enter('dead');
-    else if(staggers(heavy)) {
-      a.guard=2.5;
-      enter('flinch');
-    }
+    else if(staggers(heavy,glancing)) enter('flinch');
     return 'hit';
   }
   function reset() {
     Object.assign(a,{x:site.x,z:site.z,yaw:forward,turn:0,alarm:0,time:1.76,
       side:1,impact:0,pair:1,aim:forward,spent:false,attempts:0,hits:0,
       speed:0,course:forward,spin:0,pace:0,stride:0,step:.46,beat:0,thud:0,lead:0,
-      guard:0,surge:0,again:false,stuck:0,veer:1,lost:0,seenX:site.x,seenZ:site.z});
+      steadyUntil:0,surge:0,again:false,stuck:0,veer:1,lost:0,seenX:site.x,seenZ:site.z});
     target.hp=target.maxHp;
     enter('feed');
     dust.reset();
@@ -199,7 +198,6 @@ export function createEncounter(ctx,site) {
       return;
     }
     a.time+=dt;
-    a.guard=max(0,a.guard-dt);
     a.pair=sin(a.time*5.83)>0?1:-1;
     if(target.engaged && !canDefend) return enter('recover');
     if(state==='feed') {
@@ -222,14 +220,17 @@ export function createEncounter(ctx,site) {
       pivot(bearing(),.75,dt);
       if(abs(wrapPi(bearing()-a.yaw))<.56) enter('windup');
     } else if(state==='windup') {
-      if(roam && age<lock && d>reach+2.6) return enter('chase');
-      if(age<lock) a.aim=bearing();
       if(roam && age<lock) {
-        const mark=foresee(a,player,warning-age+.3,.75), step=min(4.7,(d-2.9)*6)*dt;
-        a.aim=mark.yaw;
-        a.surge=clamp(mark.gap-1.45,.9,4.7);
-        if(step>0) advance(step,a.yaw);
-      }
+        if(d>reach+2.6) return enter('chase');
+        // Lead a steady strafe until the puff. The snout extends over
+        // the first quarter second of the shove.
+        a.aim=foresee(a,player,warning-age+.23,1).yaw;
+        // Carry the run into the brace. Aim the shoulders at the player's
+        // position so the neck can catch a step straight back.
+        a.course=bearing();
+        a.speed=clamp((d-2.65)*7,0,top);
+        a.surge=min(d,4.7);
+      } else if(age<lock) a.aim=bearing();
       if(age>=lock && age-dt<lock) dust.burst(a.gills);
       pivot(a.aim,roam?3:.63,dt);
       if(age>=warning) enter('lunge');
@@ -240,7 +241,7 @@ export function createEncounter(ctx,site) {
         if(roam && !a.again && target.hp<target.maxHp*.5 && d<5) {
           a.again=true;
           enter('windup');
-          a.age=.26;
+          a.age=.1;
         } else enter('recover');
       }
     } else if(state==='flinch' && age>.39) enter(roam?'chase':'recover');
@@ -301,7 +302,7 @@ export function createEncounter(ctx,site) {
   function state() {
     return {state:a.state,age:a.age,x:a.x,y:target.y,z:a.z,yaw:a.yaw,hp:target.hp,
       engaged:target.engaged,attempts:a.attempts,hits:a.hits,
-      locked:a.state==='lunge'||(a.state==='windup'&&a.age>=lock)};
+      locked:locked()};
   }
   return {root,ready,targets:[target],reset,update,state};
 }
