@@ -3,16 +3,18 @@
 import * as THREE from 'three';
 import {EMERALDS, emerald} from './gear.js';
 import {gemMaterial, stone} from './gems.js';
+import {Draw, PULL} from './draw.js';
 
 const {clamp, lerp, smoothstep, degToRad} = THREE.MathUtils;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const PULL = 1.05, FLIGHT = 1.05;
+const FLIGHT = 1.05;
 
 export class Moments {
   // gear is told when the hero really has it.
   constructor(arm, {camera, audio, gear, quake = () => {}}) {
     Object.assign(this, {arm, camera, audio, gear, quake});
-    this.grasp = {pose: [V(0, 0, 0), V(0, 1, 0), V(1, 0, 0)], weight: 0, draw: true};
+    this.grasp = {weight: 1, draw: true};
+    arm.pickup = new Draw(arm);
     const shape = stone();
     // One material for each of them, so that all are ready before the first is found.
     this.loose = new Map(EMERALDS.map(e => {
@@ -28,23 +30,29 @@ export class Moments {
     for (const mesh of this.loose.values()) mesh.visible = false;
     if (this.arm.brace === this.grasp) this.arm.brace = null;
     this.pull = this.flight = this.site = null;
+    this.dip = 0;
     this.queue = [];
-    this.grasp.weight = 0;
   }
   get busy() { return !!(this.pull || this.flight); }
   // Nobody runs while they tug at a sword.
   get pace() { return this.pull ? lerp(1, .1, smoothstep(this.pull.t, 0, .25)) : 1; }
+
+  // Follow the reach if the hand would fall below the view. A player
+  // already looking down needs no help. Leave the input pose alone.
+  glance(dt) {
+    const {pull, camera} = this;
+    if (pull) {
+      pull.nod ??= clamp(.335 + camera.rotation.x, 0, .25);
+      this.dip = pull.nod * smoothstep(pull.t, 0, .43);
+    } else if (this.dip) this.dip *= Math.exp(-5 * dt);
+    return this.dip || 0;
+  }
 
   // The arms have a longer lens than the world. What lies deeper in their picture sits in the same place on the screen.
   see(point, out = V(0, 0, 0)) {
     out.copy(point).sub(this.camera.position).applyQuaternion(this.turn);
     out.z /= this.lens;
     return out;
-  }
-  aim(direction, out = V(0, 0, 0)) {
-    out.copy(direction).applyQuaternion(this.turn);
-    out.z /= this.lens;
-    return out.normalize();
   }
   look() {
     const {camera, arm} = this;
@@ -70,7 +78,7 @@ export class Moments {
     const start = from ? this.see(from.at) : V(-.5, -.62, -.8), size = (from?.size ?? .1) * (from ? 1 : .8);
     this.flight = {id, mesh, t: 0, start, size, turn: from?.turn ?? 0};
     mesh.visible = true;
-    this.arm.play(this.raised(.34, 2.35), null);
+    this.arm.play(this.raised(.34, 2.35));
     this.audio.lift(id);
   }
   // Held up so that the guard with its settings faces the eye.
@@ -102,47 +110,24 @@ export class Moments {
     if (dead && this.pull) this.reset();
     const {pull, site, grasp, arm} = this;
     if (pull) {
-      const t = pull.t += dt, tug = smoothstep(t, .3, .5) * (.36 - .24 * smoothstep(t, .53, .68)) + .88 * smoothstep(t, .68, PULL);
-      // The grove has already drawn the hilt. Grip that exact position, then
-      // ease the wood apart for the next frame. The first tug gains a little.
-      const {at, point, edge} = site.hilt(), [hand, blade, side] = grasp.pose;
+      const t = pull.t += dt;
+      // The grove has already drawn the hilt. Grip that exact position,
+      // then ease the wood apart for the next frame.
+      arm.pickup.plant(pull, site, this.camera, this.turn, this.lens);
+      const tug = smoothstep(t, .84, 1.01) * (.32 - .21 * smoothstep(t, 1.02, 1.16)) + .89 * smoothstep(t, 1.16, PULL);
       site.strain(tug, t);
-      this.aim(point, blade);
-      this.aim(edge, side);
-      if (side.x < 0) side.negate();
-      const reach = 1 - smoothstep(t, .02, .3);
-      this.see(at, hand);
-      hand.x += reach * lerp(.19, .41, this.narrow);
-      hand.y -= reach * reach * .42;
-      hand.z += reach * .37;
-      grasp.weight = 1;
       arm.brace = grasp;
-      if (t > .3 && !pull.groan) { pull.groan = true; this.audio.creak(1); this.quake(.12); }
-      if (t > .68 && !pull.groaned) { pull.groaned = true; this.audio.creak(2); this.quake(.2); }
+      if (t > .84 && !pull.groan) { pull.groan = true; this.audio.creak(1); this.quake(.12); }
+      if (t > 1.16 && !pull.groaned) { pull.groaned = true; this.audio.creak(2); this.quake(.2); }
       if (t >= PULL) {
-        const k = this.narrow;
         this.pull = null;
         arm.brace = null;
-        grasp.weight = 0;
         site.free();
         this.gear.take('sword');
         this.audio.drawn();
         this.quake(.3);
         arm.heat = 1;
-        // Lift first. Let the point trail the hand, turn the edge through
-        // the light on the right, then let its weight lead the descent.
-        const x = Math.min(1, arm.camera.aspect / 1.53), depth = .14 * (1 - k);
-        const key = (t, h, y, z, dx, dy, dz, edge) => [t, V(h * x, y, z), V(dx * x, dy, dz), edge];
-        arm.play([
-          key(.17, .14, -.16, -.93, .13, -.84, -.52, V(.94, .22, -.26)),
-          key(.34, .31, -.19, -.84 - depth, .31, -.47, -.83, V(.44, .85, -.31)),
-          key(.51, .38, -.26, -.8 - depth, .21, .08, -.97, V(-.46, .82, -.04)),
-          key(.71, .38, -.3, -.83 - depth, .03, .58, -.81, V(-.93, .26, .18)),
-          key(.96, .36, -.29, -.86 - depth, -.055 * k, .77, -.64, V(-.93, .08, .11)),
-          key(1.26, .34, -.28, -.85 - depth, -.09 * k, .76, -.65, V(-.91, -.21, -.21)),
-          key(1.56, .36, -.3, -.82 - depth, -.06 * k, .71, -.7, V(-.94, -.05, -.07)),
-          key(1.82, .40, -.34, -.79 - depth, -.05 * k, .62, -.78, V(-.87, -.12, -.23))
-        ], grasp.pose);
+        arm.pickup.release();
         // What was found too early now has its place.
         for (const id of this.gear.loose) this.queue.push([id, null]);
       }

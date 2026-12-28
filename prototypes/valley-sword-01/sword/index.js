@@ -160,6 +160,7 @@ export function createSword(ctx) {
     camera.rotation.x += (kick + Math.sin(clock * 31) * tremor - (s?.spec.heavy ? cut * .022 : 0)) * intensity;
     camera.rotation.y += (Math.sin(clock * 40) * tremor + way * cut * .012) * intensity;
     camera.rotation.z += (roll + way * cut * .012 + fall * .46) * intensity;
+    if (moments) camera.rotation.x -= moments.glance(dt) * intensity;
     const next = fov + (rush * 11 - punch * 2.2) * intensity;
     if (camera.fov !== next) { camera.fov = next; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();

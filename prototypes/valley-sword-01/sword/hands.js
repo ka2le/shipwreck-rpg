@@ -272,7 +272,38 @@ export function makeHand() {
   hand.rotation.y = Math.PI + 1.16;
   hand.position.y = .024;
   hand.updateMatrix();
-  return {hand, wrist: wrist.applyMatrix4(hand.matrix), wristAxis: along.transformDirection(hand.matrix)};
+  return {hand, wrist: wrist.applyMatrix4(hand.matrix)};
+}
+
+// A relaxed glove for skinning. The gaps between fingers in the bind pose
+// keep the leather on adjacent fingers separate when the hand opens.
+export function makeJointedGlove(material, wrist, digits, thumbBones) {
+  const s = new Sculpt(), up = V(0, 1, 0), studs = [], rubs = [];
+  s.ball([35, 0, 2], [18, 45, 37], hide, 12);
+  s.chain([[34, -22, 4, 17], [32, -24, 35, 22], [...wrist, 27]], hide, 10);
+  s.chain([[34, 24, -6, 16], [33, 12, 18, 18], [29, -7, 45, 22]], hide, 10);
+  for (const {points, r} of digits) {
+    const [x, y, z] = points[0];
+    s.chain([[32, y * .45 - 18, 37, 14], [35, y * .91, 8, r * 1.04], [x, y, z, r * 1.08]], hide, 6);
+    s.ball([x, y, z], [r * 1.16, r * 1.04, r * 1.16], hide, 4);
+    finger(s, up, points, r);
+    s.ball([x + 7, y, z + 1], [8, r * .88, 12.5], pad, 2);
+    studs.push([[x, y, z], [1, 0, -.12], r * .4]);
+    rubs.push([V(x + 13, y, z - 7), 12], [V(...points[1]).add(V(9, 0, -4)), 10]);
+  }
+  const [a, b, c, d] = thumbBones;
+  s.chain([[...a, 20], [...b, 14]], hide, 8);
+  const cap = thumb(s, b, c, d, 12.4, studs, rubs);
+  const along = V(-4, -18, 45).normalize();
+  const wraps = [
+    wound(V(...wrist).addScaledVector(along, -35), along, 3, 10),
+    wound(V(0, 0, -1), V(0, .06, 1), 2, 11, x => smoothstep(x, 28, 36))
+  ];
+  return glove(s, material, {studs, rubs, wraps, paint(c, p, n) {
+    cap(c, p);
+    if (p.z > 46 && p.y < 24) seam(c, p.x * .8 + p.y * .6 - 10, p.x * .6 - p.y * .8);
+    c.multiplyScalar(.82 + .28 * Math.abs(n.x));
+  }});
 }
 
 // The same glove, open on the edge of a ledge. Palm down, fingers along -Z and bent
@@ -327,10 +358,11 @@ function turned(profile, material, shape) {
   return new THREE.Mesh(g.scale(.001, .001, .001), material);
 }
 
-export function makeForearm(material) {
+export function makeForearm(material, elbow = 850) {
   const rings = [], bracer = y => 33.5 - y * .12;
-  for (let y = -850; y <= -150; y += y < -350 ? 20 : 8) {
-    rings.push([48 + 7 * smoothstep(-y, 150, 177) + 30 * smoothstep(-y, 150, 500), y, '#215758']);
+  for (let y = -elbow; y <= -150; y += y < -350 ? 20 : 8) {
+    const inset = elbow < 500 ? 34 * smoothstep(-y, elbow - 33, elbow) : 0;
+    rings.push([48 + 7 * smoothstep(-y, 150, 177) + 30 * smoothstep(-y, 150, 500) - inset, y, '#215758']);
   }
   rings.push([51, -147, '#102522'], [48, -146, lining]);
   rings.push([51, -145, hide], [51, -136, lining], [50, -134, pad], [50, -132, lining]);
@@ -375,4 +407,17 @@ export function makeForearm(material) {
   }
   sleeve.add(trim, rivets(studs));
   return sleeve;
+}
+
+export function makeUpperSleeve(material, length) {
+  const rings = [[0, -length - 58, '#194647'], [43, -length - 44, '#215758']];
+  for (let y = -length - 28; y <= 110; y += 12) {
+    rings.push([66 + 22 * smoothstep(y, -length, 0), y, '#215758']);
+  }
+  rings.push([73, 132, '#215758'], [50, 152, '#215758'], [0, 164, '#153937']);
+  return turned(rings, material, (radius, y, a, color) => {
+    const fold = Math.sin(y * .09 + Math.sin(a * 3)) + .6 * Math.sin(a * 8 - y * .035);
+    color.multiplyScalar(.93 + .22 * fold);
+    return radius && radius + 4 * fold;
+  });
 }
