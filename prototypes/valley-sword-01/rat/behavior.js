@@ -114,19 +114,25 @@ export function createHunt(ctx, home) {
       time:Math.abs(seed%5), flinch:0, side:1, phase:0, ground:target.y-.24});
   }
 
-  function hit({damage,knockback,dx,dz,side,heavy,glancing}) {
+  const committed = () => target.state==='windup' && motion.age>=windup-skill.still;
+
+  function hit({kind,damage,knockback,dx,dz,side,heavy,glancing}) {
     if (!target.hp) return 'miss';
     const alert=target.engaged;
     target.hp = max(0,target.hp-damage);
     target.engaged = target.hp > 0;
     motion.side = Math.sign(side) || 1;
     motion.flinch = 1;
-    vx = dx*knockback;
-    vz = dz*knockback;
-    // A cut timed into the spring knocks it down. Light cuts to the
-    // shoulders before takeoff make it flinch but don't cancel the bite.
+    // A light punch into an incoming rat checks its momentum. It drops
+    // near the hand, while an uppercut still throws it clear.
+    const jab = ctx.fullWorld && kind==='fist' && !heavy && !glancing;
+    const carry = jab && target.state==='leap' && !spent ? .25 : 0;
+    vx = dx*knockback + carry*vx;
+    vz = dz*knockback + carry*vz;
+    // Once it plants for takeoff, a jab can break the spring. Earlier
+    // punches make it flinch while it can still adjust its aim.
     if (!target.hp) enter('dead');
-    else if (!glancing && (heavy || target.state==='leap' || target.state==='charge')) enter('reel');
+    else if (!glancing && (heavy || target.state==='leap' || target.state==='charge' || jab && committed())) enter('reel');
     else if (!alert) enter('alert');
     return 'hit';
   }
@@ -262,7 +268,7 @@ export function createHunt(ctx, home) {
       case 'windup':
         // Lead a running target, then commit before takeoff.
         // There is no tracking after that. A sidestep leaves the strike line.
-        if (age < windup-skill.still) {
+        if (!committed()) {
           const away = player.vx*sin(face)+player.vz*cos(face);
           const lead = away>0 ? .27 : min(skill.ahead,d/10);
           locked = atan2(player.x-t.x+player.vx*lead,player.z-t.z+player.vz*lead);

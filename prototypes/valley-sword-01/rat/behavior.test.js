@@ -9,6 +9,7 @@ import { createRat } from './index.js';
 import { createGleaners } from './gleaners.js';
 import { groundPoint, nests, remains, walker, clearPath } from '../trail.js';
 import { combat } from '../sword/combat.js';
+import { createGear } from '../sword/gear.js';
 
 function setup(hz=60) {
   const terrain=lowerTerrain(makeTerrain(Noise(17653)));
@@ -187,6 +188,49 @@ for (const hz of [30,60,120]) test('sidestepping the committed spring avoids all
   assert.equal(hits.length,0);
   assert.equal(rat.target.state,'recover');
 });
+
+// Face a single rat on level ground. Let the actual fists, opening
+// step, knockback and hit stops decide whether the two bodies meet.
+function box(hz,distance,state,delay,punches=1) {
+  const player={x:0,z:0,y:1.62,yaw:0,pitch:-.33,vx:0,vz:0,walked:0,bob:0,maxHp:100};
+  const ctx={player,targets:[],carrion:[],gear:createGear(),fullWorld:true,
+    height:()=>0,constrain:(x,z)=>({x,z})};
+  const hands=combat(ctx), move=walker(ctx,ctx.targets);
+  ctx.hurt=hands.hurt;
+  const rat=createHunt(ctx,{x:0,z:-distance,id:'spring'});
+  ctx.targets.push(rat.target);
+  const contacts=[];
+  let speed=0;
+  for(let i=0;i<hz*2;i++) {
+    const dt=hands.timeStep(1/hz), before=rat.target.state;
+    const {swings,hits}=hands.state();
+    const press=swings ? swings<punches : before===state && rat.age>=delay;
+    move(player,0,0,dt,!!hands.swing,false);
+    hands.update(dt,press);
+    if(hands.state().hits>hits) contacts.push(before);
+    rat.update(dt);
+    if(rat.target.state==='leap') speed=Math.max(speed,rat.speed);
+  }
+  return {contacts,speed,...hands.state()};
+}
+
+for(const hz of [30,60,120]) {
+  test('a close jab breaks a committed spring but an early one still costs a bite at '+hz+' Hz',()=>{
+    const early=box(hz,1.65,'windup',.02), timed=box(hz,1.65,'windup',.24);
+    assert.deepEqual(early.contacts,['windup']);
+    assert.deepEqual(timed.contacts,['windup']);
+    assert.equal(early.hp,74);
+    assert.equal(timed.hp,100);
+    assert.equal(box(hz,8,'windup',.24).hits,0);
+  });
+
+  test('a jab into a fast leap drops the rat within reach of the other fist at '+hz+' Hz',()=>{
+    const reply=box(hz,8,'leap',.06,2);
+    assert.ok(reply.speed>7);
+    assert.deepEqual(reply.contacts,['leap','reel']);
+    assert.equal(reply.taken,0);
+  });
+}
 
 test('a cut into the leap breaks contact, a finishing blow drops the rat and retry restores it',()=>{
   const {player,rat,until,t,step,hits,home}=setup();
