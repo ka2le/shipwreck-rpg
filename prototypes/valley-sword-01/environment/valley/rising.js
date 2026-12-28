@@ -20,7 +20,9 @@ function column({ Q,noise }) {
   const around=(seed,middle,half,k,weight)=>{
     const whole=half>3, cols=whole ? (phone ? 16 : 30) : Math.max(4,Math.ceil(half*(phone ? 7 : 12)))+1, P=[];
     const angle=(j,t)=>middle+(whole ? -TAU*j/cols : half*(1-2*j/(cols-1)))+.24*Math.min(t,RISE);
-    for (const t of times) {
+    // Down where the stem is smooth the bands would only be drawn on top of it for nothing.
+    const run=whole ? times : times.filter(t=>course(t,c).u>.13);
+    for (const t of run) {
       course(t,c);
       const l=hypot(c.vx,c.vy), nx=c.vy/l, ny=-c.vx/l, { deep,wide }=girth(Math.min(c.u,1),c.u<1 ? c.y-FALLS.pool : 99);
       const over=wide+.8*smooth(1,2,c.u), loose=smooth(.1,1,c.u);
@@ -30,10 +32,10 @@ function column({ Q,noise }) {
         P.push(c.x+nx*d,c.y+ny*d,FALLS.z+z);
       }
     }
-    g.surface(times.length,cols,P,whole,(i,j)=>[(whole ? j/cols*TAU : j/(cols-1)*2*half)*3.1,times[i]],
-      (i,j)=>[[seed,whole ? 0 : j*2/(cols-1)-1,weight,course(times[i],c).u]]);
+    g.surface(run.length,cols,P,whole,(i,j)=>[(whole ? j/cols*TAU : j/(cols-1)*2*half)*3.1,run[i]],
+      (i,j)=>{ const {u}=course(run[i],c); return [[seed,whole ? 0 : j*2/(cols-1)-1,whole ? weight : weight-1.5*(1-smooth(.13,.36,u)),u]]; });
   };
-  around(.11,0,4,1,.92);
+  around(.11,Math.PI,4,1,.92); // its seam towards the rock
   for (const band of [[.71,.1,.85,1.1,.80],[.39,1.2,.55,1.15,.78],[.14,-1.25,.5,1.17,.75],[.89,.5,.33,1.27,.88],[.59,-.55,.4,1.24,.94],
     [.27,1.95,.4,1.2,.68],[.48,-1.95,.4,1.2,.68],[.85,-.05,.17,1.42,.74],[.33,2.9,.5,1.12,.7]]) around(...band);
   const geometry=g.build();
@@ -162,7 +164,7 @@ const brimFragment=/* glsl */`
     vec2 push=normalize(vAt+vec2(.001))*(.25+1.9*exp(-r*.28)), q=vAt*.23+warp.rb*.3;
     vec3 a=mix(texture2D(uWater,q-k*push*.5).rgb,texture2D(uWater,q+.47-fract(k+.5)*push*.5).rgb,abs(2.*k-1.));
     vec3 b=texture2D(uWater,vAt*.47-uTime*push*.05+a.gb*.16).rgb;
-    float churn=smoothstep(6.2,1.,r+2.2*warp.r+1.4*(a.r-.5));
+    float churn=smoothstep(5.8,.4,r+3.*warp.r+1.8*(a.r-.5));
     vec3 ring=rings(vP.xz)*(1.-churn);
     vec3 V=normalize(cameraPosition-vP);
     vec2 ripple=(a.gb-.5+.6*(b.gb-.5))*(.34+.9*churn)+ring.xy*.55;
@@ -173,8 +175,8 @@ const brimFragment=/* glsl */`
     float glint=pow(max(dot(R,uSunDir),0.),90.);
     vec3 c=mix(deep,sky,.05+.85*pow(1.-clamp(dot(N,V),0.,1.),4.))+vec3(1.,.95,.82)*glint*.8+vec3(.42,.50,.52)*ring.z*.34;
     float edge=smoothstep(.34,.0,depth);
-    float foam=smoothstep(.66,1.02,a.r*.74+b.r*.30+.72*churn+.20*edge+.36*warp.b);
-    c=mix(c,vec3(.66,.79,.84)*(.42+b.r*.72+warp.g*.5),foam);
+    float foam=smoothstep(.72,1.10,a.r*.84+b.r*.38+.44*churn+.20*edge+.36*warp.b);
+    c=mix(mix(c,vec3(.085,.255,.255)*(.7+.8*a.g),.75*churn),vec3(.62,.78,.83)*(.30+b.r*.55+a.r*.40+warp.g*.5),foam);
     float alpha=mix(.30,.97,smoothstep(.0,.85,depth))*smoothstep(-.02,.05,vRim.x);
     gl_FragColor=vec4(valleyAir(c*(.37+.63*uDay),vP),max(foam*.95*smoothstep(-.02,.05,vRim.x),alpha));
     ${OUT}
