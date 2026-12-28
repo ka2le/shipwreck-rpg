@@ -23,7 +23,7 @@ import { clearPath } from '../../trail.js';
 const SEED=17653; // the one the game opens with
 const build=(seed=SEED)=>{
   const noise=Noise(seed), old=lowerTerrain(makeTerrain(noise));
-  return { old, ...finish(openValley(noise,old,{beds:{clearings}})) };
+  return { old, ...finish(openValley(noise,old,{beds:{clearings},breaker:true})) };
 };
 const world=build(), { old, land, terrain, solids }=world, { hypot, abs, max }=Math;
 
@@ -45,7 +45,7 @@ function furnish(name) {
     uFogCool:value(new THREE.Color()), uFogWarm:value(new THREE.Color()), uFogP:value(new THREE.Vector4(.0115,.02,0,.4)) };
   const valley=finish(createValley({ ways:world, clearings, dense:true, Q:{ name, fadeGrass:[11,18,5], fadeSmall:[8,14,4] }, seed:SEED, root:firstWalk(), tex, mats:materials(), shared, flora:{}, px:value(300) }));
   valley.group.visible=true;
-  return { valley, laid, shared };
+  return { valley, laid, shared, tex };
 }
 let full; // the finished valley, built by the test that checks it can be
 
@@ -312,8 +312,9 @@ test('a 22 metre snowfield surrounds each hunt, with room for an 18 metre pursui
 test('every level of detail stops a walker in the same places', ()=>{
   assert.ok(full,'needs the finished valley');
   for (const name of ['high','phone']) {
-    const own=circles(), laid=record(own);
-    const env={ parent:new THREE.Group(), land, solids:own, reserved:reserveClearings(clearings), woodland:createWoodland(land,true), dense:true, patch:homePatch(land.noise), noise:land.noise, Q:{ name }, seed:SEED, root:firstWalk(), mats:materials(), seasons:{}, bare:[] };
+    const own=circles(); for (const { x,z,r } of land.breaker.closed()) own.add(x,z,r);
+    const laid=record(own);
+    const env={ parent:new THREE.Group(), land, solids:own, shared:full.shared, tex:full.tex, reserved:reserveClearings(clearings.concat(land.breaker.view)), woodland:createWoodland(land,true), dense:true, patch:homePatch(land.noise), noise:land.noise, Q:{ name }, seed:SEED, root:firstWalk(), mats:materials(), seasons:{}, bare:[] };
     finish(createLandmarks(env)); finish(plantForest(env));
     assert.equal(laid.length,full.laid.length,name);
     laid.forEach((c,i)=>assert.deepEqual(c,full.laid[i],name));

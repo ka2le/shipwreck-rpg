@@ -22,7 +22,7 @@ function traits(material) {
 
 // slots: the models of cover.js with { name, geometry, material, reach, evergreen }. grow(i,j) lists the plants of
 // one cell for each of them, cell metres wide. Matrices, as they stand on the ground.
-export function* createUnderwood({ parent, Q, shared, seasons, slots, grow, cell }) {
+export function* createUnderwood({ parent, Q, shared, seasons, slots, grow, turned, cell }) {
   const high=Q.name==='high', phone=Q.name==='phone', edge=high ? 165 : phone ? 72 : 122, W=SIDE*cell;
   const taking=slots.map((s,k)=>({ ...s, k })).filter(s=>AFAR.has(s.name));
   const kinds=taking.map(s=>({ plant:true, leaves:s.geometry, map:s.material.map, traits:traits(s.material) }));
@@ -35,15 +35,14 @@ export function* createUnderwood({ parent, Q, shared, seasons, slots, grow, cell
   function* raise(plot) {
     const rows=[];
     for (let a=0; a<SIDE; a++) for (let b=0; b<SIDE; b++) {
-      const sets=grow(plot.i*SIDE+a,plot.j*SIDE+b);
-      for (let n=0; n<taking.length; n++) {
+      for (const sets of [grow(plot.i*SIDE+a,plot.j*SIDE+b),turned(plot.i*SIDE+a,plot.j*SIDE+b)]) for (let n=0; n<taking.length; n++) {
         const list=sets[taking[n].k]; if (!list) continue;
         const { half, low, high:top }=cards.frames[n], tall=top-low, { reach, evergreen }=taking[n];
         for (let o=0; o<list.length; o+=16) {
           const x=list[o+12], z=list[o+14], s=hypot(list[o],list[o+1],list[o+2]), up=list[o+5];
           seasonAt(seasons,x,z,season);
           rows.push(2*half*s,atan2(-list[o+2],list[o]),min(1,max(.5,.36+.64*top*up)),season[0]*.8, list[o+4]*tall,up*tall,list[o+6]*tall,season[1]*(evergreen ? .16 : 1),
-            1,reach/REACH,n,season[2], x,list[o+13]+low*up,z,1);
+            1,reach/REACH,n,season[2], x,list[o+13]+low*up*(list[o+15]===1 ? 1 : Math.cos(list[o+15]-1)),z,list[o+15]);
         }
       }
       yield;

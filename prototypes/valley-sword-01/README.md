@@ -2,7 +2,7 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
-## Fourteenth walk · The river that climbs
+## The river that climbs
 
 Do you dare to let go when the river takes you? [Stand by the log bridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls), step off the log on the side of the falls and drift. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/304a3ad/prototypes/valley-sword-01), where the water fell like any other.
 
@@ -12,6 +12,16 @@ Do you dare to let go when the river takes you? [Stand by the log bridge](https:
 - **The pool.** Something has been [washed ashore](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rim) up there.
 
 [rise.js](environment/valley/rise.js) is the path of the water, shared by the picture, the ride and everything that is carried. [rising.js](environment/valley/rising.js) draws it and [upriver.js](upriver.js) adds the sounds, the cargo and the chest. With `rising:false` in [main.js](main.js) the old fall is back. The first sketch is [the study](../rising-falls-01/README.md).
+
+## A wave of earth
+
+How does it feel to walk up a wave that has set, and around to the top of it? [Start on the shore path](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=earth-wave), go in under the curl and keep holding **W**. Compare it with [the first study](https://ka2le.github.io/shipwreck-rpg/prototypes/looped-hill-01/).
+
+- **Gravity.** Down is where the ground is. It turns with every step up the face, so that the forest hangs overhead when you stand in the ceiling, and swings back round the lip. From ground to ground takes about 25 seconds. The world never turns faster than 85 degrees a second. Jumps come back to the side they left from.
+- **Growth.** Oaks and birches stand on the crest and hang from the ceiling, away from each other. Ferns, grass and flowers follow the ground, and white anemones grow where there was foam. Everything sways in the same storm.
+- **Water.** Bare furrows run the way the water was drawn up, roots drip from the lip and clods of earth hang where the spray was. Rain stays outside.
+
+[shape.js](environment/breaker/shape.js) is the surface and [earth.js](environment/breaker/earth.js) its place in the valley and the steps on it. [footing.js](footing.js) boards it as one more way to move, and [encounters.js](encounters.js) turns the eye.
 
 ## Thirteenth walk · Bare hands
 

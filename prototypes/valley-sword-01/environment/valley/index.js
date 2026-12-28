@@ -45,7 +45,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
   // dense closes the woods, lets them climb and plants more beside the trails. Studies in one clearing do without.
   const woodland=createWoodland(land,dense), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[], camps, dense, art };
-  if (land.paint) env.reserved=reserveClearings(clearings);
+  if (land.paint) env.reserved=reserveClearings(land.breaker ? clearings.concat(land.breaker.view) : clearings);
   env.seasons=yield* paintLand(land,woodland);
   // The same small map tells every leaf and stone how much shade to expect beyond the shadow map.
   if (shared.uWoods) { shared.uWoods.value=env.seasons.uLand.value; shared.uWoodsR.value.copy(env.seasons.uLandR.value); }

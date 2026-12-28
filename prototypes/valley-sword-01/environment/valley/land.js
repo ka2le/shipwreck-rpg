@@ -8,6 +8,7 @@ import { network, layStreams, layTrails } from './paths.js';
 import { paintDistricts } from './brushes.js';
 import { BRIDGE, BROW, EXCURSIONS, FALLS, SHELVES, browShore, gorge, onBridge } from './gorge.js';
 import { thawed } from './keeps.js';
+import { layBreaker } from '../breaker/earth.js';
 
 const { abs, hypot, max, min } = Math;
 export const INNER = { x:-640, z:-1480, step:4, nx:321, nz:401 };
@@ -18,9 +19,10 @@ export const GRADE = .37;
 export const homeWeight = (x,z) => z<-92 || z>92 || x>78 || x<-78 ? 0 : smooth(-92,-69,z)*smooth(78,44,abs(x))*smooth(92,50,z);
 
 // rising turns the great fall in the gorge upside down, see rising.js.
-export function* surveyLand(noise, home, {strokes,beds,rising=false}={}) {
+export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={}) {
   const paint=strokes===null ? null : paintDistricts(noise,INNER,strokes);
   const shelves=paint ? PADS.concat(SHELVES) : PADS;
+  const wave=paint && breaker ? layBreaker(noise) : null; // see breaker/earth.js
   const { n2 }=noise, relief=createRelief(noise,paint,shelves);
   const inner=yield* survey(INNER,relief.shaped), outer=yield* survey(OUTER,relief.shaped);
 
@@ -119,6 +121,7 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false}={}) {
     const garden=paint ? thawed(x,z,n2) : 0;
     if (garden>0) { y-=.42*P.snow*garden; P.snow*=1-garden; }
     P.y=paint ? gorge(x,z,y,n2,rising) : y;
+    if (wave) P.y-=wave.sunk(x,z);
     if (paint && x>FALLS.x-4 && x<-43 && abs(z-FALLS.z)<11 && P.y<FALLS.pool+.25) {
       P.level=FALLS.pool;
       P.wet=P.y-FALLS.pool;
@@ -176,7 +179,8 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false}={}) {
     for (const [wx,wz,r] of WARM) S.hot=max(S.hot,smooth(r+3,r-13,hypot(x-wx,z-wz)+3*n2(x*.09,z*.09)));
     return S;
   }
-  return { LAKE, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, rising:!!paint && rising, lakeQ:relief.lakeQ };
+  wave?.settle((x,z)=>probe(x,z).y+wave.sunk(x,z));
+  return { LAKE, breaker:wave, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, rising:!!paint && rising, lakeQ:relief.lakeQ };
 }
 
 // For tests and tools that can wait.

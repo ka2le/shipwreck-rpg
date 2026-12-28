@@ -25,6 +25,7 @@ export function scramble({ land, room, lower, push, CLEAR, GATE }) {
   // Their circles only hold somebody who cannot stride up. Once inside, the shape itself says how far.
   let px=0, pz=0, pf=0;
   const mounted=c=>{
+    if (c.pass) return true;
     if (!c.hold) return false;
     const dx=c.x-px, dz=c.z-pz, d=hypot(dx,dz), r=c.r+BODY-.004;
     if (d<r) return true;
@@ -175,5 +176,5 @@ export function scramble({ land, room, lower, push, CLEAR, GATE }) {
     return { x:ox,z:oz };
   }
 
-  return { soil,floor,level,lean,beaten,near,free,fit,walk,fall, get on() { return on; } };
+  return { breaker:land.breaker,soil,floor,level,lean,beaten,near,free,fit,walk,fall, get on() { return on; } };
 }
