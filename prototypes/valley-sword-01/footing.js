@@ -30,13 +30,13 @@ export function createFooting(ctx,felt={}) {
   const slope={x:0,z:0}, spot={x:0,y:0,z:0,g:0}, river=world.land?.rising, flow={x:0,z:0}, stream={};
   let ride=null, free=0; // on the way up with the river, and for how long it lets somebody be who has jumped off
   let mode, feet, vy, lag, dip, dipping, stagger, stuck, grip, air, battered, astray, pushing, pull, toil, camp, last={};
-  let q, hop=0; // on the wave: where, and how high above it
+  let q, hop=0, glide=false; // on the wave: where, how high, or falling off the crest
   let held, look, bold, leap, leapt, ahead=true, busy=false, wedged=false; // held back for, next look for an edge, walk up to it, a jump that is wanted, one that was taken
 
   // Somebody else may have moved the walker: a reset, a landing after flight or the plant.
   function settle(p) {
     if(p.x===last.x && p.z===last.z && p.y===last.y) return;
-    mode='walk'; vy=dip=dipping=stagger=stuck=grip=air=battered=pushing=toil=held=look=bold=leap=0; astray=leapt=false; pull=null; camp={x:p.x,z:p.z}; ride=null; free=0;
+    mode='walk'; vy=dip=dipping=stagger=stuck=grip=air=battered=pushing=toil=held=look=bold=leap=0; astray=leapt=glide=false; pull=null; camp={x:p.x,z:p.z}; ride=null; free=0;
     feet=ground.floor(p.x,p.z,p.y-EYE);
     lag=p.y-EYE-feet;
     if(wave?.within(p.x,p.z)>0) { lag=0; board(p); }
@@ -50,14 +50,26 @@ export function createFooting(ctx,felt={}) {
   }
   function surf(p,h) {
     const {ax,az}=wave.way, along=p.vx*ax+p.vz*az, front=p.vz*ax-p.vx*az;
+    const flying=q.flight;
     p.walked+=wave.move(q,along*h,front*h,h);
-    felt.surf?.(h,wave.at(q,spot).g);
+    const {x,y,z,g}=wave.at(q,spot);
+    felt.surf?.(h,g);
+    if(flying && !q.flight) {
+      dipping=max(dipping,4);
+      felt.land?.({speed:3.2,height:.4,damage:0,depth:0});
+    }
     if(hop>0 || vy>0) {
       vy-=G*h; hop+=vy*h;
       if(hop<=0) { if(vy<-2.2) felt.land?.(hurt(p,-vy,0,{})); dipping=max(dipping,min(-vy,10)*1.25); hop=vy=0; }
     }
-    const {x,y,z}=wave.at(q,spot);
     p.x=x; p.z=z; feet=y+hop;
+    if(q.drop) {
+      // The outward push clears the whole overhang. Its updraft breaks
+      // the fall, but the valley still decides where the feet touch down.
+      p.vx-=(7.5-front)*az; p.vz+=(7.5-front)*ax;
+      enter('air'); glide=leapt=true;
+      return;
+    }
     if(!wave.left(q)) return;
     // Back on the valley's own ground, a hand's breadth beyond the seam.
     const l=hypot(p.vx,p.vz) || 1, x1=x+.06*p.vx/l, z1=z+.06*p.vz/l;
@@ -72,7 +84,7 @@ export function createFooting(ctx,felt={}) {
     if(name!=='air' && name!=='slide') stuck=0;
     if(name!=='climb') pull=null;
     if(name!=='ride') ride=null;
-    if(name!=='air') leapt=false;
+    if(name!=='air') leapt=glide=false;
     if(name==='slide' || name==='swim' || name==='ride') astray=true;
     if(!astray) toil=0;
   }
@@ -325,7 +337,7 @@ export function createFooting(ctx,felt={}) {
       felt.scrape?.(h,v);
     } else {
       air+=h;
-      vy=max(-TERMINAL,vy-G*h);
+      vy=max(glide ? -7 : -TERMINAL,vy-G*h);
       if(river) {
         // The rising river draws the air along. Beside it one comes down like a leaf.
         free-=h;
@@ -339,7 +351,7 @@ export function createFooting(ctx,felt={}) {
         const l=hypot(tx,tz), e=edge(p,tx/l,tz/l,.62,1.3);
         if(e && e.to.y>feet+.25) { hoist(p,e); return; }
       }
-      const a=1-exp(-(tx||tz ? 1.5 : .35)*h);
+      const a=glide && air<.65 ? 0 : 1-exp(-(tx||tz || glide ? 1.5 : .35)*h);
       p.vx+=(tx-p.vx)*a; p.vz+=(tz-p.vz)*a;
       if(air>.28) felt.rush?.(h,hypot(p.vx,vy,p.vz));
     }
@@ -421,7 +433,7 @@ export function createFooting(ctx,felt={}) {
       felt.jump?.();
       return;
     }
-    const steady=mode==='walk' || mode==='wave' && !hop || mode==='air' && !leapt && air<GRACE;
+    const steady=mode==='walk' || mode==='wave' && !hop && !q.flight || mode==='air' && !leapt && air<GRACE;
     if(!steady) return;
     leap=0;
     if(mode==='wave') { vy=LEAP; felt.jump?.(); return; }
@@ -464,7 +476,7 @@ export function createFooting(ctx,felt={}) {
     // A landing, a fresh start or a locally different way of walking
     // ends the last step, even when it happens to be at the same spot.
     release() {
-      last={}; q=undefined; hop=0;
+      last={}; q=undefined; hop=0; glide=false;
       ride=pull=null; free=vy=leap=0; mode='walk';
       busy=wedged=false;
     },

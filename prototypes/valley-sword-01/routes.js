@@ -134,12 +134,14 @@ export const overlooks=[
   {id:'rime-shelves',x:442.4,z:-744.91,yaw:4.084,pitch:.008},
   {id:'shore-shelves',x:229.14,z:-526.61,yaw:4.084,pitch:-.214},
   VIEW,
-  {id:'earth-wave',x:-136.8,z:-451.9,yaw:-1.665,pitch:.16}
+  {id:'earth-wave',x:-136.8,z:-451.9,yaw:-1.37,pitch:.17}
 ];
 
 export const clearings=[
   ...worldSites,
   ...overlooks.map(view=>({...view,r:1.7,shade:0})),
+  // Keep the rock shelves off the seam where the shore path meets the curl.
+  {x:-117,z:-455,r:3,shade:0},
 ];
 
 export function trailStart(id) {

@@ -1,7 +1,7 @@
 // Where the wave broke, and how the valley's ground makes way for it. The lake lies behind it, so it runs inland and
 // curls over the meadow beside the shore path. Its own surface takes the place of the ground inside the outline.
 import { clamp, lerp, smooth } from '../../../valley-01/util.js';
-import { HALF, shape } from './shape.js';
+import { HALF, LIP, curl, shape } from './shape.js';
 
 const { abs, floor, hypot, max, min, sqrt }=Math;
 // The middle of its foot, and the way along the crest. It breaks towards (-az,ax), a quarter turn from there.
@@ -54,10 +54,28 @@ export function layBreaker(noise) {
   }
 
   // Somebody who walks on it: where on the surface, and how far they have turned with it.
-  const at=(q,to={})=>{ const s=wave.at(q.x,q.v,to), w=world(s.x,s.z,l); s.x=w.x; s.z=w.z; return s; };
+  const at=(q,to={})=>{
+    const s=wave.at(q.x,q.v,to);
+    if(q.flight) {
+      const lift=.86*Math.sin(Math.PI*q.flight)**2;
+      s.y+=lift*Math.cos(s.g);
+      s.z+=lift*Math.sin(s.g);
+    }
+    const w=world(s.x,s.z,l); s.x=w.x; s.z=w.z; return s;
+  };
   const a={}, b={};
   // On foot: along the crest and towards the front as the walker sees them, in metres. h is how long it takes.
   function move(q,along,front,h) {
+    if(q.flight) {
+      // Once the last foot is clear the arc completes even if the player
+      // lets go. There is still a little control across the line of flight.
+      const t=min(1,q.flight+h/3.55);
+      const x=q.x+along*.18;
+      if(curl(x)>.8) q.x=x;
+      q.v=lerp(LIP[0],LIP[1],t);
+      q.flight=t===1 ? 0 : t;
+      return 0;
+    }
     wave.at(q.x,q.v,a);
     const s=Math.sin(a.g), c=Math.cos(a.g), want=hypot(along,front); if (want<1e-7) return 0;
     let n=wave.step(q.x,q.v,along,-s*front,c*front); wave.at(n.x,n.v,b);
@@ -68,6 +86,15 @@ export function layBreaker(noise) {
     for (const t of trunks) {
       const dx=b.x-t.x, dy=b.y-t.y, dz=b.z-t.z, r=t.r+BODY, d2=dx*dx+dy*dy+dz*dz; if (d2>=r*r) continue;
       const d=sqrt(d2) || 1e-3, m=(r-d)/d; n=wave.step(x,v,dx*m,dy*m,dz*m); x=n.x; v=n.v; wave.at(x,v,b);
+    }
+    if(curl(x)>.8) {
+      if(q.v<LIP[0] && v>=LIP[0]) {
+        q.flight=(v-LIP[0])/(LIP[1]-LIP[0]) || Number.EPSILON;
+      } else if(q.v>=LIP[1] && v<LIP[1]) {
+        // Walk off the crest the other way and gravity stays vertical.
+        q.drop=true;
+        v=LIP[1];
+      }
     }
     q.x=x; q.v=v;
     return hypot(b.x-a.x,b.y-a.y,b.z-a.z);

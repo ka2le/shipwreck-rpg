@@ -14,19 +14,25 @@ import { sowBreaker } from './meadow.js';
 const SEED=17653, { abs, hypot }=Math, deg=180/Math.PI;
 const build=breaker=>{ const noise=Noise(SEED), old=lowerTerrain(makeTerrain(noise)); return { noise, ...finish(openValley(noise,old,{ beds:{ clearings },breaker })) }; };
 const plain=build(false), valley=build(true), { land, terrain, loose, noise }=valley, wave=land.breaker, world={ ...terrain,land,loose };
-const { list }=plantBreaker(wave,1);
+const { list }=plantBreaker(wave,SEED);
 
 // Hold one key from a point on the ground in the wave's own axes and note where the walker has been.
-function walk([x,z],[tx,tz],{ seconds=45,fps=60,until=()=>false }={}) {
+function walk([x,z],[tx,tz],{ seconds=45,fps=60,until=()=>false,yaw }={}) {
   const a=wave.world(x,z,{}), b=wave.world(tx,tz,{}), p={ x:a.x,z:a.z,yaw:Math.atan2(a.x-b.x,a.z-b.z),pitch:0,vx:0,vz:0,walked:0,bob:0,hp:100,maxHp:100 };
   p.y=loose.floor(a.x,a.z,world.height(a.x,a.z)+.2)+EYE;
+  p.yaw=yaw ?? p.yaw;
   const feet=createFooting({ world,targets:[],obstacles:[],bruise({ damage }) { p.hp-=damage; } },{}), trail=[];
   for (let t=0;t<seconds;t+=1/fps) {
     feet.move(p,0,1,1/fps,false,false);
-    const s=feet.state(), l=wave.local(p.x,p.z,{}), step={ t,mode:s.mode,x:l.x,z:l.z,y:p.y,turn:s.mode==='wave' ? s.wave.turn*deg : 0 };
+    const s=feet.state(), l=wave.local(p.x,p.z,{}), step={ t,mode:s.mode,x:l.x,z:l.z,y:p.y,turn:feet.lean(p)*deg,flight:s.wave?.flight };
     trail.push(step); if (until(step)) break;
   }
   return { trail,p,feet };
+}
+
+function fromShore(until,fps=30) {
+  const {x,z,yaw}=trailStart('earth-wave'), local=wave.local(x,z);
+  return walk([local.x,local.z],[0,0],{yaw,until,fps});
 }
 
 test('the valley is as it was outside the wave, and the way to the wave is open',()=>{
@@ -36,12 +42,64 @@ test('the valley is as it was outside the wave, and the way to the wave is open'
 });
 
 test('holding forward carries a walker under the curl, over the ceiling and across the top',()=>{
-  for (const [from,to,fps] of [[[0,30],[0,-60],60],[[-6,30],[-6,-60],60],[[4,30],[4,-60],24],[[0,-32],[0,60],60]]) {
-    const { trail, p }=walk(from,to,{ fps,until:s=>from[1]>0 ? s.z<-28 : s.z>38 }), last=trail.at(-1);
-    assert.ok(from[1]>0 ? last.z<-28 : last.z>38,`came out at ${last.x.toFixed(1)}, ${last.z.toFixed(1)}`);
+  for (const [from,to,fps] of [[[0,30],[0,-60],60],[[-6,30],[-6,-60],60],[[4,30],[4,-60],24]]) {
+    const { trail, p }=walk(from,to,{ fps,until:s=>s.z<-28 }), last=trail.at(-1);
+    assert.ok(last.z<-28,`came out at ${last.x.toFixed(1)}, ${last.z.toFixed(1)}`);
     assert.ok(Math.max(...trail.map(s=>s.turn))>190,'hung upside down');
     assert.equal(p.hp,100);
     for (let i=1;i<trail.length;i++) assert.ok(abs(trail[i].turn-trail[i-1].turn)*fps<95,'the world turns gently');
+  }
+});
+
+test('one key from the shore path takes the full turn, flies over the lip and returns to regular ground',()=>{
+  const {trail,p}=fromShore(s=>s.t>12 && s.mode==='walk');
+  assert.ok(trail.some(s=>s.turn>190));
+  assert.ok(trail.some(s=>s.flight>.5));
+  assert.equal(trail.at(-1).mode,'walk');
+  assert.ok(trail.at(-1).z<-10);
+  assert.equal(p.hp,100);
+});
+
+test('let go over the edge and land upright, step back off the top to fall safely to the meadow',()=>{
+  const {p,feet,trail}=fromShore(s=>s.flight>.04);
+  assert.ok(trail.at(-1).flight);
+  const walked=p.walked;
+  for(let i=0;i<240;i++) feet.move(p,0,0,1/60,false,false);
+  assert.equal(p.walked,walked);
+  assert.ok(!feet.state().wave.flight && feet.lean(p)<.001);
+  const top=p.y;
+  for(let i=0;i<180;i++) {
+    feet.move(p,0,feet.state().mode==='wave' ? -1 : 0,1/60,false,false);
+    assert.ok(feet.lean(p)<.001,'no second rotation while dropping');
+  }
+  assert.equal(feet.state().mode,'walk');
+  assert.ok(p.y<top-12 && wave.within(p.x,p.z)<0);
+  assert.equal(p.hp,100);
+  // The same edge approached from the far side.
+  const back=walk([0,-32],[0,60],{until:s=>s.z>42 && s.mode==='walk'});
+  assert.ok(back.trail.some(s=>s.mode==='air'));
+  assert.ok(back.trail.at(-1).z>42);
+  assert.equal(back.p.hp,100);
+});
+
+test('backtrack from the ceiling through the seam, or travel out mid-turn without carrying gravity',()=>{
+  for(const [until,travel] of [[s=>s.turn>180,false],[s=>s.turn>180,true],[s=>s.flight>.25,true]]) {
+    const {p,feet}=fromShore(until);
+    assert.ok(feet.lean(p)>1);
+    if(travel) {
+      feet.release();
+      assert.equal(feet.lean(p),0);
+      Object.assign(p,trailStart('earth-wave'),{vx:0,vz:0});
+      p.y=world.height(p.x,p.z)+EYE;
+      feet.move(p,0,0,.03,false,false);
+      assert.equal(feet.state().mode,'walk');
+      assert.ok(!feet.state().wave);
+    } else {
+      for(let i=0;i<430;i++) feet.move(p,0,-1,1/30,false,false);
+      assert.equal(feet.state().mode,'walk');
+      assert.ok(wave.local(p.x,p.z).z>30,'walk all the way off the hill');
+    }
+    assert.equal(p.hp,100);
   }
 });
 

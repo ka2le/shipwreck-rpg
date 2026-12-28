@@ -77,6 +77,14 @@ export function shape(noise,columns=171) {
       for (let q=j+1;q<R && S[i*R+q]-s<reach;q++) { const w=1-(S[i*R+q]-s)/reach, d=S[i*R+min(R-1,q+1)]-S[i*R+q-1]; sum+=raw(q)*w*d; all+=w*d; }
       G[i*R+j]=all>0 ? sum/all : raw(j);
     }
+    // At a true overhang the walker leaves the ground for the last turn.
+    // Round off the rotation and put the horizon level at touchdown. At
+    // either wing the earth is still an ordinary, two-way hillside.
+    const over=smooth(.56,.76,curl(X(i))), lip=i*R+LIP[0]*(R-1);
+    for (let j=LIP[0]*(R-1)+1;j<R;j++) {
+      const arc=G[lip]*smooth(LIP[1],LIP[0],j/(R-1));
+      G[i*R+j]=lerp(G[i*R+j],arc,over);
+    }
   }
 
   // Water combs into long furrows as a wave draws it up, and the lip breaks into tongues. Both are kept here.
