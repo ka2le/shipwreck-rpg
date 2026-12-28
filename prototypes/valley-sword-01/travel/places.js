@@ -28,12 +28,15 @@ const regions={
   amber:'Autumn wood', river:'River road', rimstone:'Rimstone', whiteback:'Whiteback', rime:'Rimefold',
   moonbell:'Moonbell ridge', deepwood:'Deep wood'
 };
+// Make new Full world features searchable here, including changes visible
+// from an existing approach. See README.md for registration and play checks.
 const aliases={
   crawlers:'tiny insects beetles trees rocks punch scatter',
+  overlook:'far really distant trees forest canopy horizon',
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',
   'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'white-stag':'shapeshifter', 'earth-wave':'gravity',
   'seasonal-oak':'season tree winter spring summer autumn', 'night-rock':'night cave moon',
-  'sky-jellies':'sky jellyfish', 'sleeping-hill':'breathing hillside', 'moving-mountain':'shifting snowy peaks',
+  'sky-jellies':'sky jellyfish', 'sleeping-hill':'breathing hillside landscape face', 'moving-mountain':'shifting snowy peaks',
   falls:'rising upstream', rim:'rising waterfall', 'lake-south':'mountains',
   flame:'red ember fire', reach:'blue winter', ward:'violet storm', haste:'gold autumn'
 };

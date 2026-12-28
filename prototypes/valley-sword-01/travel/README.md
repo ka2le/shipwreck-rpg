@@ -8,3 +8,9 @@ Can you follow a discovery across the valley without losing your bearings? [Open
 - Enemies still bite. Encounter destinations face their dens from outside the usual warning distance. Storms, falling treasure and the wreck-mole move around, so the storm choice returns to the first shower in the grove.
 
 This link uses the [same game](../README.md) with one extra control. It reads the shared approaches for the wonders, crossings, finds, trails and wildlife. Compare the walk from the same place with a journey there on foot.
+
+## Keeping Teleport current
+
+1. Give each new Full world feature a useful approach. Reuse an existing view when it already shows the change. For a new wonder, export a `sites` entry with a stable `id`, a short `label` and a `start` facing the action in `wonders/<name>/place.js`. [The insects](../wonders/crawlers/place.js) are one example. [The survey](../wonders/places.js) picks these up automatically.
+2. Check [the destination list](places.js) when adding, moving or renaming anything. It also reads trails, dens and portal pairs. Keep old IDs working. Add player search terms to `aliases` when the name alone misses them, such as **insects** for **Crawling bugs** or **distant trees** for the ridge overlook.
+3. Run `node --test prototypes/valley-sword-01/travel/places.test.js`. In **Full world – Teleport**, press **T**, search by feature and choose the result. Try the action, press **R** and reopen the resulting `?travel&start=<id>` link. All three should offer the same clear approach without touching the regular save.
