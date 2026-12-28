@@ -59,7 +59,7 @@ function thumb() {
 
 // Bind the continuous leather and its rivets to the same skeleton. A vertex
 // belongs to its nearest digit and blends across a short zone at each hinge.
-function skin(mesh, skeleton, digits) {
+function skin(mesh, digits) {
   const g = mesh.geometry, pos = g.attributes.position;
   const ids = new Uint16Array(pos.count * 4), weights = new Float32Array(ids.length);
   const p = V(), q = V();
@@ -88,13 +88,13 @@ function skin(mesh, skeleton, digits) {
   }
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4));
   g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
-  const result = new T.SkinnedMesh(g, mesh.material);
-  result.bind(skeleton);
-  result.frustumCulled = false;
-  return result;
+  return {geometry: g, material: mesh.material};
 }
 
-function bindGlove(palm, material, radius) {
+// A pair of hands and the draw share the same leather, sleeve and weights.
+// Joint transforms and skinning palettes belong to each arm independently.
+const outfits = new WeakMap();
+function bindGlove(palm, material, radius, outfit) {
   const digits = [
     digit('index', [32, 34, -19], [43, 29, 21], 11.45, .16, radius),
     digit('middle', [32, 11, -21], [45, 30, 22], 11.7, .042, radius),
@@ -119,26 +119,41 @@ function bindGlove(palm, material, radius) {
   }
   palm.updateMatrixWorld(true);
   const skeleton = new T.Skeleton(bones);
-  const glove = makeJointedGlove(material, WRIST.toArray(), digits.slice(0, 4), digits[4].points);
-  palm.add(skin(glove, skeleton, digits), skin(glove.children[0], skeleton, digits));
+  if (!outfit.glove) {
+    const glove = makeJointedGlove(material, WRIST.toArray(), digits.slice(0, 4), digits[4].points);
+    outfit.glove = [skin(glove, digits), skin(glove.children[0], digits)];
+  }
+  for (const part of outfit.glove) {
+    const mesh = new T.SkinnedMesh(part.geometry, part.material);
+    mesh.bind(skeleton);
+    mesh.frustumCulled = false;
+    palm.add(mesh);
+  }
   return digits;
 }
 
-export class RightArm {
-  constructor(material, radius = .0165) {
+export class ArmRig {
+  constructor(material, side = 1, radius = .0165) {
+    const outfit = outfits.get(material) ?? {
+      upper: makeUpperSleeve(material, UPPER * 1000), lower: makeForearm(material, LOWER * 1000)
+    };
+    outfits.set(material, outfit);
     this.root = new T.Group();
+    // Solve in the same anatomical space for both hands. Reflect the full
+    // chain at the shoulder, including the thumb and its saddle joint.
+    this.root.scale.x = this.side = side;
     this.shoulder = bone(this.root, 'shoulder');
     this.elbow = bone(this.shoulder, 'elbow', V(0, -UPPER, 0));
     this.roll = bone(this.elbow, 'forearm');
     this.wrist = bone(this.roll, 'wrist', V(0, -LOWER, 0));
     this.palm = new T.Bone();
     this.palm.name = 'palm';
-    this.digits = bindGlove(this.palm, material, radius * 1000);
+    this.digits = bindGlove(this.palm, material, radius * 1000, outfit);
     this.palm.position.copy(WRIST).multiplyScalar(-.001);
     this.wrist.add(this.palm);
     this.socket = bone(this.palm, 'grip', V(0, -.012, 0));
-    this.shoulder.add(makeUpperSleeve(material, UPPER * 1000));
-    this.bracer = makeForearm(material, LOWER * 1000);
+    this.shoulder.add(outfit.upper.clone());
+    this.bracer = outfit.lower.clone();
     this.bracer.position.y = -LOWER;
     this.bracer.rotation.x = Math.PI;
     this.roll.add(this.bracer);
@@ -148,6 +163,24 @@ export class RightArm {
   curl(finger, base, middle = base, tip = middle) {
     const {turns, joints} = this.digits[finger];
     for (let i = 0; i < 3; i++) joints[i].quaternion.identity().slerp(turns[i], [base, middle, tip][i]);
+  }
+
+  // Fit a digit to another shape. Guide each segment in the palm's parent
+  // frame, keeping the bind length. Store the turns relative to one another.
+  fit(finger, hand, rotation, guide) {
+    const {joints, lines} = this.digits[finger];
+    const point = joints[0].position.clone().applyQuaternion(rotation).add(hand);
+    const inverse = rotation.clone().invert();
+    let parent = Q();
+    return lines.map((line, i) => {
+      const length = line.distance() * .001;
+      const direction = guide(i, point, length).setLength(length);
+      point.add(direction);
+      const change = Q().setFromUnitVectors(line.delta(V()).normalize(), direction.normalize().applyQuaternion(inverse));
+      const local = parent.invert().multiply(change);
+      parent = change;
+      return local;
+    });
   }
 
   // Two-bone reach. The pole steers the elbow round the shoulder-wrist

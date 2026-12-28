@@ -233,12 +233,9 @@ export class SwordArm {
     else if (this.act?.draw) this.pickup.lift(dt);
     else if (this.act) this.stage(dt);
     else blendPose(this.now, this.rest, 1 - Math.exp(-11 * dt), this.now);
-    // On the edge of a ledge the fist holds on to the stone, see grip.js. The same when it pulls the sword out.
+    // Stop the carry while the sword is planted in the tree.
     const brace = this.brace?.weight || 0;
-    if (brace) {
-      this.carry *= 1 - brace;
-      if (!this.brace.draw) blendPose(this.now, this.brace.pose, brace, this.now);
-    }
+    if (brace) this.carry *= 1 - brace;
     while (this.points.length && (this.points[0].age > .15 || this.points.length > this.trailMax)) this.points.shift();
 
     // Weight: the arm trails the view, bobs with each step and leans into strafes.

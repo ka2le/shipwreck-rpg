@@ -1,7 +1,7 @@
-// The only action using RightArm so far. The glove first finds a world
-// contact. As the wood lets go, the shoulder, elbow and wrist take over.
+// The glove first finds a world contact. As the wood lets go, the
+// shoulder, elbow and wrist take over.
 import * as T from 'three';
-import {RightArm} from './arm-rig.js';
+import {ArmRig} from './arm-rig.js';
 
 const {smoothstep, lerp} = T.MathUtils;
 const V = (...xyz) => new T.Vector3(...xyz);
@@ -13,7 +13,7 @@ export const PULL = 1.44;
 export class Draw {
   constructor(arm) {
     this.arm = arm;
-    this.rig = new RightArm(arm.hand.material);
+    this.rig = new ArmRig(arm.hand.material);
     this.gripHeight = this.rig.socket.position.y;
     // The weapon pass clears depth after the forest. Restore the planted
     // hilt's depth only, so the far fingers can pass behind the wrapping.

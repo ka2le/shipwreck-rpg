@@ -151,11 +151,12 @@ export function createSword(ctx) {
     camera.position.y -= fall * 1.1 * intensity * (player.scale ?? 1);
     // Getting up on something: the head goes down over the edge and the shoulders follow one after the other.
     const up = hoist();
-    if (up) {
+    if (up && (up.low || player.hp > 0 && !moments?.pull)) {
       const {t, low} = up, arc = Math.sin(Math.PI * t);
       if (t < .1) lean = -Math.sign(lean) * (low ? .5 : 1) * Math.min(1, .55 + up.rise * .4);
-      camera.rotation.x -= (low ? .055 * arc * arc : .17 * smoothstep(t, .16, .56) * (1 - smoothstep(t, .62, 1)) - .05 * smoothstep(t, 0, .12) * (1 - smoothstep(t, .12, .3))) * intensity;
-      camera.rotation.z += lean * (low ? .022 * arc : .05 * Math.sin(2 * Math.PI * smoothstep(t, .1, 1))) * intensity;
+      if (low) camera.rotation.x -= .055 * arc * arc * intensity;
+      else grip.follow(up, camera, intensity);
+      camera.rotation.z += (low ? lean * .022 * arc : .041 * Math.sin(2 * Math.PI * smoothstep(t, .05, .91))) * intensity;
     }
     camera.rotation.x += (kick + Math.sin(clock * 31) * tremor - (s?.spec.heavy ? cut * .022 : 0)) * intensity;
     camera.rotation.y += (Math.sin(clock * 40) * tremor + way * cut * .012) * intensity;
@@ -179,9 +180,9 @@ export function createSword(ctx) {
     arm.scene.environmentRotation.setFromQuaternion(inverse);
     const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0, ready: wary > 0};
     moments?.before(dt, !!rules.swing, pose.dead);
-    grip?.update(player.hp > 0 && !moments?.pull ? hoist() : null, player, camera, ctx.world.loose, !drinking?.busy);
     arm.update(pose, dt, look, sun, speed, side * intensity, {woken: woken.set(+has('flame'), +has('reach'), +has('haste')), longer: has('reach') ? LONGER : 0});
-    fists?.update(dt, pose, [grip?.on || moments?.pull ? 0 : 1, grip?.on || drinking?.busy ? 0 : 1]);
+    const step = player.hp > 0 && !moments?.pull ? hoist() : null, climbing = step && !step.low;
+    fists?.update(dt, pose, [climbing || moments?.pull ? 0 : 1, climbing || drinking?.busy ? 0 : 1]);
     const arms = fists ? [arm.arm, fists.root] : [arm.arm];
     // Arms go up on the way down.
     if (rush > .001) for (const part of arms) {
@@ -190,6 +191,7 @@ export function createSword(ctx) {
       part.rotation.z -= rush * .3 + Math.sin(clock * 23) * rush * .02;
     }
     drinking?.update(dt, camera.aspect);
+    grip?.update(step, camera, ctx.world.loose, !drinking?.busy);
     moments?.after(dt);
     if (ctx.bites) {
       const lower=ctx.bites.lowerArm;

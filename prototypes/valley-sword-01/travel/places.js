@@ -41,6 +41,7 @@ const aliases={
   'silkslug-fern':'silk slug snap dodge',
   'mantleback-shore':'spores shove dodge',
   crawlers:'tiny insects beetles trees rocks punch scatter',
+  'shore-shelves':'climbing high ledge two hands mantle pull up',
   overlook:'far really distant trees forest canopy horizon',
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',
   'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'white-stag':'shapeshifter', 'earth-wave':'gravity',

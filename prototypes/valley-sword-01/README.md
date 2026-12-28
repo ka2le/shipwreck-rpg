@@ -6,13 +6,19 @@ For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead
 
 For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Climbing a ledge
+
+Do the hands look like they take your weight? [Start beside the lake](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=shore-shelves&arms=bare) and hold **W** for about three seconds. The left hand should land first and stay on the stone while the right pushes away. Press **R** to repeat, or search for **climb** in Teleport. [Try it with the sword](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=shore-shelves&arms=sword) to see it dip out of view and return to low carry.
+
+The [climb](sword/grip.js) is under review. It gives each hand its own copy of the [arm skeleton](sword/arm-rig.js) used in the approved sword draw. Each finger follows the shape of the ledge. [Footing](footing.js) still decides where and when to climb.
+
 ## Drawing the sword
 
-Does it feel like your hand takes hold of the sword and pulls it free? [Start at the hollow tree with bare hands](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=sword&arms=bare). Hold **W** and let go as the wood creaks. Watch the fingers wrap around the hilt and the thumb close before the first tug. The point should lift on the right and settle low, leaving the trail in view. Press **E** once the sword comes free to cut the motion short.
+The [sword draw in d5207cc](https://github.com/ka2le/shipwreck-rpg/tree/d5207cc/prototypes/valley-sword-01) is approved for the game. [Start at the hollow tree with bare hands](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=sword&arms=bare). Hold **W** and let go as the wood creaks. Watch the fingers wrap around the hilt and the thumb close before the first tug. The point lifts on the right and settles low, leaving the trail in view. Press **E** once the sword comes free to cut the motion short.
 
 To try again, open **Pause**, choose **Start over** and **With bare hands**. **R** keeps your equipment. The [previous draw](https://github.com/ka2le/shipwreck-rpg/tree/5e69ce3/prototypes/valley-sword-01) reached out with a closed fist. An [earlier version](https://github.com/ka2le/shipwreck-rpg/tree/4b03223/prototypes/valley-sword-01) held the blade across the trail.
 
-Only [the draw](sword/draw.js) uses the [jointed right arm](sword/arm-rig.js) while this motion is under review. To try another action, use `reach` to place the palm and steer the elbow, or `orient` to pose the upper arm, forearm and hand. Use `curl` to bend each finger and `grip` to attach a prop to the palm. Keep timing in the action.
+For another action, use `reach` to place the palm and steer the elbow, or `orient` to pose the upper arm, forearm and hand. Use `curl` to bend a finger, `fit` to lay it against a surface and `grip` to attach a prop to the palm. Keep timing in the action, as in [the draw](sword/draw.js).
 
 ## Finding the sword
 

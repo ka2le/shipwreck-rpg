@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {readdir} from 'node:fs/promises';
 import {destination,destinations} from './places.js';
 import {GATES,gateApproach} from '../portals/places.js';
-import {worldSites,overlooks} from '../routes.js';
+import {clearings,worldSites,overlooks} from '../routes.js';
+import {createFooting} from '../footing.js';
+import {startPose} from '../../../shared/walk.js';
 import {EMERALDS} from '../sword/gear.js';
 import {VIEWS} from '../environment/valley/geography.js';
 import {SPAWN} from '../../valley-01/layout.js';
@@ -62,5 +64,25 @@ test('the first fish, both forks and the ridge pair start facing their own meal 
     assert.ok(Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.01,id);
     assert.ok(dx*Math.sin(yaw)+dz*Math.cos(yaw)>9,id);
     assert.ok(meals.every(m=>Math.hypot(x-m.x,z-m.z)>9),id);
+  }
+});
+
+test('the climb search starts a straight walk onto a shelf high enough for both hands',()=>{
+  const place=destination(guide,'shore-shelves');
+  assert.match(place.tags,/climb/);
+  // The rock shelves sit above the terrain used for wildlife approaches.
+  const {terrain:ground,land,loose}=finish(openValley(noise,lowerTerrain(makeTerrain(noise)),{beds:{clearings},rising:true,breaker:true}));
+  const world={...ground,land,loose};
+  for(const fps of [20,60]) {
+    const walker=startPose(world,place.start);
+    const feet=createFooting({world,targets:[],obstacles:[],bruise:()=>assert.fail('fall on the approach')});
+    let climb;
+    for(let i=0;i<3*fps;i++) {
+      feet.move(walker,0,1,1/fps,false,true);
+      climb??=feet.hoist;
+    }
+    assert.equal(climb?.low,false,'walk forward to a two-handed climb');
+    assert.equal(feet.state().mode,'walk');
+    assert.ok(feet.state().feet>climb.y+1,'standing on the upper shelf');
   }
 });

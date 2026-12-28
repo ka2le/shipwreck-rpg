@@ -306,38 +306,6 @@ export function makeJointedGlove(material, wrist, digits, thumbBones) {
   }});
 }
 
-// The same glove, open on the edge of a ledge. Palm down, fingers along -Z and bent
-// over the stone, thumb to the left, wrist towards +Z.
-export function makeOpenHand(material) {
-  const s = new Sculpt(), wrist = V(.002, .014, .083), across = V(1, 0, 0), studs = [], rubs = [];
-  s.ball([0, 4, 4], [44, 18.5, 47], hide, 12);
-  phalanx(s, across, [0, 6, 30, 29, 20], [0, 10, 56, 26, 21.5], hide, 8);
-  phalanx(s, across, [0, 10, 56, 26, 21.5], [2, 14, 81, 28.5, 24.5], hide, 4);
-  const fingers = [[-32, .94, 11.8], [-10.5, 1.04, 12.1], [11.5, 1, 11.6], [32, .8, 10.4]];
-  for (const [x, , r] of fingers) s.chain([[x * .5, 6, 32, 15], [x * .9, 8, 2, r * 1.05], [x, 8, -27, r * 1.1]], hide, 6);
-  s.ball([26, -3, 18], [16, 14, 28], hide, 8);
-  s.chain([[-20, -3, 34, 18], [-36, -3, 19, 16.5], [-50, -2, 4, 14]], hide, 9);
-  for (const [x, l, r] of fingers) {
-    const joint = -27 - 36 * l;
-    s.ball([x, 9, -28], [r * 1.08, r * 1.1, r * 1.16], hide, 4);
-    finger(s, across, [[x, 8, -27], [x * 1.1, 15, joint], [x * 1.17, 4, -27 - 70 * l], [x * 1.18, -15, -27 - 87 * l]], r);
-    s.ball([x, 16.5, -31], [r * .84, 7.5, 12.5], pad, 2);
-    studs.push([[x * 1.1, 15, joint], [0, 1, -.12], r * .42]);
-    rubs.push([V(x * 1.1, 15 + r, joint), 12], [V(x, 24, -31), 11]);
-  }
-  const cap = thumb(s, [-50, -2, 4], [-65, -5, -24], [-66, -14, -46], 12.4, studs, rubs);
-  const along = V(1, 3, 25).normalize();
-  const wraps = [
-    wound(V(2, 14, 83).addScaledVector(along, -35), along, 3, 10),
-    wound(V(0, 0, -13), V(-.12, 0, 1), 3, 10, (x, y) => smoothstep(y, -5, 1) * smoothstep(x, -40, -34))
-  ];
-  const mesh = glove(s, material, {studs, rubs, wraps, paint(c, p, n) {
-    cap(c, p);
-    c.multiplyScalar(1 + .22 * Math.max(0, n.y));
-  }});
-  return {mesh, wrist};
-}
-
 // A folded sea-green sleeve under a tapered vambrace. Keeping the leather and
 // metal turns separate gives each a crisp lip where it catches the light.
 function turned(profile, material, shape) {
