@@ -2,6 +2,17 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Fourteenth walk · The river that climbs
+
+Do you dare to let go when the river takes you? [Stand by the log bridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls), step off the log on the side of the falls and drift. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/304a3ad/prototypes/valley-sword-01), where the water fell like any other.
+
+- **The great fall runs upwards.** The river slides in under the cliff, stands up as smooth as glass, is torn to threads on the way and leaps the edge into a pool on the rim. Rain rises from the pool. Fish, planks and a barrel come along.
+- **The ride.** From the bridge on, the current draws a swimmer in. It takes about eight seconds to the top and costs no health. Step sideways to move across the stream. **Space** leaps out of it. The view turns out over the valley by itself, unless you look around.
+- **The way down.** The air beside the river rises too. Whoever walks off the rim there comes down slowly, all the way to the water. Going through the middle of the edge only sends you back up. The wood behind the pool also leads down to the trail on foot.
+- **The pool.** Something has been [washed ashore](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rim) up there.
+
+[rise.js](environment/valley/rise.js) is the path of the water, shared by the picture, the ride and everything that is carried. [rising.js](environment/valley/rising.js) draws it and [upriver.js](upriver.js) adds the sounds, the cargo and the chest. With `rising:false` in [main.js](main.js) the old fall is back. The first sketch is [the study](../rising-falls-01/README.md).
+
 ## Thirteenth walk · Bare hands
 
 How far do you dare to go before you have found something to fight with? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/50ca676/prototypes/valley-sword-01), where the sword was in your hand from the start.
