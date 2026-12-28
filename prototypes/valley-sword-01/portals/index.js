@@ -248,7 +248,7 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
       if (inside) say.hush();
       inside=false; here=null; arrived=false; chill.value=0; world.behind?.(false);
     },
-    start(id) { const g=gate(id); if (!g) return null; const { x,z }=place(g,0,-9,{}); return { x,z,yaw:g.turn+Math.PI,pitch:-.04 }; },
+    start(name) { const g=name?.startsWith('gate-') && gate(name.slice(5)); if (!g) return null; const { x,z }=place(g,0,-9,{}); return { x,z,yaw:g.turn+Math.PI,pitch:-.04 }; },
     state:()=>({ inside,ready:!!hollow,here:here?.id,arrived,calm,open:marks.list(),melt:ways.map(w=>+w.melt.toFixed(2)) }),
     hollow:()=>hollow,
     dispose() { disposed=true; view.dispose(); hollow?.dispose(); group.removeFromParent(); }

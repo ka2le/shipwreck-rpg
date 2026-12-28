@@ -79,6 +79,16 @@ Each find is within reach of a hero who has the ones before it. Nothing on the s
 
 The proposals were a stone under the ice, one high in the whole ship and one behind the great fall. The ship had no way up along its ribs, and behind the fall was no room to stand. The uppermost Rimstone pool and the whale's jaw are good spare places.
 
+## The short ways
+
+Six pairs of old trees are joined by one snowy hollow, so that a long walk back need not be walked twice. They open in the order in which the valley does.
+
+- The gates on the first ridge and in the beck meadows stand open from the start. Both lie in regions of level 1 and 2.
+- Those at the lake shore, in the autumn wood, by the river road and below Whiteback have to be found from outside first. Nobody gets into a stronger region through them who has not walked there already.
+- Nothing on the screen or on the trail points to them. **Start over** with bare hands closes them again.
+
+[places.js](../../prototypes/valley-sword-01/portals/places.js) says where they are and which of them are `known`.
+
 ## How the finds behave
 
 - Pulling out the sword and setting a stone are the only two things the hands do by themselves. Nothing covers the view meanwhile, and a swing ends either at once.

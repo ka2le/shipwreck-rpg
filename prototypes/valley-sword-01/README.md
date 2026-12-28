@@ -2,6 +2,30 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Fourteenth walk · Snow between the trees
+
+Would you notice? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and look back now and then when you have walked between two trees. It grew out of [the study of the tree portal](../tree-portal-01/README.md).
+
+- **The gates.** In a few places two old trees have grown together overhead. From the trail there is nothing but wood behind them. Whoever walks through and turns round sees a moonlit hollow full of snow in the gap.
+- **The hollow.** All the gates lead into the same one, with a frozen pond, northern lights and a row of trees. So each of them also leads out to another part of the valley.
+- **What stands open.** Two of them do from the start. The others are closed with ice until somebody has come through them from outside. The browser remembers which.
+- **Walking up to one.** The valley gathers behind the ice meanwhile, and then the ice melts. Animals and storms stay outside. A storm does not follow to another gate.
+
+<details><summary>Where the six gates are</summary>
+
+- On the [first ridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=gate-ridge), where the trail to the Elder tree begins to fall. Open from the start.
+- In the [beck meadows](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=gate-meadow). Open from the start.
+- Above the [lake shore](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=gate-shore).
+- In the [autumn wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=gate-autumn).
+- Along the [river road](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=gate-river).
+- Below [Whiteback](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=gate-whiteback), in the snow.
+
+These links start nine metres before the gate, on the side where it shows nothing. Add `&portals=all` to have all of them open for the visit.
+
+</details>
+
+[places.js](portals/places.js) holds the six places and the trees that grow there. [hollow.js](portals/hollow.js) is the land in between, [view.js](portals/view.js) draws one land into the gap of the other and [index.js](portals/index.js) looks after the step through and gathers the valley around the next gate. The glimpses through the ice in `portals/views` are pictures of the real places and need another shot after a change there.
+
 ## Thirteenth walk · Bare hands
 
 How far do you dare to go before you have found something to fight with? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/50ca676/prototypes/valley-sword-01), where the sword was in your hand from the start.
