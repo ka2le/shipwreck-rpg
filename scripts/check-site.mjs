@@ -60,7 +60,10 @@ try{
   await page.click('#open-studies');
   const livingUrl=await page.locator('#studies a[href*="living-grove-01"]').evaluate(a=>a.href);
   const swordUrl=await page.locator('#studies a[href*="grove-sword-01"]').evaluate(a=>a.href);
-  const valleyUrl=await page.locator('#studies a[href*="valley-sword-01"]').evaluate(a=>a.href);
+  const valleyUrl=await page.locator('#studies a[href$="valley-sword-01/"]').evaluate(a=>a.href);
+  const travelLink=page.locator('#studies a[href$="valley-sword-01/?travel"]');
+  assert.equal(await travelLink.evaluate(a=>a.href),valleyUrl+'?travel');
+  assert.match(await travelLink.innerText(),/^Full world – Teleport/);
   const treeUrl=await page.locator('#studies a[href*="treegen-01"]').evaluate(a=>a.href);
   const optimizedUrl=await page.locator('#studies a[href*="treegen-03"]').evaluate(a=>a.href);
   const detailUrl=await page.locator('#studies a[href*="treegen-02"]').evaluate(a=>a.href);
@@ -241,6 +244,7 @@ try{
   console.log('Sword in the Grove, opening, sidestep, sword, reset and touch controls passed');
   const valley=await open();
   const valleyStart=await grove(valley,'low',valleyUrl,true);
+  assert.equal(await valley.locator('#teleport').count(),0);
   // Three octo-rats at each of three meals. Nobody else hunts on the first trail.
   assert.equal(valleyStart.combat.carrion.length,3);
   assert.equal(valleyStart.combat.rats.length,9);

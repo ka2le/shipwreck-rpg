@@ -225,6 +225,8 @@ export async function encounters(options) {
       footing.release();
       sword.reset();
       satchel.reset(CARRIED);
+      // A jump can reach a regional guardian before the grove's nest ever streamed in.
+      approachNest();
       valley.reset(retry);
       hollow.reset(retry);
       for(const actor of actors) {

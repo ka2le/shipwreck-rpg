@@ -1,0 +1,135 @@
+import { overlooks, trailStart, worldSites } from '../routes.js';
+import { GATES, gate, gateApproach } from '../portals/places.js';
+import { PLACES, TARNS, VIEWS } from '../environment/valley/geography.js';
+import { BOW } from '../environment/valley/hull.js';
+import { CAVE, HOLLOW } from '../environment/valley/gorge.js';
+import { WHIRL } from '../environment/valley/keeps.js';
+import { habitats } from '../environment/terrain.js';
+import { emerald } from '../sword/gear.js';
+import { realmAt } from '../realms.js';
+import { ranges, settle } from '../wildlife/ranges.js';
+import { approach } from './approach.js';
+
+const names={
+  falls:'Reverse waterfall · log bridge', rim:'Reverse waterfall · upper pool',
+  'white-rabbit':'White rabbit and stag', 'earth-wave':'Looped hill · walk upside down',
+  bridge:'Log bridge · fern gorge', hollow:'Hollow tree', cave:'Boulder cave',
+  'snow-pass':'Snow pass', shelves:'Headwaters · rock shelves',
+  'rime-shelves':'Rimefold · rock shelves', 'shore-shelves':'Lake shore · rock shelves',
+  overlook:'Moonbell ridge · overlook', 'elder-door':'The Elder tree', hull:'Shipwreck',
+  'lake-south':'South shore · snowy peaks', bones:'Whale bones', amber:'Autumn wood',
+  lantern:'Lantern arch', nest:'Whiteback · standing stones', vents:'Hot springs',
+  fall:'Headwaters · plunge pool', rimefold:'Rimefold · eastern ridge',
+  basins:'Rimstone · mineral pools', willow:'Lake willows'
+};
+const regions={
+  fern:'Fern gorge', meadow:'Beck meadows', winter:'Winter hollow', shore:'Lake shore',
+  amber:'Autumn wood', river:'River road', rimstone:'Rimstone', whiteback:'Whiteback', rime:'Rimefold',
+  moonbell:'Moonbell ridge', deepwood:'Deep wood'
+};
+const aliases={
+  'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',
+  'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'earth-wave':'gravity',
+  'seasonal-oak':'season tree winter spring summer autumn', 'night-rock':'night cave moon',
+  'sky-jellies':'sky jellyfish', 'sleeping-hill':'breathing hillside', 'moving-mountain':'shifting snowy peaks',
+  falls:'rising upstream', rim:'rising waterfall', 'lake-south':'mountains',
+  flame:'red ember fire', reach:'blue winter', ward:'violet storm', haste:'gold autumn'
+};
+const title=id=>id.charAt(0).toUpperCase()+id.slice(1).replaceAll('-',' ');
+const place=(id,label,start,tags='')=>({id,label,start,tags});
+const view=id=>place(id,names[id] ?? title(id),trailStart(id));
+const face=(target,dx,dz,pitch=0)=>({x:target.x+dx,z:target.z+dz,yaw:Math.atan2(dx,dz),pitch});
+
+// Direct starts, the chooser and R all refer to the same point. Old short links
+// to the first den of a species are useful even when there are several families.
+export function destination(places,id) {
+  const first=worldSites.find(site=>site.kind===id);
+  return places.find(p=>p.id===(first?.id ?? id));
+}
+
+export function destinations(sites,world,terrain) {
+  const all=[];
+  function group(label,choices) {
+    for(const choice of choices) {
+      choice.group=label;
+      choice.tags=[choice.tags,aliases[choice.id]].join(' ');
+      all.push(choice);
+    }
+  }
+  const special=['falls','rim','white-rabbit','earth-wave'];
+  const wind=sites.filter(s=>s.id.startsWith('wind-'));
+  const room=sites.find(s=>s.id==='spring-room');
+  const features=sites.filter(s=>s!==room && !wind.includes(s));
+  group('Wonders',[
+    ...features.map(({id,label,start})=>place(id,label,start)),
+    ...special.map(view)
+  ]);
+  if(wind.length) group('Wind crossings',wind.map(({id,label,start})=>place(id,label,start,'wind bridge')));
+  const ice=TARNS.find(t=>t.id==='ice');
+  function gem(id,where,start,link=id) {
+    return {...place(link,emerald(id).name+' · '+where,start,id),find:id};
+  }
+  group('Finds',[
+    {...place('sword','Sword · hollow tree',face(HOLLOW,4.4,0,-.17)),find:'sword'},
+    gem('flame','boulder cave',face(CAVE,0,15.2,-.18)),
+    gem('reach','ice thorn',face(ice,15,1,-.12)),
+    gem('ward','broken bow',face(BOW,-5,9.5,.15)),
+    gem('haste','whirlwind',face(WHIRL[0],.5,-8,.02)),
+    ...(room?[gem('life',room.label.split('·').at(-1).trim(),room.start,room.id)]:[])
+  ]);
+  group('Tree portals',GATES.map(g=>place('gate-'+g.id,g.label+' → '+gate(g.partner).label,gateApproach(g.id),'portal trees')));
+
+  group('Trails and landmarks',[
+    place('grove','Awakening Grove · start',world.spawn),
+    place('storm','Storm · treasure and wreck-mole',{...world.spawn,pitch:.35},'fish falling wreckage trinkets'),
+    ...overlooks.filter(s=>!special.includes(s.id)).map(s=>view(s.id)),
+    ...VIEWS.map(s=>view(s.id)),view('willow'),
+    place('crossroads','Crossroads',face(PLACES.cross,0,3,-.15)),
+    place('meadows','Beck meadows',{x:107,z:-327,yaw:1.75,pitch:-.1}),
+    place('winter','Winter hollow',{x:145,z:-318,yaw:-1.6,pitch:.02}),
+    place('deepwood','Deep wood',{x:-108,z:-802,yaw:-.36,pitch:.04}),
+    place('river-road','River road',{x:125,z:-869,yaw:-1.55,pitch:.05}),
+  ]);
+  group('Grove wildlife',[
+    place('rats','Octo-rats · first fish',{x:0,z:8.5,yaw:.08,pitch:-.14}),
+    place('bloom','Pelican plant · waterfall',{x:2.6,z:-29.4,yaw:-1.24,pitch:-.1},'bloom'),
+    place('snails','Reef snails',face(habitats.snails,-3.6,2.7,-.24)),
+    place('vent','Ventback · first nest',face(habitats.ventback,2,-6.5,-.05)),
+  ]);
+  const camps=ranges().filter(site=>site.region!=='wild' && !['snails','bloom'].includes(site.kind))
+    .map(site=>settle(terrain,site)).filter(Boolean);
+  const woods=[...worldSites,...camps];
+  // Face the Elder from its lower trail. Keep clear of the cave sentry.
+  const elder=destination(all,'elder-door');
+  elder.start=face(PLACES.elder,elder.start.x-PLACES.elder.x,elder.start.z-PLACES.elder.z,.22);
+  const cave=destination(all,'cave');
+  cave.start=face(CAVE,3.8,16,-.23);
+  const ridge=destination(all,'rimefold');
+  ridge.start={...ridge.start,yaw:.78,pitch:.1};
+  // The standing stones and the hot spring can both shelter a guardian.
+  for(const id of ['nest','vents']) {
+    const start=destination(all,id), focus=PLACES[id];
+    start.start=approach(terrain,{...focus,yaw:start.start.yaw},woods);
+  }
+  const encounters=worldSites.map(site=>{
+    const location=title(site.id.slice(site.kind.length+1));
+    return {...site,label:site.name+' · '+location};
+  });
+  const wildlife={cinder:'Cinder Rootknives',rats:'Octo-rats',vent:'Ventback'};
+  for(const site of camps) {
+    const closest=VIEWS.reduce((a,b)=>Math.hypot(site.x-a.x,site.z-a.z)<Math.hypot(site.x-b.x,site.z-b.z)?a:b);
+    const bearing=Math.atan2(closest.x-site.x,closest.z-site.z);
+    const side=['north','north-west','west','south-west','south','south-east','east','north-east'][Math.round(4*bearing/Math.PI+8)%8];
+    const metres=Math.round(Math.hypot(site.x-closest.x,site.z-closest.z));
+    encounters.push({...site,yaw:bearing,label:wildlife[site.kind]+' · '+metres+' m '+side+' of '+names[closest.id].split(' · ')[0]});
+  }
+  for(const [key,region] of Object.entries(regions)) {
+    const local=encounters.filter(site=>realmAt(site.x,site.z).id===key);
+    local.sort((a,b)=>a.label.localeCompare(b.label));
+    group('Encounters · '+region,local.map(site=>({
+      id:site.id,label:site.label,kind:site.kind,
+      get start(){return approach(terrain,site,woods);}
+    })));
+  }
+  return all;
+}

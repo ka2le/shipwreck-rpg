@@ -27,8 +27,8 @@ const settings=byId('settings'), options=byId('options'), meter=byId('meter'), s
 const args=new URLSearchParams(location.search);
 const clearings=trails.concat(sites.filter(site=>site.r>0));
 let entry=featureStart(args.get('start')) ?? trailStart(args.get('start'));
-const editing=args.has('paint'),preview=editing && args.get('walk')==='1';
 const travel=args.has('travel');
+const editing=!travel && args.has('paint'),preview=editing && args.get('walk')==='1';
 const namespace=travel ? 'shipwreck.valley-travel.' : 'shipwreck.valley-sword.';
 function read(key) { try{return (travel ? sessionStorage : localStorage).getItem(namespace+key);}catch{return null;} }
 function save(key,value) { try{(travel ? sessionStorage : localStorage).setItem(namespace+key,value);}catch{/* kept for this visit only */} }
@@ -40,6 +40,10 @@ const pose={debugFlight:false,scale:1};
 const flight=byId('debug-flight'),flightHud=byId('flight-hud');
 const bites=createBites(forest,()=>input?.clear());
 const heading=document.querySelector('h1'),title=heading.textContent;
+if(travel) {
+  document.title='Full world – Teleport · Shipwreck RPG';
+  byId('keeps').textContent='Teleport with T or the dropdown. Finds stay in this tab. Your regular save is separate.';
+}
 const frames=[];
 let started,firstFrame,elapsed=0,displayFrames=0,displayTime=0,silence;
 const errors=[];
@@ -123,7 +127,7 @@ function closeStudies(){
   history.replaceState(null,'',location.pathname+location.search);
   showStudies(); byId('open-studies').focus();
 }
-setupStudies(studies,'valley-sword-01',closeStudies);
+setupStudies(studies,'valley-sword-01',closeStudies,travel);
 addEventListener('hashchange',showStudies);
 
 function detailChanged(next){
@@ -149,6 +153,11 @@ function resize(){
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(resolution(innerWidth,innerHeight,devicePixelRatio,quality.value));
   renderer.setSize(innerWidth,innerHeight,false);
+  // Resizing the drawing buffer clears the paused view behind the dropdown.
+  if(ready && byId('travel')?.open) {
+    last=0;
+    draw(performance.now(),true);
+  }
 }
 addEventListener('resize',resize);
 
@@ -264,8 +273,8 @@ function fail(error,model=error?.model){
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost');});
 
 let last=0;
-function draw(now){
-  if(document.hidden||document.querySelector('dialog[open]')) {last=0;return;}
+function draw(now,refresh=false){
+  if(document.hidden||(!refresh && document.querySelector('dialog[open]'))) {last=0;return;}
   if(last&&!active&&now-last<1000/(reduced?8:24)) return;
   const seconds=last?(now-last)/1000:0;
   const frameTime=Math.min(.09,Math.max(0,seconds));last=now;
@@ -320,12 +329,13 @@ function report(){
 async function boot(){
   starting=true;started=performance.now();
   try{
-    const [{createGrove},{createWildlife},{encounters},trees,painter]=await Promise.all([
+    const [{createGrove},{createWildlife},{encounters},trees,painter,guide]=await Promise.all([
       import('./environment/grove.js'),
       import('./wildlife/index.js'),
       import('./encounters.js'),
       import('./environment/trees/index.js'),
-      editing ? import('./paint.js') : undefined
+      editing ? import('./paint.js') : undefined,
+      travel ? import('./travel/index.js') : undefined
     ]);
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
@@ -344,6 +354,8 @@ async function boot(){
     portals=createPortals({scene,world,renderer,quality:quality.value,shared,sound:forest,pose,seed,save:!travel,
       open:args.get('portals')==='all' ? GATES.map(g=>g.id) : []});
     entry=portals.start(args.get('start')) ?? entry;
+    const destinations=guide?.destinations(sites,world,terrain);
+    if(guide) entry=guide.destination(destinations,args.get('start'))?.start ?? entry;
     route=retreat(world);
     if(preview) entry=paintStart(world,args) ?? entry;
     let start;
@@ -377,6 +389,13 @@ async function boot(){
       };
     }
     painter?.mountPainter({world,pose,camera,renderer,scene,terrain,active:()=>active,begin,pause,reset});
+    guide?.mountTravel({destinations,initial:args.get('start'),touch,active:()=>active,hold,
+      choose(start,capture) {
+        entry=start;
+        reset();
+        begin(capture);
+      }
+    });
     document.body.dataset.ready='true';
     if(preview) begin(false);
     else enterIfRequested();

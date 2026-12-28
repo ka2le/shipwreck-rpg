@@ -3,6 +3,7 @@ import './studies.css';
 
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
+  ['valley-sword-01', 'Full world – Teleport', 'Choose any destination in the valley. Finds stay in this tab.', '?travel'],
   ['walking-mountain-03', 'Watch a mountain shift – Test 3', 'Follow the waterfalls as the ridge slides through the snowy pass.'],
   ['night-cave-03', 'Enter the night inside a rock – Test 3', 'Descend through the narrow opening and explore the moonlit chamber.'],
   ['sleeping-hill-03', 'Climb the sleeping hillside – Test 3', 'Look down between the ponds for a breath of vapour.'],
@@ -54,7 +55,7 @@ const models = [
   ['creatures-01', 'Compare two Ventback models']
 ];
 
-export function setupStudies(dialog, scene, close) {
+export function setupStudies(dialog, scene, close, travel=false) {
   const root = scene ? '../../' : './';
   const published = location.pathname.includes('/reviews/') ? root+'../../' : root;
   const nav = dialog.querySelector('nav');
@@ -72,7 +73,7 @@ export function setupStudies(dialog, scene, close) {
       link.href = slug ? root+'prototypes/'+slug+'/'+query : root;
       if (hint) add(link,'small',hint);
       // Re-selecting a paused walk must keep the player's position and query.
-      if (scene === slug) {
+      if (scene === slug && (query === '?travel') === travel) {
         link.id = 'grove-link';
         link.setAttribute('aria-current','page');
         link.onclick = event => {event.preventDefault(); close();};
