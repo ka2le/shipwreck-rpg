@@ -49,15 +49,15 @@ export function sparks(scene) {
   const tongues = ['#fff0b0', '#ffb43a', '#ff7a14', '#f2400a'].map(c => new THREE.Color(c));
   // has(id) says which emeralds are in the blade.
   function burst(p, foe, hit, killed, has = () => false) {
-    const R = Math.random, side = hit.side;
+    const R = Math.random, side = hit.side, scale = p.scale ?? 1;
     const rx = Math.cos(p.yaw) * side, rz = -Math.sin(p.yaw) * side;
     const inset = Math.min(foe.radius, Math.hypot(foe.x - p.x, foe.z - p.z) * .28);
     function add(color, width, ratio, speed, vy, gravity, life, spin = 0) {
       if (items.length >= capacity) items.shift();
       items.push({
         x: foe.x - hit.dx * inset, y: foe.y, z: foe.z - hit.dz * inset,
-        vx: rx * speed + (R() - .5) * 2, vy, vz: rz * speed + (R() - .5) * 2,
-        a: (R() - .5) * 1.5, spin, age: 0, color, width, ratio, gravity, life
+        vx: (rx * speed + (R() - .5) * 2) * scale, vy: vy * scale, vz: (rz * speed + (R() - .5) * 2) * scale,
+        a: (R() - .5) * 1.5, spin, age: 0, color, width: width * scale, ratio, gravity: gravity * scale, life
       });
     }
     const n = killed ? 26 : hit.heavy ? 17 : 10;
@@ -81,15 +81,16 @@ export function sparks(scene) {
   }
   // Tongues of fire on somebody who goes on burning. all is for the last of it.
   function flames(foe, dt, all = false) {
-    const R = Math.random, wide = Math.min(1.5, .35 + foe.radius);
+    // A burning creature stays its own size even when the walker regrows.
+    const R = Math.random, scale = foe.combatScale ?? 1, wide = Math.min(1.5 * scale, .35 * scale + foe.radius);
     let due = all ? 30 : dt * 30;
     for (; due > R(); due--) {
       if (items.length >= capacity) items.shift();
       const a = R() * 6.283, r = Math.sqrt(R()) * foe.radius * .8, tall = R();
       items.push({
         x: foe.x + Math.cos(a) * r, y: foe.y - foe.radius * .5 + tall * foe.radius, z: foe.z + Math.sin(a) * r,
-        vx: (R() - .5) * (all ? 3 : .5), vy: .7 + R() * (all ? 3 : 1.1), vz: (R() - .5) * (all ? 3 : .5),
-        a: (R() - .5) * .5, spin: 0, age: 0, color: tongues[Math.min(3, Math.floor(R() * 2 + tall * 2.4))], width: (.13 + R() * .2) * wide, ratio: 1.7, gravity: -2.2, life: .26 + R() * .34
+        vx: (R() - .5) * (all ? 3 : .5) * scale, vy: (.7 + R() * (all ? 3 : 1.1)) * scale, vz: (R() - .5) * (all ? 3 : .5) * scale,
+        a: (R() - .5) * .5, spin: 0, age: 0, color: tongues[Math.min(3, Math.floor(R() * 2 + tall * 2.4))], width: (.13 + R() * .2) * wide, ratio: 1.7, gravity: -2.2 * scale, life: .26 + R() * .34
       });
     }
   }

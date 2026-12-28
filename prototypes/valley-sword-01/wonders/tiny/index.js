@@ -5,6 +5,7 @@ import { gardenWalk } from './walk.js';
 export function create(ctx) {
   const {player,camera}=ctx;
   const solids=[], walk=gardenWalk(ctx,solids);
+  ctx.gardenSolids=solids; // Also the roots and mushroom stems the beetles have to go around.
   const normal=camera.near;
   let garden,changed=false;
   function lens(scale) {

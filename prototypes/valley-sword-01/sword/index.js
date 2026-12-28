@@ -63,7 +63,7 @@ export function createSword(ctx) {
     },
     // The fire has finished somebody the sword had already left alone.
     burnt(target) {
-      const far = Math.hypot(target.x - player.x, target.z - player.z);
+      const far = Math.hypot(target.x - player.x, target.z - player.z) / (player.scale ?? 1);
       fx.flames(target, 0, true);
       if (far < 16) { audio.burnt(Math.sin(bearing(player, target))); hud.struck(true); }
     },
@@ -118,10 +118,11 @@ export function createSword(ctx) {
     // Both hands are taken while they pull the walker up. In a hop the sword is free.
     const wants = controls.read();
     rules.update(dt, wants && !(hoist()?.low === false) && !moments?.pull);
+    const scale = player.scale ?? 1;
     for (const t of targets) {
       if (states.get(t.id) === t.state) continue;
       states.set(t.id, t.state);
-      const distance = Math.hypot(t.x - player.x, t.z - player.z);
+      const distance = Math.hypot(t.x - player.x, t.z - player.z) / scale;
       if (distance > 14 || t.hp <= 0) continue;
       const pan = Math.sin(bearing(player, t));
       if (t.state === 'windup') audio.windup(pan, Math.min(1, 1.4 - distance / 14), t.kind);
@@ -129,7 +130,7 @@ export function createSword(ctx) {
     }
     // Bare fists come up for somebody who means harm and stay up for a while after a blow.
     wary = Math.max(0, wary - dt);
-    if (fists && !arm.armed && (rules.swing || targets.some(t => t.hp > 0 && t.engaged && Math.hypot(t.x - player.x, t.z - player.z) < 9))) wary = rules.swing ? 2.6 : Math.max(wary, 1.2);
+    if (fists && !arm.armed && (rules.swing || targets.some(t => t.hp > 0 && t.engaged && Math.hypot(t.x - player.x, t.z - player.z) < 9 * scale))) wary = rules.swing ? 2.6 : Math.max(wary, 1.2);
     for (const target of rules.burning.keys()) fx.flames(target, dt);
     fx.update(dt);
   }

@@ -30,9 +30,10 @@ function wisps() {
         vec3 p = way(a, position.z), along = normalize(way(a + .03, position.z) - p);
         vec4 at = modelMatrix * vec4(p, 1.);
         vec3 eye = cameraPosition - at.xyz, side = normalize(cross(along, eye) + vec3(1e-5));
-        at.xyz += side * position.y * .045 * (1. - position.x) * smoothstep(0., .04, position.x + .012);
+        float size = length(modelMatrix[0].xyz);
+        at.xyz += side * size * position.y * .045 * (1. - position.x) * smoothstep(0., .04, position.x + .012);
         v = position.xy;
-        near = smoothstep(.45, .95, length(eye));
+        near = smoothstep(.45, .95, length(eye) / size);
         gl_Position = projectionMatrix * viewMatrix * at;
       }`,
     fragmentShader: `
@@ -82,11 +83,12 @@ function circle() {
   mesh.frustumCulled = false;
   mesh.renderOrder = 19;
   mesh.name = 'aura-ring';
-  const lift = (x, z, height) => {
+  const lift = (x, z, height, size) => {
     const y = height(x, z);
     for (let i = 0; i <= SPOKES; i++) {
-      const a = i % SPOKES / SPOKES * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), low = height(x + c * .78, z + s * .78), far = height(x + c * 1.42, z + s * 1.42);
-      for (let j = 0; j < 3; j++) { const r = .78 + .32 * j; seat.set([c * r, lerp(low, far, j / 2) - y + .045, s * r], (i * 3 + j) * 3); }
+      const a = i % SPOKES / SPOKES * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
+      const low = height(x + c * .78 * size, z + s * .78 * size), far = height(x + c * 1.42 * size, z + s * 1.42 * size);
+      for (let j = 0; j < 3; j++) { const r = .78 + .32 * j; seat.set([c * r, (lerp(low, far, j / 2) - y) / size + .045, s * r], (i * 3 + j) * 3); }
     }
     g.attributes.position.needsUpdate = true;
     return y;
@@ -150,7 +152,8 @@ export function createAura({scene, player, height, reduced}) {
       group.visible = k > .01;
       if (!group.visible) return;
       turn += dt * lerp(.16, .42, alert) * (reduced ? .4 : 1);
-      const feet = player.y - 1.62;
+      const size = player.scale ?? 1, feet = player.y - 1.62 * size;
+      ribbon.mesh.scale.setScalar(size);
       ribbon.mesh.position.set(player.x, feet, player.z);
       ribbon.uniforms.turn.value = turn;
       ribbon.uniforms.time.value = ring.uniforms.time.value = clock;
@@ -158,8 +161,12 @@ export function createAura({scene, player, height, reduced}) {
       ribbon.uniforms.wide.value = lerp(1.15, 1.32, alert);
       ribbon.uniforms.k.value = k * (lerp(.36, 1.1, alert) + flash);
       // The ring keeps to the ground. In the air there is none to lie on.
-      if (Math.hypot(player.x - seatX, player.z - seatZ) > .04) { floor = ring.lift(player.x, player.z, height); seatX = player.x; seatZ = player.z; }
-      const above = feet - floor;
+      if (ring.mesh.scale.x !== size || Math.hypot(player.x - seatX, player.z - seatZ) > .04 * size) {
+        ring.mesh.scale.setScalar(size);
+        floor = ring.lift(player.x, player.z, height, size);
+        seatX = player.x; seatZ = player.z;
+      }
+      const above = (feet - floor) / size;
       ring.mesh.position.set(player.x, above > .3 && above < 9 ? feet : floor, player.z);
       ring.mesh.visible = above < 9;
       ring.uniforms.k.value = k * (lerp(.34, .8, alert) + flash * 1.2) * (above > .3 ? .5 : 1);
@@ -168,6 +175,7 @@ export function createAura({scene, player, height, reduced}) {
         age.value += dt / .5;
         if (age.value >= 1) { s.mesh.visible = false; continue; }
         s.mesh.position.copy(eye);
+        s.mesh.scale.setScalar(size);
         s.mesh.rotation.set(-.3, s.yaw, 0); // before the chest, so that the eyes stay free
       }
     }

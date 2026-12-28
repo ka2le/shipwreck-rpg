@@ -21,10 +21,11 @@ const range = (p, target) => Math.hypot(target.x - p.x, target.z - p.z);
 // Give the wrist room to drop for a rat at the player's feet, including on
 // slopes, but a swing into the sky or down into the dirt should still whiff.
 function inPlane(p, target, distance) {
-  const height = target.y - (p.y - .48);
-  const tilt = Math.atan2(height, Math.max(1.25, distance));
-  return Math.abs(height) < 1.65 + target.radius &&
-    Math.abs(tilt - p.pitch) < .78 + Math.atan2(target.radius, Math.max(1, distance));
+  const scale = p.scale ?? 1;
+  const height = target.y - (p.y - .48 * scale);
+  const tilt = Math.atan2(height, Math.max(1.25 * scale, distance));
+  return Math.abs(height) < 1.65 * scale + target.radius &&
+    Math.abs(tilt - p.pitch) < .78 + Math.atan2(target.radius, Math.max(scale, distance)) && !target.covered;
 }
 
 // gear says what the hero fights with, see gear.js. Without it this is the plain sword.
@@ -49,6 +50,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     p.hp = Math.max(0, p.hp - damage);
     grace = .3;
     calm = 0;
+    knockback *= p.scale ?? 1;
     p.vx -= Math.sin(a - p.yaw) * knockback;
     p.vz += Math.cos(a - p.yaw) * knockback;
     if (!p.hp) swing = null;
@@ -97,17 +99,20 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     buffer = 0;
     stats.swings++;
 
+    // Measure the opening step in the walker's metres. Targets, cover
+    // and both velocities stay in the shared valley coordinate system.
+    const scale = p.scale ?? 1;
     let distance = 4.3;
     for (const target of targets) {
       if (!alive(target) || target.prop) continue; // a barrel is no reason to lunge
       const d = range(p, target);
-      if (d >= distance || Math.abs(bearing(p, target)) >= .6 || !inPlane(p, target, d)) continue;
-      if (clearPath(p.x, p.z, target.x, target.z)) distance = d;
+      if (d >= distance * scale || Math.abs(bearing(p, target)) >= .6 || !inPlane(p, target, d)) continue;
+      if (clearPath(p.x, p.z, target.x, target.z)) distance = d / scale;
     }
     // Help close the opening cut. Chaining blindly should leave a player
     // swinging at air if the first opponent has moved out of reach.
     if (!p.debugFlight && (!fullWorld || !n) && distance > 1.7 + reach && distance < 4.3) {
-      const step = Math.min(4.6, (distance - 1.5 - reach) * 3.4);
+      const step = Math.min(4.6, (distance - 1.5 - reach) * 3.4) * scale;
       p.vx -= Math.sin(p.yaw) * step;
       p.vz -= Math.cos(p.yaw) * step;
     }
@@ -116,6 +121,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
 
   function cut(before) {
     const {spec, struck, t} = swing;
+    const scale = p.scale ?? 1;
     const {through = fullWorld ? .32 : .5, burn = 0, mend = 0, bare} = gear;
     const [opening, end] = spec.hit;
     if (before >= end) return;
@@ -126,16 +132,16 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     for (const target of targets) {
       if (!alive(target) || struck.has(target.id)) continue;
       const d = range(p, target);
-      if (d - target.radius > spec.reach || !inPlane(p, target, d)) continue;
+      if (d - target.radius > spec.reach * scale || !inPlane(p, target, d)) continue;
       const a = bearing(p, target);
       const slack = Math.asin(Math.min(1, target.radius / Math.max(d, .001)));
       if (Math.abs(a) > spec.arc + slack * .5) continue;
       if (!clearPath(p.x, p.z, target.x, target.z)) continue;
       // Lean the animated arm into the cut. Never steer the player's view.
-      const score = Math.abs(a) * 2 + d;
+      const score = Math.abs(a) * 2 + d / scale;
       if (!struck.size && score < best) {
         best = score;
-        swing.tilt = clamp(Math.atan2(target.y - p.y, Math.max(1.2, d)) - p.pitch + .07, -.44, .38);
+        swing.tilt = clamp(Math.atan2(target.y - p.y, Math.max(1.2 * scale, d)) - p.pitch + .07, -.44, .38);
       }
       const passed = spec.from > 0 ? blade <= a + slack : blade >= a - slack;
       if (t >= opening && (passed || k >= 1)) contacts.push({target, a, d});
@@ -154,7 +160,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       const force=struck.size ? through : guarded ? .4 : glancing ? .55 : counter ? 1.5 : 1;
       const damage = Math.round(spec.damage*force);
       const hit = {kind:bare ? 'fist' : 'sword',damage,heavy,glancing,dx,dz,side:spec.to,
-        knockback:spec.push*(glancing ? .3 : 1)};
+        knockback:spec.push*scale*(glancing ? .3 : 1)};
       const outcome = target.hit(hit);
       if (outcome === 'miss') continue;
       struck.add(target.id);

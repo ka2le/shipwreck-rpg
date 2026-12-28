@@ -143,7 +143,7 @@ export function swordHud({player, targets, camera, fullWorld}) {
     const {x, y, z, hp, maxHp, radius, state, kind} = target;
     // Ice that melts shows by itself how far it has come.
     if (kind === 'ice' || hp <= 0 || hp === maxHp && state !== 'windup') return false;
-    const d = Math.hypot(x - player.x, z - player.z);
+    const d = Math.hypot(x - player.x, z - player.z) / (player.scale ?? 1);
     if (d > 11 || (!target.engaged && d > 5)) return false;
     // Above the shell/mantle, following the body through the leap.
     point.set(x, y + radius * (kind === 'rival' ? 1.9 : 1.3), z).project(camera);
