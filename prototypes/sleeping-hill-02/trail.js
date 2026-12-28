@@ -62,9 +62,9 @@ function distance(env) {
   return vista;
 }
 
-export async function createGrove({scene,renderer,quality,seed,forest}) {
+export async function createGrove({scene,renderer,quality,seed,forest,shoreline,scenery=tarns,detailOverrides}) {
   const Q={name:quality,aniso:4,a2c:false,bark:128,leafTex:384,spray:256,fadeSmall:[10,19,4],
-    fadeGrass:quality==='high'?[18,30,4]:[14,24,4],farCell:256,mtRows:38,beams:1,mist:6,motes:115,...detail[quality]};
+    fadeGrass:quality==='high'?[18,30,4]:[14,24,4],farCell:256,mtRows:38,beams:1,mist:6,motes:115,...detail[quality],...detailOverrides};
   const noise=Noise(seed);
   const [tex,trees,plates]=await Promise.all([paint(Q,seed,noise),saplings(),treeline()]);
   const shared=createShared(tex), flex=new FlexField();
@@ -73,9 +73,9 @@ export async function createGrove({scene,renderer,quality,seed,forest}) {
   shared.uFogP.value.x=.012;
   const mats=createMaterials(tex,shared,Q,false);
   light(scene,renderer,shared,Q);
-  const terrain=landscape(scene,noise,mats.ground,Q.step);
+  const terrain=landscape(scene,noise,mats.ground,Q.step,shoreline);
   const env={root:scene,renderer,terrain,Q,seed,noise,tex,shared,mats};
-  const wood=woodland(env,trees,plates), water=tarns(env), vista=distance(env);
+  const wood=woodland(env,trees,plates), water=scenery(env), vista=distance(env);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let pose, breath=0, shadowAt=-1, inhale, rumble;
   const height=(x,z)=>terrain.height(x,z)+breath*terrain.swell(x,z);

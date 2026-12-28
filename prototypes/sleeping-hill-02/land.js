@@ -48,8 +48,9 @@ function interval(values,x) {
   return a;
 }
 
-export function landscape(root,noise,ground,step) {
+export function landscape(root,noise,ground,step,shoreline) {
   function shore(x,z) {
+    if(shoreline) return shoreline(x,z,noise);
     const p=pools[x<0?0:1];
     const u=(x-p.x)/p.rx, v=(z-p.z)/p.rz+u*p.twist;
     const d=Math.hypot(u,v);

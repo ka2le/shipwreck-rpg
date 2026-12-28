@@ -11,7 +11,7 @@ import { path, pools } from './land.js';
 // The valley stone shader projects its grain, cracks, damp and moss in
 // metres. Keep the three projections in the stone's frame. Only the haze
 // needs the true altitude at this point in the breath.
-function anchoredMineral(rock) {
+export function anchoredMineral(rock) {
   const mat=mineral(rock), compile=mat.onBeforeCompile;
   mat.customProgramCacheKey=()=>rock.customProgramCacheKey()+'-rising-stone';
   mat.onBeforeCompile=(shader,renderer)=>{

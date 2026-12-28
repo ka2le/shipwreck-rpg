@@ -7,7 +7,7 @@ import { Geo } from '../valley-01/util.js';
 import { waterTile } from '../valley-sword-01/environment/water.js';
 import { pools, poolLevel, poolRise } from './land.js';
 
-const shader={
+const stillWater={
   name:'Still water',
   uniforms:Reflector.ReflectorShader.uniforms,
   vertexShader:`
@@ -58,7 +58,8 @@ const shader={
     }`
 };
 
-export function tarns({root,terrain,shared,seed,Q,renderer}) {
+export function tarns({root,terrain,shared,seed,Q,renderer}, {fragmentShader,texture}={}) {
+  const shader=fragmentShader ? {...stillWater,fragmentShader} : stillWater;
   const geo=new Geo({aDepth:1}), level=poolLevel;
   for(const p of pools) {
     const n=77, points=[], depths=[];
@@ -83,7 +84,7 @@ export function tarns({root,terrain,shared,seed,Q,renderer}) {
   } else {
     water=new T.Mesh(geo.build(),new T.ShaderMaterial({...shader,uniforms:{}}));
   }
-  Object.assign(water.material.uniforms,shared,{uWater:{value:waterTile(seed,128)}});
+  Object.assign(water.material.uniforms,shared,{uWater:{value:texture ?? waterTile(seed,128)}});
   water.name='Tarns';
   water.rotation.x=-Math.PI*.5;
   water.material.transparent=true;
