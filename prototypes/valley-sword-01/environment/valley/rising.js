@@ -24,7 +24,8 @@ function column({ Q,noise }) {
     const run=whole ? times : times.filter(t=>course(t,c).u>.13);
     for (const t of run) {
       course(t,c);
-      const l=hypot(c.vx,c.vy), nx=c.vy/l, ny=-c.vx/l, { deep,wide }=girth(Math.min(c.u,1),c.u<1 ? c.y-FALLS.pool : 99);
+      // Level where it leaves the pool, and square to the stream from there on.
+      const lean=c.vx*smooth(.01,.12,c.u), l=hypot(lean,c.vy), nx=c.vy/l, ny=-lean/l, { deep,wide }=girth(Math.min(c.u,1),c.u<1 ? c.y-FALLS.pool : 99);
       const over=wide+.8*smooth(1,2,c.u), loose=smooth(.1,1,c.u);
       for (let j=0; j<cols; j++) {
         const a=angle(j,t), swell=1+(k-1)*smooth(0,.12,c.u)+.09*noise.n2(a*1.7+seed*31,t*.7)*(1+loose);
@@ -69,8 +70,8 @@ const columnFragment=/* glsl */`
   void main() {
     float t=vFilm.x, side=abs(vFilm.y), weight=vFilm.z, u=vFilm.w;
     vec3 V=normalize(cameraPosition-vP), N=normalize(vN);
-    // Low down the stem is too thick to see its far side through. Only the torn water shows it, and the wide foot from below.
-    float facing=dot(N,V), far=1.-smoothstep(.07,.13,u)*(1.-smoothstep(.30,.50,u))*smoothstep(.02,-.10,facing);
+    // Low down the stem is too thick to see its far side through. Only the torn water shows it.
+    float facing=dot(N,V), far=1.-(1.-smoothstep(.30,.50,u))*smoothstep(.02,-.10,facing);
     if(far<.004) discard;
     float torn=smoothstep(.16,.92,u), over=smoothstep(1.,1.55,u);
     vec2 q=vRun;
