@@ -218,6 +218,7 @@ async function boot(){
   try{
     const walks={
       'walking-mountain-03':()=>import('../prototypes/walking-mountain-03/trail.js'),
+      'night-cave-03':()=>import('../prototypes/night-cave-03/trail.js'),
       'wind-walk-02':()=>import('../prototypes/wind-walk-02/trail.js'),
       'walking-mountain-02':()=>import('../prototypes/walking-mountain-02/trail.js'),
       'night-cave-02':()=>import('../prototypes/night-cave-02/trail.js'),
@@ -249,7 +250,7 @@ async function boot(){
     const {createGrove}=await walks[study]();
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
-    const edgePass=['walking-mountain-03',
+    const edgePass=['walking-mountain-03','night-cave-03',
       'wind-walk-02','walking-mountain-02','night-cave-02','sky-jellies-02',
       'wind-walk-01','walking-mountain-01','night-cave-01','sky-jellies-01',
       'root-door-03','season-tree-03','sleeping-hill-03','rising-falls-02','looped-hill-02',
