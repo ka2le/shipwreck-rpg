@@ -10,6 +10,7 @@ import {finish} from '../environment/valley/land.js';
 import {TRAILS} from '../environment/valley/geography.js';
 import {worldSites} from '../routes.js';
 import {createGear} from '../sword/gear.js';
+import {door, gem, scaleAt, sites} from '../wonders/tiny/place.js';
 
 // The soft lights are painted on a canvas, and the models of the animals are not needed here.
 globalThis.document ??= {createElement: () => ({getContext: () => ({createRadialGradient: () => ({addColorStop() {}}), fillRect() {}})})};
@@ -37,7 +38,8 @@ function valley(gear = createGear()) {
     const p = place(id);
     player.x = p.x + Math.sin(way) * d;
     player.z = p.z + Math.cos(way) * d;
-    player.y = (lift ? p.y : terrain.height(player.x, player.z)) + 1.62;
+    player.scale = scaleAt(player.x, player.z);
+    player.y = (lift ? p.y : terrain.height(player.x, player.z)) + 1.62 * player.scale;
     player.yaw = atan2(-(p.x - player.x), -(p.z - player.z));
   };
   return {scene, player, gear, sword, finds, place, live, stand, heard};
@@ -45,7 +47,7 @@ function valley(gear = createGear()) {
 
 test('whoever walks past does not take anything, whoever reaches for it does', () => {
   const {gear, live, stand, finds} = valley();
-  for (const [id, close, way, lift] of [['sword', 1.1, Math.PI / 2], ['flame', 1.2, 2.2], ['ward', 1.3, -Math.PI / 2, 1], ['life', 1.4, 1]]) {
+  for (const [id, close, way, lift] of [['sword', 1.1, Math.PI / 2], ['flame', 1.2, 2.2], ['ward', 1.3, -Math.PI / 2, 1], ['life', .14, 0, 1]]) {
     stand(id, 6, way, lift);
     live(.5);
     assert.equal(gear.found(id), false, id + ' came by itself');
@@ -54,6 +56,69 @@ test('whoever walks past does not take anything, whoever reaches for it does', (
     assert.equal(gear.found(id), true, id + ' stayed where it was');
   }
   assert.deepEqual(finds.state(), {sword: true, flame: true, reach: false, ward: true, haste: false, life: true});
+});
+
+test('Spring calls from the oak, but can only be taken at the stand inside', () => {
+  const {gear, live, scene, stand, place, finds, player, heard} = valley();
+  const spring = place('life'), room = sites.find(s => s.id === 'spring-room');
+  assert.deepEqual(finds.places.map(p => p.id), ['sword', 'flame', 'reach', 'ward', 'haste', 'life']);
+  assert.deepEqual([spring.x, spring.z], [gem.x, gem.z]);
+  const visible = name => {
+    let n = 0;
+    scene.traverseVisible(o => { if (o.name === name) n++; });
+    return n;
+  };
+  stand('life', 80);
+  live(.1);
+  assert.equal(visible('spring-star'), 1);
+  assert.equal(visible('life-emerald'), 0);
+  for (const [x, z] of [[-52, -1308.6], [door.x, door.z], [gem.x + .26, gem.z], [gem.x, door.z - .56]]) {
+    stand('life', hypot(x - gem.x, z - gem.z), atan2(x - gem.x, z - gem.z), 1);
+    live(1);
+    assert.equal(gear.found('life'), false, 'taken from outside the room');
+  }
+  assert.ok(heard.includes('call life'));
+  stand('life', room.start.z - gem.z, 0, 1);
+  live(2);
+  assert.equal(visible('life-emerald'), 1);
+  assert.equal(gear.found('life'), false, 'taken on arrival');
+  stand('life', .12, 0, 1);
+  player.yaw = Math.PI;
+  live(.1);
+  player.yaw = 0;
+  player.scale = 1;
+  live(.1);
+  assert.equal(gear.found('life'), false);
+  player.scale = scaleAt(player.x, player.z);
+  player.debugFlight = true;
+  live(.1);
+  assert.equal(gear.found('life'), false);
+  player.debugFlight = false;
+  live(5);
+  assert.equal(visible('life-emerald'), 0);
+  assert.equal(visible('spring-star'), 0);
+  assert.deepEqual([...gear.loose], ['life']);
+  assert.equal(gear.health, 100);
+});
+
+test('old saves keep Spring loose or socketed and never award a second stone', () => {
+  for (const sword of [false, true]) {
+    let writes = 0;
+    const gear = createGear({read: () => JSON.stringify({sword, emeralds: ['life']}), save: () => writes++});
+    const {stand, live, finds, scene} = valley(gear);
+    stand('life', .12, 0, 1);
+    finds.reset();
+    live(.3);
+    assert.equal(scene.getObjectByName('life-jewel').visible, false);
+    assert.equal(scene.getObjectByName('spring-star').visible, false);
+    assert.equal(gear.has('life'), sword);
+    assert.equal(gear.loose.has('life'), !sword);
+    assert.equal(gear.health, sword ? 150 : 100);
+    assert.equal(writes, 0);
+    gear.drop();
+    assert.equal(scene.getObjectByName('life-jewel').visible, true);
+    assert.equal(scene.getObjectByName('spring-star').visible, true);
+  }
 });
 
 test('only a burning blade opens the thorn of ice', () => {

@@ -7,7 +7,7 @@ import { halo } from './light.js';
 let shape;
 
 // size is the height of the stone in metres, shine the width of the light around it.
-export function jewel(id,{ size=.17,shine=1.2,strength=.55,spin=.5 }={}) {
+export function jewel(id,{ size=.17,shine=1.2,strength=.55,spin=.5,bob=.022 }={}) {
   const look=emerald(id), group=new T.Group(), mesh=new T.Mesh(shape ??= stone(),gemMaterial(look,1.2)), light=halo(look.colour,shine,strength);
   mesh.scale.setScalar(size);
   mesh.name=id+'-emerald';
@@ -27,7 +27,7 @@ export function jewel(id,{ size=.17,shine=1.2,strength=.55,spin=.5 }={}) {
       group.visible=k>.001;
       if(!group.visible) return;
       mesh.rotation.y+=spin*dt;
-      mesh.position.y=.022*Math.sin(clock*1.7);
+      mesh.position.y=bob*Math.sin(clock*1.7);
       mesh.material.uniforms.time.value=clock;
       mesh.material.uniforms.lit.value=(1.15+.2*Math.sin(clock*2.3))*k;
       light.material.opacity=strength*k*(.86+.14*Math.sin(clock*2.3));

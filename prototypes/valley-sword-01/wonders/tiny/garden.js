@@ -15,10 +15,28 @@ const detail={
   phone:{ferns:270,blades:1240,grit:1390}
 };
 
+// The study draws the trunk in to fit the roots. That also pinches its
+// branches away from their leaves. The surrounding oaks still share the
+// original mesh. Restore just the limbs, in the door tree's own pose.
+function restoreBranches(root,bark) {
+  const wood=root.children.find(m=>!m.isInstancedMesh && m.material===bark).geometry;
+  const p=wood.attributes.position;
+  const oak=root.children.find(m=>m.isInstancedMesh && m.material===bark && m.geometry.attributes.position.count===p.count);
+  const source=oak.geometry.attributes.position, pose=place(0,-.074,-1.91,-.71,1.86), tip=new Vector3();
+  for(let i=0;i<p.count;i++) {
+    if(p.getY(i)<4.4) continue; // keep the buttresses and ivy under the first fork
+    tip.fromBufferAttribute(source,i).applyMatrix4(pose);
+    p.setXYZ(i,tip.x,tip.y,tip.z);
+  }
+  wood.computeVertexNormals();
+  wood.computeBoundingSphere();
+}
+
 // Keep the study's close model of the oak and its hollow. Beyond the bed
 // of fine soil it is the real valley slope, trees and snow underfoot.
 function oak(root,mats,ctx,Q,solids) {
   woodland(root,mats,ctx.tex,{...Q,ferns:0},ctx.seed,ctx.noise,()=>0,solids);
+  restoreBranches(root,mats.bark);
   for(const item of [...root.children]) {
     if(item.isInstancedMesh) item.removeFromParent(); // the study's enclosing ring of woodland
     if(item.material!==mats.ground) continue;

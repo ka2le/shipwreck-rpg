@@ -23,6 +23,7 @@ export function createFinds(ctx) {
     targets:places.flatMap(p=>p.target ?? []),
     update(dt) {
       const eye=player, day=clear ? sun.intensity/clear : 1; // under a storm it gets darker
+      const scale=eye.scale ?? 1, feet=eye.y-1.62*scale;
       for(const p of places) {
         const d=hypot(p.x-eye.x,p.z-eye.z), on=d<p.reach;
         if(p.group.visible!==on) { p.group.visible=on; p.show?.(on); }
@@ -32,7 +33,7 @@ export function createFinds(ctx) {
         if(holding===p) {
           const push=p.hold?.(player,dt);
           if(push) { player.x+=push.x; player.z+=push.z; }
-        } else if(!gone && dt>0 && player.hp>0 && !player.debugFlight && !sword.busy && !ctx.bites?.captured && abs(player.y-1.62-(p.y ?? player.y-1.62))<2.2 && p.near(player)) {
+        } else if(!gone && dt>0 && player.hp>0 && !player.debugFlight && !sword.busy && !ctx.bites?.captured && abs(feet-(p.y ?? feet))<2.2*scale && p.near(player)) {
           holding=p;
           p.take();
         }
