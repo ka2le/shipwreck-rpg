@@ -2,6 +2,7 @@
 // swings that follow the rules' timing.
 import * as THREE from 'three';
 import {Sculpt} from './sculpt.js';
+import {makeHand as makeWorldHand, makeForearm as makeWorldForearm} from './hands.js';
 import {SWINGS} from './combat.js';
 import {BLADE, makeSword} from './blade.js';
 
@@ -100,10 +101,12 @@ export class SwordArm {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(54, 1, .02, 6);
     this.arm = new THREE.Group();
-    const {hand, wrist} = makeHand();
+    const world = lowCarry && old;
+    const {hand, wrist} = world ? makeWorldHand() : makeHand();
     this.sword = makeSword(old);
     this.wrist = wrist; this.hand = hand;
-    this.held = new THREE.Group(); this.held.add(this.sword.sword, hand); this.forearm = makeForearm();
+    this.held = new THREE.Group(); this.held.add(this.sword.sword, hand);
+    this.forearm = world ? makeWorldForearm(hand.material) : makeForearm();
     this.arm.add(this.held, this.forearm); this.scene.add(this.arm);
     this.sun = new THREE.DirectionalLight('#ffdfb0', 3.1); this.sky = new THREE.HemisphereLight('#cfe6ff', '#6c5a48', 1.15);
     this.scene.add(this.sun, this.sun.target, this.sky);
@@ -127,16 +130,16 @@ export class SwordArm {
     // when an upright phone only has a few degrees of peripheral vision.
     const narrow = Math.min(1, aspect / 1.53);
     const portrait = 1 - smoothstep(.4, 1, aspect);
-    this.rest[0].x = REST[0].x * narrow;
+    this.rest[0].x = (this.lowCarry ? .445 : REST[0].x) * narrow;
     this.rest[0].z = REST[0].z - .17 * portrait;
-    this.rest[0].y = REST[0].y - .045 * portrait;
+    this.rest[0].y = (this.lowCarry ? -.264 : REST[0].y) - .045 * portrait;
     this.rest[1].x = REST[1].x * narrow;
     this.rest[1].y = REST[1].y - .14 * portrait;
     if (this.lowCarry) {
       // Rotate the two-thirds mark onto the bottom edge of the sword camera.
       const edge = this.rest[1].clone().setLength(lerp(BLADE.from, BLADE.to, 2 / 3)).add(this.rest[0]);
       this.carryPitch = -Math.atan2(edge.y, -edge.z) - THREE.MathUtils.degToRad(this.camera.fov / 2);
-      this.carrySide = narrow * lerp(.22, .11, portrait);
+      this.carrySide = narrow * lerp(.145, .045, portrait);
     }
     if (!this.swing) blendPose(this.rest, this.rest, 0, this.now);
   }
@@ -207,9 +210,10 @@ export class SwordArm {
     this.swing = swing;
     if (swing) this.act = null;
     const pace = swing?.spec.pace ?? 1, t = swing ? swing.t * pace : 0;
-    // Lift during the wind-up only. Stay up through chained cuts, then settle.
+    // Let the guard rise as the pack closes. A cut can interrupt the lift.
     if (this.lowCarry) {
-      const change = swing ? -(t - this.lastT) / KEYS[swing.n][0][0] : this.act && !this.act.over ? -dt / .2 : dt / .26;
+      const change = swing ? -(t - this.lastT) / KEYS[swing.n][0][0] :
+        this.act && !this.act.over ? -dt / .2 : player.ready && !player.dead ? -dt / .34 : dt / .48;
       this.carry = clamp(this.carry + change, 0, 1);
     }
     this.jolt = Math.max(0, this.jolt - dt * 4); this.heat = Math.max(0, this.heat - dt * 2.4);
@@ -235,7 +239,7 @@ export class SwordArm {
     this.stride += (Math.min(1, speed / 4) - this.stride) * (1 - Math.exp(-9 * dt)); this.step = player.stride * 1.95;
     const calm = swing ? .3 : this.act ? .3 + .7 * (this.act.over ?? 0) : 1 - brace, bobX = Math.cos(this.step) * .014 * this.stride * calm, bobY = -Math.abs(Math.sin(this.step)) * .02 * this.stride * calm, breath = Math.sin(this.time * 1.6) * .0045 * calm, jolt = this.jolt * this.jolt;
     this.arm.position.set(bobX - this.lag.x * .32, bobY + breath + this.lag.y * .3 - jolt * .06 - this.drop * .7, jolt * .05);
-    const lean = player.swing && player.swing.t < player.swing.spec.hit[1] + .02 ? player.swing.tilt : 0;
+    const lean = player.swing && player.swing.t < player.swing.spec.hit[1] + .02 ? Math.max(player.swing.bare ? -.29 : -.44, player.swing.tilt) : 0;
     this.tilt = lerp(this.tilt, lean, 1 - Math.exp(-(lean ? 21 : 12) * dt));
     this.arm.rotation.set(this.tilt + this.lag.y * .55 + jolt * .18 - this.drop * .6, -this.lag.x * .75, -this.lag.z - this.lag.x * .45 + jolt * .1);
     if (this.lowCarry) {
