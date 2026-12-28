@@ -29,7 +29,7 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
   const group=new T.Group(); group.name='gates'; scene.add(group);
   let hollow=null, building=null, disposed=false, ways=[], inside=false;
   let here=null, came=null;                         // the gate the valley is gathered around, and the one last walked through
-  let arrived=false, leaving=false, calm=0, idle=0, stirred=0, waited=0, carry=()=>{}, turned=()=>{}, moved=()=>{};
+  let arrived=false, leaving=false, calm=0, idle=0, stirred=0, waited=0, carry=()=>{}, turned=()=>{}, moved=()=>{}, parted=()=>{};
   const chill={ value:0 };                          // 1 for somebody who stands in the moonlight
   const y0=g=>g.y ??= valley.height(g.x,g.z);
   const outside=(g,u,v)=>{ const { x,z }=place(g,u,v,P); return valley.height(x,z)-y0(g); };
@@ -136,13 +136,13 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
       inside=true; here=came=g; arrived=true; leaving=false; idle=0;
       const w=ways[g.at], fresh=marks.wake(g.id);
       w.melt=1; w.back.uniforms.uArrived.value=1;
-      say.enter(fresh); moved({ into:true,gate:g });
+      say.enter(fresh); moved({ into:true });
     } else {
       const g=here;
       if (!passable(g) || crossed(g,g.home,ox-AWAY,oz,pose.x-AWAY,pose.z)!==-1) return;
       shift(g.home,g,-1,y0(g));
       inside=false; world.behind?.(false);
-      say.leave(); moved({ into:false,gate:g,elsewhere:g!==came });
+      say.leave(); moved({ into:false });
       here=null;
     }
   }
@@ -186,7 +186,7 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
     const next=choose(GATES.filter(g=>marks.has(g.id)),here,eye.position,camera.getWorldDirection(facing));
     // Before the land goes elsewhere the ice closes over the last of it.
     leaving=next!==here;
-    if (leaving && ways[here.at].melt<=SHUT+.01) { here=next; arrived=leaving=false; calm=waited=0; }
+    if (leaving && ways[here.at].melt<=SHUT+.01) { here=next; arrived=leaving=false; calm=waited=0; parted(); }
     const w=ways[here.at];
     const v=across(eye,spot(here.home,0),spot(here,y0(here)),beyond);
     let part=null;
@@ -234,8 +234,9 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
     get ready() { return !!hollow; },
     // An animal has come to the place behind the gap. It is made ready before anybody meets it.
     stir() { stirred=5; },
-    // Who has to know: carry(pose,dy) and turned(angle) for what follows the body, moved({ into,gate,elsewhere }) for the rest.
-    tell(on) { ({ carry=carry,turned=turned,moved=moved }=on); },
+    // Who has to know: carry(pose,dy) and turned(angle) for what follows the body, moved({ into }) for the step
+    // itself and parted() for the moment from which the hollow no longer leads back to where the walker came from.
+    tell(on) { ({ carry=carry,turned=turned,moved=moved,parted=parted }=on); },
     // A place in the valley for somebody who comes back after a change of detail.
     outside(p) {
       if (!inside) return p;
@@ -243,7 +244,10 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
       return { x,z,yaw:came.turn+Math.PI,pitch:0 };
     },
     walk(...a) { say.walk(...a); },
-    reset() { inside=false; here=null; arrived=false; chill.value=0; world.behind?.(false); },
+    reset() {
+      if (inside) say.hush();
+      inside=false; here=null; arrived=false; chill.value=0; world.behind?.(false);
+    },
     start(id) { const g=gate(id); if (!g) return null; const { x,z }=place(g,0,-9,{}); return { x,z,yaw:g.turn+Math.PI,pitch:-.04 }; },
     state:()=>({ inside,ready:!!hollow,here:here?.id,arrived,calm,open:marks.list(),melt:ways.map(w=>+w.melt.toFixed(2)) }),
     hollow:()=>hollow,

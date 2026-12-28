@@ -24,11 +24,17 @@ export function voice(forest) {
     hum[0].setTargetAtTime(level*.20*gust,t,.3); hum[1].setTargetAtTime(level*.028*gust,t,.4);
   }
   function woods(k) {
-    if (!heard() || k===quiet) return;
+    if (!forest?.ctx || k===quiet) return;
     quiet=k;
     forest.hush?.(1-.86*k);
   }
+  // The wood is itself again, also for somebody who has switched the sound off meanwhile.
+  function hush() {
+    close=0; woods(0);
+    if (hum) for (const level of hum) level.setTargetAtTime(0,forest.ctx.currentTime,.3);
+  }
   return {
+    hush,
     // Out in the valley: d metres from a gate, v on which side of it.
     near(d,v,dt) {
       const k=smooth(15,3,d)*(v>0 ? 1 : .45);
@@ -42,7 +48,7 @@ export function voice(forest) {
       if (first) for (const [i,f] of [659.3,987.8,1318.5,1975.5].entries()) forest.sound(true,i*.2-.3,.25+i*.16,2.4,f,f,.02);
       wait=4;
     },
-    leave() { if (heard()) { forest.sound(false,0,0,1.1,420,900,.4); wind(0,0); woods(0); } close=0; },
+    leave() { if (heard()) forest.sound(false,0,0,1.1,420,900,.4); hush(); },
     within(dt) {
       wind(1,dt); woods(1);
       if ((wait-=dt)<=0) { wait=6+random()*9; if (heard()) chime(random()*1.4-.7,1); }

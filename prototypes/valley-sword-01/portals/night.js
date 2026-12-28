@@ -23,5 +23,5 @@ vec3 nightSky(vec3 d, float fine) {
   vec3 m = d - normalize(vec3(${MOON.map(v=>v.toFixed(3)).join()})); float r = length(m);
   sky += vec3(.26,.46,.88)*exp(-24.*max(0., r - .076)) + vec3(.08,.12,.24)*exp(-5.*r);
   float seas = texture2D(uGrain, m.xy*4.6 + .3).r + texture2D(uGrain, m.xy*11.).g*.36;
-  return mix(sky, vec3(1.18,1.59,2.)*(.14 + seas*1.27), 1. - smoothstep(.075, .0765, r));
+  return mix(sky, vec3(1.18,1.59,2.)*(.14 + seas*1.27), 1. - smoothstep(.055 + .02*fine, .1 - .0235*fine, r));
 }`;

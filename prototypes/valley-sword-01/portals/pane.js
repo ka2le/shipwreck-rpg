@@ -65,19 +65,20 @@ export function inner(geometry,gate,live,shared,painting) {
         if (uArrived>0.) behind=beyond();
         if (ice<=0. && uArrived>=1.) { gl_FragColor=vec4(behind,1.); return; }
         // It froze running down: long flutes, with bubbles and feathers of rime in between.
-        vec2 run=vec2(vAt.x*.93+.13*sin(vAt.y*1.3+vAt.x*2.)+.10*sin(vAt.x*3.7),vAt.y*.085);
-        vec4 a=texture2D(uGrain,run), b=texture2D(uGrain,run*vec2(2.7,3.1)+.4), c=texture2D(uGrain,vAt.xy*2.6);
+        vec4 wide=texture2D(uGrain,vAt.xy*vec2(.21,.13)+.6);
+        vec2 run=vec2(vAt.x*.42+.30*(wide.r-.5)+.05*sin(vAt.y*1.3+vAt.x*2.),vAt.y*.060+.10*wide.g);
+        vec4 a=texture2D(uGrain,run), b=texture2D(uGrain,run*vec2(2.3,3.6)+.4), c=texture2D(uGrain,vAt.xy*2.6);
         float flute=a.r*.65+b.g*.35, lean=(texture2D(uGrain,run+vec2(.012,0.)).r-texture2D(uGrain,run-vec2(.012,0.)).r)*9.;
         vec3 n=normalize(vec3(-lean*.32,(c.g-.5)*.3,-1.)), d=normalize(vRay), r=reflect(d,n);
         float grazing=pow(1.-abs(dot(d,n)),3.);
         // The moon stands across the pond, so the ice looks right at it.
         // Dark where it is clear and deep, pale where it is full of air, whitest low down where it has piled up.
-        float air=smoothstep(.42,.74,a.g*.5+b.r*.3+c.r*.2+.22*smoothstep(1.5,-.1,vAt.y)-.05);
+        float air=smoothstep(.44,.72,wide.b*.42+a.g*.25+b.r*.2+c.r*.13+.24*smoothstep(1.3,-.1,vAt.y)-.03);
         vec3 frozen=mix(vec3(.007,.020,.048),vec3(.045,.105,.19),smoothstep(.35,.72,flute));
         frozen=mix(frozen,vec3(.17,.27,.39),air*.62);
         frozen+=vec3(.50,.66,.86)*pow(max(0.,-r.z*.80+r.y*.42-lean*.10),14.)*.40*(.3+flute);
         frozen+=grazing*vec3(.05,.08,.15);
-        frozen=mix(frozen,vec3(.33,.45,.58),.7*smoothstep(.17,.0,edge+.16*(c.a-.5)));
+        frozen=mix(frozen,vec3(.24,.34,.46),.62*smoothstep(.24,.0,edge+.22*(c.a-.5)+.2*(wide.a-.5)));
         frozen+=uDay*uAwake*(.05+.30*smoothstep(.62,.2,flute)*(1.-hold*.6));
         gl_FragColor=vec4(frozen,1.);
         ${FINISH}
@@ -85,7 +86,7 @@ export function inner(geometry,gate,live,shared,painting) {
         if (uAwake>0.) {
           vec3 pale=mix(painted(bent,.6+1.7*ice+1.4*air),behind,uArrived);
           behind=mix(behind,pale,step(.0001,1.-uArrived));
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,pale*vec3(.96,1.02,1.08)+gl_FragColor.rgb*.22,uAwake*(1.-uArrived)*(.60+.28*smoothstep(.7,.3,flute)-.22*air)*(1.-hold*.6));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,pale*vec3(.96,1.02,1.08)+gl_FragColor.rgb*.22,uAwake*(1.-uArrived)*(.74+.2*smoothstep(.7,.3,flute)-.42*air)*(1.-hold*.5));
         }
         gl_FragColor.rgb=mix(behind,gl_FragColor.rgb,ice);
       }` }),gate.home,0);

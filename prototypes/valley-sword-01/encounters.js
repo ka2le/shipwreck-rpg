@@ -173,15 +173,16 @@ export async function encounters(options) {
     const was={x:player.x,y:player.y,z:player.z};
     Object.assign(player,{x,y,z});
     ctx.apart=true;
-    try { hollow.update(dt); } finally { ctx.apart=false; Object.assign(player,was); }
+    // A storm that is on its way goes on as well: it can be seen and heard through the gap.
+    try { if(sky.raging) sky.update(dt); hollow.update(dt); } finally { ctx.apart=false; Object.assign(player,was); }
     if(hollow.count!==about) { if(hollow.count>about) portals.stir(); about=hollow.count; }
   }
   portals?.tell({
     carry(p,dy) { footing.carry(p,dy); },
     turned(angle) { sword.turned(angle); },
-    moved({into,elsewhere}) {
+    parted() { sky.leave(); }, // the valley gathers around another gate, where that storm is not
+    moved({into}) {
       ctx.tracks.reset();
-      if(!into && elsewhere) sky.leave();
       options.moved?.(into);
     }
   });

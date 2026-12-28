@@ -168,7 +168,7 @@ export function createSkyEvent(ctx,seed=521) {
   }
   // The walker has left through a gate of snow and comes out where this storm is not.
   function leave() { if(!course) return; still(); debris.reset(seed+7*runs); clearForecast(); start=elapsed; opening=false; }
-  return {update,reset,state,dispose,leave,clear:debris.clear,clearForecast,approach,dust:debris.dust,
+  return {update,reset,state,dispose,leave,get raging() { return !!course; },clear:debris.clear,clearForecast,approach,dust:debris.dust,
     // What the mole waits for comes out of the same cloud, only lower.
     source(spot) {
       if(!cloud.visible) return null;

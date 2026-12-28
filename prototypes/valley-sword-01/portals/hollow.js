@@ -185,8 +185,10 @@ export function* createHollow({ shared, quality, seed, outside, open }) {
           float go=r.x*uGate[i].z+r.z*uGate[i].w, t=-v/max(go,1e-3);
           if (go<=0.) continue;
           float x=u+t*(r.x*uGate[i].w-r.z*uGate[i].z), y=vWP.y+t*r.y+.2;
-          float soft=.12+t*.012, gap=(1.-smoothstep(uGap[i].x*.8-soft,uGap[i].x*.8+soft,abs(x)))*smoothstep(-soft,soft,y)*(1.-smoothstep(uGap[i].y-soft,uGap[i].y+soft,y));
-          col+=uDay[i].rgb*gap*(.22+.7*grazing)*.62;
+          // Round at the top like the gap itself, drawn out and broken up by the ice.
+          vec2 q=vec2(x/uGap[i].x,(y-uGap[i].y*.42)/uGap[i].y*1.75); q*=q;
+          float gap=1.-smoothstep(.35,1.5,length(q)+.9*(b.g-.5)+.7*(c.r-.5));
+          col+=uDay[i].rgb*gap*(.12+.62*grazing)*.52;
         }
         float vein=min(abs(a.r-.5),abs(b.a-.47)*.55), crack=1.-smoothstep(.0,.012,vein);
         col+=vec3(.16,.27,.36)*crack*(.35+.65*c.r);
