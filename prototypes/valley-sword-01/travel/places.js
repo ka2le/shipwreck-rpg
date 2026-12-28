@@ -31,6 +31,9 @@ const regions={
 // Make new Full world features searchable here, including changes visible
 // from an existing approach. See README.md for registration and play checks.
 const aliases={
+  rats:'fists punches bare hands combat',
+  'singlewing-fern':'bats swoop sword combat',
+  'silkslug-fern':'silk slug snap dodge',
   crawlers:'tiny insects beetles trees rocks punch scatter',
   overlook:'far really distant trees forest canopy horizon',
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',

@@ -93,7 +93,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     const {swings, reach = 0} = gear;
     const n = comboTime > 0 ? combo % swings.length : 0;
     const spec = tuned(swings[n]);
-    swing = {n, spec, bare: !!gear.bare, t: 0, struck: new Set(), tilt: 0};
+    swing = {n, spec, bare: !!gear.bare, t: 0, struck: new Set(), tilt: 0, aim: 0};
     combo = n + 1;
     comboTime = spec.time + .35;
     buffer = 0;
@@ -109,10 +109,14 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       if (d >= distance * scale || Math.abs(bearing(p, target)) >= .6 || !inPlane(p, target, d)) continue;
       if (clearPath(p.x, p.z, target.x, target.z)) distance = d / scale;
     }
-    // Help close the opening cut. Chaining blindly should leave a player
-    // swinging at air if the first opponent has moved out of reach.
-    if (!p.debugFlight && (!fullWorld || !n) && distance > 1.7 + reach && distance < 4.3) {
-      const step = Math.min(4.6, (distance - 1.5 - reach) * 3.4) * scale;
+    // Let a boxer already stepping in carry a little weight into the next
+    // punch. Leave a retreat or sidestep alone. The walker resolves the step
+    // against actual terrain before contact, including at the garden scale.
+    const forward = -p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw);
+    const follow = fullWorld && n > 0;
+    const stepping = gear.bare && forward > 1.2 * scale && distance < 2.8;
+    if (!p.debugFlight && (!follow || stepping) && (!gear.bare || forward >= 0) && distance > 1.7 + reach && distance < 4.3) {
+      const step = Math.min(follow ? 2 : 4.6, (distance - 1.5 - reach) * 3.4) * scale;
       p.vx -= Math.sin(p.yaw) * step;
       p.vz -= Math.cos(p.yaw) * step;
     }
@@ -137,17 +141,20 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       const slack = Math.asin(Math.min(1, target.radius / Math.max(d, .001)));
       if (Math.abs(a) > spec.arc + slack * .5) continue;
       if (!clearPath(p.x, p.z, target.x, target.z)) continue;
-      // Lean the animated arm into the cut. Never steer the player's view.
-      const score = Math.abs(a) * 2 + d / scale;
+      // A straight punch meets the first surface along the line of aim.
+      // With two bodies either side, favour the one closer to that line.
+      const score = bare ? (d - target.radius) / scale + 3 * Math.max(0, Math.abs(a) - slack)
+        : Math.abs(a) * 2 + d / scale;
       if (!struck.size && score < best) {
         best = score;
         swing.tilt = clamp(Math.atan2(target.y - p.y, Math.max(1.2 * scale, d)) - p.pitch + .07, -.44, .38);
+        if (bare) swing.aim = clamp(a, -.32, .32);
       }
       const passed = spec.from > 0 ? blade <= a + slack : blade >= a - slack;
-      if (t >= opening && (passed || k >= 1)) contacts.push({target, a, d});
+      if (t >= opening && (bare || passed || k >= 1)) contacts.push({target, a, d, score});
     }
     // A long frame can span several bodies. Resolve them in blade order.
-    contacts.sort((a, b) => spec.from * (b.a - a.a) || a.d - b.d);
+    contacts.sort(bare ? (a, b) => a.score - b.score : (a, b) => spec.from * (b.a - a.a) || a.d - b.d);
     for (const {target, a} of contacts) {
       if (struck.size && !through) break; // a fist stops in the first body
       // The follow-through can nick a second body but cannot stagger a
@@ -159,7 +166,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       const counter=fullWorld && !glancing && (target.state==='recover' || target.state==='reel');
       const force=struck.size ? through : guarded ? .4 : glancing ? .55 : counter ? 1.5 : 1;
       const damage = Math.round(spec.damage*force);
-      const hit = {kind:bare ? 'fist' : 'sword',damage,heavy,glancing,dx,dz,side:spec.to,
+      const hit = {kind:bare ? 'fist' : 'sword',damage,heavy,glancing,counter,dx,dz,side:spec.to,
         knockback:spec.push*scale*(glancing ? .3 : 1)};
       const outcome = target.hit(hit);
       if (outcome === 'miss') continue;
@@ -169,7 +176,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       const killed = !alive(target);
       if (burn && !killed && !target.prop) fire.light(target, damage * burn);
       if (mend && !target.prop) heal(mend);
-      stop = Math.max(stop, killed ? .1 : heavy ? .085 : .052);
+      stop = Math.max(stop, killed ? .1 : heavy ? .085 : counter ? .068 : glancing ? .023 : bare ? .041 : .052);
       stats.hits++;
       if (killed && !target.prop) stats.kills++;
       stats.lastHit = {id: target.id, kind: target.kind, damage, heavy, killed};
@@ -182,7 +189,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     effects.burnt?.(target);
   }
 
-  function update(dt, attack) {
+  function update(dt, attack, held = false) {
     if (p.hp <= 0) return;
     grace = Math.max(0, grace - dt);
     fire.update(dt, burnt);
@@ -191,11 +198,14 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       combo=comboTime=buffer=calm=0;
       return;
     }
-    calm = targets.some(hunting) || (fullWorld && (attack || swing)) ? 0 : calm + dt;
+    calm = targets.some(hunting) || (fullWorld && (attack || held || swing)) ? 0 : calm + dt;
     // Wounds stay with the walker in the Full world until a potion closes
     // them. The single encounters let them heal between two attempts.
     if (!fullWorld && calm > 2.2 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 26 * dt);
+    // A deliberate tap can queue the next blow. Holding repeats only as
+    // long as the button stays down, so releasing it frees the next step.
     buffer = attack ? .22 : Math.max(0, buffer - dt);
+    const wants = held || buffer > 0;
     comboTime -= dt;
     if (swing) {
       const before = swing.t;
@@ -205,9 +215,9 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       // A missed swing has to finish its arc. Chaining on contact rewards
       // closing the distance before committing to the first cut.
       const chain=!fullWorld || (!spec.heavy && swing.struck.size);
-      if (t >= spec.time || (t >= spec.chain && buffer > 0 && chain)) swing = null;
+      if (t >= spec.time || (t >= spec.chain && wants && chain)) swing = null;
     }
-    if (!swing && buffer > 0) start();
+    if (!swing && wants) start();
   }
 
   // Account for fractions of a frame on slower devices, so a heavy blow

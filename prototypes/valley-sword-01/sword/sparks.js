@@ -60,7 +60,7 @@ export function sparks(scene) {
         a: (R() - .5) * 1.5, spin, age: 0, color, width: width * scale, ratio, gravity: gravity * scale, life
       });
     }
-    const n = killed ? 26 : hit.heavy ? 17 : 10;
+    const n = killed ? 26 : hit.glancing ? 4 : hit.heavy ? 17 : hit.counter ? 14 : 10;
     // A fist strikes no sparks, only dust and a scale or two.
     if (hit.kind === 'fist') {
       for (let i = 0; i < n * .6; i++) {
@@ -77,7 +77,7 @@ export function sparks(scene) {
       add(foe.chips ?? (foe.prop ? chaff : foe.kind === 'rival' ? embers : scales), .08 + R() * .09, .48, .6 + R() * 4, .8 + R() * 3, 10, .25 + R() * .34, 12);
       if (killed) add(edge, .08 + R() * .12, 1, .2, .5 + R(), -.4, .7 + R());
     }
-    add(warm, hit.heavy || killed ? .74 : .52, 1, 0, 0, 0, .09);
+    add(warm, hit.heavy || killed ? .74 : hit.glancing ? .22 : .52, 1, 0, 0, 0, .09);
   }
   // Tongues of fire on somebody who goes on burning. all is for the last of it.
   function flames(foe, dt, all = false) {

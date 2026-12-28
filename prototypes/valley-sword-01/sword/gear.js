@@ -5,9 +5,9 @@ import { SWINGS } from './combat.js';
 // One from the right, one from the left and an uppercut with the whole body behind it. Fists have to get close, meet
 // one body at a time and are quieter than a blade.
 export const FISTS = [
-  {time: .4, hit: [.1, .17], chain: .3, damage: 5, arc: .62, reach: 1.5, from: .4, to: -.3, push: 1.6},
-  {time: .4, hit: [.1, .17], chain: .3, damage: 5, arc: .62, reach: 1.5, from: -.4, to: .3, push: 1.6},
-  {time: .72, hit: [.2, .29], chain: .56, damage: 10, arc: .6, reach: 1.6, from: .3, to: -.3, push: 4.5, heavy: true},
+  {time: .4, hit: [.1, .21], chain: .3, damage: 5, arc: .62, reach: 1.5, from: .4, to: -.3, push: 1.6},
+  {time: .4, hit: [.1, .21], chain: .3, damage: 5, arc: .62, reach: 1.5, from: -.4, to: .3, push: 1.6},
+  {time: .72, hit: [.2, .32], chain: .56, damage: 10, arc: .6, reach: 1.6, from: .3, to: -.3, push: 4.5, heavy: true},
 ];
 
 // power multiplies every cut and pace says how fast they follow. reach is in metres. through is the share of its force

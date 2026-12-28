@@ -93,6 +93,53 @@ test('fists have to come close and stop in the first body, the sword goes on thr
   assert.deepEqual(dealt, [20, 6]);
 });
 
+test('either fist meets the body under the aim before a bystander on the swinging side', () => {
+  const left = foe('left', {x: -.82}), right = foe('right', {x: .82}), centre = foe('centre');
+  const {advance, player} = setup([], left, right, centre);
+  advance(60, true);
+  assert.equal(centre.hits.length, 2);
+  assert.equal(left.hits.length + right.hits.length, 0);
+  assert.equal(player.yaw, 0);
+  assert.equal(player.pitch, 0);
+});
+
+test('a late arrival meets the extended glove once, but a withdrawn glove or blocked path misses', () => {
+  for (const [arrival, covered, hits] of [[.19, false, 1], [.24, false, 0], [.19, true, 0]]) {
+    const rat = foe('leaper', {z: -2, covered});
+    const {advance, sword} = setup([], rat);
+    advance(1, true);
+    advance(Math.floor(arrival * 120));
+    rat.z = -1.96;
+    advance(60);
+    assert.equal(sword.state().hits, hits);
+  }
+});
+
+test('a follow-up step needs forward movement and only reaches through the walker', () => {
+  for (const speed of [-3, 0, 3]) {
+    const rat = foe('leaper');
+    const {advance, player, sword} = setup([], rat);
+    advance(26, true);
+    rat.z = -2.05;
+    player.vz = -speed;
+    advance(34, true);
+    assert.equal(sword.state().swings, 2);
+    assert.equal(sword.state().hits, 1, 'velocity alone cannot close the gap');
+    assert.equal(-player.vz > speed, speed > 0);
+  }
+});
+
+test('releasing a held attack cancels repetition while an intentional second tap stays queued', () => {
+  for (const weapons of [[], ['sword']]) for (const tap of [false, true]) {
+    const {sword, advance} = setup(weapons, foe('guard'));
+    advance(1, true);
+    for (let i = 0; i < 29; i++) sword.update(1 / 120, false, true);
+    advance(1, tap);
+    advance(120);
+    assert.equal(sword.state().swings, tap ? 2 : 1);
+  }
+});
+
 test('Ember burns whoever it cut until they fall, but no barrels', () => {
   const rat = foe('rat', {hp: 27}), keg = foe('keg', {x: 9, z: 9, prop: true}), {strike, burnt, sword, advance} = setup(['sword', 'flame'], rat, keg);
   advance(1, true); advance(34);

@@ -56,7 +56,7 @@ export function attackControls({canvas, player, active, jump}, button) {
   return {
     clear() { pressed = false; sources.clear(); touch = null; },
     get held() { return sources.size > 0; },
-    read() { const hit = pressed || sources.size > 0; pressed = false; return hit; }
+    readPress() { const hit = pressed; pressed = false; return hit; }
   };
 }
 

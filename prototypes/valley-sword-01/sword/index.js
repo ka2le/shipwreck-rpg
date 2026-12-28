@@ -49,17 +49,19 @@ export function createSword(ctx) {
     swing(n) { if (gear?.bare) audio.punch(n); else audio.swing(n, gear); },
     hit(target, hit, killed, a) {
       const slain = killed && !target.prop, pan = Math.sin(a);
-      arm.struck(hit.heavy);
+      if (!hit.glancing || slain) arm.struck(hit.heavy || hit.counter);
       hud.struck(slain);
       // What stands in a place of its own, such as a block of ice, has a sound of its own as well.
       if (target.rings) target.rings(pan, hit);
+      else if (hit.glancing && !slain) audio.glance(pan, hit.kind === 'fist');
       else {
         if (hit.kind === 'fist') audio.thud(pan, hit.heavy, slain); else audio.hit(pan, hit.heavy, slain);
         if (has('flame') && !hit.glancing) audio.ignite(pan);
       }
       fx.burst(player, target, hit, slain, has);
-      punch = Math.max(punch, hit.heavy || slain ? 1 : .55);
-      roll += hit.side * (hit.heavy ? .012 : .007);
+      const weight = hit.heavy || slain ? 1 : hit.glancing ? .18 : hit.counter ? .82 : .55;
+      punch = Math.max(punch, weight);
+      roll += hit.side * .012 * weight;
     },
     // The fire has finished somebody the sword had already left alone.
     burnt(target) {
@@ -116,8 +118,8 @@ export function createSword(ctx) {
 
   function update(dt) {
     // Both hands are taken while they pull the walker up. In a hop the sword is free.
-    const wants = controls.read();
-    rules.update(dt, wants && !(hoist()?.low === false) && !moments?.pull);
+    const press = controls.readPress(), free = hoist()?.low !== false && !moments?.pull;
+    rules.update(dt, free && (press || (!ctx.fullWorld && controls.held)), free && controls.held);
     const scale = player.scale ?? 1;
     for (const t of targets) {
       if (states.get(t.id) === t.state) continue;
@@ -128,9 +130,9 @@ export function createSword(ctx) {
       if (t.state === 'windup') audio.windup(pan, Math.min(1, 1.4 - distance / 14), t.kind);
       if (t.state === 'leap' || t.state === 'lunge') audio.lunge(pan);
     }
-    // Bare fists come up for somebody who means harm and stay up for a while after a blow.
+    // Raise the guard when somebody means harm. Keep it up briefly after a blow.
     wary = Math.max(0, wary - dt);
-    if (fists && !arm.armed && (rules.swing || targets.some(t => t.hp > 0 && t.engaged && Math.hypot(t.x - player.x, t.z - player.z) < 9 * scale))) wary = rules.swing ? 2.6 : Math.max(wary, 1.2);
+    if (fists && (rules.swing || targets.some(t => t.hp > 0 && t.engaged && Math.hypot(t.x - player.x, t.z - player.z) < 9 * scale))) wary = rules.swing ? 2.6 : Math.max(wary, 1.2);
     for (const target of rules.burning.keys()) fx.flames(target, dt);
     fx.update(dt);
   }

@@ -41,6 +41,13 @@ export class Sound {
     if (!this.ctx) return; const heavy = n === 2, o = this.out(n === 1 ? -.2 : .2, 1), at = heavy ? .13 : .04;
     this.hiss(o, {at, time: heavy ? .2 : .13, from: heavy ? 260 : 380, till: heavy ? 900 : 1250, q: 1.1, gain: heavy ? .5 : .34, attack: .04});
   }
+  // A brushing glove or the skitter of an edge, without the bass of a solid hit.
+  glance(pan, bare) {
+    if (!this.ctx) return;
+    const o = this.out(pan, .7);
+    this.hiss(o, {time: .11, from: bare ? 620 : 3700, till: bare ? 240 : 1250, q: 1.6, gain: .66});
+    if (!bare) this.tone(o, {time: .16, from: 1980, till: 1450, gain: .05, type: 'triangle'});
+  }
   thud(pan, heavy, killed) {
     if (!this.ctx) return; const o = this.out(pan, 1), v = .92 + Math.random() * .16;
     this.tone(o, {time: heavy ? .22 : .13, from: (heavy ? 128 : 165) * v, till: 44, gain: heavy ? 1 : .75});
