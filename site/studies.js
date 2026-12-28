@@ -3,6 +3,13 @@ import './studies.css';
 
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
+  ['sleeping-hill-03', 'Climb the sleeping hillside – Test 3', 'Look down between the ponds for a breath of vapour.'],
+  ['root-door-03', 'Shrink at the root door – Test 3', 'Follow the stepping stones past the beetles to the amber acorn.'],
+  ['season-tree-03', 'Turn the seasons around a tree – Test 3', 'Circle right into autumn and see what stays on the ground in winter.'],
+  ['looped-hill-02', 'Walk upside down on a curling hill – Test 2', 'Stop between the golden birches and look up at the river.'],
+  ['tree-portal-02', 'Walk between the portal trees – Test 2', 'Pass between the oaks, turn around and walk into the snow.'],
+  ['white-stag-02', 'Watch the white rabbit become a stag – Test 2', 'Step closer and watch the light travel up its antlers.', '?start=rabbit'],
+  ['rising-falls-02', 'Ride the waterfall uphill – Test 2', 'Step off the log and ride the spray to the rim.'],
   ['wind-walk-02', 'Walk on the wind – Test 2', 'Follow the sunlit leaves around both bends above the river.'],
   ['night-cave-02', 'Enter the night inside a rock – Test 2', 'Walk downhill through the stone to a pool under the stars.'],
   ['walking-mountain-02', 'Watch a mountain shift – Test 2', 'Watch the summit slide as birds rise from the cliffs and lake.'],
