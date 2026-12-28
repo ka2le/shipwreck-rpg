@@ -21,6 +21,6 @@ Map distances are straight lines between trunks. Walk estimates follow routes be
 
 ## How the view works
 
-[places.js](places.js) supplies the forest planting, clear ground, paired views, saved discovery names, bookmarks and travel menu. The trees use the valley's own trunk models. The joining bough follows their curves. Their frost, drift and chimes are local to the gap.
+[places.js](places.js) supplies the forest planting, clear ground, paired views, saved discovery names, bookmarks and travel menu. The trees use the valley's own trunk models. The joining bough follows their curves and carries the snow of its own clearing. Only crossings with snow on at least one bank have flakes and a drift blowing through the gap.
 
 Close to one arch the terrain and tree streams prepare its partner. A second camera looks into that part of the same scene. Its near plane follows the far arch and its image is drawn only over the visible gap. Both cameras share the weather and the game's single simulation. Stepping through rotates the walker and velocity by the same angle as the camera. It preserves the offset between the trunks and the height above the ground. The walker emerges moving away from the paired trees, free to turn and return immediately.

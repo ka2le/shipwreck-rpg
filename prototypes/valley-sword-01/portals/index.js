@@ -24,9 +24,12 @@ export function createPortals({scene,world,renderer,quality,shared,sound,pose,se
   // Use the very model already standing in the forest. A straight arch between the tree
   // portraits serves as a fallback until the more detailed trunks are ready.
   function raise(g,wood) {
-    const y=height(g.x,g.z), at={ ...g, y, sourceForm:gate(g.partner).form };
+    const partner=gate(g.partner), y=height(g.x,g.z), at={ ...g, y, sourceForm:partner.form };
     const outside=(at,u,v)=>{ const {x,z}=place(at,u,v); return height(x,z)-y; };
-    const foot=new Float32Array([0,0,g.snow ?? 0]);
+    // The bough wears local snow. A drift can blow through the gap from either bank.
+    const localSnow=world.land.probe(g.x,g.z).snow;
+    const winter=localSnow>.5 || world.land.probe(partner.x,partner.z).snow>.5;
+    const foot=new Float32Array([0,0,localSnow]);
     const pair=wood ? posts(g,wood.geometry) : [-1,1].map(side=>()=>[side*g.apart,0,.4]);
     const {geometry,line}=bough(g,pair,seed+g.slot*17);
     geometry.setAttribute('aFoot',new T.InstancedBufferAttribute(foot,3));
@@ -36,8 +39,10 @@ export function createPortals({scene,world,renderer,quality,shared,sound,pose,se
     arm.setMatrixAt(0,new T.Matrix4().makeRotationY(g.turn).setPosition(g.x,y,g.z));
     arm.computeBoundingSphere(); arm.castShadow=arm.receiveShadow=true; arm.name='gate-bough';
     const gap=pane(g,pair,line,u=>outside(g,u,0));
-    const {mesh,uniforms}=outer(gap,g,y,view.uniforms,shared), snow=spill(g,y,outside,shared,quality);
-    const root=new T.Group(); root.name='gate-'+g.id; root.add(arm,mesh,snow.root);
+    const {mesh,uniforms}=outer(gap,g,y,view.uniforms,shared);
+    const snow=winter ? spill(g,y,outside,shared,quality) : null;
+    const root=new T.Group(); root.name='gate-'+g.id; root.add(arm,mesh);
+    if (snow) root.add(snow.root);
     group.add(root); root.updateMatrixWorld(true);
     return { at,wood,mesh,uniforms,snow,box:gap.boundingBox.clone().expandByScalar(.05),
       dispose() {
@@ -85,8 +90,8 @@ export function createPortals({scene,world,renderer,quality,shared,sound,pose,se
     if (near) {
       const w=ensure(g), other=ensure(partner);
       const px=view.scale(camera), clear=v>0 ? 1-smooth(FADE,FAR,d) : 0;
-      w.snow.update(px,clear);
-      other.snow.update(px,1);
+      w.snow?.update(px,clear);
+      other.snow?.update(px,1);
       ahead={x:partner.x,z:partner.z,gate:other.at};
       const part=clear && cover(camera,w.box,w.mesh.matrixWorld);
       if (part) {

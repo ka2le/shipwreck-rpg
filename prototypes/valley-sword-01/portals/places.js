@@ -9,18 +9,18 @@ export const PAIRS=[
     { id:'shore', pitch:.09, label:'Far lake bank', x:-19, z:-704, turn:.61, slot:4, form:1, kind:1, apart:2.45, trees:[[1.4,1.32,1.2],[1.28,1.25,4.4]] },
   ],[
     { id:'mouth', pitch:-.06, label:'River willows', x:146, z:-736, turn:2.04, slot:6, form:5, kind:5, apart:2.55, trees:[[1.19,1.16,.5],[1.32,1.17,4.7]] },
-    { id:'rimefold', pitch:-.02, label:'Rimefold', x:492, z:-974, turn:2.01, slot:7, form:7, kind:7, apart:2.45, trees:[[1.36,1.22,1.9],[1.26,1.2,4.6]],snow:1 },
+    { id:'rimefold', pitch:-.02, label:'Rimefold', x:492, z:-974, turn:2.01, slot:7, form:7, kind:7, apart:2.45, trees:[[1.36,1.22,1.9],[1.26,1.2,4.6]] },
   ],[
-    { id:'pass', pitch:-.21, label:'Snow pass', x:391, z:-1097, turn:-.98, slot:8, form:7, kind:7, apart:2.5, trees:[[1.42,1.25,.82],[1.4,1.23,3]],snow:1 },
+    { id:'pass', pitch:-.21, label:'Snow pass', x:391, z:-1097, turn:-.98, slot:8, form:7, kind:7, apart:2.5, trees:[[1.42,1.25,.82],[1.4,1.23,3]] },
     { id:'autumn', pitch:.16, label:'Autumn wood', x:-338, z:-530, turn:1.96, slot:1, from:5.2, form:6, kind:6, apart:2.6, trees:[[1.3,1.22,.3],[1.2,1.18,3.4]] },
   ],[
     { id:'amber', pitch:.31, label:'Amber glen', x:-329, z:-673, turn:1.55, slot:9, form:10, kind:6, apart:2.55, trees:[[1.27,1.1,.4],[1.25,1.19,2.6]] },
     { id:'river', pitch:.01, label:'River heath', x:97, z:-993, turn:4.32, slot:5, form:7, kind:7, apart:2.4, trees:[[1.4,1.25,1],[1.5,1.3,4]] },
   ],[
     { id:'springs', pitch:.37, label:'Spring cedars', x:177, z:-1074, turn:5.01, slot:10, form:7, kind:7, apart:2.55, trees:[[1.34,1.23,.7],[1.22,1.24,2.1]] },
-    { id:'whiteback', pitch:.08, label:'Whiteback', x:-328, z:-1159, turn:3.34, slot:0, form:3, kind:3, apart:2.4, trees:[[1.4,1.1,2],[1.3,1.05,5]],snow:1 },
+    { id:'whiteback', pitch:.08, label:'Whiteback', x:-328, z:-1159, turn:3.34, slot:0, form:3, kind:3, apart:2.4, trees:[[1.4,1.1,2],[1.3,1.05,5]] },
   ],[
-    { id:'lantern', pitch:.41, label:'Lantern snowline', x:-377, z:-1011, turn:.58, slot:11, form:7, kind:7, apart:2.5, trees:[[1.29,1.19,1.8],[1.27,1.12,4]],snow:1 },
+    { id:'lantern', pitch:.41, label:'Lantern snowline', x:-377, z:-1011, turn:.58, slot:11, form:7, kind:7, apart:2.5, trees:[[1.29,1.19,1.8],[1.27,1.12,4]] },
     { id:'meadow', pitch:-.2, label:'Beck meadows', x:142, z:-278, turn:0, slot:3, known:true, form:10, kind:6, apart:2.5, trees:[[1.2,1.15,2.1],[1.3,1.2,.4]] },
   ],
 ];

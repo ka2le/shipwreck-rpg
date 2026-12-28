@@ -34,9 +34,10 @@ test('twelve distinct gaps form six reciprocal routes separated by short walks',
   }
 });
 
+const noise=Noise(17653), lower=lowerTerrain(makeTerrain(noise));
+const { land }=finish(openValley(noise,lower,{beds:{clearings},rising:true,breaker:true}));
+
 test('each crossing changes terrain and has dry, walkable ground on both approaches',()=>{
-  const noise=Noise(17653), lower=lowerTerrain(makeTerrain(noise));
-  const { land }=finish(openValley(noise,lower,{beds:{clearings},rising:true,breaker:true}));
   for (const g of GATES) {
     const to=gate(g.partner);
     assert.notEqual(land.paint(g.x,g.z).brush,land.paint(to.x,to.z).brush,g.id);
@@ -50,6 +51,29 @@ test('each crossing changes terrain and has dry, walkable ground on both approac
       }
     }
   }
+});
+
+test('a drift and flakes appear on both sides only where a crossing reaches snow',()=>{
+  const scene=new T.Scene(), camera=new T.PerspectiveCamera(68,16/9,.045,1800);
+  const world={land,height:land.height,update() {}};
+  const renderer={getDrawingBufferSize:size=>size.set(1280,720),render() {}};
+  const network=createPortals({scene,world,renderer,shared:{},seed:17653,save:false});
+  for (const g of GATES) {
+    const to=gate(g.partner), {x,z,yaw,pitch}=gateApproach(g.id);
+    camera.position.set(x,land.height(x,z)+1.6,z);
+    camera.rotation.set(pitch,yaw,0,'YXZ');
+    camera.updateMatrixWorld();
+    network.update(0,0,camera);
+    const winter=[g,to].some(site=>land.probe(site.x,site.z).snow>.5);
+    for (const site of [g,to]) {
+      const arch=scene.getObjectByName('gate-'+site.id);
+      assert.equal(!!arch.getObjectByName('gate-snow'),winter,site.id);
+      assert.equal(!!arch.getObjectByName('gate-flakes'),winter,site.id);
+      const foot=arch.getObjectByName('gate-bough').geometry.getAttribute('aFoot');
+      close(foot.getZ(0),land.probe(site.x,site.z).snow);
+    }
+  }
+  network.dispose();
 });
 
 test('bookmarks show the plain side and the travel menu faces the live view',()=>{
