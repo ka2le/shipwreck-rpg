@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import sharp from 'sharp';
 import { portraits } from '../valley/plates.js';
 import { conifers, species, vista } from './species.js';
+import { horizon } from './horizon-bake.mjs';
 
 const io=new NodeIO(), local=name=>fileURLToPath(new URL('./models/'+name,import.meta.url));
 // The sizes of a leaf texture as the graphics card makes them, with a little of what lies between the leaves in
@@ -50,7 +51,7 @@ for(const name of trees) {
       // The grove's carved buttresses and walkable timber keep their own
       // texture coordinates. Pack the generator's ridges in the same channels
       // as their moss and lichen shader (value, normal XY, relief).
-      if(name==='beech') {
+      if(name==='beech' && !process.argv.includes('--horizon')) {
         const value=await sharp(material.getBaseColorTexture().getImage()).resize(1024).greyscale().raw().toBuffer();
         const normal=await sharp(material.getNormalTexture().getImage()).resize(1024).removeAlpha().raw().toBuffer();
         const bytes=Buffer.alloc(value.length*4);
@@ -80,6 +81,8 @@ for(const name of trees) {
   }
   models.push(model);
 }
+await horizon(models,local('horizon.webp'));
+if(process.argv.includes('--horizon'))process.exit(0);
 // A phone keeps a small pair. Elsewhere a portrait takes over while the tree is some 300 pixels tall.
 async function sheets(w,h,suffix) {
   const draw=portraits(models,[w,h]);

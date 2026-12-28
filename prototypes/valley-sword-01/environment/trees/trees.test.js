@@ -14,10 +14,43 @@ import { reserveClearings } from '../valley/index.js';
 import { createWoodland } from '../valley/habitat.js';
 import { plantForest } from '../valley/forest.js';
 import { surroundings } from '../leaf.js';
+import { BROAD, createCards } from '../valley/cards.js';
+import { directions, width, height } from './horizon-layout.js';
 import { shoots, timber } from './light.js';
 import { species, variety, vista, groveTrees } from './species.js';
 
 const local=name=>new URL('./models/'+name,import.meta.url);
+
+test('the distant sheet fits three rings of views of each valley form', async()=>{
+  const sheet=await readFile(local('horizon.webp'));
+  assert.equal(sheet.toString('ascii',8,16),'WEBPVP8X');
+  assert.equal(sheet.readUIntLE(24,3)+1,(species.length+1)*width);
+  assert.equal(sheet.readUIntLE(27,3)+1,3*directions*height);
+});
+
+test('the distant canopy changes the material on the same pair of triangles', ()=>{
+  const sheet=new THREE.Texture(), horizon={sheet,vertexShader:'distant',fragmentShader:'distant'};
+  let released=0;
+  sheet.addEventListener('dispose',()=>released++);
+  const plates={frames:[{half:7,low:-.35,high:15}],colour:new THREE.Texture(),relief:new THREE.Texture(),horizon};
+  const cards=finish(createCards({parent:new THREE.Group(),kinds:[{broad:true,traits:BROAD}],plates,
+    shared:surroundings(),Q:{name:'low'},loaded:[1],show:[16,24]}));
+  const [block]=cards.sow({x:[0],y:[0],z:[0],kind:[0],a:[.3],snow:[.8],autumn:[0],wood:[.5],
+    leanX:[0],leanZ:[0]},k=>k,()=>[1,1]);
+  cards.update(0,100);
+  const {geometry,material}=block;
+  assert.ok(material.uniforms.uRelief);
+  cards.update(0,350);
+  assert.equal(block.material.uniforms.uHorizon.value,sheet);
+  assert.equal(block.material.defines.SEASONS,1);
+  assert.equal(block.geometry,geometry);
+  assert.equal(geometry.index.count,6);
+  assert.equal(cards.group.children.length,1);
+  cards.update(0,100);
+  assert.equal(block.material,material);
+  cards.dispose();
+  assert.equal(released,1);
+});
 
 test('every tree and shrub has its close model, wind data and recipe', async()=>{
   const large=[...species,'elder'];

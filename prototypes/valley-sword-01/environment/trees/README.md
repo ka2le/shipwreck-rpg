@@ -9,7 +9,7 @@ The placement survey still supplies the trunk centres, scale, lean, collision ra
 | Valley families 0 and 1 | White ash and spreading European hornbeam. Wet ground also carries black alder, with silver birch among younger stands. |
 | Families 2 through 4 | Douglas fir, tall subalpine fir and a broken Scots pine snag. |
 | Families 5 through 7 | Weeping willow, English oak and cedar of Lebanon. Old beeches favour deep woodland. |
-| High slopes and distant stands | The same survey and species choices, with portraits drawn from four angles. Eight skyline positions use the matching firs, cedar, deciduous crowns and Elder. |
+| High slopes and distant stands | The same survey and species choices, with separate crown views for distant trees in Balanced and High. Eight skyline positions use the matching firs, cedar, deciduous crowns and Elder. |
 | Opening and lower wood | Silver birches at the 14 slender stems. Ash, beech and birch replace the three background forms. The eight named trees and nine lower ancients keep their sculpted roots, forks and contact points with new bark and lime and willow sprays. |
 | Hollow Elder | The oak crown meets the walkable shell 31 m above its foot. The upper limbs and sprays add another 46 m. The bridge, cave timbers, sawn and fallen wood keep their carved shapes and use the new grain. |
 | Wildlife | Barkjaw's willowling joins the gnawed stem at 1.7 m. The Alarm Caller perch and Claspwood trap carry English yew crowns above their moving parts. |
@@ -24,6 +24,14 @@ At normal scale, Balanced keeps detailed willows out to 31 m, birches to 25 m an
 A portrait holds the bare colour of leaves and bark, their direction and how far each stands in front of the trunk. From these it works out the same light, tint, autumn and snow as the close leaves, with the one formula `LEAFLIGHT` in [cards.js](../valley/cards.js), and it takes the sun from the same shadow map. Past the map, the crown's own shape decides. A lit tree is therefore as bright far away as it is close by. Change the light there and both follow. Desktop portraits are 320 × 448 pixels, those of Light 192 × 256. The grove sprays, Elder and five small forms load separately. Wildlife carries its own planting as encounters load.
 
 The terrain and collision survey remains active at every distance. A fast flight or a slow connection can bring you to a portrait before the mesh arrives. The silhouette, bark and individual shadows may shift in the overlap.
+
+## Across the lake
+
+Can you see the depth between crowns as you move? Start at the [shipwreck](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=hull) and look past the bow to the opposite shore. Use **T** to visit **Moonbell ridge · overlook**, press **F** and hold **E** to rise over the trees. Compare the [previous forest](https://github.com/ka2le/shipwreck-rpg/tree/69f72e3/prototypes/valley-sword-01/environment/trees).
+
+When a whole block is farther away than 260 m in Balanced or 420 m in High, [Full world](world.js) blends three pictures from a single sheet. It holds twelve directions around each tree at elevations of 0°, 36° and 72°. The [bake](horizon-bake.mjs) measures the cover above each branch. The sun, snow and autumn colour still change during play. These distant crowns keep one pair of triangles per tree. A few branches may change shape where the larger side portraits take over. Light, separate studies and walks where the sheet fails to load keep the old distant views.
+
+The sheet adds 290 kB to the download and about 4.2 MiB of RGBA texture memory including mipmaps. Each distant fragment takes three samples from it in place of two from the large colour and relief sheets. In Chromium on Intel UHD 630 at 1280 × 720, Balanced submitted the same 35,847 distant trees in 66 draws at Moonbell ridge and 24,159 in 48 draws at the shipwreck before and after the change.
 
 ## What it costs
 
@@ -59,4 +67,4 @@ node models/cedar.mjs
 node bake.mjs
 ```
 
-Every recipe in [models](models) except the shared [generator](models/generate.mjs) writes its own adjacent GLB. Substitute the corresponding filename for cedar. The [three lake models](../../../treegen-02/models/trees.mjs) stay with their original recipe in Test 2. Run [the bake](bake.mjs) after changing any valley form or the Elder. It reads those GLBs, packs the beech grain and renders the four angles, relief, skyline and dimensions. Copy back only the changed assets and recipes. The game has no generator dependency.
+Every recipe in [models](models) except the shared [generator](models/generate.mjs) writes its own adjacent GLB. Substitute the corresponding filename for cedar. The [three lake models](../../../treegen-02/models/trees.mjs) stay with their original recipe in Test 2. Run [the bake](bake.mjs) after changing any valley form or the Elder. It reads those GLBs, packs the beech grain and renders the side views, relief, skyline, distant crowns and dimensions. Use `node bake.mjs --horizon` to rebuild only the distant crowns. Copy back only the changed assets and recipes. The game has no generator dependency.

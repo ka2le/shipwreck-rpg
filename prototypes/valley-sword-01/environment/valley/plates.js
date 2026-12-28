@@ -35,14 +35,16 @@ function copies({ data, width:w, height:h }) {
 }
 
 // One geometry into one cell. view 0 looks from +z, view 2 from +x.
-function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, levels, plain) {
+export function draw(g, sheet, { x0, y0, w, h, depth }, { half, low, high }, view, levels, plain, elevation=0) {
   const P=g.attributes.position.array, N=g.attributes.normal.array, U=g.attributes.uv?.array, F=g.attributes.aFx?.array, B=g.attributes.aBark?.array, K=g.attributes.aCol?.array, I=g.index?.array;
   const n=I ? I.length : P.length/3, kx=w/(2*half), ky=h/(high-low), { colour, relief, W }=sheet, turn=view*Math.PI/VIEWS_OF_TREE, C=Math.cos(turn), S=Math.sin(turn);
   const px=[0,0,0], py=[0,0,0], pz=[0,0,0], v=[0,0,0];
+  const up=Math.cos(elevation), down=Math.sin(elevation);
   for (let t=0; t<n; t+=3) {
     for (let k=0; k<3; k++) {
       const i=v[k]=I ? I[t+k] : t+k, x=P[i*3], z=P[i*3+2];
-      px[k]=(x*C-z*S+half)*kx; py[k]=(P[i*3+1]-low)*ky; pz[k]=x*S+z*C;
+      const y=P[i*3+1], near=x*S+z*C;
+      px[k]=(x*C-z*S+half)*kx; py[k]=(y*up-near*down-low)*ky; pz[k]=near*up+y*down;
     }
     const area=(px[1]-px[0])*(py[2]-py[0])-(px[2]-px[0])*(py[1]-py[0]);
     if (!(abs(area)>.02)) continue;

@@ -334,7 +334,7 @@ async function boot(){
       import('./environment/grove.js'),
       import('./wildlife/index.js'),
       import('./encounters.js'),
-      import('./environment/trees/index.js'),
+      import('./environment/trees/world.js'),
       editing ? import('./paint.js') : undefined,
       travel ? import('./travel/index.js') : undefined
     ]);

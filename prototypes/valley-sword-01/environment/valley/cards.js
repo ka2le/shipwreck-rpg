@@ -39,6 +39,10 @@ export const GRADE='clamp(length(instanceMatrix[0].xyz), .55, 1.2)';
 // itself is reckoned as if it stood upright, with the eye, the sun and the sky turned the other way.
 // A kind of foliage has two tints, the light that passes through it, how much sky it sees (tint a, w) and how much
 // sun reaches it in a deep wood (tint b, w).
+export const CARD_VIEW=/* glsl */`
+  float tilt = instanceMatrix[3].w - 1., ct = cos(tilt), st = sin(tilt);
+  mat3 T = mat3(1.); if (tilt != 0.) T = mat3(ct + uAxis.x*uAxis.x*(1. - ct), uAxis.y*st, uAxis.x*uAxis.y*(1. - ct), -uAxis.y*st, ct, uAxis.x*st, uAxis.x*uAxis.y*(1. - ct), -uAxis.x*st, ct + uAxis.y*uAxis.y*(1. - ct));
+  vec3 f = normalize((cameraPosition - o)*T - vec3(0., .5*sy, 0.) + vec3(1e-4, 0., 1e-4)), side = normalize(cross(vec3(0.,1.,0.), f));`;
 const VERTEX=/* glsl */`
 #define VIEWS ${VIEWS_OF_TREE}.
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
@@ -63,9 +67,7 @@ void main(){
     // far woods keep together and end at a line.
     size -= (1. - smoothstep(.22, .46, wood))*smoothstep(220., 380., far); sy *= size;
   #endif
-  float tilt = instanceMatrix[3].w - 1., ct = cos(tilt), st = sin(tilt);
-  mat3 T = mat3(1.); if (tilt != 0.) T = mat3(ct + uAxis.x*uAxis.x*(1. - ct), uAxis.y*st, uAxis.x*uAxis.y*(1. - ct), -uAxis.y*st, ct, uAxis.x*st, uAxis.x*uAxis.y*(1. - ct), -uAxis.x*st, ct + uAxis.y*uAxis.y*(1. - ct));
-  vec3 f = normalize((cameraPosition - o)*T - vec3(0., .5*sy, 0.) + vec3(1e-4, 0., 1e-4)), side = normalize(cross(vec3(0.,1.,0.), f));
+  ${CARD_VIEW}
   // Seen from above a card leans back, enough to keep its crown.
   vec3 up = normalize(mix(vec3(0.,1.,0.), cross(f, side), .5));
   #ifdef STREAMED
@@ -228,7 +230,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const phone=Q.name==='phone', high=Q.name==='high', BLOCK=phone ? 164 : 104;
   const quad=new THREE.BufferGeometry();
   quad.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3)); quad.setIndex([0,1,2,1,3,2]);
-  const { frames, colour, relief }=plates ?? (yield* portraits(kinds,pixels));
+  const { frames, colour, relief, horizon }=plates ?? (yield* portraits(kinds,pixels));
   if (!phone) colour.anisotropy=high ? 4 : 1;
   const each=f=>({ value:kinds.map(k=>new THREE.Vector4(...f(k.traits))) }), uSunC=shared.uSunC ?? { value:new THREE.Color(7,5.95,4.48) };
   const { uGale, uShock }={ ...surroundings(), ...shared };
@@ -237,13 +239,18 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const soft=high && Q.a2c;
   if(loaded) Object.assign(uniforms,THREE.UniformsUtils.clone(THREE.UniformsLib.lights),{ uLoaded:{value:loaded}, uFrame:{ value:frames.map(f=>new THREE.Vector3(f.half,f.low,f.high)) } });
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({
-    name:name+(far ? '-far' : '')+(turning ? '-season' : ''), side:THREE.DoubleSide, alphaToCoverage:soft, lights:!!loaded,
+    name:name+(far ? '-far' : '')+(turning ? '-season' : ''), side:THREE.DoubleSide, alphaToCoverage:soft,
     defines:{ KINDS:kinds.length, ...(loaded && {STREAMED:1}), ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }), ...(gone && { LOWLY:1 }), ...(phone && !gone && { FEW_PIXELS:1 }) },
-    uniforms:{ ...uniforms, uShow:{ value:range } }, vertexShader:VERTEX, fragmentShader:FRAGMENT,
+    ...(far && horizon ? {
+      uniforms:{ ...uniforms, uHorizon:{ value:horizon.sheet } },
+      vertexShader:horizon.vertexShader, fragmentShader:horizon.fragmentShader,
+    } : {
+      uniforms:{ ...uniforms, uShow:{ value:range } }, lights:!!loaded, vertexShader:VERTEX, fragmentShader:FRAGMENT,
+    }),
   });
   const range=new THREE.Vector2(...show), mats=[false,true].map(far=>[false,true].map(turning=>plate(range,far,turning)));
   const spare=[], group=new THREE.Group(); group.name=name; group.userData.materials=mats.flat(); parent.add(group);
-  // Where only one portrait is worn. By then a tree is a few dozen pixels tall.
+  // Where a whole block can use the small sheet or one side view.
   const FAR=gone ? -1 : high ? 420 : phone ? 170 : 260;
   const blocks=[], season=[0,0,0,0];
 
@@ -330,7 +337,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     },
     sunC:uSunC,
     count:()=>blocks.reduce((n,b)=>n+(b.parts ? 0 : b.n),0),
-    dispose() { for (const m of [...mats.flat(),...spare,colour,relief,quad]) m.dispose(); for (const b of blocks) b.mesh.dispose(); },
+    dispose() { horizon?.sheet.dispose(); for (const m of [...mats.flat(),...spare,colour,relief,quad]) m.dispose(); for (const b of blocks) b.mesh.dispose(); },
   };
 }
 
