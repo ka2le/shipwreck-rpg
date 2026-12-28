@@ -289,7 +289,7 @@ function draw(now,refresh=false){
       portals.step(x,z);
       if(!pose.debugFlight && pose.steady!==false && !combat.wonders.inside) route.record(pose);
     }
-    forest.update(pose.walked,world.contact(),pose.walked-distance>.001);
+    forest.update(pose.walked,combat.wonders.inside ? 0 : world.contact(),pose.walked-distance>.001);
     if(pose.hp<=0) pause();
   }
   elapsed+=active?dt:frameTime;

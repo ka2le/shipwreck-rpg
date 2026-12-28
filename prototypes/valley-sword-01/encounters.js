@@ -59,6 +59,7 @@ export async function encounters(options) {
   const ctx={...options,stock,gear,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
     blocked:options.terrain?.blocked,
     clearPath(x,z,tx,tz) {
+      if(ctx.wonders?.inside) return false;
       const feet=player.y-EYE*player.scale;
       if(x===player.x && z===player.z) return clearFrom(world,feet,x,z,tx,tz);
       if(tx===player.x && tz===player.z) return clearFrom(world,feet,tx,tz,x,z);
