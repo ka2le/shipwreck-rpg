@@ -124,7 +124,7 @@ export const worldSites=Object.values(homes).flatMap(kinds=>Object.entries(kinds
     return packs[id] ? {...site,pack:packs[id]} : site;
   })));
 
-const overlooks=[
+export const overlooks=[
   {id:'bridge',x:-68,z:-137,yaw:0,pitch:-.17},
   {id:'falls',x:-68,z:-150,yaw:1.37,pitch:.04},
   {id:'cave',x:-81,z:-186,yaw:0,pitch:-.22},

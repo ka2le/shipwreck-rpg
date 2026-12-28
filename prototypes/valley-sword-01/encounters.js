@@ -32,6 +32,7 @@ import { arrive, plainBones } from '../../game/wildlife/arrive.js';
 import { tracks } from '../../game/wildlife/pursuit.js';
 import { worldSites } from './routes.js';
 import { fly } from './flight.js';
+import { createWonders } from './wonders/index.js';
 
 // How far off the animals of the valley can be made out, and from where plainer copies of the same models are
 // enough: [from, size of the smallest thing on it], all in metres.
@@ -41,7 +42,7 @@ const SIGHT={
   phone:{view:70,steps:[[16,.1],[34,.2]]},
 };
 
-const arms='shipwreck.valley-sword.arms';
+const features=import.meta.glob('./wonders/*/index.js',{eager:true,import:'create'});
 
 // options.arms names what the hero carries for this visit only, for trying things out.
 export async function encounters(options) {
@@ -53,28 +54,27 @@ export async function encounters(options) {
   const gear=createGear(options.arms ? {
     read(){ return JSON.stringify({sword:options.arms.includes('sword'),emeralds:options.arms}); }
   } : {
-    read(){ return localStorage.getItem(arms); },
-    save(text){ try { localStorage.setItem(arms,text); } catch {/* kept for this visit only */} }
+    read:()=>options.read('arms'), save:text=>options.save('arms',text)
   });
   const ctx={...options,stock,gear,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
     blocked:options.terrain?.blocked,
     clearPath(x,z,tx,tz) {
-      const feet=player.y-EYE;
+      const feet=player.y-EYE*player.scale;
       if(x===player.x && z===player.z) return clearFrom(world,feet,x,z,tx,tz);
       if(tx===player.x && tz===player.z) return clearFrom(world,feet,tx,tz,x,z);
       return clearPath(world,x,z,tx,tz);
     },
     hurt(hit) {
-      if(!options.active() || ctx.apart || ctx.bites?.captured || !ctx.clearPath(player.x,player.z,hit.x,hit.z)) return 'miss';
+      if(!options.active() || ctx.wonders?.inside || ctx.bites?.captured || !ctx.clearPath(player.x,player.z,hit.x,hit.z)) return 'miss';
       // Nobody bites from the foot of a cliff, or down from its edge.
-      if(Math.abs(world.height(hit.x,hit.z)-player.y+EYE)>3.2+.8*Math.hypot(hit.x-player.x,hit.z-player.z)) return 'miss';
+      if(Math.abs(world.height(hit.x,hit.z)-player.y+EYE*player.scale)>3.2+.8*Math.hypot(hit.x-player.x,hit.z-player.z)) return 'miss';
       return sword.hurt(hit);
     },
     bruise(fall) { return options.active() ? sword.bruise(fall) : 'miss'; },
     quake(strength) { sword.quake(strength); }
   };
-  const footing=createFooting(ctx,tumble(ctx));
-  ctx.jump=()=>{ if(!ctx.bites?.captured) footing.jump(); };
+  const footing=ctx.footing=createFooting(ctx,tumble(ctx));
+  ctx.jump=()=>{ if(!ctx.bites?.captured) ctx.wonders?.jump(); };
   ctx.hoist=()=>player.debugFlight ? null : footing.hoist;
   ctx.tracks=tracks(ctx);
   const sword=createSword(ctx);
@@ -168,26 +168,16 @@ export async function encounters(options) {
   // Dens in the woods look for their own ground when somebody comes near.
   const woods=roamers().map(site=>({...site,settle:()=>burrow(ctx.terrain,site)}));
   const hollow=hollowWildlife(ctx,[...worldSites,...woods],load,SIGHT[quality]);
-  await Promise.all([hollow.prepare(),apparition.prepare()]);
+  const [wonders]=await Promise.all([createWonders(ctx,features),hollow.prepare(),apparition.prepare()]);
+  ctx.wonders=wonders;
 
-  // Somebody in the snow behind a gate is out of reach. Meanwhile the animals around that gate go on with their lives,
-  // so that nobody appears out of nothing when the walker comes out.
-  let about=0;
-  function apart(dt,{x,y,z}) {
-    const was={x:player.x,y:player.y,z:player.z};
-    Object.assign(player,{x,y,z});
-    ctx.apart=true;
-    // A storm that is on its way goes on as well: it can be seen and heard through the gap.
-    try { if(sky.raging) sky.update(dt); hollow.update(dt); } finally { ctx.apart=false; Object.assign(player,was); }
-    if(hollow.count!==about) { if(hollow.count>about) portals.stir(); about=hollow.count; }
-  }
   portals?.tell({
     carry(p,dy) { footing.carry(p,dy); },
     turned(angle) { sword.turned(angle); },
-    parted() { sky.leave(); }, // the valley gathers around another gate, where that storm is not
-    moved({into}) {
+    parted() { sky.leave(); },
+    moved() {
       ctx.tracks.reset();
-      options.moved?.(into);
+      options.moved?.();
     }
   });
 
@@ -203,12 +193,13 @@ export async function encounters(options) {
           fly(world,player,side,forward,rise,boost,realDt);
         } else {
           const pace=hollow.pace*sword.pace;
-          footing.move(player,side*pace,forward*pace,dt,sword.attacking,bob);
+          wonders.move(player,side*pace,forward*pace,dt,sword.attacking,bob);
         }
       }
       sword.hurl(player.debugFlight ? 0 : footing.rush);
       sword.update(dt);
-      if(portals?.inside) { apart(dt,portals.ghost); return dt; }
+      wonders.update(dt);
+      if(wonders.inside) return dt;
       ctx.tracks.update(dt,sword.noise);
       for (const actor of actors) actor.update(dt);
       approachNest();
@@ -227,9 +218,11 @@ export async function encounters(options) {
       camera.quaternion.premultiply(turn);
     },
     after(dt){ sword.render(dt); satchel.update(); },
-    satchel,gear,
+    satchel,gear,wonders,
+    flight() { footing.release(); wonders.flight(); },
     reset(retry) {
       ctx.tracks.reset();
+      footing.release();
       sword.reset();
       satchel.reset(CARRIED);
       valley.reset(retry);
@@ -240,17 +233,19 @@ export async function encounters(options) {
         if(retry && (actor===loot || actor===sky || actor===drops || actor===river || actor.target?.hp===0)) continue;
         actor.reset();
       }
+      wonders.reset(retry);
     },
     clear(){ sword.clear(); sky.clearForecast?.(); },
     state() {
       return {
-        sword:sword.state(), footing:footing.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
+        sword:sword.state(), footing:footing.state(), wonders:wonders.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
         loot:loot?.state(),drops:drops.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
         snails:valley.snails(),hollow:hollow.state(),finds:finds.state(),apparition:apparition.state(),river:river && river.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };
     },
     dispose() {
+      wonders.dispose();
       sword.dispose?.();
       valley.dispose();
       hollow.dispose();

@@ -10,12 +10,9 @@ import { POTION, TREASURES, thing } from './treasures.js';
 import './satchel.css';
 
 const {hypot,min,max}=Math;
-const store='shipwreck.valley-sword.satchel';
-
-export function createSatchel({canvas,camera,forest,player,reduced,active,hold,captured,gear},{hud,heal,refuse,drinking,exhibit}) {
+export function createSatchel({canvas,camera,forest,player,reduced,active,hold,captured,gear,read,save},{hud,heal,refuse,drinking,exhibit}) {
   const bag=createBag({
-    read(){ return localStorage.getItem(store); },
-    save(text){ try { localStorage.setItem(store,text); } catch {/* kept for this visit only */} }
+    read:()=>read('satchel'), save:text=>save('satchel',text)
   });
   const sounds=satchelSounds(forest), news=new Set(); // what has come to the sword since the last look into the satchel
 

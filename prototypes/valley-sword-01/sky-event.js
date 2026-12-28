@@ -24,7 +24,7 @@ export function createSkyEvent(ctx,seed=521) {
   const say=voices(ctx), spiral=whirlpool(ctx.shared,phone), {cloud,bolt}=spiral;
   const weather=downpour(ctx,root), debris=createDebris(ctx,root,say), afar=farFalls(ctx,root);
   root.add(cloud);
-  let elapsed,random,start,showers,opening,quiet,course=null,plan,bolts,light,rumble,runs=0;
+  let elapsed,random,start,showers,opening,quiet,clearUntil,course=null,plan,bolts,light,rumble,runs=0;
 
   const fighting=()=>targets.some(t=>t.hp && t.engaged);
   function clearForecast() { world?.avoidDebris?.([]); }
@@ -42,7 +42,7 @@ export function createSkyEvent(ctx,seed=521) {
     clearForecast();
     random=Rand(seed+97*runs++);
     start=rumble=-Infinity;
-    elapsed=showers=quiet=0;
+    elapsed=showers=quiet=clearUntil=0;
     opening=true;
   }
 
@@ -57,7 +57,7 @@ export function createSkyEvent(ctx,seed=521) {
   }
 
   function approach(intro=false) {
-    if(elapsed-start<REST) return false;
+    if(elapsed<clearUntil || elapsed-start<REST) return false;
     const {x,z,yaw}=player, fx=-sin(yaw), fz=-cos(yaw), first=!showers;
     const ahead=intro ? 126 : random.range(92,102), side=intro ? -5 : random.sign()*random.range(11,17), end=intro ? 9.6 : 14.6;
     const speed=intro ? 4.5 : 8; // the first one hangs in the gap between the trees that the walk sets out through
@@ -146,10 +146,7 @@ export function createSkyEvent(ctx,seed=521) {
     elapsed+=dt;
     // The storm that opens the walk lets a fight finish first.
     quiet=fighting() ? 0 : quiet+dt;
-    if(opening && elapsed>=3.8 && quiet>=2.5) {
-      opening=false;
-      approach(true);
-    }
+    if(opening && elapsed>=3.8 && quiet>=2.5 && approach(true)) opening=false;
     if(course) squall(elapsed-start,dt);
     debris.update(dt,weather.darkness.value);
     world?.avoidDebris?.(debris.forecast(dt));
@@ -166,9 +163,11 @@ export function createSkyEvent(ctx,seed=521) {
     for(const resource of resources) resource.dispose();
     afar.dispose();
   }
-  // The walker has left through a gate of snow and comes out where this storm is not.
+  // Give a passing sight time to finish before the next storm gathers.
+  function defer(seconds) { clearUntil=max(clearUntil,elapsed+seconds); }
+  // A storm stays on its own side of a gate.
   function leave() { if(!course) return; still(); debris.reset(seed+7*runs); clearForecast(); start=elapsed; opening=false; }
-  return {update,reset,state,dispose,leave,get raging() { return !!course; },clear:debris.clear,clearForecast,approach,dust:debris.dust,
+  return {update,reset,state,dispose,leave,defer,get raging() { return !!course; },clear:debris.clear,clearForecast,approach,dust:debris.dust,
     // What the mole waits for comes out of the same cloud, only lower.
     source(spot) {
       if(!cloud.visible) return null;

@@ -75,19 +75,13 @@ Each find is within reach of a hero who has the ones before it. Nothing on the s
 3. **Winter** is frozen into a thorn of ice on the pond of the winter hollow. Fists and a cold blade only chip it. Three cuts of the burning sword open it, so the first emerald leads to the second. Three Stormbells drift above.
 4. **Storm** hangs in the tip of the bow that broke off the [great ship](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Violet light runs along the ribs and out between the planks. The way in is over the side that lies lowest, and then up the planks. Singlewings sleep nearby.
 5. **Autumn** has been caught by a small whirlwind that dances where the trail comes into the [autumn wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). It darts away three times between the trunks. At the foot of the slope the wind lets go. This is Cinder Rootknife country.
-6. **Spring** grows on a sprout in a garden that never freezes, behind the standing stones on the highest summit. A green star stands over it and can be seen from the lake. A Ventback nests on the other side of the stones.
+6. **Spring** waits inside the [root door](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=root-door) on the highest summit. A green star marks the garden behind the standing stones. Get past the Ventback, walk into the grass and watch for beetles. A hero who already collected Spring before the door opened still has it.
 
 The proposals were a stone under the ice, one high in the whole ship and one behind the great fall. The ship had no way up along its ribs, and behind the fall was no room to stand. The uppermost Rimstone pool and the whale's jaw are good spare places.
 
 ## The short ways
 
-Six pairs of old trees are joined by one snowy hollow, so that a long walk back need not be walked twice. They open in the order in which the valley does.
-
-- The gates on the first ridge and in the beck meadows stand open from the start. Both lie in regions of level 1 and 2.
-- Those at the lake shore, in the autumn wood, by the river road and below Whiteback have to be found from outside first. Nobody gets into a stronger region through them who has not walked there already.
-- Nothing on the screen or on the trail points to them. **Start over** with bare hands closes them again.
-
-[places.js](../../prototypes/valley-sword-01/portals/places.js) says where they are and which of them are `known`.
+The [six crossings](../../prototypes/valley-sword-01/portals/README.md) join distant regions in pairs. Pass between the trunks and turn around to see the other side. Step back through the same gap to return. Gates offer a way into dangerous ground early, and the strength of the animals there stays the same.
 
 ## How the finds behave
 

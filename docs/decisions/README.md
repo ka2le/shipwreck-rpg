@@ -28,5 +28,7 @@
 | Order, numbers and places of the finds | In review | Built in the [thirteenth walk](../../prototypes/valley-sword-01/README.md). [The way from bare hands to five emeralds](../vision/progression.md) says what each step should open. |
 | Sidestepping | Chosen | Backing away from a blow no longer helps. An animal follows until it commits, and a step to the side after that is the dodge. |
 | Hit detection and creature standard | Open | Await direct play feedback on independent prototypes. |
+| [Root door](../../prototypes/root-door-03/README.md), [sleeping hillside](../../prototypes/sleeping-hill-03/README.md) and [seasonal oak](../../prototypes/season-tree-03/README.md) | Chosen for Full world | Keep the [reviewed Test 2 walks](https://github.com/ka2le/shipwreck-rpg/tree/18cf247) and [later studies](https://github.com/ka2le/shipwreck-rpg/tree/b4a7072) separately playable. Keep a full-height route around the tiny garden, a gradual approach past hostile beetles to Spring, a barely perceptible face in the breathing terrain, and traces of earlier seasons beneath the oak. |
+| Short journeys | Chosen for Full world | Six hidden crossings join contrasting regions in pairs. A glimpse between the trees shows where the walker will arrive. The [previous walk](https://github.com/ka2le/shipwreck-rpg/tree/b4a7072/prototypes/valley-sword-01) used a shared snowy hollow. |
 
 Record further decisions with a link to the relevant study and review revision. A decision about the goal need not freeze a particular implementation.

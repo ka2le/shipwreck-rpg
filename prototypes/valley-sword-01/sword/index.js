@@ -145,7 +145,7 @@ export function createSword(ctx) {
     const {smoothstep} = THREE.MathUtils;
     const cut = s ? smoothstep(s.t, 0, s.spec.hit[0]) * (1 - smoothstep(s.t, s.spec.hit[1], s.spec.time)) : 0;
     const way = s ? s.spec.from : 0, tremor = shake * shake * .028;
-    camera.position.y -= fall * 1.1 * intensity;
+    camera.position.y -= fall * 1.1 * intensity * (player.scale ?? 1);
     // Getting up on something: the head goes down over the edge and the shoulders follow one after the other.
     const up = hoist();
     if (up) {

@@ -51,6 +51,22 @@ function walk() {
   return {...made,sky,race,run};
 }
 
+test('a passing sight delays the next shower and a fresh walk restores the opening',()=>{
+  const {sky,run}=walk();
+  sky.defer(40);
+  run(39);
+  assert.equal(sky.approach(),false);
+  assert.equal(sky.raging,false);
+  run(2);
+  assert.equal(sky.raging,true);
+  sky.reset();
+  sky.defer(40);
+  sky.reset();
+  run(4);
+  assert.equal(sky.raging,true);
+  sky.dispose();
+});
+
 test('the cave excludes falling debris and treasure but leaves the approach open',()=>{
   const {sky}=walk();
   assert.equal(sky.clear(CAVE.x,CAVE.z),false);

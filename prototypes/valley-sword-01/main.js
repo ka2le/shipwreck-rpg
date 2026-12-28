@@ -9,30 +9,34 @@ import { enterShortcut, walkingControls } from '../../site/input.js';
 import { retreat } from './trail.js';
 import { landingPoint, setFlight } from './flight.js';
 import { createBites } from './wildlife/bites.js';
-import { clearings, paintStart, trailStart } from './routes.js';
+import { clearings as trails, paintStart, trailStart } from './routes.js';
+import { sites, featureStart, shapeGround } from './wonders/places.js';
 import { grounds } from './wildlife/ranges.js';
 import { STROKES } from './environment/valley/brushes.js';
 import { createEdges } from './edges.js';
 import { medal } from './sword/fittings.js';
 import { arms } from './sword/gear.js';
 import { createPortals } from './portals/index.js';
-import { ICE } from './portals/hollow.js';
 import { GATES } from './portals/places.js';
+import { mountains } from './environment/valley/mountains.js';
+import { GARDEN } from './environment/valley/keeps.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
 const settings=byId('settings'), options=byId('options'), meter=byId('meter'), speed=byId('speed');
 const args=new URLSearchParams(location.search);
-let entry=trailStart(args.get('start'));
+const clearings=trails.concat(sites.filter(site=>site.r>0));
+let entry=featureStart(args.get('start')) ?? trailStart(args.get('start'));
 const editing=args.has('paint'),preview=editing && args.get('walk')==='1';
-const namespace='shipwreck.valley-sword.';
-function read(key) { try{return localStorage.getItem(namespace+key);}catch{return null;} }
-function save(key,value) { try{localStorage.setItem(namespace+key,value);}catch{/* preference is session-only */} }
+const travel=args.has('travel');
+const namespace=travel ? 'shipwreck.valley-travel.' : 'shipwreck.valley-sword.';
+function read(key) { try{return (travel ? sessionStorage : localStorage).getItem(namespace+key);}catch{return null;} }
+function save(key,value) { try{(travel ? sessionStorage : localStorage).setItem(namespace+key,value);}catch{/* kept for this visit only */} }
 const forest=new Forest(read('mute')==='yes');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch=matchMedia('(pointer:coarse)').matches;
 let renderer,edges,world,portals,scene,camera,input,combat,route,active=false,ready=false,starting=false;
-const pose={debugFlight:false};
+const pose={debugFlight:false,scale:1};
 const flight=byId('debug-flight'),flightHud=byId('flight-hud');
 const bites=createBites(forest,()=>input?.clear());
 const heading=document.querySelector('h1'),title=heading.textContent;
@@ -127,7 +131,8 @@ function detailChanged(next){
     const {yaw,pitch}=pose;
     const {x,z}=pose.debugFlight ? landingPoint(world,pose) : pose;
     const carried={hp:pose.hp,potions:combat.satchel.bag.potions};
-    try{sessionStorage.setItem(namespace+'return',JSON.stringify({...portals.outside({x,z,yaw,pitch}),...carried}));}catch{}
+    const position=combat.wonders.outside({x,z,yaw,pitch});
+    try{sessionStorage.setItem(namespace+'return',JSON.stringify({...position,...carried}));}catch{}
   }
   save('quality',next);
   const url=new URL(location.href);
@@ -150,6 +155,8 @@ addEventListener('resize',resize);
 function reset(start=entry,retry=false){
   bites.reset();
   pose.debugFlight=false;
+  pose.scale=1;
+  pose.steady=true;
   flightHud.hidden=true;
   if(ready && !retry) flight.checked=false;
   portals?.reset();
@@ -159,9 +166,10 @@ function reset(start=entry,retry=false){
 }
 function updateFlight(){
   if(!ready || !pose.hp || pose.debugFlight===flight.checked) return;
-  if(portals.inside) {flight.checked=false;return;} // there is nothing above the hollow
+  if(combat.wonders.inside) {flight.checked=false;return;}
   bites.reset();
   setFlight(world,pose,flight.checked);
+  combat.flight();
   if(!pose.debugFlight) route.resume(pose);
   flightHud.hidden=!pose.debugFlight;
 }
@@ -269,10 +277,9 @@ function draw(now){
       const {x,z}=pose;
       dt+=combat.step(frameTime/steps,input,!reduced);
       portals.step(x,z);
-      if(pose.steady!==false && !portals.inside) route.record(pose); // not from the air, the river or halfway down a cliff
+      if(!pose.debugFlight && pose.steady!==false && !combat.wonders.inside) route.record(pose);
     }
-    if(portals.inside) portals.walk(pose.walked,pose.walked-distance>.001,world.height(pose.x,pose.z)<ICE+.01);
-    else forest.update(pose.walked,world.contact(),pose.walked-distance>.001);
+    forest.update(pose.walked,world.contact(),pose.walked-distance>.001);
     if(pose.hp<=0) pause();
   }
   elapsed+=active?dt:frameTime;
@@ -281,6 +288,7 @@ function draw(now){
   const viewDt=pose.hp>0?dt:frameTime;
   combat.before(viewDt);
   bites.view(camera);
+  combat.wonders.view(elapsed,dt,camera);
   camera.updateMatrixWorld();
   portals.update(elapsed,active?dt:frameTime,camera,pose.debugFlight);
   combat.after(viewDt);
@@ -307,7 +315,7 @@ function report(){
     loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions.trailCount,trailContact:world.interactions.trailContact(),frames:sorted.length,
     p50:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
-    wildlife:world.interactions.wildlife(),trees:world.treeReport(),bloom:bites.state(),combat:combat.state(),gpu:gpuName(renderer.getContext()),errors};
+    wildlife:world.interactions.wildlife(),trees:world.treeReport(),bloom:bites.state(),combat:combat.state(),portals:portals.state(),gpu:gpuName(renderer.getContext()),errors};
 }
 async function boot(){
   starting=true;started=performance.now();
@@ -324,15 +332,16 @@ async function boot(){
     renderer=createWalkRenderer(canvas,quality,{touch,requested,edgePass:true});
     if(!renderer.getContextAttributes().antialias) edges=createEdges(renderer);
     resize();
-    let terrain,shared,tex;
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,camps:grounds(),dense:true,beds:{clearings},rising:true,trees,
+    let terrain,shared,tex,mats,noise;
+    const seed=17653;
+    world=await createGrove({scene,renderer,quality:quality.value,seed,clearings,camps:grounds(),dense:true,beds:{clearings,shapeGround,garden:GARDEN},rising:true,trees,mountains,
       strokes:preview ? [...STROKES,...painter.loadStrokes()] : undefined,
       populate(options) {
-        ({terrain,shared,tex}=options);
+        ({terrain,shared,tex,mats,noise}=options);
         return createWildlife({...options,bites,reduced,onModelError:fail});
       }
     });
-    portals=createPortals({scene,world,renderer,quality:quality.value,shared,sound:forest,pose,seed:17653,
+    portals=createPortals({scene,world,renderer,quality:quality.value,shared,sound:forest,pose,seed,save:!travel,
       open:args.get('portals')==='all' ? GATES.map(g=>g.id) : []});
     entry=portals.start(args.get('start')) ?? entry;
     route=retreat(world);
@@ -344,8 +353,8 @@ async function boot(){
     }catch{/* Start normally if preferences are unavailable. */}
     reset(start);
     await world.prepareTrees(pose);
-    combat=await encounters({arms:arms(args.get('arms')),scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
-      player:pose,world,shared,terrain,tex,bites,portals,moved:into=>{ if(!into) route.resume(pose); },active:()=>active,hold,muted:()=>forest.muted,reset,fail});
+    combat=await encounters({arms:arms(args.get('arms')),read,save,scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
+      player:pose,world,shared,terrain,tex,mats,noise,seed,bites,portals,moved:()=>route.resume(pose),active:()=>active,hold,muted:()=>forest.muted,reset,fail});
     if(start) {
       pose.hp=Math.min(pose.maxHp,Math.max(1,start.hp || pose.maxHp));
       combat.satchel.bag.potions=start.potions ?? 0;
@@ -374,4 +383,12 @@ async function boot(){
     last=0; requestAnimationFrame(frame);
   }catch(error){fail(error);}
 }
+addEventListener('pagehide',event=>{
+  if(event.persisted || !ready) return;
+  ready=active=false;
+  combat.dispose();
+  portals.dispose();
+  world.dispose();
+  renderer.dispose();
+});
 showStudies();

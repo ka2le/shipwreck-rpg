@@ -461,6 +461,13 @@ export function createFooting(ctx,felt={}) {
     return moving;
   }
   return {move,
+    // A landing, a fresh start or a locally different way of walking
+    // ends the last step, even when it happens to be at the same spot.
+    release() {
+      last={}; q=undefined; hop=0;
+      ride=pull=null; free=vy=leap=0; mode='walk';
+      busy=wedged=false;
+    },
     // Wants to jump as soon as the feet allow it.
     jump() { leap=EARLY; },
     // How far the walker has turned over with the ground, about the way (ax,az), while they stand on the wave.

@@ -118,7 +118,7 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
         if (bank<1) P.level=max(P.level,y+depth);
       }
     }
-    const garden=paint ? thawed(x,z,n2) : 0;
+    const garden=paint ? thawed(x,z,n2,beds?.garden) : 0;
     if (garden>0) { y-=.42*P.snow*garden; P.snow*=1-garden; }
     P.y=paint ? gorge(x,z,y,n2,rising) : y;
     if (wave) P.y-=wave.sunk(x,z);
@@ -130,6 +130,7 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
       const q=browShore(x,z,n2);
       if (q<1.04) { P.level=BROW.level; P.wet=(q-1)*BROW.rx; }
     }
+    beds?.shapeGround?.(x,z,P,noise);
     return P;
   }
   // A level pool, its rim, and a short apron that returns to the slope.
@@ -180,7 +181,7 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
     return S;
   }
   wave?.settle((x,z)=>probe(x,z).y+wave.sunk(x,z));
-  return { LAKE, breaker:wave, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, rising:!!paint && rising, lakeQ:relief.lakeQ };
+  return { LAKE, garden:beds?.garden, breaker:wave, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, rising:!!paint && rising, lakeQ:relief.lakeQ };
 }
 
 // For tests and tools that can wait.

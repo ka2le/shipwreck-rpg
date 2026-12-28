@@ -16,10 +16,11 @@ export const BRIM=[{ x:BROW.x,z:BROW.z,r:12.2 },{ x:FALLS.x-3,z:FALLS.z,r:9.5 }]
 
 // Behind the standing stones on the highest summit lies a garden that never freezes. land.js takes the snow away
 // there and cover.js plants it. thawed is 1 in the middle of it and 0 where the snow begins.
-export const GARDEN={ x:-52,z:-1308.6,r:4.7 };
+export const GARDEN={ x:-54,z:-1326,r:12 };
+const original={ x:-52,z:-1308.6,r:4.7 }; // independent walks keep their old snow line
 const edge=(a,b,x)=>{ const t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
-export function thawed(x,z,n2) {
-  const dx=x-GARDEN.x, dz=z-GARDEN.z, far=GARDEN.r*1.6;
+export function thawed(x,z,n2,garden=original) {
+  const dx=x-garden.x, dz=z-garden.z, far=garden.r*1.6;
   if (Math.abs(dx)>far || Math.abs(dz)>far) return 0;
-  return edge(GARDEN.r*1.18,GARDEN.r*.72,Math.hypot(dx,dz)+.95*n2(x*.45,z*.45));
+  return edge(garden.r*1.18,garden.r*.72,Math.hypot(dx,dz)+.95*n2(x*.45,z*.45));
 }
