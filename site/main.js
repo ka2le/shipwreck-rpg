@@ -250,7 +250,7 @@ async function boot(){
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
     const edgePass=['wind-walk-02','walking-mountain-02','night-cave-02','sky-jellies-02',
       'wind-walk-01','walking-mountain-01','night-cave-01','sky-jellies-01',
-      'root-door-03','season-tree-03','sleeping-hill-03','rising-falls-02',
+      'root-door-03','season-tree-03','sleeping-hill-03','rising-falls-02','looped-hill-02',
       'root-door-02','season-tree-02','sleeping-hill-02',
       'root-door-01','season-tree-01','rising-falls-01','treegen-02','treegen-03'].includes(study)
       || (study==='treegen-01' && qualities.includes(requested));
