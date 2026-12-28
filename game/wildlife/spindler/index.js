@@ -31,15 +31,15 @@ function sculpt(root,ctx,site) {
   const body=carapace(rig), walk=legs(rig,body.breast);
   model.updateMatrixWorld(true);
   const skeleton=new Skeleton(bones), map=grain(2121,3.8);
-  const armour=skin.build('Umber cuticle',{map,bumpMap:map,bumpScale:.0011,roughness:.36},skeleton);
-  const hairs=fur.build('Tactile combs',{roughness:.64},skeleton);
-  const enamel=lens.build('Teal lenses and copper hooks',{roughness:.153},skeleton);
-  const glaze={map,bumpMap:map,bumpScale:.0014,roughness:.309,metalness:.116};
+  const armour=skin.build('Umber cuticle',{map,bumpMap:map,bumpScale:.0026,roughness:.53},skeleton);
+  const hairs=fur.build('Tactile combs',{roughness:.83},skeleton);
+  const enamel=lens.build('Teal lenses and copper hooks',{roughness:.19},skeleton);
+  const glaze={map,bumpMap:map,bumpScale:.0021,roughness:.47,metalness:.07};
   const shell=nacre.build('Opaline silk gland',glaze,skeleton);
   if(!phone) {
     shell.material.dispose();
     shell.material=new MeshPhysicalMaterial({...glaze,name:shell.name,vertexColors:true,
-      iridescence:.91,iridescenceIOR:1.41,iridescenceThicknessMap:map,
+      iridescence:.53,iridescenceIOR:1.41,iridescenceThicknessMap:map,
       iridescenceThicknessRange:[167,543]});
   }
   armour.castShadow=shell.castShadow=!phone;
@@ -100,7 +100,8 @@ export function createEncounter(ctx,site) {
 
   function reset() {
     Object.assign(a,{x:site.x,z:site.z,yaw:site.yaw,time:0,dt:0,stride:0,
-      impact:0,side:1,pushX:0,pushZ:0,look:0,vx:0,vz:0,steadyUntil:0,coil:0,flight:0,land:0});
+      impact:0,side:1,pushX:0,pushZ:0,look:0,vx:0,vz:0,steadyUntil:0,coil:0,flight:0,land:0,
+      raise:0,roll:0,alert:0});
     hits=elapsed=0;
     target.hp=target.maxHp;
     connected=false;
@@ -117,6 +118,7 @@ export function createEncounter(ctx,site) {
     a.pushX=knockback*dx*.112;
     a.pushZ=knockback*dz*.112;
     if(!target.hp || stagger(ctx,a,heavy,glancing,true)) enter(target.hp?'flinch':'dead');
+    else if(wild && a.state==='listen') enter('stalk');
     return 'hit';
   }
 
@@ -157,15 +159,17 @@ export function createEncounter(ctx,site) {
     } else if(state==='windup') {
       if(age<lock) {
         Object.assign(aim,wild ? foresee(a,player,launch-age+.2,.55) : {x:player.x,z:player.z});
-        const d=range(a,player), step=min(5,(d-2.9)*7)*a.dt;
-        if(wild && step>0) {
+        // Make room for the high foreclaws if the walker is already on
+        // the line. The sideways escape still starts at the same instant.
+        if(wild) {
+          const step=clamp((range(a,player)-2.94)*7,-3.6,5)*a.dt;
           move(a.x+sin(a.yaw)*step,a.z+cos(a.yaw)*step);
           from.x=a.x;
           from.z=a.z;
         }
       }
-      turn(bearing(wild ? a : site,aim),wild ? 6.4 : 5.24);
-      const rock=.186*smooth(.074,.801,age);
+      if(!wild || age<lock) turn(bearing(wild ? a : site,aim),wild ? 6.4 : 5.24);
+      const rock=wild?.153*smooth(lock,launch,age):.186*smooth(.074,.801,age);
       move(from.x-rock*sin(a.yaw),from.z-rock*cos(a.yaw));
       if(age>=launch) {
         a.travel=clamp(range(a,aim)-1.079,0,wild ? 5.2 : 2.52);
@@ -190,8 +194,13 @@ export function createEncounter(ctx,site) {
 
   // It holds the strand until somebody touches it or comes close, and goes back to it when the prey is gone.
   function roam(tripped) {
+    if(a.state==='listen') {
+      turn(site.yaw,3.25);
+      // Wait behind the silk. Ordinary footfalls turn its head but only a
+      // tug, a weapon, an alarm or somebody inside the line breaks cover.
+      if(!tripped && range(site,player)>2.43 && !(ctx.tracks?.noise>3.2)) return;
+    }
     const hunting=canPursue(ctx,a,site,tripped ? 12 : 7.5,24,target.engaged);
-    if(a.state==='listen') turn(site.yaw,3.25);
     if(hunting && a.state!=='stalk') return enter('stalk');
     if(a.state==='stalk') {
       if(!hunting) return enter('return');
@@ -220,11 +229,26 @@ export function createEncounter(ctx,site) {
     a.y=ctx.height(x,z);
     a.breath=sin(time*2.813)*(1-a.down);
     a.impact=damp(a.impact,0,6.52,dt);
-    a.look=damp(a.look,listen&&range(a,player)<5.4?clamp(wrapPi(bearing(a,player)-a.yaw),-.42,.42):0,8,dt);
-    a.coil=state==='windup'?smooth(.093,.831,age):damp(a.coil,0,lunge?24:9,dt);
+    const attention=listen?smooth(10.5,4.7,range(a,player)):0;
+    a.alert=damp(a.alert,target.engaged?1:attention,6,dt);
+    a.look=damp(a.look,attention*clamp(wrapPi(bearing(a,player)-a.yaw),-.54,.54),8,dt);
+    const running=state==='stalk'||state==='return';
+    const pace=running?smooth(.42,4,hypot(a.vx,a.vz)):0;
+    a.roll=damp(a.roll,pace*sin(a.stride*2*PI),21,dt);
+    if(state==='windup') {
+      a.coil=smooth(.044,launch,age);
+      a.raise=smooth(.052,lock,age);
+    } else if(lunge) {
+      a.coil=1-smooth(0,.098,age);
+      a.raise=1-smooth(.009,.151,age);
+    } else {
+      a.coil=damp(a.coil,0,9,dt);
+      a.raise=damp(a.raise,0,9,dt);
+    }
     a.flight=lunge?sin(PI*smooth(0,leap,age)):damp(a.flight,0,11,dt);
     a.land=lunge?smooth(.177,.311,age):damp(a.land,0,4.32,dt);
-    a.rise=.023*a.breath-.145*a.coil+.327*a.flight-.137*a.land-.085*a.impact-.39*a.down;
+    a.rise=.027*a.breath-.105*a.coil+.061*a.raise+.392*a.flight-.137*a.land-.085*a.impact-.39*a.down
+      +.052*pace*cos(a.stride*4*PI)+.032*attention;
     spider.pose(a,thread,reset);
     target.x=x;
     target.y=a.y+.741+a.rise;
@@ -241,13 +265,13 @@ export function createEncounter(ctx,site) {
     elapsed=0;
     if(target.hp) a.time+=a.dt;
     a.age+=a.dt;
-    const {tip,tripped}=wire.update(a,player,d<11);
+    const {tip,tripped}=wire.update(a,player,d<17);
     const {x,z,yaw}=a;
     animate(ctx.hostile(),tripped);
     const moved=hypot(a.x-x,a.z-z)+abs(a.yaw-yaw)*1.329;
     a.vx=a.dt ? (a.x-x)/a.dt : 0;
     a.vz=a.dt ? (a.z-z)/a.dt : 0;
-    a.stride+=moved/.773+(a.state==='windup'?a.dt*2.745:0);
+    a.stride+=moved/1.26+(a.state==='windup'?a.dt*2.745:0);
     pose(tip,false);
     if(a.state!=='lunge') return;
     if(!connected&&a.age>.052&&spider.jaws.some(({points:[u,w,t],last})=>

@@ -128,7 +128,7 @@ test('a straight sword rush loses on forest, shore and high trails, side steps a
 });
 
 // Run the actual entrance, rig, paw sweeps, walker and sword on the den slope.
-async function cave() {
+async function cave(footsteps=false) {
   const site=worldSites.find(s=>s.id==='thornprowler-cave').ground(terrain.height);
   const player={...startPose(terrain,trailStart('cave')),maxHp:100};
   let blocked=false,elapsed=0;
@@ -140,6 +140,7 @@ async function cave() {
       if(result==='hit') hits.push({elapsed,id:event.source.id});
       return result;
     }};
+  if(footsteps) ctx.tracks=tracks(ctx);
   const pack=creatures.thornprowler(ctx,site);
   await pack.ready;
   const sword=combat({...ctx,targets:pack.targets});
@@ -150,11 +151,25 @@ async function cave() {
     elapsed+=dt;
     move(player,side,forward,dt,!!sword.swing,false);
     sword.update(dt,attack);
+    ctx.tracks?.update(dt,!!sword.swing);
     pack.update(dt);
     return pack.state().members;
   }
   return {pack,player,sword,hits,step,closePassage(){blocked=true;}};
 }
+
+test('the cave sentry looks towards passing footsteps without calling the pack',async()=>{
+  const {pack,step,hits}=await cave(true);
+  const [sentry]=pack.state().members;
+  for(let i=0;i<90;i++) step();
+  for(let i=0;i<16;i++) step(1);
+  assert.notEqual(pack.state().members[0].yaw,sentry.yaw);
+  for(let i=0;i<24;i++) step(-1);
+  for(let i=0;i<60;i++) step();
+  assert.ok(pack.state().members.every(w=>w.state==='watch'&&!w.engaged));
+  assert.equal(hits.length,0);
+  pack.dispose();
+});
 
 test('three wolves leave the den together, spread, warn and strike from different sides',async()=>{
   const {player,pack,step,hits}=await cave();

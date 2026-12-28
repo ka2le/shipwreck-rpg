@@ -4,8 +4,8 @@
 // terrain too. This is only done when choosing an encounter.
 const {abs,atan2,cos,hypot,sin}=Math;
 const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
-// The outermost Singlewing circles 9.2 m in front of its roost.
-const room={snowkeel:17,stormbell:15.5,singlewing:21,tappinghunter:15,thornprowler:15,
+// Leave space to watch the Singlewings hanging from the ledge before they hear a footstep.
+const room={snowkeel:17,stormbell:15.5,singlewing:8.6,tappinghunter:15,thornprowler:15,
   cinder:15,scavenger:16,claspwood:5,silkslug:6,alarmcaller:7,vent:11,seedling:12};
 const limit=s=>room[s.kind] ?? 13;
 

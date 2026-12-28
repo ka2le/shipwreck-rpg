@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readdir} from 'node:fs/promises';
 import {destination,destinations} from './places.js';
 import {GATES,gateApproach} from '../portals/places.js';
-import {clearings,worldSites,overlooks} from '../routes.js';
+import {clearings,worldSites,overlooks,trailStart} from '../routes.js';
 import {createFooting} from '../footing.js';
 import {startPose} from '../../../shared/walk.js';
 import {EMERALDS} from '../sword/gear.js';
@@ -38,6 +38,29 @@ test('the travel study covers every named approach, den, gate and find exactly o
   assert.deepEqual(finds,['sword',...EMERALDS.map(g=>g.id)]);
   assert.equal(destination(guide,'spring-room').find,'life');
   for(const s of sites) assert.deepEqual(destination(guide,s.id).start,s.start);
+});
+
+test('old firing-line links still visit their own clutch, with just one menu choice per nest',()=>{
+  const nests=worldSites.filter(site=>['glassbrood','lanternwyrm'].includes(site.kind));
+  for(const {id} of nests) for(const link of [id+'-2',id+'-3']) {
+    assert.equal(destination(guide,link).id,id,link);
+    assert.equal(trailStart(link),trailStart(id),link);
+    assert.ok(!ids.includes(link),link);
+  }
+});
+
+test('encounter searches lead to the changed places by action or appearance',()=>{
+  const searches={
+    'bat roost':'singlewing-fern','spider tripwire':'spindler-jaw','spider net':'veilspinner-glade',
+    'lone seedling':'seedling-elder','jump cache':'scavenger-bend','feeding fish':'bloom',
+    'hearth':'flame','rimefold rocks':'rime-shelves','caster basalt':'lanternwyrm-steam',
+    'caster eggs':'glassbrood-rim'
+  };
+  for(const [query,id] of Object.entries(searches)) {
+    const first=guide.find(p=>query.split(' ').every(word=>
+      [p.group,p.label,p.tags,p.id].join(' ').toLowerCase().includes(word)));
+    assert.equal(first?.id,id,query);
+  }
 });
 
 test('each destination has a complete bearing and each family can be approached from a safe distance',()=>{

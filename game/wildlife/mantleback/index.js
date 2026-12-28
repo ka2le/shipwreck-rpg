@@ -58,7 +58,8 @@ export function createEncounter(ctx,site) {
   // In Full world it hunts intruders. Studies keep the small defended nest.
   const roam=!!ctx.fullWorld,lock=roam?.32:.38,stroke=roam?.46:.296,warning=roam?.66:1.09;
   const power=strength(ctx,site,{hp:134,damage:31});
-  const target={kind:'mantleback',id:site.id+'-grazer',radius:1.55,bodyRadius:1.49,maxHp:power.hp,hit};
+  const target={kind:'mantleback',id:site.id+'-grazer',radius:1.55,bodyRadius:1.49,maxHp:power.hp,hit,
+    get lockIn(){return lock-a.age;}};
   const a={roam,strike:new Vector3(),gills:new Vector3()},previous=new Vector3();
   const clear=()=>ctx.clearPath(a.x,a.z,player.x,player.z);
   const bearing=()=>atan2(player.x-a.x,player.z-a.z);

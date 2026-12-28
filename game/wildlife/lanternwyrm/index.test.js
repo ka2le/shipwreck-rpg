@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {combat} from '../../../prototypes/valley-sword-01/sword/combat.js';
 import {walker} from '../../../prototypes/valley-sword-01/trail.js';
 import {startPose} from '../../../shared/walk.js';
+import {habitat} from '../sites.js';
 import {createEncounter} from './index.js';
 
 function setup() {
@@ -97,4 +98,74 @@ test('Lantern Wyrm can be escaped, interrupted, killed, retried and reset',()=>{
   ctx.clearPath=()=>false;
   play(2);
   assert.equal(actor.state().attempts,0);
+});
+
+// The Full world on level ground, with somebody seven metres off who keeps an eye on the animal.
+function hunt(constrain=(x,z)=>({x,z})) {
+  const site=habitat('lanternwyrm',0,0,0,1919).ground(()=>0);
+  const player={maxHp:2000},world={height:()=>0,constrain};
+  const actor=createEncounter({...world,quality:'phone',fullWorld:true,player,
+    hostile:()=>true,clearPath:()=>true,hurt:event=>sword.hurt(event)},site);
+  const [target]=actor.targets,move=walker(world,actor.targets);
+  const sword=combat({player,targets:actor.targets,fullWorld:true});
+  const gap=()=>Math.hypot(player.x-target.x,player.z-target.z);
+  Object.assign(player,startPose(world,{x:0,z:7}));
+  sword.reset();
+  actor.reset();
+  function step(forward=0,side=0) {
+    player.yaw=Math.atan2(player.x-target.x,player.z-target.z);
+    move(player,side,forward,1/30,false,false);
+    sword.update(1/30,false);
+    actor.update(1/30);
+    return actor.state();
+  }
+  return {player,sword,step,gap};
+}
+
+test('In the Full world the wyrm whips its tail and runs to another place after each ember',()=>{
+  const {sword,step}=hunt(),shots=[],before=new Set();
+  let last='bask',side=1,dodge=0;
+  for(let i=0;i<420;i++) {
+    const s=step(0,dodge-->0 ? side : 0);
+    if(s.locked && dodge<=0) {
+      side=-side;
+      dodge=22;
+    }
+    if(s.state==='scoot' && last!=='scoot') before.add(last);
+    if(s.state==='lunge' && last!=='lunge') shots.push(s);
+    last=s.state;
+    assert.ok(Math.hypot(s.x,s.z)<4.2,'left its ledge behind');
+  }
+  assert.ok(shots.length>=3);
+  assert.deepEqual([...before],['signal']);
+  for(let i=1;i<shots.length;i++) assert.ok(Math.hypot(shots[i].x-shots[i-1].x,shots[i].z-shots[i-1].z)>1.5);
+  assert.equal(sword.state().taken,0,'a step to the side after the lock avoids every ember');
+});
+
+test('Whoever stays at its heels corners the wyrm and gets an opening without an ember',()=>{
+  const {step,gap}=hunt();
+  let s=step(1);
+  for(let i=0;i<360 && !s.cornered;i++) s=step(1);
+  assert.ok(s.cornered);
+  assert.ok(gap()<2.9);
+  const {attempts}=s;
+  for(let i=0;i<30;i++) {
+    s=step();
+    assert.equal(s.state,'recover');
+  }
+  assert.equal(s.attempts,attempts);
+});
+
+test('The wyrm keeps to open ground and goes back to its ledge when it is left alone',()=>{
+  const {player,step}=hunt((x,z)=>({x:Math.max(-1.5,Math.min(1.5,x)),z:Math.max(-1.5,z)}));
+  let s;
+  for(let i=0;i<300;i++) {
+    s=step();
+    assert.ok(Math.abs(s.x)<2 && s.z>-2);
+  }
+  assert.ok(s.attempts>=2);
+  player.z=40;
+  for(let i=0;i<270;i++) s=step();
+  assert.equal(s.state,'bask');
+  assert.ok(Math.hypot(s.x,s.z)<.5);
 });

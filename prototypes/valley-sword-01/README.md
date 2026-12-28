@@ -6,6 +6,19 @@ For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead
 
 For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Choosing a fight
+
+Can you read what an animal is about to do and decide when to close in? [Cross the log with a sword](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=bridge&arms=sword). Pause on the far bank and look for the path to the left. The roost has moved up onto the gorge lip. On the way into the [boulder cave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=flame&arms=sword), follow the paw prints. See how close you can get before the sentry calls the other two. Take Ember from the back and watch the warmth fade from the stone.
+
+Try these stops with **T** in [Teleport](travel/README.md). **R** repeats the approach. Listen for the warning to fall silent just before a strike.
+
+- [Bat roost](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=singlewing-fern&arms=sword). Move forward a few steps. Watch the first sleeper turn, let go and spread its wings. Step sideways when it commits to the dive, then cut as it flares.
+- [Spider tripwire](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=spindler&arms=sword). Walk into the silk and step aside when both hooks lift. At the [hanging garden](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=veilspinner&arms=sword), dodge the cast and stay on the Veilspinner's heels. It tires after two springs.
+- [Lone seedling](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=seedling-elder&arms=sword). Skirt the patch and back off as soon as one of them turns. Can you finish the fight while the others keep digging?
+- [Feeding fish](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=bloom). Stand still and watch the bill. Once the bloom catches its fish, walk forward and slip around the left side before the petals open again.
+
+Compare the [previous walk](https://github.com/ka2le/shipwreck-rpg/tree/702d5d3/prototypes/valley-sword-01). There are smaller patrols on the high paths and more dens on the slopes beside them. A single guard now tends each Glassbrood clutch or Lantern Wyrm ledge. Older links to the other guards still lead to the same nest. The opening meals, the ridge pair and the trios beyond the sword trail stay where they were.
+
 ## Climbing a ledge
 
 Do the hands look like they take your weight? [Start beside the lake](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=shore-shelves&arms=bare) and hold **W** for about three seconds. The left hand should land first and stay on the stone while the right pushes away. Press **R** to repeat, or search for **climb** in Teleport. [Try it with the sword](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=shore-shelves&arms=sword) to see it dip out of view and return to low carry.
@@ -122,9 +135,9 @@ How far do you dare to go before you have found something to fight with? [Enter 
 Can you tell from the animals where in the valley you are? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail down to the giant tree. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/7421bef/prototypes/valley-sword-01).
 
 - **Regions.** The octo-rats feed alone in the grove, in a pair on Moonbell ridge and in threes beyond the sword trail. Beyond the giant Elder tree every region has its own animals, and the red Cinder Rootknives keep to the [autumn wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). The farther from the grove, the more health they have and the harder they hit. The high country is too much for the sword alone. [The plan for later](../../docs/vision/progression.md) says what will change that.
-- **Packs.** Many animals live in families now. Whoever notices you calls the others. They spread out, circle just outside the sword and take turns. The white [Tapping Hunters](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=tappinghunter) come five at a time.
+- **Packs.** The white [Tapping Hunters](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=tappinghunter) in the winter hollow still come five at a time. They spread out and take turns. Some neighbours now defend only their own spot.
 - **Loners.** What walks alone is far stronger. Try the [stag](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rimeantler-lip), the [horned bull](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cuphorn-ridge) or the [Snowkeel](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snowkeel) with a full rack of potions.
-- **Dodging.** Backing away from a blow no longer helps. An animal follows you until it commits, so step to the side right after that. Too early and it comes along.
+- **Dodging.** A running attacker follows until it commits. Step to the side as it does. If you dodge too early it comes along. Back away when a Rime Antler plants its feet to sweep instead.
 - **Bodies.** Everything on four legs plants its feet, takes longer strides when it hurries and changes from a walk to a trot and a gallop. The bats fly with both wings.
 - **Nests.** A Ventback leaps at whoever comes near its eggs. In the far country it also leaves them to give chase. Whoever stays on the trail past the first nest is left alone.
 
@@ -187,7 +200,7 @@ Can you travel from the grove to the high country on three potions? Moving quick
 
 - **First meal.** [Start in the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/). Walk straight for about two and a half seconds. Stop when the first rat charges and hold the **mouse button** facing down the trail. You can also keep running past the meal.
 - **Shore.** [Walk toward the wreck](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Five or six rats share a catch. Keep circling with **A** or **D** so that they stand in each other's way, and cut as one lands. On the [west strand](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=glassbrood-strand), let the Glassbrood aim and then step across the spit.
-- **Woodland.** [Follow the amber trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). A Mantleback lives beyond the first bend. Deeper among the [oaks](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-oak) and [cedars](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-cedars), four prowlers close from different sides. Circle as the nearest wolf crouches and turn to cut across its shoulder.
+- **Woodland.** [Follow the amber trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). A Mantleback lives beyond the first bend. Four prowlers hunt among the [oaks](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-oak), three among the [cedars](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-cedars). Circle as the nearest wolf crouches and turn to cut across its shoulder.
 - **High country.** Cross the [snow pass](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snow-pass) toward the [thermal pools](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell-pools). Sidestep when a bell lights up. Farther up the [cedar cut](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=tappinghunter-cut), six hunters take turns. Wait until one shows its hands, step right and turn left to answer.
 
 Several hunters brace as they close. Their front deflects light cuts. A heavy third cut can interrupt the early warning, while an aimed blow against a recovering animal deals half again as much damage. Miss and you must finish the swing. A slash loses most of its force after the first body.
@@ -198,7 +211,7 @@ For comparison, see [the first pack revision](https://github.com/ka2le/shipwreck
 
 ## Fifth walk · The wolves at the crossing
 
-Can you read all three wolves in time to keep a way out? Walk through the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow) and follow the path to the [fallen trunk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge). Look left halfway across. The [falls](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls) break over ledges into the river. Take the bend to the cave on the far bank.
+Can you read all three wolves in time to keep a way out? Walk through the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow) and follow the path to the [fallen trunk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge). Look left halfway across. The [falls](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls) now climb the cliff. Take the bend to the cave on the far bank.
 
 1. [Start outside the den](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave). Walk to the ribs at the entrance. The sentry lowers its head while two more Thorn Prowlers fan out along the walls. Three slashes can kill you.
 2. Stop advancing. When a wolf crouches, step sideways just after its ears flatten. It strikes empty ground and you can cut across its shoulder. Turn toward any wolf that slips around you.
@@ -208,7 +221,7 @@ Can you read all three wolves in time to keep a way out? Walk through the [hollo
 
 The [fourth walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v4/?start=bridge) keeps the first gorge crossing, painted landscape and encounters from [`b79ae85`](https://github.com/ka2le/shipwreck-rpg/tree/b79ae85/prototypes/valley-sword-01) with separate display preferences and painter drafts. Try the same hunters in the current walk below.
 
-- [Duskcoil](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=duskcoil) hunts footsteps. Hold **S** to watch it gain on you. Press **R**, tap **W** once and stand still. After 1.2 seconds without a step or a blow the snake leaves. Turning your head is safe. A bite costs 67 health. [Try the same hunt among the Rimstone pools.](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=duskcoil-rimstone)
+- [Duskcoil](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=duskcoil) hunts footsteps. Hold **S** to watch it gain on you. Press **R**, tap **W** once and stand still. After 1.2 seconds without a step or a blow the snake leaves. Turning your head is safe. A bite on the shore costs 61 health before the aura. [Try the same hunt among the Rimstone pools.](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=duskcoil-rimstone)
 - [Mantleback](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=mantleback) comes after you through the amber wood. Wait for the puff of spores, then step sideways. The charge follows the direction it chose at that moment. Turn and strike while the animal recovers.
 - [Snow pass](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snow-pass) opens onto a field of powder. Walk forward for about three seconds. A fin cuts across the trail. Move off the line when the snow splits, then swing at the exposed [Snowkeel](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snowkeel-pass) before it dives again.
 
@@ -216,7 +229,7 @@ The [third walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v3/) prese
 
 ## Starting in the grove
 
-[Enter the valley](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail downhill past the first rat. Take the right fork toward the waterfall. Turn right again to face the giant golden bloom and walk up to its outer petals. Stay there for a second and the bill will scoop you up. The bloom swallows you, deals 25 damage once and spits you back onto the ground. On the next approach, back out as the bill turns toward you.
+[Enter the valley](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail downhill past the first rat. Take the right fork toward the waterfall. Turn right again to face the giant golden bloom. A fish can keep it busy while you pass. Once it opens again, linger beside the outer petals for a second and the bill will scoop you up. The bloom swallows you, deals 25 damage once and spits you back onto the ground. On the next approach, back out as the bill turns toward you.
 
 ## Fir trees, shade and falling debris
 
@@ -254,15 +267,15 @@ Take the far right trail at the crossroads and cross the stream. At the reef sna
 
 - [Barkjaw](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=barkjaw) pairs take turns stripping willow bark. Stand between the saplings and watch the lookout. When it braces, step past it so that its partner has to come round.
 - [Claspwood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=claspwood) only responds to sustained pressure on a narrow root. Step off or cut a rising root when the leaves jump. The tree rests for eleven seconds after a strike.
-- [Boundary Scavengers](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=scavenger) store fish and mushrooms at the snow line, three to a cache. Move sideways when one crouches to defend it.
+- [Boundary Scavengers](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=scavenger) store fish and mushrooms. When one crouches to defend its cache, wait for the second sniff and press **Space** to clear the low rush.
 - [Snowkeel](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snowkeel) dives under the fungus bed beside the trail. It can follow you out into the surrounding snow. The snow cracks along the line of its breach. Step off that line or retreat from the clearing. Others hunt along the [eastern ridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snowkeel-rime) and [Whiteback](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snowkeel-whiteback).
 
 ## From the briars to the frozen pool
 
 Can you lure a hunter into missing its first strike? Walk straight for about half a second from each approach. Stop to catch the warning, then sidestep or swing.
 
-- Six [Briar Seedlings](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=seedling) dig beside the path and come running. Whoever is closest lifts both thorny hands and springs. One cut interrupts it and the third brings it down.
-- Three [Stormbells](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell) float above the frozen pool. Move across the ice when the tendrils point at you. A close cut interrupts the discharge.
+- Six [Briar Seedlings](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=seedling) dig beside the path. Approach one from the side. It lifts both thorny hands and springs while the others keep digging.
+- Three [Stormbells](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell) float above the frozen pool. Move across the ice when the tendrils point at you. Strike as the bell sinks low after its discharge, before it changes sides.
 - Just past Snowkeel, listen for [Tapping Hunters](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=tappinghunter) drumming on the snow with alternating hands. Five of them surround you. Step aside when both hands of one rise to rake.
 - Back on the fern path, four [Singlewings](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=singlewing) sleep under a stone roost. Watch the ears lift and the body turn towards you. Dodge the dive or aim for the body as it comes down.
 
@@ -273,7 +286,7 @@ Can you spot the moment each animal commits to a strike? From a linked start, wa
 - **Fern path.** At the foot of the Elder, look for [Silk Slug](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=silkslug) on a ledge. Its lip can briefly slow you. The old threads are safe. Follow the side path downhill for [Veilspinner](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=veilspinner) in a hanging garden. Dodge the silk cast. By the lake, listen for [Duskcoil](../../game/wildlife/duskcoil/README.md) and aim for its head.
 - **Crossroads.** Before the crossroads, a [Cuphorn](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cuphorn) pours water into a pool. Sidestep its lowered horns. A heavy cut can stop the charge. On the winter trail before the stream, listen for the [Alarm Caller](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=alarmcaller). Its double whistle gives away a root about to lash. Leave the strip under the branch or interrupt the bird.
 - **Whale bones and autumn wood.** The [Spindler](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=spindler) guards a strand of beaded silk. A [Mantleback](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=mantleback) shakes off harmless spores before a powerful shove. Further into the wood, step clear as a [Thorn Prowler](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler) braces to spring.
-- **Mineral pools.** Beyond the frozen hollow, the [Glassbrood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=glassbrood) spits to defend its eggs. At the hot springs upriver, find a [Lantern Wyrm](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=lanternwyrm) on the basalt and a [Rime Antler](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rimeantler) where the snow begins. Dodge the glowing shot, then watch the stag turn its antlers towards you before it sweeps.
+- **Mineral pools.** Beyond the frozen hollow, the [Glassbrood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=glassbrood-rim) circles its eggs and spits to defend them. At the hot springs upriver, follow the [Lantern Wyrm](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=lanternwyrm) as it changes firing positions on the basalt. Keep up after it shoots to corner it. At the snow line, watch the feet of the [Rime Antler](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rimeantler-springs). Step out of reach of its planted sweep or to the side of its running thrust.
 
 ## Controls and repeat route
 

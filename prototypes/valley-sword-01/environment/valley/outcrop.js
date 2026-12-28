@@ -5,6 +5,7 @@ import model from './outcrop.gltf.json' with { type: 'json' };
 import { SHADE_HEAD, letGo, shade } from '../leaf.js';
 import { AIR_AT, swap, VALLEY_AIR } from './ground.js';
 import { LAND } from './habitat.js';
+import { flint, shale } from './shale.js';
 
 // Embedded glTF buffers let the survey access the mesh synchronously before
 // any rendering work. Each scene is one indexed primitive with its own buffer.
@@ -107,11 +108,14 @@ const FACE = far => /* glsl */`
   vec4 cloud = texture2D(uNoise,slope*.042);
   vec4 grain = texture2D(uNoise,slope*.237+.081*cloud.rb);
   ${far ? 'vec4 rk = textureLod(uRock,vec2(.5),12.);' : `
-  vec3 p = vWP*.71 + .091*grain.gba;
+  vec3 p = vWP*.49 + .19*(cloud.gba-.5) + .019*(grain.gba-.5);
+  p.y += .34*vLocal.x-.23*vLocal.y;
   vec4 rx = texture2D(uRock,p.zy);
   vec4 ry = texture2D(uRock,p.xz+.36);
   vec4 rz = texture2D(uRock,p.xy+.73);
-  vec4 rk = rx*weight.x + ry*weight.y + rz*weight.z;`}
+  vec4 rk = rx*weight.x + ry*weight.y + rz*weight.z;
+  vec4 grit = flint(vWP,weight,vViewPosition.z);
+  rk.r=clamp(rk.r+.58*grit.w,0.,1.);`}
 
   // Fast horizontal changes in tone where the soft seams retreat.
   float relief = vRelief.w + .091*vLocal.x - .11*vLocal.y;
@@ -141,9 +145,11 @@ const FACE = far => /* glsl */`
              *(1.-smoothstep(vec3(.03),vec3(.23),width))*chips;
   float split = max(max(open.x,open.y),open.z);
   float mouth = dot(1.-smoothstep(vec3(.02),vec3(.17),edge),chips);`}
-  vec3 stone = mix(vec3(.073,.080,.086),vec3(.236,.183,.126),clay);
-  stone = mix(stone,vec3(.249,.229,.191),worn*.68);
-  stone *= mix(.39,1.56,rk.r)*mix(.53,1.49,seam.g)*(.75+.46*grain.b);
+  // Cold slate on the high ridges, iron-rich faces below the copper wood.
+  float oxide = smoothstep(.19,.79,clay+.21*climate.g-.26*vClimate.r-.16*vClimate.b);
+  vec3 stone = mix(vec3(.058,.075,.096),vec3(.236,.145,.081),oxide);
+  stone = mix(stone,mix(vec3(.178,.194,.204),vec3(.305,.247,.179),oxide),worn*.54);
+  stone *= mix(.18,1.87,rk.r)*mix(.49,1.48,seam.g)*(.65+.61*grain.b);
   stone *= mix(1.,.45,smoothstep(.12,.62,climate.a));
 
   // Rain-darkened feet, lime left by seepage and crusts of pale lichen.
@@ -151,26 +157,35 @@ const FACE = far => /* glsl */`
                     + (wash-.5)*1.12 + (grain.r-.5)*.41,0.,1.);
   wet *= 1.-smoothstep(.39,.85,N.y)*.71;
   stone *= mix(vec3(1.),vec3(.33,.40,.41),wet);
-  float lime = smoothstep(.58,.8,seam.b+(rk.a-.5)*.47)*smoothstep(.46,.65,wash);
-  stone += lime*vec3(.083,.068,.051);
+  float lime = smoothstep(.58,.78,seam.b+(rk.a-.5)*.47)*smoothstep(.46,.65,wash);
+  stone += lime*vec3(.126,.106,.074);
+  ${far ? '' : `
+  float vein = abs(fract(3.47*bed+.41*cloud.b+.059*grain.g+.063*(rk.r-.5))-.5);
+  float rimWidth = .006+.024*seam.b;
+  float calcite = (1.-smoothstep(rimWidth*.3,rimWidth,vein))*face*smoothstep(.35,.68,grain.b);
+  stone += vec3(.32,.288,.207)*calcite*(.48+rk.r)*(1.-wet*.76);
+  stone *= 1.-.52*smoothstep(.5,.72,wash)*wet*(1.-seam.g);`}
   ${far ? 'vec4 moss = textureLod(uMoss,vec2(.5),12.);' : `
   vec3 turf = vWP*1.19+.106*grain.bgr;
   vec4 moss = texture2D(uMoss,turf.zy+.27)*weight.x + texture2D(uMoss,turf.xz)*weight.y
             + texture2D(uMoss,turf.xy+.66)*weight.z;`}
-  float flecks = smoothstep(.68,.77,grain.g+.36*(moss.a-.5)+.58*(rk.r-.42));
-  stone = mix(stone,mix(vec3(.31,.28,.18),vec3(.2,.25,.18),cloud.r),flecks*.49*shade);
+  float flecks = smoothstep(.67,.75,grain.g+.46*(moss.a-.5)+.28*(rk.r-.47)+.32*(cloud.r-.5));
+  vec3 lichen = mix(vec3(.351,.198,.053),vec3(.21,.29,.19),smoothstep(.25,.62,cloud.r));
+  stone = mix(stone,lichen*(.47+rk.r),flecks*.76*shade);
   stone *= (1.-.71*split)*max(.46,1.-.32*mouth);
 
   // The sheltered side of a pocket holds growth. The exposed edge erodes
   // back to bare chalk, and upward surfaces collect snow in the high country.
   float growth = .43*vClimate.g + .51*N.y + 1.21*(cloud.r-.5) + .59*(grain.b-.5)
                 + .51*(moss.a-.45) - .39*(rk.a-.5) + .13*wet - worn*.29 + .09*mouth;
-  float green = smoothstep(.42,.65,growth)*(1.-climate.a*.81)*smoothstep(-.32,.42,N.y);
+  float green = smoothstep(.39,.55,growth)*(1.-climate.a*.81)*smoothstep(-.32,.42,N.y);
+  stone *= 1.-.45*smoothstep(.23,.41,growth)*smoothstep(-.3,.33,N.y);
   vec3 mat = mix(vec3(.012,.025,.006),mix(vec3(.095,.139,.029),vec3(.17,.142,.037),cloud.g),moss.r);
   mat *= mix(.54,1.47,grain.r)*mix(.59,1.34,cloud.b)*(1.-.14*split)*(.73+.59*rk.r);
   mat = mix(mat,mat*vec3(1.68,.74,.34),climate.g);
-  float snow = smoothstep(.12,.62,vClimate.r)*smoothstep(.68,1.22,
-      axis.y + .46*vClimate.r + .69*(cloud.g-.5) + .53*(grain.r-.5) + .48*(rk.a-.5) - .28*worn);
+  // Snow breaks on the lip of an exposed face and collects above it.
+  float snow = smoothstep(.12,.62,vClimate.r)*smoothstep(.16,.42,axis.y)*smoothstep(.81,1.07,
+      axis.y + .46*vClimate.r + .62*(cloud.g-.5) + .56*(grain.r-.5) + .78*(rk.a-.5) - .24*worn);
   vec3 drift = mix(vec3(.24,.38,.55),vec3(.68,.77,.89),cloud.b)*(.86+.26*grain.r);
   diffuseColor.rgb = mix(mix(stone,mat,green),drift,snow);
 `;
@@ -180,14 +195,14 @@ const NORMAL = far => far ? /* glsl */`
 ` : /* glsl */`
   vec3 tooth = vec3(0.,rx.b-.5,rx.g-.5)*weight.x + vec3(ry.g-.5,0.,ry.b-.5)*weight.y
              + vec3(rz.g-.5,rz.b-.5,0.)*weight.z;
-  tooth = mix(tooth,vec3(moss.g-.5,0.,moss.b-.5),green);
+  tooth = mix(tooth,vec3(moss.g-.5,0.,moss.b-.5),green) + grit.xyz*.48;
   // Derive a world-space bevel from the chipped lip itself.
   vec3 bevel = sign(.5-fract(cracks))*chips*smoothstep(vec3(.004),vec3(.037),edge)
              *(1.-smoothstep(vec3(.035),vec3(.091),edge))*.16;
   vec3 grad = dot(bevel,dFdx(strata))*cross(dy,plane)+dot(bevel,dFdy(strata))*cross(plane,dx);
   tooth += grad/max(length(cross(dx,dy)),length(grad)*3.1+.000001);
   tooth = mix(tooth,(grain.rgb-.5)*.19,snow);
-  normal = normalize(mat3(viewMatrix)*(N+2.18*(tooth-N*dot(N,tooth))));
+  normal = normalize(mat3(viewMatrix)*(N+2.04*(tooth-N*dot(N,tooth))));
 `;
 
 const LIGHT = /* glsl */`
@@ -212,7 +227,7 @@ function stone({shared,tex,seasons},far=false) {
   material.customProgramCacheKey = () => material.name;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,shared,seasons,{
-      uUnder:{value:.4}, uRock:{value:tex.rock}, uMoss:{value:tex.moss},
+      uUnder:{value:.4}, uRock:{value:shale(tex.rock)}, uMoss:{value:tex.moss},
     });
     const varyings = 'varying vec3 vWP, vWN, vClimate; varying vec2 vLocal; varying vec4 vRelief, vAir;'+(far ? ' varying float vStay;' : '');
     swap(shader,'vertexShader','#include <common>',`#include <common>
@@ -236,6 +251,7 @@ function stone({shared,tex,seasons},far=false) {
     swap(shader,'fragmentShader','#include <common>',`#include <common>
       ${varyings}
       uniform sampler2D uRock, uMoss, uNoise;
+      ${far ? '' : flint(tex.rock)}
       ${LAND}
       ${SHADE_HEAD}`);
     swap(shader,'fragmentShader','#include <color_fragment>',(far ? letGo('vStay') : '')+FACE(far));

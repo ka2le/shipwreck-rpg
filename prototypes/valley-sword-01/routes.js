@@ -18,17 +18,18 @@ export function den(id,kind,x,z,yaw,many) {
 }
 
 // Who lives beside the trails, region by region: a name for the place, x, z, the way they look and how many they are.
-// No kind is at home everywhere. The higher the region's level, the larger the packs and swarms.
+// Let the bridge lead to the cave on its own. Roosts on the gorge lip and hunters
+// on the outside of the switchbacks face the path, beyond earshot of a passing walker.
 const homes={
   fern:{
     silkslug:[['fern',-67,-226,-.72], ['moss',-111,-320,1.81]],
-    singlewing:[['fern',-92,-235,1.79,4], ['gully',-108,-358,-1.32,4], ['ledge',-63,-171,-1.7,3]],
-    thornprowler:[['glade',-92,-267,1.56,3], ['cave',-81,-199,0,3]],
-    veilspinner:[['glade',-89,-297,-1.7], ['mist',-125,-389,1.43], ['fern',-96,-203,-.82]]
+    singlewing:[['fern',-92,-235,1.79,4], ['gully',-88,-363,-1.32,3], ['ledge',-94,-133,1.72,2]],
+    thornprowler:[['glade',-92,-267,1.56,2], ['cave',-81,-199,0,3]],
+    veilspinner:[['glade',-77,-303,-1.19], ['mist',-125,-389,1.43], ['fern',-117,-201,1.56]]
   },
   meadow:{
-    seedling:[['elder',0,-245,-2.83,6], ['stair',1,-305,1.38,6], ['shoots',93,-323,3.06,6]],
-    scavenger:[['bend',25,-256,-2.89,3], ['meadow',55,-336,-1.79,3]],
+    seedling:[['elder',0,-245,-2.83,6], ['stair',-40,-311,1.92,4], ['shoots',93,-323,3.06,3]],
+    scavenger:[['bend',25,-256,-2.89,3], ['meadow',56,-316,2.88,2]],
     barkjaw:[['beck',30,-297,3.02], ['spring',121,-341,.06]],
     cuphorn:[['ridge',-11,-329,-2.05]],
     alarmcaller:[['cross',32,-336,-3]],
@@ -36,78 +37,68 @@ const homes={
   },
   winter:{
     snowkeel:[['hollow',163,-328,-.31], ['pass',255,-390,-1.05]],
-    stormbell:[['hollow',157,-299,-2.84,3], ['pass',325,-408,-2.09,3]],
-    tappinghunter:[['hollow',191,-349,1.17,5], ['pass',299,-398,-.96,5]],
+    stormbell:[['hollow',157,-299,-2.84,3], ['pass',325,-408,-2.09,2]],
+    tappinghunter:[['hollow',191,-349,1.17,5], ['pass',287,-413,.44,3]],
     rimeantler:[['lip',205,-385,1.37], ['pass',329,-444,-.16]],
-    scavenger:[['thaw',208,-434,1.81,4], ['cedars',330,-497,-1.63,4]],
-    thornprowler:[['cedars',298,-556,.56,4]]
+    scavenger:[['thaw',194,-429,1.75,2], ['cedars',307,-492,1.84,3]],
+    thornprowler:[['cedars',298,-556,.56,3]]
   },
   shore:{
-    cuphorn:[['hull',23,-385,.47], ['point',185,-468,.68], ['strand',71,-697,-3.11]],
-    singlewing:[['wreck',86,-435,-1.01,4], ['jaw',-140,-428,-.9,5]],
-    barkjaw:[['mouth',127,-445,.07], ['bay',226,-611,1.6], ['cove',44,-691,-2.99], ['shallows',-106,-595,2.79]],
-    duskcoil:[['shore',215,-499,-.56], ['delta',153,-711,-.41], ['cove',-98,-630,.88], ['bank',-16,-375,-.47]],
-    glassbrood:[['bay',220,-650,-1.09], ['bay-2',223.9,-646.2,-1.74], ['bay-3',221.8,-655.1,-.7],
-      ['cove',-26,-673,-2.62], ['cove-2',-21,-671,-2.27], ['cove-3',-23,-665.8,-2.69], ['strand',-87,-399,-2],
-      ['strand-2',-92.7,-392,3.02], ['strand-3',-84,-407.5,-.87]],
-    scavenger:[['shore',-107,-553,-1.54,4]],
+    cuphorn:[['hull',11,-393,.91], ['point',181,-479,.81], ['strand',71,-697,-3.11]],
+    singlewing:[['wreck',86,-435,-1.01,3], ['jaw',-140,-428,-.9,3]],
+    barkjaw:[['mouth',127,-445,.07], ['bay',226,-611,1.6], ['cove',44,-691,-2.99], ['shallows',-89,-585,-1.83]],
+    duskcoil:[['shore',215,-499,-.56], ['delta',161,-721,-.44], ['cove',-98,-630,.88], ['bank',-16,-375,-.47]],
+    glassbrood:[['bay',220,-650,-1.09], ['cove',-19,-663,-2.71], ['strand',-87,-399,-2]],
+    scavenger:[['shore',-107,-553,-1.54,2]],
     mantleback:[['shore',-122,-512,-.27]]
   },
   amber:{
-    spindler:[['jaw',-171,-486,-.54], ['oak',-315,-693,2.05], ['arch',-304,-504,.25]],
-    thornprowler:[['gate',-203,-490,1.96,4], ['oak',-298,-671,.02,4], ['arch',-410,-756,2.4,4],
-      ['amber',-351,-635,.44,4]],
-    mantleback:[['amber',-313,-599,.43], ['round',-378,-506,2.48]],
-    seedling:[['amber',-362,-738,1.14,8], ['thicket',-395,-598,-.25,8]],
+    spindler:[['jaw',-171,-486,-.54], ['oak',-325,-692,2.03], ['arch',-304,-504,.25]],
+    thornprowler:[['gate',-208,-478,2.7,3], ['oak',-298,-671,.02,4], ['arch',-410,-756,2.4,2], ['amber',-351,-635,.44,3]],
+    mantleback:[['amber',-313,-599,.43], ['round',-388,-498,2.49]],
+    seedling:[['amber',-366,-718,2.77,4], ['thicket',-395,-598,-.25,8]],
     alarmcaller:[['amber',-357,-494,2.68]]
   },
   river:{
-    lanternwyrm:[['steam',59,-1101,-2.97], ['steam-2',67.2,-1104.7,-1.7], ['steam-3',62.1,-1106.1,-1.52],
-      ['springs',90,-1085,1.91], ['springs-2',85.9,-1088.5,1.36], ['springs-3',89.5,-1093.4,.66],
-      ['headwaters',172,-1281,.05], ['headwaters-2',178.2,-1278.6,-1.16], ['headwaters-3',166.8,-1283.9,.6]],
+    lanternwyrm:[['steam',59,-1101,-2.97], ['springs',90,-1085,1.91], ['headwaters',152,-1280,1.64]],
     barkjaw:[['reeds',112,-740,1.3]],
-    duskcoil:[['reeds',131,-764,-.16], ['river',130,-884,-.31], ['springs',80,-1117,-1.47]],
-    thornprowler:[['bank',111,-849,1.59,4], ['column',110,-1039,1.85,4]],
-    glassbrood:[['bank',132,-922,1.36], ['bank-2',134.1,-917,2.52], ['bank-3',126,-921.5,1.52]],
+    duskcoil:[['reeds',108,-771,1.36], ['river',110,-897,1.19], ['springs',81,-1131,.16]],
+    thornprowler:[['bank',111,-849,1.59,3], ['column',110,-1039,1.85,2]],
+    glassbrood:[['bank',132,-922,1.36]],
     cuphorn:[['ford',144,-960,-1.56]],
     rimeantler:[['springs',113,-1141,.98]]
   },
   rimstone:{
-    singlewing:[['cedars',269,-585,2.27,5]],
-    scavenger:[['rim',264,-612,.83,4]],
-    glassbrood:[['rim',305,-624,2.98], ['rim-2',306.1,-618.7,-3.12], ['rim-3',310.3,-623.1,-2.48],
-      ['basin',396,-631,3.1], ['basin-2',403.7,-629.7,-2.27], ['basin-3',399.4,-626,-2.83]],
-    cuphorn:[['rim',334,-625,-3.14]],
+    singlewing:[['cedars',269,-585,2.27,3]],
+    scavenger:[['rim',257,-621,.9,2]],
+    glassbrood:[['rim',305,-624,2.98], ['basin',396,-631,3.1]],
+    cuphorn:[['rim',334,-612,-3.14]],
     duskcoil:[['rimstone',364,-630,-3.04]],
-    stormbell:[['pools',437,-666,-.49,3]]
+    stormbell:[['pools',437,-666,-.49,2]]
   },
   whiteback:{
-    thornprowler:[['lantern',-438,-882,-.45,4], ['thaw',-134,-1080,-2.29,4]],
-    singlewing:[['cliff',-437,-909,1.26,5], ['ridge',-301,-1120,-2.29,5], ['crest',-99,-1266,.69,5],
-      ['stair',-80,-1142,1.88,5]],
+    thornprowler:[['lantern',-438,-882,-.45,2], ['thaw',-134,-1080,-2.29,3]],
+    singlewing:[['cliff',-409,-901,-1.84,3], ['ridge',-301,-1120,-2.29,3], ['crest',-99,-1266,.69,2], ['stair',-90,-1166,.24,3]],
     mantleback:[['scree',-434,-937,1.27]],
-    scavenger:[['scree',-423,-967,1.55,4]],
-    stormbell:[['stones',-406,-1014,-.29,4], ['ridge',-258,-1159,-2.64,4], ['crest',-114,-1243,-2.29,4],
-      ['stair',-56,-1162,2.49,4], ['shelf',-96,-1066,-1.63,3]],
-    tappinghunter:[['west',-369,-1062,-.85,6], ['ridge',-280,-1141,-2.42,6], ['saddle',-149,-1220,-2.81,6],
-      ['stair',-66,-1199,2.64,6], ['terrace',-107,-1137,1.76,6], ['shelf',-50,-1073,-.94,6]],
-    rimeantler:[['stones',-338,-1083,-2.37], ['saddle',-214,-1196,.54], ['crown',-95,-1217,-1.89],
-      ['terrace',-131,-1112,-1.94], ['shelf',-22,-1081,-1.27]],
+    scavenger:[['scree',-386,-969,-1.8,3]],
+    stormbell:[['stones',-406,-1014,-.29,2], ['ridge',-258,-1159,-2.64,3], ['crest',-124,-1202,2.99,2], ['stair',-56,-1162,2.49,2],
+      ['shelf',-96,-1066,-1.63,2]],
+    tappinghunter:[['west',-369,-1062,-.85,4], ['ridge',-266,-1130,-2.41,2], ['saddle',-149,-1220,-2.81,3], ['stair',-29,-1205,-.9,3],
+      ['terrace',-107,-1137,1.76,2], ['shelf',-54,-1095,.33,3]],
+    rimeantler:[['stones',-338,-1083,-2.37], ['saddle',-215,-1211,.49], ['crown',-95,-1217,-1.89], ['terrace',-118,-1105,-2.03],
+      ['shelf',-22,-1081,-1.27]],
     snowkeel:[['whiteback',-236,-1178,-1.06]],
-    glassbrood:[['steam',21,-1095,-1.28], ['steam-2',14.7,-1093.1,1.85], ['steam-3',26.3,-1096.2,-1.31]]
+    glassbrood:[['steam',35,-1071,-2.84]]
   },
   rime:{
-    stormbell:[['fall',165,-1166,-2.22,3], ['heath',461,-821,.98,4], ['col',466,-963,2.07,4],
-      ['fold',348,-1104,2.33,4]],
-    tappinghunter:[['fall',174,-1244,1.84,6], ['heath',459,-784,-1.96,6], ['edge',480,-933,1.83,6],
-      ['fold',407,-1054,2.3,6], ['flank',333,-1153,-1.02,6], ['brink',240,-1291,2.27,6], ['cut',396,-809,.71,6],
-      ['rime',422,-931,.58,6]],
-    thornprowler:[['ridge',450,-705,-1.39,4]],
+    stormbell:[['fall',165,-1166,-2.22,3], ['heath',461,-821,.98,2], ['col',460,-953,2.06,3], ['fold',368,-1124,-.77,2]],
+    tappinghunter:[['fall',174,-1244,1.84,3], ['heath',475,-777,-1.98,3], ['edge',480,-933,1.83,2], ['fold',407,-1054,2.3,4],
+      ['flank',333,-1153,-1.02,3], ['brink',240,-1291,2.27,2], ['cut',396,-809,.71,6], ['rime',422,-931,.58,2]],
+    thornprowler:[['ridge',450,-705,-1.39,3]],
     rimeantler:[['heath',455,-757,-1.83], ['edge',480,-897,1.37], ['east',447,-989,.05], ['fold',372,-1084,2.47],
       ['flank',275,-1228,2.08]],
-    singlewing:[['edge',471,-861,1.25,5], ['col',450,-1027,-1.01,5], ['flank',303,-1178,2.17,5],
-      ['cedar',422,-781,.69,5]],
-    glassbrood:[['ice',295,-1207,.43], ['ice-2',289.3,-1200,1.87], ['ice-3',299.6,-1214.7,-.21]],
+    singlewing:[['edge',509,-864,-1.88,2], ['col',466,-1041,-1,3], ['flank',281,-1177,2.06,2], ['cedar',422,-781,.69,3]],
+    glassbrood:[['ice',295,-1207,.43]],
     cuphorn:[['fall',222,-1318,2.23]],
     snowkeel:[['rime',417,-860,.25]]
   }
@@ -144,6 +135,13 @@ export const clearings=[
   {x:-117,z:-455,r:3,shade:0},
 ];
 
+// A single guard now tends each clutch. Bookmarks to the second and third
+// shooters still lead to that very nest, including in the Teleport menu.
+export function encounterSite(id) {
+  const nest=id?.replace(/^(glassbrood|lanternwyrm)-(\w+)-[23]$/,'$1-$2');
+  return worldSites.find(site=>site.id===nest) ?? worldSites.find(site=>site.kind===id);
+}
+
 export function trailStart(id) {
   // The reviewed lake view is already open. Reserving another clearing
   // here would move the very trees the walk starts under.
@@ -152,7 +150,7 @@ export function trailStart(id) {
   // On the bank of the pool above the great fall, for the same reason.
   if(id==='rim')return {x:-141.8,z:-146.1,yaw:-1.10,pitch:.28};
   // Links to a den that has moved lead to another one of its kind.
-  return (worldSites.find(site=>site.id===id) ?? worldSites.find(site=>site.kind===id?.split('-')[0]))?.start ??
+  return (encounterSite(id) ?? worldSites.find(site=>site.kind===id?.split('-')[0]))?.start ??
     overlooks.find(place=>place.id===id) ?? VIEWS.find(place=>place.id===id);
 }
 

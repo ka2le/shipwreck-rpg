@@ -163,7 +163,7 @@ function resize(){
 addEventListener('resize',resize);
 
 function reset(start=entry,retry=false){
-  bites.reset();
+  bites.reset(retry);
   pose.debugFlight=false;
   pose.scale=1;
   pose.steady=true;

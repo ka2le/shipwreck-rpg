@@ -8,13 +8,13 @@ export const MIGHT={
   // Swarms: many, quick and thin-skinned.
   tappinghunter:{hp:58,damage:17}, seedling:{hp:40,damage:17}, singlewing:{hp:46,damage:18},
   // Packs and pairs.
-  rat:{hp:48,damage:26}, cinder:{hp:166,damage:21}, thornprowler:{hp:104,damage:31}, scavenger:{hp:92,damage:24},
-  barkjaw:{hp:190,damage:32}, stormbell:{hp:92,damage:26}, lanternwyrm:{hp:76,damage:27}, glassbrood:{hp:104,damage:25},
+  rat:{hp:48,damage:26}, cinder:{hp:166,damage:21}, thornprowler:{hp:96,damage:28}, scavenger:{hp:86,damage:24},
+  barkjaw:{hp:162,damage:32}, stormbell:{hp:80,damage:23}, lanternwyrm:{hp:76,damage:27}, glassbrood:{hp:104,damage:25},
   // Those that wait for somebody to come close.
   claspwood:{hp:1,damage:28}, silkslug:{hp:124,damage:24}, veilspinner:{hp:230,damage:27}, alarmcaller:{hp:48,damage:23},
   // Alone. Each of them is a fight for a whole flask.
-  cuphorn:{hp:310,damage:36}, snowkeel:{hp:420,damage:36}, rimeantler:{hp:400,damage:37}, spindler:{hp:290,damage:32},
-  mantleback:{hp:470,damage:38}, duskcoil:{hp:420,damage:46},
+  cuphorn:{hp:238,damage:36}, snowkeel:{hp:305,damage:36}, rimeantler:{hp:292,damage:37}, spindler:{hp:290,damage:32},
+  mantleback:{hp:345,damage:38}, duskcoil:{hp:310,damage:42},
   // The guardian of a nest: well over a minute of clean cuts, and the second blow kills.
   vent:{hp:3900,damage:90}
 };

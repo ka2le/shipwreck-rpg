@@ -44,6 +44,7 @@ export function canPursue(ctx, animal, home, sight, limit, alerted) {
 // the warning before lock. Afterwards, get beside it or wait for the miss.
 export function guard(animal,lock) {
   return (dx,dz,heavy)=>{
+    if(animal.state==='recover' || animal.state==='flinch') return false;
     if(heavy && animal.state!=='lunge' && (animal.state!=='windup' || animal.age<lock)) return false;
     return dx*Math.sin(animal.yaw)+dz*Math.cos(animal.yaw)<-.56;
   };

@@ -25,6 +25,7 @@ export function createPack(ctx, seed=237, camp=null) {
   const targets=den.map(([x,z],slot)=>({
     slot, id:'cinder-'+(slot+1), kind:'rival', home:constrain(x,z), spec:CINDER,
     radius:.62, bodyRadius:.67, maxHp:CINDER.health,
+    get lockIn() { return this.t-still; },
     hit(blow) { return receive(this,blow); }
   }));
   const {speed, windup, gap:turn, rest, attackers, fury:temper, still, reach, leap, pace=.45}=ctx.fullWorld ? WILD : CINDER;

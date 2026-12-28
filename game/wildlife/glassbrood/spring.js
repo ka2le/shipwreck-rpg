@@ -117,9 +117,10 @@ function occlusion(site,bank,count) {
   });
   const mesh=new Mesh(geo,material);
   mesh.name='Mineral spring • contact';
-  return {mesh,update(yaw,palms,eggWorld) {
+  return {mesh,update({x,z,yaw},palms,eggWorld) {
+    origin.set(x,z);
     axis.set(sin(yaw),cos(yaw));
-    egg.set(eggWorld.x-site.x,eggWorld.z-site.z);
+    egg.set(eggWorld.x-x,eggWorld.z-z);
     for(let i=0;i<4;i++) {
       const {x,z}=palms[i].position;
       feet[i].set(x+(i<2?-.054:.054),z+.115);
@@ -221,14 +222,14 @@ export function spring(ctx,site,map) {
   const vapour=mist(pool,r,steam,phone?19:31);
   const contact=occlusion(site,bank,sides*steps*6);
   root.add(bank,poolMesh,vapour,nodule,contact.mesh);
-  function update(time,offset,roll,d,yaw,palms) {
+  function update(time,offset,roll,d,parent,palms) {
     uniforms.seconds.value=time;
     root.visible=ctx.sight>1 || d<(phone?16:21);
     vapour.visible=d<(phone?9:15)*(ctx.sight ?? 1);
     nodule.position.copy(world(offset,1.549+roll));
     nodule.position.y=floor(nodule.position.x,nodule.position.z)+.142;
     nodule.rotation.set(roll/.159,site.yaw+resting,-offset/.159,'YXZ');
-    contact.update(yaw,palms,nodule.position);
+    contact.update(parent,palms,nodule.position);
     return nodule.position;
   }
   return {root,floor,update};

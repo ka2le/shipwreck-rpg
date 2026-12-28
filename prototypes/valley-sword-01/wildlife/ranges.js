@@ -16,8 +16,8 @@ const camps = {
   },
   // The overturned hull, the whale jaw and the beaches along the lake, where most of the fish comes down.
   lake: {
-    rats:[[42,-394,5,true], [-155,-465,6,true], [165,-450,5], [234,-540,6], [178,-688,6],
-      [8,-693,6], [-62,-655,6], [-52,-381,5]],
+    rats:[[42,-394,5,true], [-155,-465,6,true], [165,-450,5], [255,-535,6], [178,-688,5],
+      [8,-693,5], [-62,-655,5], [-52,-381,5]],
     snails:[[104,-437], [221,-498], [233,-590], [160,-695], [48,-701], [-109,-595], [-123,-488]],
     bloom:[[5,-393], [-105,-414], [201,-481], [196,-677], [-44,-666]]
   },
@@ -29,7 +29,7 @@ const camps = {
   },
   // The trail loops around the autumn wood before reaching the stone arch. The red ones hunt here and nowhere else.
   amber: {
-    cinder:[[-228,-509], [-286,-555], [-324,-624], [-328,-495], [-394,-560], [-336,-727], [-430,-798]],
+    cinder:[[-228,-509], [-286,-555], [-298,-631], [-330,-476], [-394,-560], [-336,-727], [-430,-798]],
     snails:[[-248,-521], [-400,-570], [-314,-641]],
     bloom:[[-184,-498]]
   },
@@ -42,7 +42,7 @@ const camps = {
   river: {
     snails:[[131,-778], [144,-913], [131,-1017], [175,-1290], [204,-1350]],
     bloom:[[114,-824], [135,-942], [95,-1082]],
-    rats:[[124,-806,6], [131,-992,6], [195,-1323,6,true]],
+    rats:[[124,-806,5], [112,-977,6], [195,-1323,6,true]],
     vent:[[100,-1105]]
   },
   // Rimstone pools and the exposed eastern ridge.
@@ -65,8 +65,8 @@ const roaming = {
   river:[['duskcoil',1],['thornprowler',4],['cuphorn',1],['rats',6]],
   rimstone:[['glassbrood',1],['cuphorn',1],['scavenger',4]],
   deepwood:[['thornprowler',4],['mantleback',1],['singlewing',5],['spindler',1],['veilspinner',1]],
-  whiteback:[['tappinghunter',6],['rimeantler',1],['stormbell',4],['singlewing',5]],
-  rime:[['tappinghunter',6],['rimeantler',1],['stormbell',4],['singlewing',5]]
+  whiteback:[['tappinghunter',3],['rimeantler',1],['stormbell',2],['singlewing',3]],
+  rime:[['tappinghunter',3],['rimeantler',1],['stormbell',2],['singlewing',3]]
 };
 
 const {hypot,cos,sin,abs}=Math;

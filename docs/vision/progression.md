@@ -19,10 +19,10 @@ The power of the fifth emerald is open. It gives more health until that is decid
 | Level | Region | Who lives there | Health | Blows |
 | --- | --- | --- | --- | --- |
 | 1 | The grove and the ridge down to the Elder tree | Two lone octo-rats in turn, one pair, then trios beyond the sword trail | × 1 | × 1 |
-| 2 | Fern gorge, beck meadows | Thorn Prowlers and Boundary Scavengers in threes, Briar Seedlings in sixes, Singlewings, the first Cuphorn | × 1.25 | × 1.2 |
-| 3 | Winter hollow, lake shore | Tapping Hunters in fives, Stormbells, Rime Antlers, Snowkeels, Duskcoils, Glassbroods, octo-rats in fives and sixes | × 1.6 | × 1.45 |
-| 4 | Autumn wood, river road, Rimstone, deep wood | Cinder Rootknives (only in the autumn wood), Spindlers, Thorn Prowlers in fours, Lantern Wyrms | × 2.05 | × 1.75 |
-| 5 | Whiteback, Rimefold | Tapping Hunters in sixes, Rime Antlers, Stormbells, most of the Ventback nests | × 2.6 | × 2.1 |
+| 2 | Fern gorge, beck meadows | Three Thorn Prowlers in the cave, Boundary Scavengers, patches of three to six Briar Seedlings, Singlewings, the first Cuphorn | × 1.25 | × 1.2 |
+| 3 | Winter hollow, lake shore | Five Tapping Hunters in the hollow, Stormbells, Rime Antlers, Snowkeels, Duskcoils, Glassbroods, octo-rats in fives and sixes | × 1.6 | × 1.45 |
+| 4 | Autumn wood, river road, Rimstone, deep wood | Cinder Rootknives (only in the autumn wood), Spindlers, two to four Thorn Prowlers, Lantern Wyrms | × 2.05 | × 1.75 |
+| 5 | Whiteback, Rimefold | Tapping Hunters in twos to fours, six at the cedar cut, Rime Antlers, Stormbells, most of the Ventback nests | × 2.6 | × 2.1 |
 
 [might.js](../../game/wildlife/might.js) holds these steps and what every kind has at level 1. [realms.js](../../prototypes/valley-sword-01/realms.js) draws the borders. A region never changes with the hero.
 
@@ -46,7 +46,7 @@ A longer blade alone hardly wins a fight, because the animals come close anyway.
 
 ## What the numbers rest on
 
-Simulated heroes of four habits fought each kind of den at the strength of its region, with full health and no potions. The table shows the share of fights they won. The level 1 rows measure the original trios, which now live beyond the turn for the sword.
+Simulated heroes of four habits fought each kind of den at the strength of its region, with full health and no potions. The table preserves their original win rates before the [changes to packs, warnings and recovery](../../prototypes/valley-sword-01/README.md#choosing-a-fight). The level 1 rows measure the original trios, which now live beyond the turn for the sword.
 
 | Level | Hero | Steps aside in time | Steps aside too early | Keeps circling | Only swings |
 | --- | --- | --- | --- | --- | --- |

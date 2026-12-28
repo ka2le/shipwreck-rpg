@@ -7,53 +7,77 @@ const wrap=a=>atan2(sin(a),cos(a));
 const busy=a=>a.state==='windup' || a.state==='lunge';
 const spent=a=>a.state==='recover' || a.state==='flinch' || a.state==='recoil' || a.state==='retreat' || a.pause>0 || a.held>0;
 
-// Animals of one kind that hunt together in the Full world. Whoever notices the walker calls the others. They fan
-// out, circle just outside the sword and take turns: no more than `at` of them strike at once, and no two of them
-// begin within the same `beat`. This decides where each one stands and whose turn it is. The blow is its own.
+// Predators call their pack. Animals guarding separate patches use their own
+// senses instead. Only the ones actually hunting take places in the ring.
 export function createBand(ctx,site,rules,createMember,root=new Group()) {
-  const {at=2,beat=.6,ring=3.7,reach=3.6,pace=6.2,sight=10,leash=25,room=1.25,close=1.3,rest=.9,around=[]}=rules;
+  const {at=2,beat=.6,ring=3.7,reach=3.6,pace=6.2,sight=10,leash=25,room=1.25,close=1.3,rest=.9,around=[],
+    independent=false,notice=.38}=rules;
   const {player}=ctx;
   const band={alert:false,move,hunt,rest:a=>{a.pause=rest*(1+.4*abs(sin(a.time*7.3)));}};
   const members=site.band.map((home,slot)=>createMember({...home,slot},band));
   const targets=members.map(m=>m.target);
   for(const m of members) root.add(m.root);
-  const alive=()=>members.filter(m=>m.target.hp>0);
   const open=(a,b)=>ctx.clearPath(a.x,a.z,b.x,b.z);
-  let wait=0,lost=0,turns=0,next=[];
+  let wait=0,turns=0,next=[],pack=[];
 
   function reset() {
     band.alert=false;
-    wait=lost=turns=0;
+    wait=turns=0;
+    pack=[];
+    next=[];
     for(const m of members) {
+      Object.assign(m.body,{awake:false,watching:0,lost:0,provoked:false,pause:0,held:0,orbit:m.body.slot%2 ? 1 : -1});
       m.reset();
-      Object.assign(m.body,{pause:0,held:0,orbit:m.body.slot%2 ? 1 : -1});
     }
+  }
+  function notices(a,dt) {
+    const d=gap(a,player), noise=ctx.tracks?.noise ?? 0;
+    const range=typeof sight==='function' ? sight(a) : sight;
+    // A passing step is a reason to look up. An Alarm Caller's whistle
+    // still carries across the den. A cut wakes only the animal it struck.
+    const heard=noise>10 ? noise : noise*(independent ? .14 : .34);
+    if(a.provoked || d<(a.awake ? leash : range+heard) && open(a,player)) {
+      a.lost=0;
+      a.watching+=dt;
+      return a.awake || a.provoked || d<2 || a.watching>=notice;
+    }
+    a.watching=0;
+    a.lost+=dt;
+    return a.awake && a.lost<(independent ? 1.15 : 2.35);
+  }
+  // Prefer a threat that the player can see, without forbidding a flank
+  // when the player turns away. Honour a hunter already on its way in.
+  function priority(a) {
+    const facing=cos((player.yaw??0)-bearing(a,player));
+    return gap(a,player)+1.4*(1-facing)-(next.includes(a) ? .7 : 0);
   }
   function update(dt) {
     wait=max(0,wait-dt);
-    const far=gap(player,site),called=band.alert,pack=alive();
-    if(!pack.length || !ctx.hostile() || far>leash) band.alert=false;
-    else if(pack.some(({body:b})=>gap(b,player)<(called ? leash : sight+(ctx.tracks?.noise ?? 0)) && open(b,player))) {
-      lost=0;
-      band.alert=true;
-    // Behind a rock they still have the footsteps to go by, for a while.
-    } else if(called && (lost+=dt)>2.6) band.alert=false;
+    const called=band.alert, near=gap(player,site)<leash && ctx.hostile();
+    const living=members.filter(m=>m.target.hp>0);
+    pack=near ? living.filter(m=>notices(m.body,dt)) : [];
+    band.alert=pack.length>0;
+    if(band.alert && !independent) pack=living;
     if(band.alert && !called) {
       wait=.3;
+      turns=0;
       // The others start a moment after the first one, so that they do not move as one animal.
-      const first=pack.reduce((a,b)=>gap(a.body,player)<gap(b.body,player) ? a : b);
+      const first=pack.reduce((a,b)=>priority(a.body)<priority(b.body) ? a : b);
       for(const m of pack) m.body.held=m===first ? 0 : .14+.13*((m.body.slot*2.6)%2);
     }
-    // Whose turn is next. The closest rested ones come in, the others keep prowling.
+    // Whose turn is next. Rested ones come in, the others keep prowling.
     const striking=pack.filter(m=>busy(m.body)).length;
     next=band.alert ? pack.map(m=>m.body).filter(a=>!busy(a) && !spent(a))
-      .sort((a,b)=>gap(a,player)-gap(b,player)-(next.includes(a)-next.includes(b))*.7).slice(0,max(0,at-striking)) : [];
+      .sort((a,b)=>priority(a)-priority(b)).slice(0,max(0,at-striking)) : [];
     for(const m of members) {
       const {body:a,target}=m;
+      a.awake=pack.includes(m);
+      a.provoked=false;
+      if(!near) a.watching=0;
       a.held=max(0,a.held-dt);
       a.pause=max(0,a.pause-dt);
       m.update(dt);
-      target.engaged=band.alert && target.hp>0;
+      target.engaged=a.awake && target.hp>0;
     }
   }
 
@@ -72,7 +96,7 @@ export function createBand(ctx,site,rules,createMember,root=new Group()) {
     if(gap(p,player)<tight && gap(p,player)<gap(a,player)) return;
     for(const {body:b,target} of members) {
       if(a===b || !target.hp) continue;
-      if(gap(p,b)<room*(a.state==='lunge' ? .5 : busy(a) ? .74 : 1) && gap(p,b)<gap(a,b)) return band.alert ? undefined : pass(a,b,x-a.x,z-a.z,far);
+      if(gap(p,b)<room*(a.state==='lunge' ? .5 : busy(a) ? .74 : 1) && gap(p,b)<gap(a,b)) return a.awake ? undefined : pass(a,b,x-a.x,z-a.z,far);
     }
     a.x=p.x;
     a.z=p.z;
@@ -103,11 +127,18 @@ export function createBand(ctx,site,rules,createMember,root=new Group()) {
       if(point && turn(bearing(a,point),dt)<1) move(a,a.x+sin(a.yaw)*pace*.9*dt,a.z+cos(a.yaw)*pace*.9*dt);
       return false;
     }
-    const pack=alive(),d=gap(a,player),to=bearing(a,player);
+    const d=gap(a,player),to=bearing(a,player);
     const mine=next.includes(a),there=mine && d<reach;
     if(there && turn(to,dt)<.3 && !wait && lane(a)) {
-      // The fewer are left, the less time each of them leaves the walker.
-      wait=beat*(pack.length<3 ? .8 : 1)*(++turns%3 ? 1 : 1.4);
+      // When both are ready in the same frame the nearest visible threat
+      // goes first, regardless of the order the models were loaded in.
+      const first=next[0];
+      if(first!==a && gap(first,player)<reach && abs(wrap(bearing(first,player)-first.yaw))<.3 &&
+        open(first,player) && lane(first)) return false;
+      // Pause after a volley. A wounded pack never speeds up as it loses
+      // members, so clearing a flank actually buys the player time.
+      wait=typeof beat==='number' ? beat : beat[turns%beat.length];
+      turns++;
       return true;
     }
     // Spread evenly round the walker. Whoever may strike next comes in, the rest prowl.
@@ -119,7 +150,7 @@ export function createBand(ctx,site,rules,createMember,root=new Group()) {
     }
     if(abs(push)>.35) a.orbit=sign(push);
     const hold=mine ? reach-.45 : ring+.35*sin(a.time*1.7+a.slot*2);
-    const angle=from+max(-1.1,min(1.1,push*.8+a.orbit*.42));
+    const angle=from+max(-1.1,min(1.1,push*.8+(independent && pack.length===1 ? 0 : a.orbit*.42)));
     let vx=player.x+sin(angle)*hold-a.x,vz=player.z+cos(angle)*hold-a.z;
     const way=hypot(vx,vz)||1,speed=d>ring+2.2 ? pace : min(pace,1.4+way*2.1);
     // Whoever walks backwards takes the whole ring along.

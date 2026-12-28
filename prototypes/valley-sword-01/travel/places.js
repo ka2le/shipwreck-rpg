@@ -1,4 +1,4 @@
-import { overlooks, trailStart, worldSites } from '../routes.js';
+import { encounterSite, overlooks, trailStart, worldSites } from '../routes.js';
 import { GATES, gate, gateApproach } from '../portals/places.js';
 import { PLACES, TARNS, VIEWS } from '../environment/valley/geography.js';
 import { BOW } from '../environment/valley/hull.js';
@@ -37,18 +37,33 @@ const aliases={
   'rats-pond':'octorat single second right fork waterfall',
   'spur-rats-0':'octo-rats octorats two 2 bare hands before sword fireflies',
   sword:'fireflies blade pickup draw hilt grip glove hand fingers wrist arm',
-  'singlewing-fern':'bats swoop sword combat',
+  'singlewing-fern':'bats roost wake swoop dive flare sword combat',
+  'spindler-jaw':'spider web beaded silk tripwire ambush leap',
+  'veilspinner-glade':'spider web silk net hanging garden spring',
+  'seedling-elder':'lone pull single briar digging',
+  'scavenger-bend':'lone pull low rush jump cache',
+  'barkjaw-beck':'lone pull willow lookout',
+  'cuphorn-ridge':'charge horns sidestep',
+  'rimeantler-lip':'stag sweep charge horns',
+  'stormbell-hollow':'caster frozen pool volley',
+  'singlewing-ledge':'optional roost gorge ledge log bridge',
+  'tappinghunter-stair':'optional thaw stair drummers',
+  'glassbrood-rim':'rimstone eggs spit mineral pools caster',
+  'lanternwyrm-steam':'basalt hot springs fireball caster',
   'silkslug-fern':'silk slug snap dodge',
   'mantleback-shore':'spores shove dodge',
   crawlers:'tiny insects beetles trees rocks punch scatter',
-  'shore-shelves':'climbing high ledge two hands mantle pull up',
+  'shore-shelves':'climbing high ledge two hands mantle pull up rocks shale stone outcrops',
   overlook:'far really distant trees forest canopy horizon',
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',
   'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'white-stag':'shapeshifter', 'earth-wave':'gravity',
   'seasonal-oak':'season tree winter spring summer autumn', 'night-rock':'night cave moon',
   'sky-jellies':'sky jellyfish', 'sleeping-hill':'breathing hillside landscape face', 'moving-mountain':'shifting snowy peaks',
   falls:'rising upstream', rim:'rising waterfall', 'lake-south':'mountains',
-  flame:'red ember fire', reach:'blue winter', ward:'violet storm', haste:'gold autumn'
+  'rime-shelves':'rocks shale stone outcrops',
+  cave:'wolf den prowlers tracks rock',
+  bloom:'feeding falling fish swallow meal safe passage',
+  flame:'red ember fire hearth wolf den paw prints', reach:'blue winter', ward:'violet storm', haste:'gold autumn'
 };
 const title=id=>id.charAt(0).toUpperCase()+id.slice(1).replaceAll('-',' ');
 const place=(id,label,start,tags='')=>({id,label,start,tags});
@@ -58,8 +73,8 @@ const face=(target,dx,dz,pitch=0)=>({x:target.x+dx,z:target.z+dz,yaw:Math.atan2(
 // Direct starts, the chooser and R all refer to the same point. Old short links
 // to the first den of a species are useful even when there are several families.
 export function destination(places,id) {
-  const first=worldSites.find(site=>site.kind===id);
-  return places.find(p=>p.id===(first?.id ?? id));
+  const match=encounterSite(id)?.id ?? id;
+  return places.find(p=>p.id===match);
 }
 
 export function destinations(sites,world,terrain) {
@@ -102,7 +117,7 @@ export function destinations(sites,world,terrain) {
     place('crossroads','Crossroads',face(PLACES.cross,0,3,-.15)),
     place('meadows','Beck meadows',{x:107,z:-327,yaw:1.75,pitch:-.1}),
     place('winter','Winter hollow',{x:145,z:-318,yaw:-1.6,pitch:.02}),
-    place('deepwood','Deep wood',{x:-108,z:-802,yaw:-.36,pitch:.04}),
+    place('deepwood','Deep wood',{x:-108,z:-790,yaw:-.36,pitch:.04}),
     place('river-road','River road',{x:125,z:-869,yaw:-1.55,pitch:.05}),
   ]);
   function loneRat(id,label,[x,z],u,v) {
@@ -113,7 +128,7 @@ export function destinations(sites,world,terrain) {
     loneRat('rats','first fish',remains[0],0,6.7),
     loneRat('rats-hill','hill trail',remains[1],-3.76,-31.45),
     loneRat('rats-pond','pond trail',remains[2],5.4,-34.9),
-    place('bloom','Pelican plant · waterfall',{x:2.6,z:-29.4,yaw:-1.24,pitch:-.1},'bloom'),
+    place('bloom','Pelican plant · waterfall',{x:2.6,z:-29.4,yaw:-1.06,pitch:-.1},'bloom'),
     place('snails','Reef snails',face(habitats.snails,-3.6,2.7,-.24)),
     place('vent','Ventback · first nest',face(habitats.ventback,2,-6.5,-.05)),
   ]);

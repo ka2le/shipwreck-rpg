@@ -2,7 +2,7 @@ import {BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial} 
 import {Noise, Rand} from '../../../prototypes/valley-01/util.js';
 import {surface, loft, v, dye, TAU, smooth} from '../scavenger/surfaces.js';
 
-const {sin,cos,abs,PI,sign,max}=Math;
+const {sin,cos,abs,PI,sign,max,min}=Math;
 const square=(x,p)=>sign(x)*abs(x)**p;
 
 // Soft contact at the bases of the wet stones. The two moving shadows
@@ -53,7 +53,7 @@ export function roost(site, light, map, exposed=false) {
   root.position.set(site.x,site.point(0,0).y,site.z);
   root.rotation.y=site.yaw;
   const floor=(x,z)=>site.point(x,z).y-root.position.y;
-  const obstacles=[], stones=[];
+  const obstacles=[], supports=[], stones=[];
   const stone=surface(), lamps=surface(), stems=surface(), water=surface();
   const noise=Noise(exposed ? site.seed : 2619), rand=Rand(site.seed);
 
@@ -67,7 +67,9 @@ export function roost(site, light, map, exposed=false) {
     if (r||w<=.35) stones.push({x,z,w:w+.13,d:d+.13});
     if (r) {
       const centre=site.point(x,z);
-      obstacles.push({x:centre.x,z:centre.z,bodyRadius:r});
+      const rock={x:centre.x,z:centre.z,bodyRadius:r};
+      obstacles.push(rock);
+      if(h>=1) supports.push(rock);
     }
     stone.grid(n,n/2,(u,t)=>{
       const a=TAU*u+twist*t+turn, b=PI*t, band=square(sin(b),k);
@@ -133,6 +135,43 @@ export function roost(site, light, map, exposed=false) {
       rand.range(.48,.87));
   }
 
+  // A continuous projecting lip, with the recesses for the claws cut
+  // into its underside. The roof follows the local slope through a den.
+  const nests=[];
+  if(exposed) {
+    const soffit=x=>2.36+.63*floor(x,-.56)+.074*sin(3.13*x)+.046*cos(5.2*x);
+    const count=site.many ?? 3, spacing=min(.94,3.54/max(1,count-1));
+    for(let i=0;i<count;i++) {
+      const x=(i-(count-1)*.5)*spacing+.053*sin(4*i);
+      const z=-.49-.094*sin(1+4*i);
+      const h=soffit(x);
+      const place=site.point(x,z);
+      nests.push({...place,y:root.position.y+h-.52,yaw:site.yaw-.12*x+.096*sin(7*i)});
+      for(const side of [-1,1]) {
+        const c=dye(0x958163);
+        stone.grid(8,7,(u,t)=>{
+          const a=u*TAU,r=(.053+.114*(1-t)**2)*(.91+.14*cos(a*3+2*t));
+          return [v(x+.118*side+r*cos(a),h+.12-.213*t,z+.218+r*sin(a)),c.clone().multiplyScalar(.53+.22*t)];
+        },false,.42,.4);
+      }
+    }
+    const ledge=loft([[.39,-1.62],[.68,-1.38],[.74,-.7],[.52,-.122],[.33,.142],
+      [.19,.14],[.04,-.017],[0,-.61],[.024,-1.38],[.09,-2.14],[.54,-2.26],[.39,-1.62]]);
+    stone.grid(24,light?36:60,(u,t)=>{
+      const x=(t-.5)*4.68, [y,z]=ledge(u);
+      const grain=noise.n3(x*2.7,y*4,z*3),cut=noise.n3(x*8,y*9,z*6);
+      const end=smooth(.74,1,abs(2*t-1)),top=smooth(.25,.68,y);
+      const rise=soffit(x)+y+(.084*grain+.064*cut)*(1+top)-end*.18;
+      const p=v(x+.073*grain,rise,z+.118*cut+.18*grain-end*.47);
+      // Close both ends of the shelf against the supports.
+      p.lerp(v(x,soffit(x)+.18,-1.28),smooth(.85,1,abs(2*t-1)));
+      const mineral=dye(0x524544).lerp(dye(0x827857),.62+.31*grain)
+        .lerp(dye(0x54652c),smooth(.32,.68,y+.41*cut))
+        .multiplyScalar((.54+.34*top+.19*grain+.36*cut)*(.9+.12*cos(36*rise+2*cut)));
+      return [p,mineral];
+    },false,6,9);
+  }
+
   // Damp mineral curtains taper into irregular points below the lip.
   const ceiling=floor(-.27,-2.63)+2.42;
   for(let i=0;i<24;i++) {
@@ -186,7 +225,7 @@ export function roost(site, light, map, exposed=false) {
   function pose(a,down,near) {
     drops.visible=near;
     if (!near) return;
-    shade(a,down);
+    if(!exposed) shade(a,down);
     const stride=positions.count/8;
     for(let i=0;i<8;i++) {
       const t=max(0,(a.water+i*.721)%(1.72+i*.132)-(1.11+i*.132));
@@ -195,5 +234,19 @@ export function roost(site, light, map, exposed=false) {
     }
     positions.needsUpdate=true;
   }
-  return {root,obstacles,pose};
+  // Only the tall supports and back wall obstruct the flying animals.
+  // The terrain's clearPath knows about trees but not these local props.
+  function covered(from,to) {
+    const dx=to.x-from.x,dz=to.z-from.z,span=dx*dx+dz*dz||1;
+    for(const rock of supports) {
+      const x=rock.x-from.x,z=rock.z-from.z;
+      const t=max(0,min(1,(x*dx+z*dz)/span));
+      if((x-dx*t)**2+(z-dz*t)**2<rock.bodyRadius**2) return true;
+    }
+    return false;
+  }
+  function blocked(x,z,pad) {
+    return supports.some(r=>(x-r.x)**2+(z-r.z)**2<(r.bodyRadius+pad)**2);
+  }
+  return {root,obstacles,pose,nests,covered,blocked};
 }

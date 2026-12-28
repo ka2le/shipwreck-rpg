@@ -15,7 +15,7 @@ function spunSilk(phone) {
   canvas.width=canvas.height=size;
   const g=canvas.getContext('2d'), r=Rand(1818);
   g.scale(size/1024,size/1024);
-  g.fillStyle='rgba(225,214,249,.092)';
+  g.fillStyle='rgba(195,218,250,.113)';
   g.fillRect(0,0,1024,1024);
   function fibre(x,y,u,t,sag,alpha,width) {
     g.strokeStyle='rgba(252,240,255,'+alpha+')';
@@ -34,11 +34,11 @@ function spunSilk(phone) {
     const strength=i%3?.82:1;
     for(let j=0;j<20;j++) {
       const y=j*51.2;
-      if(r()>.022) fibre(tilt(y),y,tilt(y+51.2),y+51.2,0,strength*r.range(.76,1),r.range(2.9,6.3));
+      if(r()>.022) fibre(tilt(y),y,tilt(y+51.2),y+51.2,0,strength*r.range(.76,1),r.range(3.2,6.6));
       if(!i) continue;
       const yy=y+r.range(-14,14);
-      if(r()<.73) fibre(prev+last*sin(yy*PI/1024),yy,tilt(yy),yy+r.range(-20,20),
-        r.range(6,23),r.range(.22,.65),r.range(.8,2.2));
+      if(r()<.83) fibre(prev+last*sin(yy*PI/1024),yy,tilt(yy),yy+r.range(-20,20),
+        r.range(6,23),r.range(.28,.76),r.range(1.2,2.8));
     }
     for(let j=0;j<22;j++) {
       const y=r()*1018, radius=r.range(1.7,6.1);
@@ -55,6 +55,19 @@ function spunSilk(phone) {
   for(let i=0;i<5;i++) fibre(0,r()*22,1024,r()*22,r()*35,.75,2.4);
   fibre(0,0,0,1024,0,1,7);
   fibre(1024,0,1024,1024,0,1,8);
+  // Three concentric, tensioned arcs tie the spokes together. Their
+  // brighter intersections read from across the clearing.
+  for(let j=0;j<4;j++) {
+    const y=52+152*j+18*j*j;
+    for(let i=0;i<8;i++) {
+      const row=x=>y+43*sin(PI*x/1024);
+      const x=i*128;
+      fibre(x,row(x),x+128,row(x+128),52-j*9,.87,6.9-j*.86);
+      g.beginPath();
+      g.ellipse(x,row(x),7.8,11,0,0,TAU);
+      g.fill();
+    }
+  }
   const texture=new CanvasTexture(canvas);
   texture.anisotropy=4;
   spun.set(phone,texture);
@@ -78,10 +91,10 @@ function half(rig,cloth,s) {
   const {joint,random,phone,enamel}=rig;
   const pt=(x,y,z)=>v(s*x,y,z);
   const root=pt(.267,.789,.068);
-  const apex=pt(.867,2.811,-.307);
-  const crown=pt(1.638,2.682,.072);
-  const spur=pt(2.449,2.116,-.283);
-  const hook=pt(2.681,1.119,-.603);
+  const apex=pt(.867,2.686,-.499);
+  const crown=pt(1.697,2.824,-.136);
+  const spur=pt(2.541,2.165,-.405);
+  const hook=pt(2.716,1.123,-.727);
   const hub=pt(.873,1.232,.244);
   const shoulder=joint('High arch',root);
   const tip=joint('Outer arch',spur,shoulder);
@@ -93,9 +106,9 @@ function half(rig,cloth,s) {
   }
   branch([root,pt(.488,1.388,-.127),pt(.661,2.16,-.19),apex,
     pt(.934,2.457,-.722),pt(.973,1.723,-1.167),pt(.895,1.273,-1.331)],
-    [.06,.039,.037,.036,.027,.02,.004]);
+    [.08,.054,.041,.039,.028,.02,.004]);
   branch([root,pt(.697,1.271,.201),pt(1.097,1.971,.194),
-    crown,pt(2.044,2.361,-.078),spur],[.061,.045,.04,.039,.027,.031]);
+    crown,pt(2.044,2.361,-.078),spur],[.086,.059,.052,.045,.037,.035]);
   branch([spur,pt(2.639,1.571,-.492),hook],[.031,.02,.006],tip.slot);
   // A short fork at the heel holds the wet point apart from the leg.
   branch([pt(.655,1.21,.198),hub],[.022,.009]);
@@ -113,7 +126,7 @@ function half(rig,cloth,s) {
       const rib=sin(8*PI*u)*arch;
       p.y+=shell*((i+u)**3*.0091-.029)+.013*rib*t;
       p.z+=shell*(.119*arch+.037*rib)-.044*sin(3*PI*u)*t*arch;
-      const c=dye(0xbdb6d2).lerp(dye(0xffefd7),.29+.48*t+.16*rib)
+      const c=dye(0x687587).lerp(dye(0xfff2d5),.19+.65*t+.16*rib)
         .multiplyScalar(.92+.19*cos(8*PI*u)+.31*t**7);
       return [p,c,bone,tip.slot,i===2?u*t:0];
     }
@@ -121,23 +134,23 @@ function half(rig,cloth,s) {
     for(let j=0;j<(phone?14:33);j++) {
       const lower=i===2&&j%2;
       const [p,,a,b,w]=pleat(lower?1:random(),lower||j%3===0?random.range(.19,.97):1);
-      const r=random.range(.004,.016)*(j%7?1:1.55);
+      const r=random.range(.005,.019)*(j%7?1:1.72);
       p.y-=r*.52;
       bead(enamel,p,r,[a,b,w],5,4,1.23);
     }
   }
 
   return {shoulder,apex,hub,pose(a) {
-    const {rise,time,alert,charge,drive,impact,side,down}=a;
-    const wave=sin(time*2.19+.38*s);
-    const fold=charge+.087*wave+.066*alert;
-    shoulder.position.y=root.y+rise;
-    shoulder.rotation.set(.031*wave+.152*charge-.099*drive-.998*down,
+    const {rise,time,alert,charge,drive,impact,side,down,sag,air,sway,breath}=a;
+    const wave=sin(time*2.19+.38*s)+.29*sin(5.9*time+s)*alert;
+    const fold=.93*charge+.087*wave+.066*alert-.42*air-.37*sag;
+    shoulder.position.y=root.y+rise+.33*s*sway;
+    shoulder.rotation.set(.054*wave+.152*charge-.099*drive-.998*down-.74*sag-.34*air+.057*breath*sag,
       -s*(.093+1.037*fold-.246*drive+.38*impact-.134*down),
-      s*(.023*wave+.083*alert+.076*charge-.132*drive-.308*down)+.12*side*impact,'YXZ');
+      s*(.043*wave+.061*alert+.122*charge-.132*drive-.283*down-.163*sag+.278*air)+.12*side*impact+sway,'YXZ');
     shoulder.scale.set(1-.24*down,1-.61*down,1-.71*down);
     tip.rotation.set(.173*sin(2.41*time+s)+.397*charge,-s*(.29*charge+.42*drive),
-      s*(.086*wave-.22*charge+.091*drive));
+      s*(.134*wave-.22*charge+.127*drive+.164*air-.094*sag));
   }};
 }
 
@@ -157,15 +170,45 @@ export function fans(rig) {
     bead(rig.enamel,p,rig.random.range(.004,.017),[a,b,w],5,4,1.31);
   }
   const map=spunSilk(rig.phone);
-  return {map, left, build(skeleton) {
+  return {map,left,right,build(skeleton) {
     return cloth.build('Fog-catching silk',{
       map,transparent:true,side:DoubleSide,forceSinglePass:true,
-      depthWrite:false,roughness:.36,emissive:0xd9cadf,emissiveIntensity:.75
+      depthWrite:false,roughness:.36,emissive:0xb8cfe9,emissiveIntensity:.75
     },skeleton);
   },pose(a) {
     left.pose(a);
     right.pose(a);
   }};
+}
+
+// Two twisted draw-threads tighten between the moving fans and the
+// forming knot. They go slack and disappear as the silk leaves the jaws.
+export function drawThreads(model,wings) {
+  const bundle=surface(false,'Veilspinner draw silk');
+  for(let i=0;i<3;i++) bundle.cord(4,17,t=>{
+    const a=TAU*(t*2+i/3), r=.019*sin(PI*t);
+    return [v(r*cos(a),t,r*sin(a)),.0067*(1+.37*cos(21*t)),dye(0xfff6e1)];
+  });
+  const first=bundle.build('Spooling silk',{transparent:true,depthWrite:false,
+    emissive:0xc6ddf7,emissiveIntensity:.65});
+  const direction=v(),up=v(0,1,0);
+  const cords=[wings.left,wings.right].map(({shoulder,hub},i)=>{
+    const mesh=i?first.clone():first;
+    model.add(mesh);
+    return {mesh,shoulder,anchor:hub.clone().sub(shoulder.rest)};
+  });
+  return ({state,charge,time,rise})=>{
+    first.material.opacity=.86*smooth(.03,.38,charge);
+    for(const {mesh,shoulder,anchor} of cords) {
+      mesh.visible=state==='windup' && charge>.03;
+      if(!mesh.visible) continue;
+      mesh.position.copy(anchor).applyQuaternion(shoulder.quaternion).add(shoulder.position);
+      direction.set(0,.832+rise,.928).sub(mesh.position);
+      mesh.scale.y=direction.length();
+      mesh.quaternion.setFromUnitVectors(up,direction.normalize());
+      mesh.rotateY(time*14);
+    }
+  };
 }
 
 // A thrown knot unfurls into a cup, trailing a twisting fringe. Its centre
@@ -182,7 +225,7 @@ export function cast(map) {
   silk.grid(72,9,(u,t)=>[point(u,t),dye(0xfde5e7)],false,1,1,false);
   for(let i=0;i<8;i++) {
     const a=i/8;
-    knot.cord(5,9,t=>[point(a,t),.016-.011*t,dye(0xffe6de)]);
+    knot.cord(5,9,t=>[point(a,t),.019-.011*t,dye(0xffe6de)]);
     knot.cord(4,12,t=>{
       const p=point(a,1);
       p.z-=1.65*t;
@@ -203,7 +246,7 @@ export function cast(map) {
   }
   const cup=silk.build('Cast net',{map,side:DoubleSide,transparent:true,forceSinglePass:true,
     depthWrite:false,emissive:0xffe2ce,emissiveIntensity:1.65});
-  const cord=knot.build('Silk snarl',{emissive:0xc2a2ba,emissiveIntensity:.54});
+  const cord=knot.build('Silk snarl',{emissive:0xc9ceff,emissiveIntensity:1.18});
   model.add(cup,cord);
   return model;
 }

@@ -1,11 +1,22 @@
 // Sword Island combat cues share the forest sound bus, including mute and pause.
 import { clamp } from '../../../shared/walk.js';
+import { gather, lock, strike } from './tells.js';
+
+// How far behind the walker an angle from bearing() lies: 0 for all that is in view or beside them, 1 at their back.
+const behind = angle => clamp((.17 - Math.cos(angle)) / .81, 0, 1);
+
+// Everybody in a pack has a pitch of their own, the same every time.
+function pitch(id) {
+  let n = 0;
+  for (const c of String(id)) n = (n * 31 + c.charCodeAt(0)) % 997;
+  return .93 + .14 * (n * 389 % 997) / 997;
+}
 
 // Three notes for each emerald, all from one scale, so that they go together.
 const VOICE = {sword: [293.7, 440, 587.3], flame: [440, 554.4, 659.3], reach: [659.3, 987.8, 1318.5], ward: [293.7, 440, 587.3], haste: [587.3, 740, 880], life: [392, 493.9, 587.3]};
 
 export class Sound {
-  constructor(forest) { this.forest = forest; }
+  constructor(forest) { this.forest = forest; this.tells = new Map(); }
   get ctx() { return this.forest.muted ? null : this.forest.ctx; }
   get noise() { return this.forest.buffer; }
   get master() { return this.forest.master; }
@@ -13,6 +24,20 @@ export class Sound {
   // Where a sound comes from, relative to the view: -1 left to +1 right.
   out(pan = 0, volume = 1) {
     const c = this.ctx, g = c.createGain(), p = c.createStereoPanner(); g.gain.value = volume; p.pan.value = clamp(pan, -.85, .85); g.connect(p); p.connect(this.master); return g;
+  }
+  // Somewhere round the walker, angle as in bearing(). Left and right alone put what is behind on top of what is ahead,
+  // so the head gets in the way as well: a sound from behind loses its edge. place() moves it while it lasts.
+  around(angle, volume) {
+    const c = this.ctx, g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner();
+    f.type = 'lowpass'; f.Q.value = .5; g.connect(f).connect(p).connect(this.master);
+    function place(angle, volume, ease) {
+      const back = behind(angle), t = c.currentTime;
+      for (const [param, value] of [[g.gain, volume * (1 + .35 * back)], [f.frequency, 18000 * .1 ** back], [p.pan, clamp(Math.sin(angle), -.85, .85)]]) {
+        if (ease) param.setTargetAtTime(value, t, ease); else param.setValueAtTime(value, t);
+      }
+    }
+    place(angle, volume);
+    return {to: g, place};
   }
   hiss(to, {at = 0, time, from, till = from, q = 1, gain, type = 'bandpass', attack = .004}) {
     const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
@@ -25,6 +50,23 @@ export class Sound {
     o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(till, t + time);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + time);
     o.connect(g).connect(to); o.start(t); o.stop(t + time + .02);
+  }
+  // Grows to the very end and stops there. Air, or a tone below cut when it has a type. beat makes it flutter that many
+  // times a second.
+  swell(to, {time, hold = 0, from, till = from, q = 1, type, cut = 900, beat, gain}) {
+    const c = this.ctx, t = c.currentTime, end = t + time, s = type ? c.createOscillator() : c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    const slide = type ? s.frequency : f.frequency; slide.setValueAtTime(from, t); slide.exponentialRampToValueAtTime(till, end);
+    if (type) { s.type = type; f.type = 'lowpass'; f.frequency.value = cut; } else { s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = q; }
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(gain * .3, t + .03); g.gain.linearRampToValueAtTime(gain, end - .025);
+    if (hold) g.gain.setValueAtTime(gain, end + hold - .025);
+    g.gain.linearRampToValueAtTime(0, end + hold);
+    s.connect(f).connect(g);
+    if (beat) {
+      const flutter = c.createGain(), wave = c.createOscillator(), depth = c.createGain();
+      flutter.gain.value = depth.gain.value = .5; wave.frequency.value = beat;
+      wave.connect(depth).connect(flutter.gain); g.connect(flutter).connect(to); wave.start(t); wave.stop(end + .02);
+    } else g.connect(to);
+    if (type) { s.start(t); s.stop(end + hold + .02); } else s.start(t, Math.random() * 2, time + hold + .05);
   }
 
   // What the blade carries can be heard in the air: the roar of the flame, the ring of the frost, the rush of the gold.
@@ -135,7 +177,8 @@ export class Sound {
     if (id === 'haste') for (let i = 0; i < 6; i++) this.hiss(o, {at: .06 + i * .085, time: .1, from: 1200 + i * 400, till: 3600 + i * 500, q: 2, gain: .2, attack: .03});
     if (id === 'life') this.tone(o, {at: .15, time: 2, from: a / 2, till: a, gain: .1, type: 'triangle', attack: .7});
   }
-  windup(pan, near, kind) {
+  // The pelican plant and the separate hostility studies keep their original cues.
+  windup(pan, near = 1, kind) {
     if (!this.ctx) return;
     const o = this.out(pan, .35 + near * .65);
     const [f, t] = kind === 'rat' ? [1.32, .39] : kind === 'vent' ? [.42, .69] : [.76, .48];
@@ -143,7 +186,43 @@ export class Sound {
     for (let i = 0; i < 7; i++) this.hiss(o, {at: i * t / 8, time: .025, from: 2300 * f + i * 140, q: 9, gain: .24});
     this.tone(o, {time: t, from: 120 * f, till: 235 * f, gain: .11, type: 'sawtooth', attack: t * .5});
   }
-  lunge(pan) { if (!this.ctx) return; const o = this.out(pan, .8); this.hiss(o, {time: .22, from: 2600, till: 420, q: 1.1, gain: .42, attack: .03}); this.tone(o, {time: .2, from: 420, till: 150, gain: .13, type: 'sawtooth'}); }
+  lunge(pan) { if (this.ctx) strike(this, this.out(pan, .8)); }
+
+  // Those who can be heard gathering themselves right now.
+  live() {
+    if (!this.ctx) this.hushAll();
+    const now = this.ctx?.currentTime ?? Infinity;
+    for (const [id, voice] of this.tells) if (now > voice.until) this.tells.delete(id);
+    return this.tells;
+  }
+  // near is 1 up close. In a crowd those in view step back, because the eyes can do the rest.
+  level(angle, near, crowd) { return (.35 + near * .65) * (crowd && behind(angle) < .5 ? .6 : 1); }
+  // An animal gathers itself for a blow, until it commits. See tells.js.
+  tell(target, angle, near, again = false) {
+    if (!this.ctx) return;
+    const {id, kind, lockDelay = 0} = target;
+    const others = this.live(), unseen = behind(angle) >= .5;
+    if (!unseen && others.size > 2) return;
+    const time = lock(target, again);
+    if (!(time > 0)) return;
+    const voice = this.around(angle, this.level(angle, near, others.size > 0));
+    others.set(id, {...voice, until: this.ctx.currentTime + time + lockDelay});
+    gather(this, voice.to, kind, time, pitch(id) * (.98 + Math.random() * .04), unseen, lockDelay);
+  }
+  // Turning the head is how anybody tells front from back, so a voice stays where the animal is.
+  follow({id, lockIn}, angle, near) {
+    if (lockIn <= 0) return this.hush(id);
+    this.live().get(id)?.place(angle, this.level(angle, near, this.tells.size > 1), .03);
+  }
+  // Whoever is stopped in the middle of it falls silent.
+  hush(id) {
+    const voice = this.tells.get(id);
+    if (!voice) return;
+    voice.to.gain.setTargetAtTime(0, this.forest.ctx.currentTime, .01);
+    this.tells.delete(id);
+  }
+  hushAll() { for (const id of this.tells.keys()) this.hush(id); }
+  launch(kind, angle, near) { if (this.ctx) strike(this, this.around(angle, .8 * this.level(angle, near, this.live().size > 0)).to, kind); }
   hurt(pan) { if (!this.ctx) return; const o = this.out(pan, 1); this.tone(o, {time: .26, from: 118, till: 38, gain: 1}); this.hiss(o, {time: .11, from: 760, till: 260, q: 1, gain: .85}); this.hiss(o, {at: .02, time: .12, from: 2500, till: 1200, q: 2, gain: .25}); }
   death() { if (!this.ctx) return; const o = this.out(0, 1); [220, 174.6, 146.8, 110].forEach((f, i) => this.tone(o, {at: i * .24, time: 1.9, from: f, till: f * .97, gain: .19, type: 'triangle', attack: .03})); this.tone(o, {time: 1.2, from: 70, till: 28, gain: .8}); }
 }

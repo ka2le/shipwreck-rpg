@@ -18,7 +18,7 @@ const guard = new Set(['defend','windup','lunge','recover']);
 export function createEncounter(ctx, site) {
   const root = new Group(), {player} = ctx;
   let time, alarm, flee, defender;
-  // In the Full world both come. One hooks while the other turns to face the walker from the far side.
+  // In the Full world the lookout can leave the other animal at its willow.
   const power=strength(ctx,site,{hp:155,damage:29});
   const warning=ctx.fullWorld ? .74 : .83, lock=ctx.fullWorld ? .43 : .44, rest=ctx.fullWorld ? .95 : 1.41;
   let pack;
@@ -34,8 +34,10 @@ export function createEncounter(ctx, site) {
       lookout:site.point(side*1.36,-.77), hide:site.point(side*2.35,-2.61)};
     a.target = {
       id:site.id+'-'+(i+1), kind:'barkjaw', maxHp:power.hp, radius:.93, bodyRadius:.8,
+      get lockIn(){return lock-a.age;},
       hit({damage,heavy,glancing}) {
         if (!ctx.hostile() || a.target.hp<=0) return 'miss';
+        a.provoked=true;
         a.target.hp = max(0,a.target.hp-damage);
         alarm = 5.3;
         a.pain = heavy ? 1 : .72;
@@ -83,7 +85,7 @@ export function createEncounter(ctx, site) {
     a.yaw += clamp(off,-most,most);
     return abs(off);
   }
-  const target=a=>pack?.alert && a.state!=='retreat';
+  const target=a=>a.awake && a.state!=='retreat';
 
   function walk(a,goal,speed,dt,stop=0) {
     const d = range(a,goal);
@@ -131,7 +133,6 @@ export function createEncounter(ctx, site) {
     const x=a.x, z=a.z, yaw=a.yaw;
     const d=range(a,player), towards=facing(a,player);
     let brace=0, unfurl=0, close=0, swing=0, gaze=0, thrust=0;
-    // The alarm is shared, but there is only one sweep at a time.
     if (!a.target.hp) {
       enter(a,'dead');
     } else if (flee>0 || a.withdraw>0) {
@@ -148,7 +149,7 @@ export function createEncounter(ctx, site) {
     } else if (a.state==='recoil' && a.age<.49) {
       unfurl=.65;
       brace=.68;
-    } else if (pack ? pack.alert || ['windup','lunge','recover'].includes(a.state) : a===defender) {
+    } else if (pack ? a.awake || ['windup','lunge','recover'].includes(a.state) : a===defender) {
       if (!guard.has(a.state)) enter(a,'defend');
       if (a.state==='defend' && pack) {
         unfurl=.31;
@@ -237,7 +238,7 @@ export function createEncounter(ctx, site) {
     target.x=a.x+(jaw.x-a.x)*.31;
     target.z=a.z+(jaw.z-a.z)*.31;
     target.y=ctx.height(a.x,a.z)+1;
-    if (a.state==='lunge' && !a.struck && a.rig.touches(player)) {
+    if (a.state==='lunge' && !a.struck && a.rig.touches(player) && (!pack || ctx.clearPath(a.x,a.z,player.x,player.z))) {
       a.struck=true;
       ctx.hurt({source:target, kind:'sweep', x:target.x,z:target.z,damage:power.damage,knockback:5.7});
     }
@@ -258,7 +259,8 @@ export function createEncounter(ctx, site) {
   const obstacles=pair.map(a=>({...a.tree,bodyRadius:.125}));
 
   if(ctx.fullWorld) {
-    const rules={at:2,beat:1.05,ring:4.4,reach:3.7,pace:5.9,sight:9,leash:23,room:1.7,close:1.6,rest:.6,
+    const rules={independent:true,notice:.65,at:1,beat:1.05,ring:4.4,reach:3.7,pace:5.2,leash:15,room:1.7,close:1.6,rest:.6,
+      sight:a=>a.state==='lookout' ? 6.4 : a.state==='strip' ? 2.5 : 3.9,
       around:pair.map(a=>({...a.tree,r:.86}))};
     const band=pair.map(a=>({x:a.home.x,z:a.home.z,yaw:a.heading}));
     return createBand(ctx,{...site,band,obstacles},rules,(home,hunt)=>{

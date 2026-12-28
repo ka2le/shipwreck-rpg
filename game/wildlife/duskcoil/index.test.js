@@ -129,7 +129,7 @@ test('Two bites kill a fleeing player, while standing still after one lets the h
     const {walk,sword,player,animal}=visit(true,12);
     walk(.5,1);
     walk(1.3);
-    assert.equal(player.hp,33);
+    assert.equal(player.hp,39);
     walk(flee?5:3.4,flee?-1:0);
     assert.equal(sword.state().taken,flee?2:1);
     if(flee) assert.equal(player.hp,0);
@@ -177,6 +177,6 @@ test('A roamer can follow the walker over a full streaming radius, then withdraw
   stream.reset(true);
   assert.equal(stream.state()[0].state,'dead');
   stream.reset(false);
-  assert.equal(stream.state()[0].hp,672);
+  assert.equal(stream.state()[0].hp,496);
   stream.dispose();
 });

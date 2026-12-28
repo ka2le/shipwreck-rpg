@@ -21,8 +21,9 @@ const seedlings=[
   {x:-3.02,z:-.83,yaw:1.12,size:.82,offset:3.38},
   {x:3.12,z:-.94,yaw:-1.16,size:.75,offset:4.79}
 ];
-// All of them pull up their roots at once, small and quick.
-const thicket={at:3,beat:.55,ring:3.1,reach:2.95,pace:5.7,sight:7.5,leash:20,room:.82,close:.62,rest:.5};
+// Each root feels the footsteps above its own patch. Walk around the edge
+// to draw one out. Cutting straight across disturbs the whole bed.
+const thicket={independent:true,notice:.26,at:2,beat:.7,ring:3.1,reach:2.95,pace:5.3,sight:3.05,leash:12,room:.82,close:.62,rest:.65};
 
 // Closest point of the curved digit's striking edge to the walker.
 // Test against the player's actual upright cylinder, even on a slope.
@@ -35,7 +36,7 @@ function catches([a,b],p) {
 
 export function createEncounter(ctx,site) {
   const {player}=ctx, root=new Group(), shared={}, power=strength(ctx,site,{hp:40,damage:17});
-  const tell=ctx.fullWorld ? .68 : warning, lock=ctx.fullWorld ? .5 : .36, rest=ctx.fullWorld ? .72 : .64;
+  const tell=ctx.fullWorld ? .73 : warning, lock=ctx.fullWorld ? .41 : .36, rest=ctx.fullWorld ? .82 : .64;
   let pause=0, band;
   const members=seedlings.slice(0,ctx.fullWorld ? site.many ?? 5 : 3).map(({x,z,yaw,size,offset},i)=>{
     const home=ctx.fullWorld ? foothold(ctx,site,site.point(x,z)) : site.point(x,z);
@@ -43,8 +44,10 @@ export function createEncounter(ctx,site) {
     root.add(body.model);
     const target={
       kind:'seedling',id:site.id+'-'+i,maxHp:power.hp,bodyRadius:.277*size,radius:.321*size,
+      get lockIn(){return lock-a.age;},
       hit({damage,heavy,glancing,knockback=2.4,side=1,dx=0,dz=0}) {
         if(!ctx.hostile()||!target.hp) return 'miss';
+        a.provoked=true;
         target.hp=max(0,target.hp-damage);
         a.side=side;
         a.pushX=dx*knockback;
@@ -176,7 +179,7 @@ export function createEncounter(ctx,site) {
       knock();
       if(age>.42) a.enter('recover');
     } else if(state==='windup') {
-      if(!band.alert) a.enter('recover');
+      if(!a.awake) a.enter('recover');
       else if(age<lock) {
         const mark=foresee(a,player,tell-age+.29,.66);
         a.aim=mark.yaw;
@@ -184,18 +187,16 @@ export function createEncounter(ctx,site) {
         if(d>1.9) go(min(5,(d-1.9)*6)*dt);
       }
       turn(a.aim,10);
-      if(age>=tell) {
+      if(a.awake && age>=tell) {
         a.connected=false;
         a.enter('lunge');
       }
     } else if(state==='lunge') {
-      // It can still lean after somebody as it leaves the ground.
-      if(age<.2) turn(bearing(a,player),1.5);
       go(a.rush*(smooth(0,.33,age)-smooth(0,.33,age-dt)),a.yaw,a.target.bodyRadius+.272);
       if(age>=leap) a.enter('recover');
     } else if(state==='recover' && age<rest) {
       // Bent over the empty hands.
-    } else if(band.alert) {
+    } else if(a.awake) {
       if(state==='recover') band.rest(a);
       if(state!=='hunt') a.enter('hunt');
       if(band.hunt(a,dt,yaw=>turn(yaw,9))) a.enter('windup');

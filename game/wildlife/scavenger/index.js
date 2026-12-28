@@ -14,8 +14,9 @@ const range=(p,q)=>hypot(q.x-p.x,q.z-p.z);
 const names=['fish','fungi'];
 const threatening=new Set(['guard','windup','lunge']);
 
-// In the Full world a clan guards the stores. They charge past one another from both sides.
-const clan={at:2,beat:.95,ring:3.9,reach:3.5,pace:6.5,sight:9.5,leash:25,room:1.1,close:.95,rest:.75};
+// A busy keeper pays very little attention to the other stores.
+const clan={independent:true,notice:.52,at:2,beat:1.1,ring:3.9,reach:3.5,pace:5.6,leash:13,room:1.1,close:.95,rest:.75,
+  sight:a=>a.state==='sniff' && !a.slot ? 5 : names.includes(a.state)||a.state==='store' ? 2.45 : 3.35};
 
 export function createEncounter(ctx,site) {
   if(!ctx.fullWorld) return createKeeper(ctx,site,{...site.point(-.61,-.495),yaw:site.yaw+.48});
@@ -33,12 +34,14 @@ function createKeeper(ctx,site,start,pack) {
   // The others of the clan dig on their own patch of ground.
   const own=(dx,dz)=>({x:start.x+dx*cos(start.yaw)+dz*sin(start.yaw),z:start.z-dx*sin(start.yaw)+dz*cos(start.yaw)});
   const {sources,caches}=trail || {sources:[own(-.9,1.1),own(1.3,.5)],caches:[own(.2,-1.2),own(-1.2,-.6)]};
-  const warning=pack ? .7 : .83, lock=pack ? .47 : .42, rest=pack ? .86 : 1.29;
+  const warning=pack ? .76 : .83, lock=pack ? .49 : .42, rest=pack ? 1.08 : 1.29;
   const a={slot:start.slot ?? 0};
   const target={
     id:site.id+'-keeper'+(solo ? '' : '-'+(start.slot+1)),kind:'scavenger',radius:.514,bodyRadius:.343,maxHp:power.hp,
+    get lockIn(){return lock-a.age;},
     hit({damage,heavy,glancing,side=1,dx=0,dz=0,knockback=2.4}) {
       if (!ctx.hostile() || !target.hp) return 'miss';
+      a.provoked=true;
       target.hp=max(0,target.hp-damage);
       a.side=side;
       a.hitX=dx*knockback;
@@ -176,7 +179,6 @@ function createKeeper(ctx,site,start,pack) {
         enter('lunge');
       }
     } else if(a.state==='lunge') {
-      if(pack && a.age<.14) face(bearing(a,player),dt*.26);
       const s=sin(a.yaw),c=cos(a.yaw);
       const step=a.rush*(smooth(0,.35,a.age)-smooth(0,.35,a.age-dt));
       const dx=player.x-a.x,dz=player.z-a.z;
@@ -184,10 +186,13 @@ function createKeeper(ctx,site,start,pack) {
       const close=side<.46 && forward>0;
       const distance=close ? min(step,max(0,forward-.78)) : step;
       move(distance*s,distance*c);
+      // The teeth stay low. A well-timed jump clears them, even head on.
       if(close && !a.struck && forward-distance<=1.047 && a.age>=.064 &&
           ctx.clearPath(a.x,a.z,player.x,player.z)) {
         a.struck=true;
-        ctx.hurt({source:target,kind:'rush',x:a.x+.48*s,z:a.z+.48*c,damage:power.damage,knockback:5.25});
+        const bite=ctx.height(a.x,a.z)+.57;
+        if(!pack || bite>player.y-1.62 && bite<player.y+.1)
+          ctx.hurt({source:target,kind:'rush',x:a.x+.48*s,z:a.z+.48*c,damage:power.damage,knockback:5.25});
       }
       if(a.age>=.35) enter('recover');
     } else {
@@ -205,7 +210,7 @@ function createKeeper(ctx,site,start,pack) {
     a.startled=max(0,a.startled-dt);
     const lastX=a.x,lastZ=a.z,lastYaw=a.yaw;
     const d=range(player,a);
-    const near=pack ? pack.alert :
+    const near=pack ? a.awake :
       ctx.hostile() && (caches.some(site=>range(player,site)<2.06) ||
       (a.startled>0 && range(player,site)<3.54)) &&
       ctx.clearPath(a.x,a.z,player.x,player.z);
@@ -223,7 +228,10 @@ function createKeeper(ctx,site,start,pack) {
       const back=dt*1.65*(1-smooth(0,.59,a.age));
       move(-back*sin(a.yaw),-back*cos(a.yaw));
     } else if(pursue) defend(dt);
-    else if(pack && range(a,start)>5) wander(a,start,2.6,dt,(x,z)=>move(x-a.x,z-a.z),3.4);
+    else if(pack && range(a,start)>2.7) {
+      if(a.state!=='cross') enter('cross');
+      wander(a,start,2.6,dt,(x,z)=>move(x-a.x,z-a.z),3.4);
+    }
     else forage(dt);
 
     const dead=a.state==='dead';

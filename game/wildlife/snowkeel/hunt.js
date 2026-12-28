@@ -18,6 +18,7 @@ const flanks=[0,-.5,.5],spine=[0],widths=[flanks,spine];
 const bends=[0,.35,.7,1.1,1.6,2.2,2.8];
 const alert=.84;  // from the first wake in the snow to the breach
 const lock=.37;   // the line freezes this long before it
+const veer=.6;    // the longest it can wait to finish turning
 const wide=1.2;   // half the width of a breach
 
 // Full world: patrol, chase, circle, commit to a line, breach, lie exposed.
@@ -29,6 +30,8 @@ export function createHunter(ctx,site) {
   const wake=createWake(ctx,site,root),trail=createTrail(ctx,root,loose);
   root.add(model.mesh);
   const target={id:site.id+'-swimmer',kind:'snowkeel',maxHp:power.hp,hit,
+    // The wake may keep turning even after the usual approach time.
+    get lockIn(){return locked ? 0 : max(.01,b.duration-lock-b.age);}, lockDelay:veer,
     // Diving to circle is part of the same fight. Keep the player from
     // healing until the hunter loses interest or is defeated.
     get engaged(){return this.hp>0 && b.intent!=='prowl';}
@@ -244,7 +247,7 @@ export function createHunter(ctx,site) {
       b.yaw+=clamp(off,-4.2*dt,4.2*dt);
       b.cruise=damp(b.cruise,d>3.4?6.2:d>2.6?2.2:0,6,dt);
       // It does not commit to a line that misses. The wake shows how it still comes round.
-      if(left<=lock && abs(off)>.12 && b.hold<.6) {
+      if(left<=lock && abs(off)>.12 && b.hold<veer) {
         b.hold+=dt;
         b.age-=dt;
       } else if(left<=lock) {

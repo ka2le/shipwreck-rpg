@@ -10,7 +10,8 @@ import {strength} from '../might.js';
 
 const {sin,cos,hypot,exp,min}=Math;
 // A shoal keeps its distance and floats after whoever leaves. One stings while another draws breath.
-const shoal={at:2,beat:.9,ring:6.2,reach:7.8,pace:3.5,sight:10.5,leash:27,room:1.9,close:2.1,rest:.6};
+const shoal={at:1,beat:[1.6,1.6,2.32],ring:6.2,reach:7.4,pace:3.8,sight:7.3,notice:.62,leash:17,room:1.9,close:2.1,rest:.85};
+const recharge=1.52;
 
 export function createEncounter(ctx,site) {
   if(!ctx.fullWorld) return createBell(ctx,site,{x:site.x,z:site.z,slot:0});
@@ -24,7 +25,7 @@ export function createEncounter(ctx,site) {
 
 function createBell(ctx,site,home,band,shared={}) {
   const {player}=ctx, power=strength(ctx,site,{hp:74,damage:25});
-  const lock=band ? .64 : .68, release=band ? .96 : 1.24;
+  const lock=band ? .61 : .68, release=band ? 1.08 : 1.24;
   const root=new T.Group(),animal=new T.Group();
   const {uniforms,dispose}=optics(ctx);
   const bell=canopy(uniforms,ctx.quality),arms=fringe(ctx.quality,uniforms);
@@ -37,7 +38,8 @@ function createBell(ctx,site,home,band,shared={}) {
   const pool=shared.pool ? {surface:shared.pool.surface,slopeX:0,slopeZ:0,
     reflect(distance) { uniforms.uFade.value=T.MathUtils.clamp((42-distance)/11,0,1); }} : icePool(ctx,site,root,uniforms,bell,arms.mesh);
   shared.pool??=pool;
-  const target={id:site.id+'-mantle'+(home.slot ? '-'+(home.slot+1) : ''),kind:'stormbell',maxHp:power.hp,radius:.66,bodyRadius:.63,hit};
+  const target={id:site.id+'-mantle'+(home.slot ? '-'+(home.slot+1) : ''),kind:'stormbell',maxHp:power.hp,radius:.66,bodyRadius:.63,hit,
+    get lockIn(){return lock-age;}};
   const bolt=discharge(root,ctx,target,power.damage);
   const body={slot:home.slot,steadyUntil:-1};
   const tips=arms.tips.map(()=>new T.Vector3());
@@ -58,6 +60,7 @@ function createBell(ctx,site,home,band,shared={}) {
 
   function hit({damage,heavy,glancing,side:direction=1,dx=0,dz=0}) {
     if(target.hp<=0 || !ctx.hostile()) return 'miss';
+    body.provoked=true;
     target.hp=Math.max(0,target.hp-damage);
     flinch=heavy?1:.74;
     side=direction;
@@ -72,7 +75,9 @@ function createBell(ctx,site,home,band,shared={}) {
     const dead=target.state==='dead';
     const pulse=sin(phase);
     const settle=smooth(0,.71,fall);
-    const lift=lerp(1.73+.081*pulse+.066*sin(time*1.12)-.21*charge-.12*flinch+.13*kick,.091,settle);
+    // The discharged bell sinks toward the ice while its arms refill.
+    const low=band && target.state==='recover' ? smooth(0,.35,age)*(1-smooth(1,recharge,age)) : 0;
+    const lift=lerp(1.73+.081*pulse+.066*sin(time*1.12)-.21*charge-.12*flinch+.13*kick-.73*low,.091,settle);
     target.y=floor+lift;
     animal.position.set(target.x,target.y,target.z);
     const tilt=.18*charge-.12*kick;
@@ -120,12 +125,18 @@ function createBell(ctx,site,home,band,shared={}) {
         if(result==='hit') hits++;
         enter('recover');
       }
-    } else if(state==='flinch' && age<.6 || state==='recover' && age<.8) {
-      // Limp for a moment, and lower.
+    } else if(state==='flinch' && age<.6 || state==='recover' && age<recharge) {
+      // Drift in place long enough to reach it with the plain sword.
     } else if(band.alert) {
       if(state==='recover') band.rest(body);
       if(state!=='hunt') enter('hunt');
-      if(band.hunt(body,dt,()=>0)) {
+      if(body.pause>0) {
+        // Change flanks between volleys. The sidelong dart has a fixed
+        // duration and cannot keep opening the gap to a pursuing player.
+        const to=Math.atan2(player.x-body.x,player.z-body.z);
+        const side=body.orbit*3.35*dt,away=Math.max(0,4.7-d)*dt;
+        band.move(body,body.x+cos(to)*side-sin(to)*away,body.z-sin(to)*side-cos(to)*away);
+      } else if(band.hunt(body,dt,yaw=>{body.yaw=yaw; return 0;})) {
         result=null;
         enter('windup');
       }

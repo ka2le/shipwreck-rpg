@@ -19,7 +19,8 @@ export function createHunt(ctx, home) {
   const { player, height, constrain, targets, carrion } = ctx;
   let relay, power, skill;
   let seed;
-  const target = {id:home.id, kind:'rat', radius:.48, maxHp:48, hit};
+  const target = {id:home.id, kind:'rat', radius:.48, maxHp:48, hit,
+    get lockIn() { return windup-skill.still-motion.age; }};
   const motion = { target, update, reset, listen };
   let firstMeal, meal, flank, flights, locked, reach, spent, flightTime, vx, vz, slide, scout, post, nearest, delay, via, detour, listening, spurned;
 

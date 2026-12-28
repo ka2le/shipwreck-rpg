@@ -4,6 +4,11 @@ import { makePouch } from './pouch.js';
 const {lerp,smoothstep}=MathUtils;
 const {atan2,cos,sin,hypot}=Math;
 const delta=a=>atan2(sin(a),cos(a));
+const bump=(t,at,width)=>Math.exp(-(((t-at)/width)**2));
+
+// When a caught fish goes down, as shares of the time that takes. Each gulp is weaker than the last.
+export const GULPS=[.3,.55,.82];
+const swallowing=t=>GULPS.reduce((sum,at,i)=>sum+(1-.25*i)*bump(t,at,.055),0);
 
 // Keep the fixed leaves planted. The bill and its two rails share one
 // hinge, while the moving leaves play the original Brace morphs.
@@ -23,7 +28,7 @@ export function bloomRig(gltf,pad,{bites,quality,reduced}) {
     if (o.morphTargetInfluences && o!==bill && o!==sack) morphs.push(o);
   });
   const view=new Vector3(),target=new Vector3(),local=new Vector3(),launch=new Vector3();
-  let time=0, angle=0, slope=0, yaw=0, pitch=0, roll=0;
+  let time=0, dip=.3, angle=0, slope=0, yaw=0, pitch=0, roll=0;
   let startTurn,startTilt,startReach,startWidth,startHeight;
   const shake=reduced?.12:1;
 
@@ -45,9 +50,15 @@ export function bloomRig(gltf,pad,{bites,quality,reduced}) {
     sack.material.emissiveIntensity=1+flare*2.7;
     bill.material.emissive.setRGB(.42*flare,.065*flare,.004*flare);
   }
+  // At a meal the bill never glows red. That is kept for whoever stands too close.
+  function dine(turn,tilt,reach,width,rise,glow=0) {
+    hinge(turn,tilt,reach,width,0,rise);
+    for (const m of dew) m.visible=!turn && !tilt;
+    sack.material.emissiveIntensity=1+glow;
+  }
   function idle(dt) {
     time+=dt;
-    const dip=.3+.235*(1-cos(2.1*time+.28*sin(1.7*time)));
+    dip=.3+.235*(1-cos(2.1*time+.28*sin(1.7*time)));
     fold(dip,dip);
   }
   function reset() {
@@ -142,6 +153,40 @@ export function bloomRig(gltf,pad,{bites,quality,reduced}) {
       hinge(startTurn*k,startTilt*k,lerp(1,startReach,k),lerp(1,startWidth,k),.72*k,startHeight*k);
       fold(.3+.59*k,.3+.48*sin(Math.PI*t));
       pocket.root.visible=false;
+    },
+    // The poses of a meal, each from 0 to 1 and each starting where the one before it ends. First the open
+    // jaws turn to where the fish comes from.
+    gape(from,t) {
+      pad.worldToLocal(local.set(rig.origin.x+from.x,rig.origin.y,rig.origin.z+from.z));
+      angle=atan2(-local.z,local.x);
+      dine(angle*t,.1*sin(Math.PI*t),1+.08*t,1+.45*t,.8*t);
+      fold(lerp(dip,.5,t),lerp(dip,.3,t));
+    },
+    // They snap shut on it, toss it back and squeeze it down.
+    gulp(t) {
+      const shut=smoothstep(t,0,.06), toss=smoothstep(t,.1,.36), squeeze=swallowing(t);
+      dine(angle,.48*toss-.17*shut*bump(t,.06,.05)+.08*squeeze,1.08-.1*toss-.07*squeeze,
+        1.45-.2*t+.4*squeeze,.8-.35*toss,.9*squeeze);
+      fold(.5+.6*toss+.2*squeeze,lerp(.3,1.28,shut)+.22*smoothstep(t,.5,.66)-.2*squeeze);
+    },
+    // The bill draws in ahead of the petals. The closed dome swells with every throb.
+    digest(t,throb) {
+      const k=1-smoothstep(t,0,.6), close=smoothstep(t,.1,1), pulse=shake*throb*close;
+      dine(angle*k,.48*k,1-.02*k,1+.25*k,.45*k-.07*pulse);
+      fold(lerp(1.1,2.62,close)-.2*pulse,lerp(1.5,2.62,smoothstep(t,0,.8))-.2*pulse);
+    },
+    // Seam by seam, the way the model was made to reopen.
+    unfold(t) {
+      dine(0,0,1,1,0);
+      const at=lerp(3.38,5.9,t);
+      fold(at,at);
+    },
+    // A point in the gullet and the way in from there, both in the world. depth is measured in the units of the
+    // model. shut brings the line down from the open lip to where the halves of the bill meet.
+    gullet(depth,shut,point,inward) {
+      const x=lerp(.428,.47,shut), y=lerp(.408,.185,shut), a=lerp(.65,.06,shut);
+      jaw.localToWorld(point.set(x-depth*cos(a),y-depth*sin(a),0));
+      jaw.localToWorld(inward.set(x-(depth+.1)*cos(a),y-(depth+.1)*sin(a),0)).sub(point).normalize();
     },
     get pitch(){return pitch;},
     view(camera) {

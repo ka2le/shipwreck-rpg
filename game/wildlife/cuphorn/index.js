@@ -13,14 +13,15 @@ const heading = (p,q) => atan2(q.x-p.x,q.z-p.z);
 export function createEncounter(ctx,site) {
   const {player,fullWorld:wild} = ctx, power=strength(ctx,site,{hp:94,damage:31});
   // In the open it is a bull that owns the pond: it comes running and does not stop at the water's edge.
-  const lock=wild ? .45 : .39, warning=wild ? .82 : .96, rush=wild ? .47 : .53, rest=wild ? .92 : 1.12;
+  const lock=wild ? .5 : .39, warning=.96, rest=wild ? 1 : 1.12;
   const root = new Group();
   const animal = rig(ctx,root);
   const shore = bank(ctx,site,root);
-  const target = {id:site.id+'-digger',kind:'cuphorn',maxHp:power.hp,radius:1,bodyRadius:.87,hit};
+  const target = {id:site.id+'-digger',kind:'cuphorn',maxHp:power.hp,radius:1,bodyRadius:.87,hit,
+    get lockIn(){return lock-a.age;}};
   const a = {}, from = {};
   const homeYaw = site.yaw+.32;
-  let reach, spent, attempts, hits, alarm, distantTime, aim, again;
+  let reach, spent, attempts, hits, alarm, distantTime, aim, rush;
 
   target.guard=guard(a,lock);
   function enter(state) {
@@ -34,7 +35,8 @@ export function createEncounter(ctx,site) {
     a.steadyUntil=0;
     Object.assign(a,{x:site.x,z:site.z,yaw:homeYaw,time:0,drive:0,turn:0,
       side:1,pain:0,impact:0,pushX:0,pushZ:0,work:1,brace:0,raise:0,thrust:0});
-    spent = again = false;
+    spent = false;
+    rush = .53;
     aim = homeYaw;
     attempts = hits = alarm = reach = distantTime = 0;
     target.hp = target.maxHp;
@@ -73,7 +75,7 @@ export function createEncounter(ctx,site) {
   }
 
   function think(dt) {
-    const near = ctx.fullWorld ? canPursue(ctx,a,site,9,24,target.engaged||alarm>0) :
+    const near = ctx.fullWorld ? canPursue(ctx,a,site,7.3,19,target.engaged||alarm>0) :
       ctx.hostile() && range(site,player)<(alarm>0 ? 3.9 : 3.53)
       && ctx.clearPath(a.x,a.z,player.x,player.z);
     const goal = heading(a,a.trail??player);
@@ -86,11 +88,11 @@ export function createEncounter(ctx,site) {
     if (a.state==='face') {
       turn(goal,dt);
       const off=abs(wrapPi(goal-a.yaw)), d=range(a,player);
-      if(wild && (a.trail || d>3.4)) {
+      if(wild && !alarm && a.age<.52 && d>3.8) return;
+      if(wild && (a.trail || d>5.7)) {
         const pace=min(6.2,1.6+a.age*7,a.trail ? 9 : 1.8+(d-3)*3)*smooth(.9,.25,off);
         move(a.x+dt*pace*sin(a.yaw),a.z+dt*pace*cos(a.yaw));
       } else if(off<.32) {
-        again=false;
         enter('windup');
       }
     } else if (a.state==='windup') {
@@ -99,10 +101,12 @@ export function createEncounter(ctx,site) {
         aim = goal;
         reach = clamp(range(a,player)-1.72,.12,1.77);
         if(wild) {
-          const mark=foresee(a,player,warning-a.age+.36,.25), step=min(4.9,(range(a,player)-2.5)*7)*dt;
+          // Both hooves planted. The horns carry on past the mark if
+          // the walker is no longer there to stop them.
+          const mark=foresee(a,player,warning-a.age+.44,.32);
           aim = mark.yaw;
-          reach = clamp(mark.gap-1.42,.12,4.6);
-          if(step>0) move(a.x+sin(a.yaw)*step,a.z+cos(a.yaw)*step);
+          reach = clamp(mark.gap+1.65,3.8,9.3);
+          rush = .26+.071*reach;
         }
       }
       if(wild || a.age<lock) turn(aim,dt);
@@ -112,10 +116,16 @@ export function createEncounter(ctx,site) {
         enter('lunge');
       }
     } else if (a.state==='lunge') {
-      const travel = reach*smooth(0,wild ? .38 : rush,a.age);
-      move(from.x+sin(from.yaw)*travel,from.z+cos(from.yaw)*travel);
+      if(wild) {
+        const step=reach*(smooth(0,rush,a.age)-smooth(0,rush,a.age-dt));
+        const x=a.x+sin(from.yaw)*step,z=a.z+cos(from.yaw)*step;
+        if(!spent && ctx.clearPath(a.x,a.z,x,z)) move(x,z);
+      } else {
+        const travel=reach*smooth(0,rush,a.age);
+        move(from.x+sin(from.yaw)*travel,from.z+cos(from.yaw)*travel);
+      }
     } else if (a.state==='recover') {
-      if (a.age>=rest) enter('retreat');
+      if (a.age>=(wild && !spent ? 1.78 : rest)) enter('retreat');
     } else if (a.state==='flinch') {
       const k = .06*(1-Math.exp(-9*a.age));
       move(from.x+a.pushX*k,from.z+a.pushZ*k);
@@ -176,14 +186,7 @@ export function createEncounter(ctx,site) {
         spent = true;
         if (ctx.hurt({source:target,x:target.x,z:target.z,kind:'scoop',damage:power.damage,knockback:6.2})==='hit') hits++;
       }
-      if (a.age>=rush) {
-        // Badly hurt, it turns on the spot and scoops once more.
-        if(wild && !again && target.hp<target.maxHp*.5 && range(a,player)<5) {
-          again=true;
-          enter('windup');
-          a.age=.18;
-        } else enter('recover');
-      }
+      if (a.age>=rush || wild && spent) enter('recover');
     }
   }
 

@@ -37,7 +37,7 @@ function rake(paw) {
 
 // In the Full world they hunt as one family and leap from further off than any sword reaches. A den may say where each
 // of them lies.
-const family={at:2,beat:.88,ring:4.5,reach:4.3,pace:7,sight:11.5,leash:26,room:1.42,close:1.32,rest:.7};
+const family={at:2,beat:[1.03,1.03,1.49],ring:4.5,reach:4.3,pace:7,sight:8.1,notice:.48,leash:21,room:1.42,close:1.32,rest:.7};
 
 export function createEncounter(ctx,site) {
   const first={...site.point(-.32,-.12),yaw:site.yaw+.84};
@@ -53,9 +53,10 @@ function createWolf(ctx,site,home,pack) {
   const texture=slot ? null : brambles(ctx,site,root);
   const touches=rake(rig.claw);
   const power=strength(ctx,site,{hp:74,damage:28});
-  const warning=pack ? .68 : .89, lock=pack ? .5 : .29, rest=pack ? .8 : 1.28;
+  const warning=pack ? .74 : .89, lock=pack ? .44 : .29, rest=pack ? .94 : 1.28;
   const id=site.id+'-wolf'+(pack ? '-'+(slot+1) : '');
-  const target={kind:'thornprowler',id,maxHp:power.hp,radius:.66,bodyRadius:.58,hit};
+  const target={kind:'thornprowler',id,maxHp:power.hp,radius:.66,bodyRadius:.58,hit,
+    get lockIn(){return lock-a.age;}};
   const a={target,slot},start={};
   let spent, attempts, hits, travel, aim;
   if(!pack) target.guard=guard(a,lock);
@@ -68,6 +69,7 @@ function createWolf(ctx,site,home,pack) {
   }
   function hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
+    a.provoked=true;
     target.hp=max(0,target.hp-damage);
     a.side=side;
     a.vx=knockback*dx;
@@ -107,7 +109,7 @@ function createWolf(ctx,site,home,pack) {
     if(pack) {
       const mark=foresee(a,player,warning-a.age+.42,.5);
       aim=mark.yaw;
-      travel=clamp(mark.gap-1.5,0,4.3);
+      travel=clamp(mark.gap-1.5,0,5.9);
       return;
     }
     aim=bearing(a,player);
@@ -119,6 +121,7 @@ function createWolf(ctx,site,home,pack) {
     const hunting=()=>!!pack?.alert;
     switch(a.state) {
       case 'watch':
+        if(pack) turn(a.watching ? bearing(a,player) : facing,dt*.46);
         if(pack ? hunting() : hostile&&d<3.86&&open()) enter('stalk');
         break;
       case 'stalk': {
@@ -155,13 +158,8 @@ function createWolf(ctx,site,home,pack) {
         }
         break;
       case 'lunge': {
-        // As it takes off it still sees where the mark is going.
-        if(pack && a.age<.2) {
-          const mark=foresee(a,player,.42-a.age,.5), off=wrapPi(mark.yaw-aim);
-          aim+=clamp(off,-1.15*dt,1.15*dt);
-          travel=clamp(max(travel,mark.gap-1.5+hypot(a.x-start.x,a.z-start.z)),0,4.6);
-          turn(aim,dt);
-        }
+        // Once the hind legs push off, the whole leap follows the line
+        // chosen at the end of the crouch. No steering in mid-air.
         const advance=travel*smooth(.018,.415,a.age);
         move(start.x+sin(aim)*advance,start.z+cos(aim)*advance);
         if(a.age>=leap) enter('recover');

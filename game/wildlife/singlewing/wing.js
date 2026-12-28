@@ -1,111 +1,124 @@
 import {Bone, DoubleSide, Group, Matrix4, Skeleton, SkinnedMesh} from 'three';
 import {surface, loft, v, dye, smooth, lerp} from '../scavenger/surfaces.js';
 
-const {sin, cos, abs, PI} = Math;
+const {sin,cos,abs,PI}=Math;
 
-// Span, chord, rise above the taut membrane. The leading metacarpal
-// follows the long first finger right around to the outermost hook.
-const fingers = [
-  [[0,0,0],[.22,.54,.037],[.46,.94,.085],[.8,1.19,.114],[1.14,1.33,.124],
-    [1.71,1.34,.08],[2.19,1.16,.038],[2.55,.84,-.019],[2.76,.39,-.06],
-    [2.78,-.054,-.082],[2.681,-.442,-.115]],
-  [[0,0,0],[.46,.53,.066],[.94,.828,.085],[1.54,.913,.087],[2.07,.786,.052],
-    [2.49,.49,.002],[2.716,.029,-.05],[2.681,-.442,-.115]],
-  [[0,0,0],[.39,.244,.04],[.87,.426,.081],[1.32,.419,.063],
-    [1.73,.255,.016],[1.954,-.018,-.015],[1.981,-.344,-.061]],
-  [[0,0,0],[.29,.113,.042],[.76,.157,.056],[1.134,.063,.029],
-    [1.327,-.121,-.008],[1.373,-.4,-.052]],
-  [[0,0,0],[.23,-.032,.016],[.446,-.093,.013],[.683,-.262,-.004],[.73,-.467,-.045]],
-  [[0,0,0],[-.074,-.083,-.049],[-.083,-.217,-.068],[-.134,-.372,-.153]]
-];
-const joint = v(-.202,.157,.066);
-const stations = [0,.55,1.16,1.83,2.38];
-// A pair this size spans a little under four metres. The shoulder is where both joints sit in the fur.
-const size = .66, shoulder = v(.186,.142,.066);
+// Shoulder, elbow and wrist. Digits II to V splay from the same knuckle.
+// In the hanging animal the elbow closes, the thumb turns out and the long
+// second finger crosses the breast. The short fifth one stays at the flank.
+const root=[.11,.073,.065];
+const spread={
+  elbow:[.438,.214,-.155],wrist:[.802,.512,.289],
+  fingers:[
+    [[1.079,.54,.24],[1.408,.48,.127],[1.702,.335,-.074],[1.947,.064,-.336]],
+    [[1.001,.438,.119],[1.215,.295,-.062],[1.394,.102,-.26],[1.499,-.146,-.513]],
+    [[.887,.383,.082],[.957,.188,-.142],[.996,-.034,-.358],[.978,-.238,-.592]],
+    [[.733,.358,.072],[.652,.155,-.173],[.583,-.047,-.374],[.524,-.232,-.543]],
+    [[.617,.327,.055],[.448,.139,-.143],[.28,-.022,-.286],[.123,-.168,-.389]]
+  ]
+};
+const wrapped={
+  elbow:[.241,.057,-.132],wrist:[.198,-.105,.206],
+  fingers:[
+    [[.115,-.207,.182],[.036,-.236,.015],[.021,-.212,-.217],[.045,-.145,-.393]],
+    [[.192,-.168,.155],[.118,-.209,-.009],[.074,-.197,-.236],[.093,-.126,-.425]],
+    [[.223,-.106,.108],[.192,-.16,-.036],[.146,-.152,-.23],[.138,-.098,-.401]],
+    [[.236,-.038,.108],[.232,-.037,-.073],[.196,-.06,-.239],[.165,-.035,-.353]],
+    [[.208,.037,.086],[.215,.079,-.078],[.18,.042,-.251],[.129,-.006,-.321]]
+  ]
+};
 
-function ray(profile,t) {
-  const [s,c,h] = profile(t);
-  return v(joint.x-s,joint.y+h,joint.z+c);
-}
+function fan(skin,spar,light,fold) {
+  const {wrist,elbow,fingers}=fold ? wrapped : spread;
+  const rays=fingers.map(p=>loft([wrist,...p]));
+  const arm=loft([wrist,elbow,root]);
+  const flank=loft([root,[.156,.009,-.062],[.14,-.053,-.235],fingers[4][3]]);
+  const around=t=>t<=.52 ? arm(t/.52) : flank((t-.52)/.48);
+  const bone=dye(0x482729), knuckle=dye(0x854531), ivory=dye(0xf6d697);
+  const ray=(i,t)=>v(...(i===5?around(t):rays[i](t)));
 
-function fan(skin, spar, light) {
-  const ribs = fingers.map(loft);
-  for (let i=0; i<ribs.length-1; i++) {
-    // All the panels meet on the actual articulated finger lines.
-    const n = i===0 ? 14 : 24;
-    function web(u,t) {
-      const p=ray(ribs[i],t), far=ray(ribs[i+1],t);
-      const width=p.distanceTo(far);
-      p.lerp(far,u);
-      const wave=sin(PI*u);
-      const rim=t**8;
-      if (i) {
-        const notch=abs(sin(PI*u*2))**.61;
-        const fray=.005*sin(45*u+i*9)+.004*cos(71*u+i);
-        p.z+=rim*width*(.145*wave+.105*notch+fray);
-        p.y-=rim*width*(.046*wave+.054*notch);
+  for(let i=0;i<5;i++) {
+    // The slack at each free edge hangs in a deep scallop. Taut ridges
+    // radiate from the joints, with small puckers where they reach the hem.
+    function panel(u,t) {
+      const p=ray(i,t),q=ray(i+1,t),width=p.distanceTo(q);
+      p.lerp(q,u);
+      const arc=sin(PI*u), edge=t**7, seam=sin(u*PI*6+.86*sin(8*t+i*3));
+      const ripple=sin(u*PI*12+sin(7*t+i)+3*t)+.46*seam;
+      if(i<4) {
+        const bite=(i===0?.37:.27)*arc**.74+.018*sin(19*u+i)+.009*sin(73*u);
+        const d=edge*width*arc**.16*bite;
+        p.y+=d*(fold?.07:.69);
+        p.z+=d*(fold?.3:.8);
+        p.x+=d*(fold?-.14:.07);
       }
-      const tension=sin(PI*t);
-      p.y+=width*wave*(.089+.009*sin(u*37+t*3)+.008*cos(u*18-t*6))*(1-.59*rim);
-      const shade=.52+.44*wave**.51+.16*tension+.27*rim;
-      const colour=dye(0xc5afd4).lerp(dye(0xffedc4),.15+.77*t*t)
-        .multiplyScalar(shade*(.71+.38*smooth(0,.35,t))*(i ? 1 : .86));
-      return [p,colour];
+      const fullness=width*arc*(.078+.016*ripple+.03*edge*seam);
+      p.y+=fullness*(fold?-.8:.87);
+      p.z-=fullness*.7;
+      const light=.22+.78*arc**.48;
+      const mark=t+.035*seam+.013*sin(23*u);
+      const rim=smooth(.79,.94,mark),tip=smooth(.91,1,t);
+      const c=dye(0x71546a).lerp(dye(0xffde80),light*smooth(.06,.68,t))
+        .lerp(dye(0x5d4566),.85*rim)
+        .lerp(dye(0xffd681),.91*tip)
+        .multiplyScalar((.69+.38*light+.11*ripple+.11*cos(43*u+7*t))*(i===4?.65:1));
+      return [p,c];
     }
-    skin.grid(n,light ? 20 : 32,web,false,0,0,false);
-    if (i) {
-      spar.cord(5,n,u=>[web(u,1)[0],.003+.001*sin(u*44),dye(0xc48060)]);
+    const n=light?12:17;
+    skin.grid(n,light?16:24,panel,false,0,1,false);
+    if(i===4) continue;
+    spar.cord(5,n,u=>[panel(u,1)[0],.0032+.0021*cos(PI*u)**4,dye(0xb5754f)]);
+    // The fine secondary veins branch off a digit rather than crossing it.
+    for(let j=0;j<4;j++) {
+      const from=.27+.14*j;
+      const k=j%2 ? 1 : 0;
+      spar.cord(3,8,t=>[panel(k+(1-k*2)*(.54+.072*sin(9*i+j))*t,
+        from+.19*t+.011*sin(9*t+2*i))[0],.0029*(1-.88*t),dye(0x542a2f)]);
     }
   }
 
-  for (let i=0; i<ribs.length-1; i++) {
-    const sections=fingers[i].length-1;
-    const thickness=i===0 ? .025 : .018;
-    const radius=t=>thickness*(1-.864*t)*(.93+.045*sin(t*101)+.16*cos(t*sections*2*PI)**6);
-    spar.cord(light ? 6 : 9,sections*6,t=>[
-      ray(ribs[i],t),radius(t),dye(0x743124).lerp(dye(0xd99261),
-        .37+.26*cos(t*sections*2*PI)+.091*cos(t*127))
-    ]);
-    for (let j=1; j<sections; j++) {
-      const t=j/sections, r=radius(t)*1.21;
-      spar.oval(ray(ribs[i],t),r,r,r,dye(0x944828),0,8,6);
+  for(let i=0;i<5;i++) {
+    const radius=t=>(i===0?.021:.014)*(1-.83*t)*(1+.2*cos(t*4*PI)**12);
+    spar.cord(light?6:8,28,t=>[ray(i,t),radius(t),
+      bone.clone().lerp(knuckle,.2+.43*t+.22*cos(t*8*PI))]);
+    for(let j=1;j<=3;j++) {
+      const t=j/4,r=radius(t)*1.25;
+      spar.oval(ray(i,t),r,r,r,knuckle,0,7,5);
     }
   }
-  // Wrist and flexor tendons taper into the fur on one shoulder.
-  for (let i=-1; i<=1; i++) {
-    spar.cord(9,8,t=>[v(-.049-.167*t,.062+.104*t+.014*sin(PI*t),.057+.029*i+.01*t),
-      .032-.009*t+.007*cos(6*t),dye(i ? 0x84452f : 0xb57445)]);
+
+  // A furred upper arm and lean radius frame a second, narrow membrane.
+  skin.grid(7,18,(u,t)=>{
+    const p=v(...arm(t)).lerp(v(...wrist).lerp(v(...root),t),u);
+    p.y+=.028*sin(PI*t)*sin(PI*u);
+    return [p,dye(0xc49366).multiplyScalar(.69+.26*cos(17*u+3*t))];
+  },false,0,1,false);
+  spar.cord(8,19,t=>[v(...wrist).lerp(v(...root),t),.014+.019*t*t,bone]);
+  spar.cord(light?8:12,28,t=>{
+    const r=.029+.014*cos(2*t*PI)**6+.046*smooth(.46,.81,t);
+    const c=bone.clone().lerp(knuckle,.39+.32*cos(4*PI*t)).lerp(dye(0x733e29),smooth(.55,.9,t));
+    return [v(...arm(t)),r,c];
+  });
+  const hook=loft([[0,0,0],[.008,.065,.044],[.011,.092,.073],[.027,.1,.11],[.054,.077,.135]]);
+  spar.oval(v(...wrist),.047,.032,.039,bone,0,10,7);
+  for(const side of [1,-1]) {
+    spar.cord(5,15,t=>[v(...arm(t*.73)).add(v(.018*(1-t)*side,-.024,-.009)),
+      .006*(1-.91*t),knuckle]);
   }
-  spar.oval(joint,.041,.038,.049,dye(0x8c4a31));
+  spar.cord(7,15,t=>{
+    const [x,y,z]=hook(t);
+    return [v(...wrist).add(fold?v(x,-y,z):v(x,y,z)),.022*(1-t**1.8),
+      bone.clone().lerp(ivory,smooth(.53,.96,t))];
+  });
 }
 
-// Feather the wrist into the shoulder and blend the same joints across
-// both tissue and bone. The sail can turn edge-on during the upstroke.
-function weight(mesh,membrane,kept) {
-  mesh.boundingSphere.center.copy(joint);
-  mesh.boundingSphere.radius=3.12;
-  // The sail throws the shadow. Bones alone would draw a spider on the ground.
-  mesh.castShadow=membrane;
-  if (kept) return;
-  const {position:p,skinIndex,skinWeight,uv}=mesh.geometry.attributes;
-  for (let i=0; i<p.count; i++) {
-    const s=joint.x-p.getX(i), c=p.getZ(i)-joint.z;
-    if (membrane) uv.setXY(i,(s+.24)/3.15,(c+.625)/2.1);
-    let b=stations.findIndex(span=>span>s);
-    if (b<0) b=stations.length;
-    const next=Math.min(b+1,stations.length);
-    const k=b ? smooth(stations[b-1],stations[b] ?? 2.85,s) : smooth(-.076,0,s);
-    skinIndex.setXYZW(i,b,next,0,0);
-    skinWeight.setXYZW(i,1-k,k,0,0);
-  }
-}
-
+const pivots=[root,spread.elbow,spread.wrist,spread.fingers[0][1]];
 function chain() {
   const links=[new Bone()];
-  for (const [i,s] of stations.entries()) {
+  for(const [i,p] of pivots.entries()) {
     const bone=new Bone();
-    if (!i) bone.position.copy(joint);
-    else bone.position.x=stations[i-1]-s;
+    bone.position.set(...p);
+    if(i) bone.position.sub(v(...pivots[i-1]));
     links[i].add(bone);
     links.push(bone);
   }
@@ -113,57 +126,83 @@ function chain() {
   return links;
 }
 
-export function wings(model, light, map, keep=()=>{}) {
-  const links=chain(), rig=new Skeleton(links);
-  const skin=surface(true,keep('web')), spar=surface(true,keep('hand')), {kept}=skin;
-  if(!kept) fan(skin,spar,light);
-  const web=skin.build('Singlewing • patagium',{
-    map, bumpMap:map, bumpScale:.0018, emissiveMap:map, emissive:0x827586,
-    roughness:.57, transparent:true, side:DoubleSide, alphaTest:.31,
-    depthWrite:false, forceSinglePass:true
-  },rig);
-  const wrist=spar.build('Singlewing • hand',{roughness:.29},rig);
-  weight(wrist,false,kept);
-  weight(web,true,kept);
+// The same indices, UVs and joints drive flight and the folded cloak.
+// Save the second pose once, alongside the shared geometry for this flock.
+const folds=new WeakMap();
+function rigPart(mesh,key,membrane) {
+  const g=mesh.geometry;
+  if(!folds.has(g.index)) {
+    const {position:p,skinIndex,skinWeight,uv}=g.attributes;
+    for(let i=0;i<p.count;i++) {
+      const x=p.getX(i),z=p.getZ(i);
+      if(membrane) uv.setXY(i,x/2.06,(z+.74)/1.21);
+      const span=x+.12*z;
+      const b=span<.22?0:span<.5?1:span<.93?2:3;
+      const start=[.093,.22,.5,.93][b],end=[.22,.5,.93,1.58][b];
+      const k=smooth(start,end,span);
+      skinIndex.setXYZW(i,b,b+1,0,0);
+      skinWeight.setXYZW(i,1-k,k,0,0);
+    }
+    const {position,normal}=key.build('fold').geometry.attributes;
+    folds.set(g.index,{position:[position],normal:[normal]});
+  }
+  g.morphAttributes=folds.get(g.index);
+  mesh.updateMorphTargets();
+  mesh.boundingSphere.center.set(.8,.19,0);
+  mesh.boundingSphere.radius=1.94;
+  mesh.castShadow=membrane;
+}
 
-  // The other wing is the same one in a mirror: its own bones, the same skin.
+export function wings(model,light,map,keep,color) {
+  const links=chain(),rig=new Skeleton(links);
+  const skin=surface(true,keep('web')),spar=surface(true,keep('hand'));
+  const close=surface(),crease=surface();
+  if(!skin.kept) {
+    fan(skin,spar,light,false);
+    fan(close,crease,light,true);
+  }
+  const web=skin.build('Singlewing • patagium',{
+    color,map,bumpMap:map,bumpScale:.0019,emissiveMap:map,emissive:0x9f4e29,
+    roughness:.64,side:DoubleSide,alphaTest:.31
+  },rig);
+  const hand=spar.build('Singlewing • hand',{roughness:.48},rig);
+  rigPart(web,close,true);
+  rigPart(hand,crease,false);
+
   function reflect(mesh,bones) {
     const twin=new SkinnedMesh(mesh.geometry,mesh.material);
     twin.bind(bones,new Matrix4());
     Object.assign(twin,{name:mesh.name,castShadow:mesh.castShadow,receiveShadow:true,boundingSphere:mesh.boundingSphere.clone()});
     return twin;
   }
-  const other=chain(), mirror=new Skeleton(other,rig.boneInverses.map(m=>m.clone()));
-  const pair=[[-1,links,[wrist,web]],[1,other,[reflect(wrist,mirror),reflect(web,mirror)]]].map(([side,bones,parts])=>{
+  const other=chain(),mirror=new Skeleton(other,rig.boneInverses.map(m=>m.clone()));
+  const pair=[[1,links,[hand,web]],[-1,other,[reflect(hand,mirror),reflect(web,mirror)]]].map(([side,bones,parts])=>{
     const arm=new Group();
-    arm.scale.set(-side*size,size,size);
-    arm.position.set(side*(shoulder.x+joint.x*size),shoulder.y-joint.y*size,shoulder.z-joint.z*size);
+    arm.scale.x=side;
     arm.add(bones[0],...parts);
     model.add(arm);
-    return {side,bones};
+    return {side,bones,parts};
   });
-
   return (a,down)=>{
-    const {phase,lift,brake,dive:fold,bank,impact,tuck}=a;
-    // The wrist starts down before the outer joint follows. On recovery
-    // the flexible tip folds under the palm, reducing the swept radius.
-    const drive=(1-.81*brake)*(1-.78*fold)*(1-down)*(1-tuck);
-    const pitch=lerp(.72+.19*cos(phase)*drive+.27*brake-.58*fold,.17,tuck);
-    for (const {side,bones} of pair) {
-      // Into a turn the inner wing hangs back and the outer one reaches over.
-      const stroke=lerp(.036+.47*sin(phase)*drive+.17*brake+lift-.13*impact-.12*side*bank,1.12,tuck);
-      bones[1].rotation.set(-lerp(pitch,.05,down),-.234*drive-.1*fold-(a.sweep+.52*tuck)*(1-down),
-        -lerp(stroke,-.094,down),'ZYX');
-      for (let i=2;i<bones.length;i++) {
-        const trail=phase-.56*i;
-        bones[i].rotation.set(
-          -.053*cos(trail)*drive+.056*fold,
-          -.027-.30*fold*(1-tuck)-.29*down-.17*tuck,
-          .118*cos(trail)*drive-.026*side*bank-.027*fold-.15*impact*(1-down)
-          +(.069-.037*i)*down
-        );
-      }
+    const {phase,lift,brake,dive,bank,impact,tuck,hang=0,stir=0}=a;
+    const drive=(1-.93*brake)*(1-.82*dive)*(1-down)*(1-tuck);
+    for(const {side,bones,parts} of pair) {
+      const fold=lerp(.19*dive+.21*tuck,.78,down);
+      const closed=1-.079*stir-.016*(1+sin(a.time*2+side));
+      const wrapped=lerp(fold,closed,smooth(.06,.68,hang));
+      for(const part of parts) part.morphTargetInfluences[0]=wrapped;
+      const open=1-hang;
+      const stroke=(.47*sin(phase)*drive+.15*brake+lift-.23*impact-.1*side*bank)*(1-down);
+      const sweep=a.sweep+.24*dive;
+      bones[1].rotation.set(open*(.13*drive*cos(phase)-.26*brake+.24*dive),
+        open*(sweep+.22*tuck)*(1-down),open*lerp(stroke,.96,tuck),'ZYX');
+      bones[2].rotation.set(open*(.16*cos(phase-.6)*drive-.1*brake),
+        open*(-.1-.08*bank*side+.14*tuck),open*(.13*sin(phase-.87)*drive-.28*dive));
+      bones[3].rotation.set(open*(-.1*cos(phase-.9)*drive+.12*dive),
+        open*(.26*dive+.17*tuck+.1*drive*sin(phase-.8)),
+        open*(-.25*cos(phase-.3)*drive-.13*brake-.27*tuck-.07*side*bank));
+      bones[4].rotation.z=open*(-.22*cos(phase-1.1)*drive-.12*brake-.1*impact);
     }
-    web.material.emissiveIntensity=.76+.54*brake+.16*abs(bank);
+    web.material.emissiveIntensity=.24+.57*brake+.09*abs(bank);
   };
 }

@@ -9,6 +9,12 @@ Can you follow a discovery across the valley without losing your bearings? [Open
 
 This link uses the [same game](../README.md) with one extra control. It reads the shared approaches for the wonders, crossings, finds, trails and wildlife. Compare the walk from the same place with a journey there on foot.
 
+## Choosing a fight
+
+Try **bat roost**, **spider tripwire** or **spider net** to compare the hunters in [Full world](../README.md#choosing-a-fight). Search **lone seedling** to draw one out of the patch, **jump cache** to jump a low bite or **caster** to visit the ranged hunters. The old numbered links to a clutch lead to its remaining guard.
+
+Choose **hearth** to enter the Prowlers' cave, **Rimefold rocks** to study the shelves or **feeding fish** to see a [pelican plant catch its meal](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=bloom). Stand still until the fish lands. Slip around the plant while its petals are folded.
+
 ## Before the sword
 
 Try a single octo-rat at the [first fish](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rats). The next one waits on the [hill trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rats-hill) or the [pond trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rats-pond). Both routes lead to the [pair on Moonbell ridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=spur-rats-0). Follow the fireflies from the pair to the [sword](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=sword).

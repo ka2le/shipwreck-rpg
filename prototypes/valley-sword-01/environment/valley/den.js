@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TAU, Rand, Geo, clamp, lerp, place, smooth } from '../../../valley-01/util.js';
+import { TAU, Rand, Geo, clamp, lerp, place, smooth, sweep } from '../../../valley-01/util.js';
 import { leafBlade, twig } from '../../../valley-01/foliage.js';
 import { outcrop, smax } from '../bedrock.js';
 import { swap } from './ground.js';
@@ -7,28 +7,38 @@ import { crag, still } from './relics.js';
 import { furnish, settle, tier, limb, snapped, oldTimber } from './deadwood.js';
 import { CAVE } from './gorge.js';
 import { litter } from './den-floor.js';
-import { HEARTH, firelight, warm } from './hearth.js';
+import { HEARTH, ashBed, firelight, warm } from './hearth.js';
+import { flint, shale } from './shale.js';
 
 const V=THREE.Vector3, UP=new V(0,1,0), { abs, cos, sin, floor, max, min, round }=Math;
 
 // The long fault in the roof dips toward the gorge. On the exposed faces algae catch in
 // the breaks, inside there is only seepage and cold reflected light from the opening.
 // aRock: visible sky, damp, local mineral colour, light from the entrance.
-function limestone(stone,tex) {
+function limestone(stone,tex,ash) {
   const m=stone.clone(), key=stone.customProgramCacheKey()+'-den';
+  m.addEventListener('dispose',()=>ash.dispose());
   m.customProgramCacheKey=()=>key;
   m.onBeforeCompile=(shader,renderer)=>{
     stone.onBeforeCompile(shader,renderer);
     shader.vertexShader='attribute vec4 aRock; varying vec4 vRock; attribute float aGlow, aHearth; varying vec2 vGlow;\n'+shader.vertexShader;
-    shader.fragmentShader='uniform sampler2D uEarth; uniform float uHearth; varying vec4 vRock; varying vec2 vGlow;\n'+shader.fragmentShader;
+    shader.fragmentShader='uniform sampler2D uEarth, uAsh; uniform float uHearth; varying vec4 vRock; varying vec2 vGlow;\n'+shader.fragmentShader;
     shader.uniforms.uEarth={value:tex.earth};
+    shader.uniforms.uAsh={value:ash};
     shader.uniforms.uHearth=firelight;
+    shader.uniforms.uRock={value:shale(tex.rock)};
+    swap(shader,'fragmentShader','uniform sampler2D uRock, uMoss;',`uniform sampler2D uRock, uMoss;
+      ${flint(tex.rock)}`);
     swap(shader,'vertexShader','#include <begin_vertex>','#include <begin_vertex>\n vRock=aRock; vGlow=vec2(aGlow,aHearth);');
-    swap(shader,'fragmentShader','rp = vWP*1.04','rp = vWP*.76');
-    swap(shader,'fragmentShader','bump*2.1','bump*1.26');
+    swap(shader,'fragmentShader','rp = vWP*1.04','rp = vec3(vWP.x,vWP.y+.31*vWP.x-.08*vWP.z,vWP.z)*.51');
+    swap(shader,'fragmentShader','bump*2.1','bump*1.72 + grainStone.xyz*.8');
     // On the steep lip the valley's ground-facing moss would stretch into stripes.
     swap(shader,'fragmentShader','texture2D(uMoss, vWP.xz*1.1 + vWP.y*vec2(.9,.7))',`
-      texture2D(uMoss,rp.zy)*rw.x+texture2D(uMoss,rp.xz)*rw.y+texture2D(uMoss,rp.xy)*rw.z`);
+      texture2D(uMoss,rp.zy*2.)*rw.x+texture2D(uMoss,rp.xz*2.)*rw.y+texture2D(uMoss,rp.xy*2.)*rw.z;
+      vec4 grainStone=flint(vWP,rw,vViewPosition.z);
+      vec3 den=vWP-vec3(${CAVE.x}.,${CAVE.y}.,${CAVE.z}.);
+      vec3 toFire=vec3(${HEARTH.x},${HEARTH.light},${HEARTH.z})-den;
+      rk.r=clamp(rk.r+.57*grainStone.w,0.,1.)`);
     swap(shader,'fragmentShader','diffuseColor.rgb = mix(mix(cR, cH, heat), cM, mw);',`
       vec2 along = vec2(dot(vWP,vec3(.69,0.,.53)), vWP.y + dot(vWP.xz,vec2(.36,-.09)));
       float drip = texture2D(uNoise, vec2(along.x*.49,vWP.y*.031)+.014*bz.gb).g;
@@ -36,33 +46,68 @@ function limestone(stone,tex) {
       vec4 grit = texture2D(uNoise, vWP.zy*1.37)*rw.x+texture2D(uNoise,vWP.xz*1.37)*rw.y+texture2D(uNoise, vWP.xy*1.37)*rw.z;
       float seam = abs(grain.g-.5+(rk.r-.5)*.11);
       float damp = clamp(vRock.y*(1. + (drip - .5)*2.8) + .24*(grain.r-.5),0.,1.);
-      vec3 worn = mix(vec3(.095,.092,.084),vec3(.17,.17,.157),rk.r);
+      vec3 worn = mix(vec3(.026,.036,.048),vec3(.252,.242,.201),rk.r);
       worn *= vRock.z*mix(.75,1.26,bz.r)*mix(.68,1.41,grain.a)*mix(.56,1.49,grit.a);
       worn *= mix(vec3(.62,.67,.73),vec3(1.56,1.39,1.18),grain.b);
       worn *= 1. - .73*smoothstep(.28,.65,bz.g)*(1.-smoothstep(.0,.037,seam));
       worn += vec3(.12,.115,.098)*smoothstep(.69,.78,grain.r+(grit.r-.5)*.28)*vRock.z;
-      worn *= mix(vec3(1.),vec3(.44,.49,.5),damp);
+      worn *= mix(vec3(1.),vec3(.43,.58,.67),damp);
+      float calcite=abs(fract(along.y*.85+.19*(grain.g-.5)+.07*(rk.r-.5))-.5);
+      worn += vec3(.19,.168,.132)*(1.-smoothstep(.0,.021,calcite))*smoothstep(.26,.64,bz.b);
       mw = max(mw, smoothstep(.40,.64,rWN.y*.59+bz.g*.41+grain.b*.23-.10));
       mw *= smoothstep(.18,.55,vRock.x);
       diffuseColor.rgb = mix(mix(worn,cH,heat),cM*1.25,mw);
       if(vRock.y<0.) {
-        vec4 earth = texture2D(uEarth, vWP.xz*.87+.28*(bz.gb-.5));
+        vec4 earth = texture2D(uEarth, vWP.xz*.65+.045*(bz.gb-.5));
+        vec2 silt = texture2D(uAsh,(den.xz+vec2(5.,6.5))/vec2(10.,15.)).rg;
         float bank = -1.-vRock.y;
         if (bank < .91*grit.b+.6*bz.g-.23) discard;
-        vec3 clay = mix(vec3(.013,.009,.006),vec3(.122,.078,.043),earth.r);
+        vec3 clay = mix(vec3(.012,.009,.007),vec3(.17,.105,.063),earth.r);
         clay *= vRock.z*mix(.45,1.34,grit.a)*mix(.50,1.46,bz.g);
-        diffuseColor.rgb = mix(clay,worn,.18*rk.r)*(.42+.58*smoothstep(.35,2.1,bank));
+        float track = 1.-smoothstep(.31,1.56,abs(den.x+.28*sin(den.z*.91)+.39*(grit.b-.5)));
+        float ash = 1.-smoothstep(.96,1.85,length(toFire.xz)+.69*(grain.r-.5)+.43*(rk.r-.5));
+        float dust = .39*earth.r+.61*rk.r+.28*(grit.a-.5);
+        clay = mix(clay,mix(vec3(.095,.083,.073),vec3(.21,.19,.16),dust),ash*.71);
+        clay *= (1.+track*.26)*mix(.73,1.27,rk.r);
+        // The rough edges collect more chips than the track. Tiny exposed
+        // flakes face the light and leave a dark notch in the powder.
+        clay *= max(.39,1.+(silt.g-.5)*(3.2-.81*track-.68*ash));
+        clay *= 1.+.44*smoothstep(.55,.72,earth.a+.41*(grit.b-.5));
+        clay *= .046+.954*smoothstep(.56,.94,length(toFire.xz));
+        // A trail of large, staggered prints from the sentry to the drip line.
+        float stepAt = den.z*1.72-.11*sin(den.z*2.7), stride=floor(stepAt);
+        vec2 paw = vec2(den.x+.21*sin(1.3*stride)+.14*cos(3.14*stride), (fract(stepAt)-.5)*.58);
+        paw += .014*(grit.gb-.5);
+        paw.x=abs(paw.x+.19*paw.y*sin(stride*2.42));
+        float pad=length((paw-vec2(.016,-.039))*vec2(.89,1.16))-.056;
+        float toes=min(length(paw-vec2(.062,.011)),length(paw-vec2(.023,.055)))-.023;
+        float mark=min(pad,toes);
+        float fresh=smoothstep(.7,1.91,den.z)*(1.-smoothstep(6.2,6.95,den.z))*smoothstep(.13,.5,grit.r);
+        clay*=1.+fresh*(.81*(1.-smoothstep(.0,.017,abs(mark)))-.91*(1.-smoothstep(-.012,.003,mark)));
+        diffuseColor.rgb = mix(clay,worn,.12*rk.r)*(.62+.38*smoothstep(.25,1.58,bank));
+        diffuseColor.rgb *= silt.r;
         rY.gb = earth.gb;
+        damp=track*(.13+.39*grit.b)*(1.-ash)*silt.r;
         mw=0.;
       }`);
     swap(shader,'fragmentShader','float lie = smoothstep(.34, .72, land.r)','float lie = smoothstep(.38, .72, vRock.x)*smoothstep(.34, .72, land.r)');
     swap(shader,'fragmentShader','#include <lights_fragment_end>',`#include <lights_fragment_end>
       reflectedLight.indirectDiffuse *= .041 + 1.03*vRock.x;
-      reflectedLight.indirectDiffuse += (vec3(1.,.51,.13)*vGlow.x + vec3(1.,.27,.055)*vGlow.y*uHearth)*diffuseColor.rgb;
       reflectedLight.directDiffuse *= smoothstep(.045,.6,vRock.x);
-      { float graze = pow(1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
-        vec3 bounce = vec3(.44,.55,.69)*diffuseColor.rgb*vRock.w;
-        reflectedLight.indirectDiffuse += bounce + vec3(.19,.25,.29)*graze*damp*(vRock.w+vRock.x)*(1.-mw); }`);
+      {
+        vec3 eye = normalize(vViewPosition), wn = normal*mat3(viewMatrix);
+        float graze = pow(1. - clamp(dot(normal,eye),0.,1.),4.);
+        // The soft light at the mouth falls away on the inward-facing rock.
+        float opening = max(0.,dot(wn,normalize(vec3(-2.,2.8,7.)-den)));
+        vec3 sky = vec3(.38,.68,1.)*vRock.w*(.52+1.39*opening);
+        if(vRock.y<0.) sky *= vec3(.92,.56,.39)*(.42+.58*smoothstep(.09,1.74,-1.-vRock.y));
+        vec3 hot = vec3(1.,.228,.038)*vGlow.y*uHearth;
+        float lit = max(0.,dot(wn,normalize(toFire)));
+        float sheen = pow(max(0.,dot(normal,normalize(eye+mat3(viewMatrix)*normalize(toFire)))),24.);
+        vec3 clay = sky+vec3(1.,.43,.094)*vGlow.x + hot*(.41+1.22*lit);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb*clay;
+        reflectedLight.indirectDiffuse += damp*(1.-mw)*(hot*sheen*.108 + sky*graze*.57);
+      }`);
   };
   return m;
 }
@@ -242,13 +287,35 @@ function curtain({Q,mats,seed},group,probe,bark,ferns) {
   return still(group,leaves.build(),mats.ivy,'den-ivy',{cast:false,order:1});
 }
 
+// The lip of the chamber is scalloped where rain finds its way down.
+// Trace upward into the actual ceiling. Leave a sword's clearance below.
+function dripstone({Q,seed},group,probe,stone) {
+  const R=Rand(seed*71+22), g=new Geo({aRock:4}), count=tier(Q,11,8,5);
+  for(const [x0,z0,L] of [[-2.37,4.78,1.32],[1.84,4.36,.71],[-1.42,1.55,1.1],
+    [2.26,.32,1.45],[1.14,-3.96,1.41],[-1.49,-3.75,.97],[-2.85,-1.62,1.02]]) {
+    for(let i=0;i<count;i++) {
+      const x=x0+(i ? .66*R.gauss() : 0), z=z0+(x0-x)*.48+R.gauss()*.28;
+      let y=2.57;
+      for(;y<6.4 && probe(x,y,z)>.004;y+=.052);
+      const l=min(y-2.65,L*(i ? R.range(.17,.79) : 1));
+      if(l<.13 || y>=6.4) continue;
+      const r=R.range(.12,.27)*l, phase=R()*TAU;
+      const pts=[-.33,0,.19,.38,.42,.71,.88,1].map(t=>new V(x+r*.16*sin(phase+t*4),y-t*l,z+r*.24*cos(t*4)));
+      const widths=[1.68,1.3,.77,.58,.47,.32,.13,.01];
+      sweep(g,pts,(t,a)=>r*widths[round(7*t)]*(.96+.13*sin(3*a+phase+t)+.11*cos(5*a+3*t)),tier(Q,10,7,5),
+        ()=>[0,0],(t,a)=>[[.045,.44+.16*cos(a),.83+t*.59,.15+.39*t*smooth(-4,5,z)]]);
+    }
+  }
+  return still(group,g.build(),stone,'den-dripstone',{cast:false});
+}
+
 // Fans growing from wet seams, with the brightest amber on the exposed gills.
 // Bake the little pools of light into nearby rock, without adding scene lights.
 function brackets({Q,seed},group,probe,stone) {
-  const R=Rand(seed*71+131), g=new Geo({color:3}), cols=tier(Q,20,15,11), lights=[];
+  const R=Rand(seed*71+131), g=new Geo({color:3}), cols=tier(Q,39,29,17), lights=[];
   const profile=[[0,.22],[.36,.27],[.77,.16],[1,.018],[.97,-.07],[.53,-.14],[0,-.17]];
   const pigment=[[.065,.024,.012],[.16,.045,.009],[.27,.085,.011],[.82,.43,.089],[.66,.25,.033],[.37,.112,.009],[.08,.031,.011]];
-  for (const [ox,oz,dx,dz,y0,r,n] of [[-2.27,0,0,-1,1.56,.31,11],[0,2.38,-1,0,1.14,.176,8],[0,-2.16,1,0,.91,.208,7]]) {
+  for (const [ox,oz,dx,dz,y0,r,n] of [[-2.27,0,0,-1,1.56,.34,11],[0,2.38,-1,0,1.14,.26,8],[0,-2.16,1,0,.91,.25,7],[0,3.8,1,0,1.92,.22,6]]) {
     for(let i=0;i<n;i++) {
       const shift=R.gauss()*.45, y=y0+R.gauss()*.51, size=R.range(.33,1)*r;
       let x=ox-dz*shift, z=oz+dx*shift, d=0;
@@ -261,14 +328,14 @@ function brackets({Q,seed},group,probe,stone) {
         const a=lerp(-1.88,1.88,j/(cols-1)), depth=w*size*(1+.11*sin(5*a+phase)+.043*cos(11*a));
         P.push(x-depth*(cos(a)*dx+sin(a)*dz),y+size*(h+w*.075*sin(3*a+phase)),z-depth*(cos(a)*dz-sin(a)*dx));
       }
-      g.surface(profile.length,cols,P,false,()=>[0,0],(k,j)=>[pigment[k].map(c=>c*(.69+.22*sin(j*4+phase)))]);
+      g.surface(profile.length,cols,P,false,()=>[0,0],(k,j)=>[pigment[k].map(c=>c*((k>=4 && j%2 ? .36 : .85)+.17*sin(j*4+phase)))]);
     }
   }
   for (const m of group.children) if (m.material===stone) {
     const p=m.geometry.attributes.position, warm=new Float32Array(p.count), v=new V();
     for(let i=0;i<p.count;i++) {
       v.fromBufferAttribute(p,i);
-      if(v.y>4 || v.z>4) continue;
+      if(v.y>4 || v.z>5.6) continue;
       for(const source of lights) {
         const d=v.distanceToSquared(source);
         if(d<1.6) warm[i]+=.036*(1-d/1.6)/(.12+d);
@@ -277,6 +344,7 @@ function brackets({Q,seed},group,probe,stone) {
     m.geometry.setAttribute('aGlow',new THREE.BufferAttribute(warm,1));
   }
   const glow=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+  glow.color.setRGB(.51,.43,.38);
   return still(group,g.build(),glow,'den-brackets',{cast:false});
 }
 
@@ -295,9 +363,11 @@ export function cave(env) {
     K.setX(i,open*sky);
     K.setW(i,open*(.19+1.06*depth)*(.23+facing));
   }
-  const stone=limestone(crag(mats.rock,seasons),env.tex);
+  const ash=ashBed(Q.name==='phone');
+  const stone=limestone(crag(mats.rock,seasons),env.tex,ash.map);
   still(group,rock.geometry,stone,'shelter-stone');
-  const remains=litter(env,group,stone,ground,probe);
+  const remains=litter(env,group,stone,ground,probe,ash.shade);
+  remains.push(dripstone(env,group,probe,stone));
   remains.push(brackets(env,group,probe,stone));
   warm(group.children.filter(m=>m.material===stone),ground);
   // ---- a dead tree that held on to the topmost stone, and the roots that still do ----

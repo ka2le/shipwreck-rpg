@@ -34,21 +34,27 @@ export function createBites(forest,clearInput) {
   let plant, phase, age, from, exit, hit;
   const captured=()=>phase==='Grabbing' || phase==='Inside' || phase==='Spitting';
   const enter=name=>{phase=name;age=0;};
-  function reset() {
+  function release() {
     plant?.reset();
     plant=null;
     from=exit=null;
     hit=false;
     enter('Feeding');
   }
-  reset();
+  release();
+  function reset(retry) {
+    release();
+    for (const rig of plants) rig.meal?.reset(retry);
+  }
 
   function step(dt,ctx,sword) {
     const p=ctx.player;
     if (!p.hp || !dt) return;
+    for (const rig of plants) rig.meal?.step(dt,ctx,audio,plant===rig);
     if (!plant) {
       for (const rig of plants) {
-        if (distance(p,rig.origin)>reach) continue;
+        // One with a fish in its bill has no room for anybody else.
+        if (rig.meal?.phase || distance(p,rig.origin)>reach) continue;
         plant=rig;
         enter('Warning');
         plant.focus(p);
@@ -110,15 +116,19 @@ export function createBites(forest,clearInput) {
       const missed=phase==='Missed';
       plant.recover(smoothstep(age,0,missed?.7:1.3));
       // Standing still at the rim cannot start a second bite.
-      if (age>(missed?1:5) && d>reach+.2) reset();
+      if (age>(missed?1:5) && d>reach+.2) release();
     }
   }
 
   return {
     step, reset,
     add(rig) {plants.add(rig);},
-    remove(rig) {if (plant===rig) reset(); plants.delete(rig);},
-    motion(rig) {return plant===rig?phase:'Feeding';},
+    remove(rig) {
+      if (plant===rig) release();
+      rig.meal?.reset(true);
+      plants.delete(rig);
+    },
+    motion(rig) {return plant===rig?phase:rig.meal?.phase ?? 'Feeding';},
     view(camera) {if (captured()) plant.view(camera);},
     get captured() {return captured();},
     get lowerArm() {

@@ -4,7 +4,7 @@ They all live in [Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/v
 
 ## How dangerous they are
 
-Three octo-rats where the walk begins are the easiest fight. Everything else is weighed against them.
+The first octo-rats guard their meals alone. The pair on Moonbell ridge leads to the sword. The trios beyond the sword trail are the baseline for comparing the other fights.
 
 - [might.js](might.js) holds the health and the blow of every kind at level 1, and what each further level multiplies them by.
 - [realms.js](../../prototypes/valley-sword-01/realms.js) divides the valley into regions with a level of their own. [The plan for upgrades](../../docs/vision/progression.md) says what a hero needs for each.
@@ -12,9 +12,10 @@ Three octo-rats where the walk begins are the easiest fight. Everything else is 
 
 ## How they hunt
 
-One rule holds for every blow. It hits whoever stands still or backs away, and mostly whoever steps aside too early. It misses whoever steps aside once the animal has committed.
+Listen for a warning to break off and watch where the animal plants its feet. A running charge follows a retreat, but you can sidestep the charge when the animal commits. A planted Rime Antler sweeps in place. Back away from that one.
 
-- **Together** ([band.js](band.js)). Whoever notices the walker calls the others. They fan out, circle just outside the sword and take turns. Somebody who keeps backing away takes the ring along.
+- **Together** ([band.js](band.js)). Thorn Prowlers and Tapping Hunters can call the others. They fan out, circle just outside the sword and take turns. At the edge of a patch of Briar Seedlings, a single one can follow you out while the others keep digging. Barkjaws and Boundary Scavengers can also be drawn away one at a time.
+- **From above.** Singlewings wake one after another and dive in turns. Stormbells sink into sword range after a discharge. Each Glassbrood guards its own eggs and a Lantern Wyrm changes where it fires from.
 - **Alone** ([pursuit.js](pursuit.js)). The big ones aim at where somebody is heading, follow until the last moment and shrug off light cuts. A heavy third cut can still stop a warning.
 - **Leaving.** Every den has a leash. Go beyond it, or break sight and stay quiet, and they turn back. Wounds stay for as long as the walk lasts.
 

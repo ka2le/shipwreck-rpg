@@ -1,4 +1,4 @@
-import {DataTexture,Float32BufferAttribute,LinearFilter,LinearMipmapLinearFilter,
+import {DataTexture,DynamicDrawUsage,Float32BufferAttribute,LinearFilter,LinearMipmapLinearFilter,
   MeshBasicMaterial,RepeatWrapping} from 'three';
 import {Noise,Rand,clamp} from '../../../prototypes/valley-01/util.js';
 import {surface,v,dye,smooth,TAU} from '../scavenger/surfaces.js';
@@ -12,7 +12,7 @@ function limestone(noise) {
   for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
     const u=x/size, w=y/size;
     const strata=noise.tfbm(u,w,5,4);
-    const fleck=noise.tile(u*54,w*54,54);
+    const fleck=noise.tile(u*54,w*54,54,54);
     const mineral=smooth(.337,.557,strata+fleck*.44);
     const value=clamp(123+86*strata+41*fleck+131*mineral,22,255);
     const k=4*(y*size+x);
@@ -34,7 +34,7 @@ function dressing(root,site,phone,map) {
     const center=site.point(x,z);
     const top=v(center.x,center.y+h,center.z);
     const lean=r.range(-.29,.29), twist=r()*6;
-    const c=dye(r.pick([0x423e39,0x343b3c,0x2d3539,0x3e403c]));
+    const c=dye(r.pick([0x867664,0x716859,0x675c51,0x7d766c]));
     const n=w>.31?(phone?13:22):(phone?7:10);
     crags.grid(n,Math.ceil(n*.7),(u,t)=>{
       const a=TAU*u+twist;
@@ -48,12 +48,12 @@ function dressing(root,site,phone,map) {
         center.y+h*y,center.z-d*k*sin(a));
       const grit=noise.n3(p.x*11,p.y*21,p.z*13);
       const lichen=smooth(.19,.72,grit+.18*fissure+.23*rib);
-      return [p,c.clone().lerp(dye(0x337262),lichen*.63)
-        .multiplyScalar((.62+.67*t+.145*rib+.18*strata+.32*grit)*(.31+.69*smooth(-.21,.36,y)))];
+      return [p,c.clone().lerp(dye(0x8c973f),lichen*.7)
+        .multiplyScalar((.72+.73*t+.178*rib+.18*strata+.39*grit)*(.34+.66*smooth(-.21,.36,y)))];
     },false,1.7,.58*h);
     return top;
   }
-  const anchors=[rock(-2.268,1.699,.399,.456,.317),rock(2.281,1.673,.337,.409,.364)];
+  const anchors=[rock(-2.268,1.699,.425,.649,.317),rock(2.281,1.673,.351,.574,.364)];
   const rear=[rock(1.108,-2.681,.398,1.235,.411),rock(2.495,-1.683,.381,.834,.371)];
   for(const [x,z,n] of [[-2.27,1.69,8],[2.28,1.67,7],[1.436,-2.513,12],[-1.38,-2.509,6],[-2.628,-.077,7]]) {
     for(let i=0;i<n;i++) {
@@ -62,7 +62,7 @@ function dressing(root,site,phone,map) {
     }
   }
   const mineral=limestone(noise);
-  const rocks=crags.build('Damp limestone',{roughness:.438,map:mineral,bumpMap:mineral,bumpScale:.011});
+  const rocks=crags.build('Damp limestone',{roughness:.83,map:mineral,bumpMap:mineral,bumpScale:.011});
   const {position,uv}=rocks.geometry.attributes;
   for(let i=0;i<position.count;i++) {
     const y=position.getY(i);
@@ -86,8 +86,8 @@ function dressing(root,site,phone,map) {
   // An old meal hangs between the two rear stones. Individual threads
   // wrap across the swollen end, tapering into a twisted neck.
   function pod(u,t) {
-    const a=TAU*u, k=sin(PI*t)**.81*(.189-.126*t+.016*sin(7*a+4*t));
-    const p=v(hub.x+k*cos(a)-.069*(1-t),hub.y-.654*(1-t),hub.z-k*sin(a));
+    const a=TAU*u, k=sin(PI*t)**.81*(.246-.16*t+.016*sin(7*a+4*t));
+    const p=v(hub.x+k*cos(a)-.069*(1-t),hub.y-.797*(1-t),hub.z-k*sin(a));
     const c=dye(0x605349).lerp(dye(0xb3a38b),.44+.19*sin(17*t-9*a)+.17*cos(31*t+a));
     return [p,c];
   }
@@ -96,7 +96,7 @@ function dressing(root,site,phone,map) {
     const twist=r.range(-1.6,1.6);
     fibres.cord(3,14,t=>{
       const [p]=pod(twist*t+i*.38,t);
-      return [p,.0034,dye(0xe4ddca)];
+      return [p,.0052,dye(0xe4ddca)];
     });
   }
   root.add(fibres.build('Suspended cocoon',{roughness:.53,map}));
@@ -106,32 +106,57 @@ function dressing(root,site,phone,map) {
 export function den(root,site,phone,map) {
   const {anchors:[left,right],obstacles}=dressing(root,site,phone,map);
   const mark=site.point(-.387,2.126);
-  const knot=v(mark.x,mark.y+.135,mark.z);
+  const knot=v(mark.x,mark.y+.295,mark.z);
   const split=.414, silk=surface(), r=Rand(site.seed+31);
   const tip=v(), direction=right.clone().sub(left).setY(0);
   const along=direction.clone().multiplyScalar(1/direction.lengthSq());
   function path(t) {
     return t<split?left.clone().lerp(knot,t/split):right.clone().lerp(knot,(1-t)/(1-split));
   }
-  for(const [from,to] of [[0,split],[split,1]]) {
-    silk.cord(5,25,t=>[path(from+(to-from)*t),.0044,dye(0xe1eaff)]);
+  // Where the line splits it fans out and attaches deep in the crevices.
+  for(const [i,point] of [left,right].entries()) {
+    for(let j=0;j<11;j++) {
+      const start=path(i+(i?-1:1)*r.range(.051,.134));
+      const end=point.clone().add(v(r.range(-.134,.136),-r.range(.219,.463),r.range(-.19,.194)));
+      const sag=r.range(.023,.081);
+      silk.cord(3,5,t=>{
+        const p=start.clone().lerp(end,t);
+        p.y-=sag*sin(PI*t);
+        return [p,.0038,dye(0x958465)];
+      });
+    }
   }
-  for(let i=0;i<(phone?32:59);i++) {
+  for(const [from,to] of [[0,split],[split,1]]) {
+    silk.cord(5,25,t=>[path(from+(to-from)*t),.0076,dye(0xb7bacb)]);
+    // Narrow strands bow under the dew between points where they fuse.
+    for(const s of [-1,1]) {
+      silk.cord(3,32,t=>{
+        const p=path(from+(to-from)*t);
+        const bow=sin(PI*t)*sin(2*PI*t+.38)**2;
+        p.y-=bow*(s===1?.087:.043);
+        p.x+=s*.018*bow;
+        return [p,.0036,dye(0xcddef5)];
+      });
+    }
+  }
+  for(let i=0;i<(phone?37:63);i++) {
     const t=i===0?split:r.range(.022,.981);
-    const size=i===0?.033:.0054+.019*r()**2;
+    const size=i===0?.041:.007+.026*r()**2;
     const p=path(t);
     p.y-=size*.61;
     silk.grid(phone?5:7,phone?4:6,(u,w)=>{
       const a=TAU*u,h=PI*w, width=sin(h)*size*(1-.28*w**4);
       const pt=v(p.x+width*cos(a),p.y-size*1.14*cos(h),p.z-width*sin(a));
-      const c=dye(0x384554).lerp(dye(0xecffff),smooth(.038,.27,abs(w-.476)))
-        .multiplyScalar(1+2.6*smooth(.37,.19,w)+1.4*smooth(.71,.91,w));
+      const c=dye(0x223442).lerp(dye(0xffe6af),smooth(.41,.21,w))
+        .lerp(dye(0xc3e6fb),smooth(.53,.87,w))
+        .multiplyScalar(1+1.6*smooth(.31,.17,w)+1.9*smooth(.71,.86,w));
       return [pt,c];
     });
   }
-  const line=silk.build('Listening silk',{roughness:.121,emissive:0x626886,emissiveIntensity:.31});
+  const line=silk.build('Listening silk',{roughness:.161,emissive:0x8d99bc,emissiveIntensity:.24});
   root.add(line);
   const pos=line.geometry.attributes.position, rest=pos.clone();
+  pos.setUsage(DynamicDrawUsage);
   const stations=Float32Array.from({length:pos.count},(_,i)=>
     clamp(v().fromBufferAttribute(pos,i).sub(left).dot(along),0,1));
   const cross=v(), toward=v(sin(site.yaw),0,cos(site.yaw));
@@ -154,9 +179,9 @@ export function den(root,site,phone,map) {
         source=off;
       }
       pressed=tripped;
-      const pluck=a.state==='listen'?.027*sin(a.time*17)*smooth(.81,1,sin(a.time*2.6)):0;
+      const pluck=a.state==='listen'?.063*sin(a.time*17)*smooth(.39,1,sin(a.time*2.6)):0;
       const holding=a.state==='listen'||a.state==='windup'&&a.age<.12;
-      const amplitude=impulse*.128;
+      const amplitude=impulse*.159;
       const phase=36*a.time;
       function shake(t) {
         return sin(PI*t)*(amplitude*sin(phase-abs(t-source)*16)+pluck);
@@ -197,6 +222,7 @@ export function shade(root,ctx,feet) {
     polygonOffset:true,polygonOffsetFactor:-1});
   root.add(mesh);
   const g=mesh.geometry, p=g.attributes.position, coords=p.clone();
+  p.setUsage(DynamicDrawUsage);
   const rgba=[];
   for(let i=0;i<p.count;i++) rgba.push(.012,.009,.017,.67*smooth(1,.08,Math.floor(i/17)/4));
   g.setAttribute('color',new Float32BufferAttribute(rgba,4));

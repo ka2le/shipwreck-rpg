@@ -12,7 +12,7 @@ const free=new Set(['still','hunt','roam','withdraw']);
 
 export function createEncounter(ctx,site) {
   const {player,fullWorld}=ctx, phone=ctx.quality==='phone';
-  const [lock,warning,rush,rewind]=fullWorld?[.47,.63,.174,.82]:[.58,1.13,.264,1.57];
+  const [lock,warning,rush,rewind]=fullWorld?[.41,.7,.174,1.05]:[.58,1.13,.264,1.57];
   const root=new Group(), nest=new Group(), power=strength(ctx,site,{hp:440,damage:68});
   nest.position.set(site.x,0,site.z);
   nest.rotation.y=site.yaw;
@@ -24,7 +24,8 @@ export function createEncounter(ctx,site) {
   const bed=fullWorld?null:leafBed(site,phone,leaf);
   nest.add(body.mesh,skull.root);
   if(bed) nest.add(bed.root);
-  const target={id:site.id+'-viper',kind:'duskcoil',maxHp:power.hp,radius:.36,bodyRadius:0,hit};
+  const target={id:site.id+'-viper',kind:'duskcoil',maxHp:power.hp,radius:.36,bodyRadius:0,hit,
+    get lockIn(){return lock-a.age;}};
   const inside=hunt?.anchor ?? site.point(0,.69);
   const obstacles=hunt?[{
     get x(){return inside.x;},get z(){return inside.z;},

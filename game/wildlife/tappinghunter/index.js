@@ -25,8 +25,8 @@ function tap({forest,player},point) {
   forest.sound(true,pan,0,.084,890,380,.075*volume);
 }
 
-// In the Full world they swarm. One of them opens its hands while the next is already on its way in.
-const swarm={at:2,beat:.72,ring:3.75,reach:3.1,pace:6.7,sight:10.5,leash:26,room:1.12,close:1.05,rest:1};
+// Two quick rakes, a delayed third and a rest, like the tapping on the crust.
+const swarm={at:2,beat:[.78,1.04,1.62],ring:3.75,reach:3.1,pace:6.7,sight:6.6,notice:.6,leash:18,room:1.12,close:1.05,rest:1};
 
 export function createEncounter(ctx,site) {
   const patch=snowbells(site,ctx), first={...site.point(-.255,-.175),yaw:site.yaw+.636};
@@ -41,14 +41,16 @@ function createHunter(ctx,site,patch,home,pack) {
   const {player}=ctx, root=new Group();
   const body=hunter(ctx.quality,!!pack);
   const facing=home.yaw, solo=!home.slot, power=strength(ctx,site,{hp:74,damage:26});
-  const warning=pack ? .64 : .817, lock=pack ? .42 : .3, rest=pack ? .92 : 1.38;
+  const warning=pack ? .73 : .817, lock=pack ? .45 : .3, rest=pack ? .92 : 1.38;
   root.add(body.model);
   if(!pack) root.add(patch.root);
   const a={slot:home.slot ?? 0};
   const target={
     id:site.id+'-drummer'+(solo ? '' : '-'+(home.slot+1)),kind:'tappinghunter',radius:.551,bodyRadius:.379,maxHp:power.hp,
+    get lockIn(){return lock-a.age;},
     hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
       if(!ctx.hostile()||!target.hp) return 'miss';
+      a.provoked=true;
       target.hp=max(0,target.hp-damage);
       a.side=side;
       a.hitX=dx*knockback;
@@ -128,7 +130,6 @@ function createHunter(ctx,site,patch,home,pack) {
         enter('lunge');
       }
     } else if(a.state==='lunge') {
-      if(pack && a.age<.16) a.yaw+=clamp(angle(bearing(a,player)-a.yaw),-1.3*dt,1.3*dt);
       const s=sin(a.yaw), c=cos(a.yaw);
       const dx=player.x-a.x,dz=player.z-a.z;
       const step=a.distance*(smooth(0,.348,a.age)-smooth(0,.348,a.age-dt));

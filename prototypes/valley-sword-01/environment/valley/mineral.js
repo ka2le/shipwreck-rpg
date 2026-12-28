@@ -2,6 +2,7 @@
 // aFault carries the bedding coordinate, fissure depth, dampness and open sky.
 import { Geo, Rand, TAU, lerp, place, smooth } from '../../../valley-01/util.js';
 import { swap } from './ground.js';
+import { flint, shale } from './shale.js';
 
 const { abs, sin, cos, max, hypot }=Math;
 
@@ -10,6 +11,10 @@ export function mineral(rock) {
   m.customProgramCacheKey=()=>rock.customProgramCacheKey()+'-mineral';
   m.onBeforeCompile=(shader,renderer)=>{
     rock.onBeforeCompile(shader,renderer);
+    const tile=shale(shader.uniforms.uRock.value);
+    shader.uniforms.uRock={value:tile};
+    swap(shader,'fragmentShader','uniform sampler2D uRock, uMoss;',`uniform sampler2D uRock, uMoss;
+      ${flint(tile)}`);
     shader.vertexShader='attribute vec4 aFault; varying vec4 vFault;\n'+shader.vertexShader;
     shader.fragmentShader='varying vec4 vFault;\n'+shader.fragmentShader;
     // Instanced slabs are stretched in three independent directions. Correct
@@ -22,9 +27,12 @@ export function mineral(rock) {
       vec3 plane = normalize(cross(dFdx(vWP),dFdy(vWP)));
       vec3 rWN = normalize(mix(normalize(vWN),plane,.21))`);
     swap(shader,'fragmentShader','rp = vWP*1.04',`
-      rp = vWP*1.35 + .14*texture2D(uNoise,vWP.xz*.57+vWP.y*vec2(.31,-.42)).rgb`);
+      rp = vWP*.63 + .079*texture2D(uNoise,vWP.xz*.13+vWP.y*vec2(.11,-.14)).rgb`);
     swap(shader,'fragmentShader','texture2D(uMoss, vWP.xz*1.1 + vWP.y*vec2(.9,.7))',`
-      texture2D(uMoss, rp.zy)*rw.x + texture2D(uMoss, rp.xz)*rw.y + texture2D(uMoss, rp.xy)*rw.z`);
+      texture2D(uMoss, rp.zy*1.9)*rw.x + texture2D(uMoss, rp.xz*1.9)*rw.y + texture2D(uMoss, rp.xy*1.9)*rw.z;
+      vec4 mineralGrain=flint(vWP,rw,vViewPosition.z);
+      rk.r=clamp(rk.r+.56*mineralGrain.w,0.,1.)`);
+    swap(shader,'fragmentShader','rWN + bump*2.1','rWN + bump*1.72 + mineralGrain.xyz*.89');
     // Thin clay seams follow the same fold as the much wider recesses in the mesh.
     swap(shader,'fragmentShader','vec3 cM = mix(',`
       float bed = vFault.x + (bz.g-.5)*.24 + (rk.a-.5)*.09;
@@ -38,7 +46,9 @@ export function mineral(rock) {
       float stain = texture2D(uNoise,vec2(along*.33,vWP.y*.031)+.023*bz.gb).g;
       float damp = clamp(vFault.z + .75*(stain-.52) + .17*(bz.b-.5),0.,1.);
       float face = 1.-smoothstep(.5,.96,abs(rWN.y));
-      cR *= mix(vec3(.64,.77,.94),vec3(1.44,1.21,.86),smoothstep(.27,.75,strata.g));
+      cR *= mix(vec3(.51,.68,.88),vec3(1.55,1.16,.71),smoothstep(.27,.75,strata.g));
+      float calcite = smoothstep(.63,.75,bz.b+.33*(rk.r-.50))*smoothstep(.47,.67,strata.a);
+      cR += vec3(.14,.125,.095)*calcite;
       cR += vec3(.126,.112,.100)*smoothstep(.63,.75,strata.b+(rk.a-.50)*.28)*face;
       cR *= mix(.62,1.53,strata.r)*(1.-.76*max(crack*face,rift))*(1.-.74*joint);
       cR *= mix(vec3(1.),vec3(.30,.41,.47),damp);

@@ -2,7 +2,7 @@ import {Mesh,MeshBasicMaterial,Vector3,BufferGeometry,Float32BufferAttribute} fr
 import {Geo,Rand,smooth,TAU,lerp,clamp} from '../../../prototypes/valley-01/util.js';
 import {form,paint} from './surface.js';
 
-const {cos,sin,abs,floor,max}=Math;
+const {cos,sin,abs,floor,max,hypot}=Math;
 
 function contactShadow(top) {
   const geometry=new BufferGeometry(),idx=[],rgba=[];
@@ -63,6 +63,18 @@ export function basalt(site,skin,phone,eroded=false) {
     return ground(x,z)+.262-.025*(x*x+z*z)+.011*sin(9*x+3*z)*cos(3*x-7*z)
       +.006*sin(14*z-17*x)+.004*sin(39*x+14*z)*cos(17*z);
   }
+  // In the Full world the wyrm runs off the ledge onto the turf. Remember
+  // the ground it has crossed, a quarter of a metre at a time.
+  const turf=[];
+  const sod=(i,k)=>turf[i+64*k]??=site.point((i-32)/4,(k-32)/4).y-base;
+  function tread(x,z) {
+    const off=smooth(1.55,2,hypot(x,z));
+    if(!off) return top(x,z);
+    const u=clamp(x*4+32,0,62.999),v=clamp(z*4+32,0,62.999),i=floor(u),k=floor(v);
+    const near=lerp(sod(i,k),sod(i+1,k),u%1),far=lerp(sod(i,k+1),sod(i+1,k+1),u%1);
+    return lerp(top(x,z),lerp(near,far,v%1),off);
+  }
+  const under=eroded ? tread : top;
 
   function rock(x,z,rise,r,n,rings,main=false){
     const facets=main?10:rand.pick([5,6,7]),start=rand()*TAU;
@@ -139,5 +151,5 @@ export function basalt(site,skin,phone,eroded=false) {
     color.addUpdateRange(0,3*lit);
     color.needsUpdate=true;
   }
-  return {mesh,top,base,light,shadow:contactShadow(top)};
+  return {mesh,top:under,base,light,shadow:contactShadow(under)};
 }

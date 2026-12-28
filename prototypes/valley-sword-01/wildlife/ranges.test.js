@@ -59,7 +59,26 @@ test('the branches, lake, woods and snow routes all have separated dry encounter
     assert.ok(predators.some(s=>s.region===name),name);
   }
   assert.equal(spots.filter(s=>s.fish).length,4);
-  assert.ok([...worldSites,...predators].filter(s=>terrain.pathDist(s.x,s.z)<14).length>=160);
+  // The old 160-den minimum next to the tread counted each member of a
+  // firing line separately. Keep destinations, but let the player choose
+  // which of them to approach and leave room to disengage between fights.
+  const named=[...worldSites,...predators.filter(s=>s.region!=='wild')];
+  const nearby=named.filter(s=>terrain.pathDist(s.x,s.z)<14);
+  assert.ok(named.length>=155);
+  assert.ok(nearby.length>=90 && nearby.length<=115);
+  assert.ok(named.length-nearby.length>=40);
+  const shooters=named.filter(s=>['glassbrood','lanternwyrm'].includes(s.kind));
+  assert.equal(shooters.length,11);
+  for(const s of shooters) for(const t of shooters) if(s!==t) {
+    assert.ok(Math.hypot(s.x-t.x,s.z-t.z)>26,s.id+' fires into '+t.id);
+  }
+  for(const s of named) {
+    if(s.id==='thornprowler-cave') continue;
+    for(const id of ['bridge','falls','cave']) {
+      const p=trailStart(id);
+      assert.ok(Math.hypot(s.x-p.x,s.z-p.z)>24,s.id+' crowds '+id);
+    }
+  }
   assert.ok(spots.filter(s=>s.kind==='snails').length>=25);
   assert.ok(spots.some(s=>s.kind==='bloom'));
   for(const s of spots) {
@@ -133,17 +152,22 @@ test('extended trails mix specialist hunters with packs and leave room for a res
   const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   for(const trail of land.trails.filter(t=>t.pts.at(-1).s>300)) {
     const kinds=new Set();
-    let breath=0,longest=0;
+    let breath=0,longest=0,quiet=0;
     for(let i=1;i<trail.pts.length;i++) {
       const p=trail.pts[i];
       let near=false;
       for(const s of worldSites) if(gap(p,s)<14) {kinds.add(s.kind);near=true;}
       if(near || camps.some(c=>gap(p,c)<14)) breath=0;
-      else breath+=gap(p,trail.pts[i-1]);
+      else {
+        const step=gap(p,trail.pts[i-1]);
+        quiet+=step;
+        breath+=step;
+      }
       longest=Math.max(longest,breath);
     }
     assert.ok(kinds.size>=2,trail.id+' needs more than one type of specialist');
-    assert.ok(longest>8 && longest<95,trail.id+' longest clear stretch '+Math.round(longest)+'m');
+    assert.ok(quiet>trail.length*.5,trail.id+' less than half the path clear');
+    assert.ok(longest>30 && longest<95,trail.id+' longest clear stretch '+Math.round(longest)+'m');
   }
 });
 

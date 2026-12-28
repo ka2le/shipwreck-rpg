@@ -3,12 +3,12 @@ import {
 } from 'three';
 import {picture} from '../pictures.js';
 import {surface,v,smooth} from '../scavenger/surfaces.js';
-import {Rand,wrapPi} from '../../../prototypes/valley-01/util.js';
+import {Rand,wrapPi,lerp} from '../../../prototypes/valley-01/util.js';
 import {sculpt,shoulder,mouth} from './body.js';
 import {clutch} from './clutch.js';
 import {resting,spring} from './spring.js';
 
-const {sin,cos,max,min,PI,abs}=Math;
+const {sin,cos,max,min,PI,abs,hypot}=Math;
 const {clamp}=MathUtils;
 
 function textures() {
@@ -31,12 +31,12 @@ function textures() {
 
 // While pivoting, alternately lift diagonal pairs. Once placed, each
 // palm stays anchored through the recoil and the next intake of breath.
-function step(f,bones,bank,site,a,dt,down){
+// ox and oz are where the body stood when the palm came down.
+function step(f,bones,bank,a,dt,down){
   const {foot,elbow,x,z,side,front}=f,{yaw,floor}=a;
-  const error=wrapPi(a.land-f.angle);
-  if(!down && f.phase===1 && f.pair===a.pair && abs(error)>.067){
-    f.phase=0;
-    f.arc=error;
+  const error=wrapPi(a.land-f.angle),gone=hypot(a.x-f.ox,a.z-f.oz);
+  if(!down && f.phase===1 && f.pair===a.pair && (abs(error)>.067 || gone>.07)){
+    Object.assign(f,{phase:0,arc:error,px:f.ox,pz:f.oz});
   }
   let lift=0,turn=f.angle;
   if(f.phase<1) {
@@ -44,12 +44,15 @@ function step(f,bones,bank,site,a,dt,down){
     const k=smooth(0,1,f.phase);
     turn+=k*f.arc;
     lift=sin(k*PI);
+    f.ox=lerp(f.px,a.x+.08*a.vx,k);
+    f.oz=lerp(f.pz,a.z+.08*a.vz,k);
     if(f.phase===1) f.angle=turn;
   }
   const delta=wrapPi(turn-yaw),s=sin(turn),c=cos(turn);
-  const y=bank.floor(site.x+c*x+s*z,site.z+c*z-s*x)-floor;
+  const y=bank.floor(f.ox+c*x+s*z,f.oz+c*z-s*x)-floor;
+  const dx=f.ox-a.x,dz=f.oz-a.z,across=cos(yaw)*dx-sin(yaw)*dz,ahead=sin(yaw)*dx+cos(yaw)*dz;
   const palm=bones[foot];
-  palm.position.set(cos(delta)*x+sin(delta)*z,y+.115*lift+.002,cos(delta)*z-sin(delta)*x);
+  palm.position.set(cos(delta)*x+sin(delta)*z+across,y+.115*lift+.002,cos(delta)*z-sin(delta)*x+ahead);
   palm.rotation.set(-lift*.22,delta,-side*lift*.11,'YXZ');
   const hinge=bones[elbow];
   hinge.rotation.y=delta*.39;
@@ -108,16 +111,16 @@ export function rig(ctx,site) {
   const distant=assemble(far,'Distant skin',{roughness:.471});
 
   function reset(){
-    for(const f of feet) Object.assign(f,{angle:site.yaw+resting,phase:1});
+    for(const f of feet) Object.assign(f,{angle:site.yaw+resting,phase:1,ox:site.x,oz:site.z});
   }
   function pose(a,dt,d) {
     const {time,yaw,age,charge,alarm,snap,impact,side}=a;
     const s=sin(yaw),c=cos(yaw);
     const down=a.state==='dead'?smooth(0,.756,age):0,life=1-down;
     const calm=life*(1-alarm),breathe=sin(time*2.75)*life;
-    const floor=a.floor=bank.floor(site.x,site.z);
-    const ground=(x,z)=>bank.floor(site.x+c*x+s*z,site.z+c*z-s*x)-floor;
-    model.position.set(site.x,floor,site.z);
+    const floor=a.floor=bank.floor(a.x,a.z);
+    const ground=(x,z)=>bank.floor(a.x+c*x+s*z,a.z+c*z-s*x)-floor;
+    model.position.set(a.x,floor,a.z);
     model.rotation.y=yaw;
     const pitch=clamp((ground(0,-.8)-ground(0,.8))*.57,-.3,.3);
     const roll=clamp((ground(.75,0)-ground(-.75,0))*.61,-.3,.3);
@@ -131,8 +134,8 @@ export function rig(ctx,site) {
     bones[tail].rotation.set(tailPitch+.029*alarm-.055*down,
       .155*sin(time*1.77)*life+.14*impact*side,-.17*roll);
     bones[tip].rotation.set(-.062,.32*sin(time*1.77-.92)*life,0);
-    for(const f of feet) step(f,bones,bank,site,a,dt,down);
-    const egg=bank.update(time,a.offset,a.roll,d,yaw,palms);
+    for(const f of feet) step(f,bones,bank,a,dt,down);
+    const egg=bank.update(time,a.offset,a.roll,d,a,palms);
     const skull=bones[head],x=calm*a.offset*.462+.074*impact*side+.079*down*side;
     const reach=1+calm*a.roll-.148*charge-.122*alarm+.15*snap-.143*impact-.07*down;
     const tilt=.403*calm-.127*alarm-.19*charge-.121*snap+.126*down+.019*breathe;

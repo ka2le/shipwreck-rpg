@@ -100,6 +100,7 @@ export function createSword(ctx) {
 
   function reset() {
     clear();
+    audio.hushAll();
     moments?.reset();
     powers?.reset();
     aura?.reset();
@@ -120,15 +121,21 @@ export function createSword(ctx) {
     // Both hands are taken while they pull the walker up. In a hop the sword is free.
     const press = controls.readPress(), free = hoist()?.low !== false && !moments?.pull;
     rules.update(dt, free && (press || (!ctx.fullWorld && controls.held)), free && controls.held);
-    const scale = player.scale ?? 1;
+    const scale = player.scale ?? 1, gathering = audio.live();
     for (const t of targets) {
-      if (states.get(t.id) === t.state) continue;
+      const was = states.get(t.id), changed = was !== t.state;
+      if (!changed && !gathering.has(t.id)) continue;
       states.set(t.id, t.state);
+      if (changed) audio.hush(t.id);
       const distance = Math.hypot(t.x - player.x, t.z - player.z) / scale;
       if (distance > 14 || t.hp <= 0) continue;
-      const pan = Math.sin(bearing(player, t));
-      if (t.state === 'windup') audio.windup(pan, Math.min(1, 1.4 - distance / 14), t.kind);
-      if (t.state === 'leap' || t.state === 'lunge') audio.lunge(pan);
+      const angle = bearing(player, t), near = Math.min(1, 1.4 - distance / 14);
+      if (!ctx.fullWorld) {
+        if (t.state === 'windup') audio.windup(Math.sin(angle), near, t.kind);
+        else if (t.state === 'leap' || t.state === 'lunge') audio.lunge(Math.sin(angle));
+      } else if (!changed) audio.follow(t, angle, near);
+      else if (t.state === 'windup') audio.tell(t, angle, near, was === 'lunge');
+      else if (t.state === 'leap' || t.state === 'lunge') audio.launch(t.kind, angle, near);
     }
     // Raise the guard when somebody means harm. Keep it up briefly after a blow.
     wary = Math.max(0, wary - dt);

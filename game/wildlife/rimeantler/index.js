@@ -54,17 +54,19 @@ function edge(head) {
 
 export function createEncounter(ctx,site) {
   const root=new Group(),{player,fullWorld:wild}=ctx, power=strength(ctx,site,{hp:74,damage:31});
-  // In the open it charges faster, hardly pauses and follows whoever backs away.
-  const warning=wild?.88:1.12, lock=wild?.43:.53, rest=wild?1.16:1.68;
+  // The straight thrust chases a retreat. When crowded the stag plants
+  // its feet and folds the rack to one side for a broad, short sweep.
+  const warning=wild?.91:1.12, lock=wild?.49:.53, rest=wild?1.25:1.68;
   const home=site.point(-.52,-.23), facing=site.yaw+homeYaw;
   const patch=spring(ctx,site,root);
   const rig=stag(ctx,patch.height);
   const algae=garden(root,rig.head,patch.height,ctx.quality==='phone');
   root.add(rig.body);
   const touches=edge(rig.head);
-  const target={id:site.id+'-stag',kind:'rimeantler',radius:.69,bodyRadius:.55,maxHp:power.hp,hit};
+  const target={id:site.id+'-stag',kind:'rimeantler',radius:.69,bodyRadius:.55,maxHp:power.hp,hit,
+    get lockIn(){return lock-a.age;}};
   const a={},start={};
-  let spent, attempts,hits,aim,travel,again,patchOf;
+  let spent, attempts,hits,aim,travel,again,patchOf,sweeping;
   target.guard=guard(a,lock);
   function enter(state) {
     a.state=target.state=state;
@@ -86,7 +88,7 @@ export function createEncounter(ctx,site) {
   }
   function reset() {
     a.steadyUntil=0;
-    again=false;
+    again=sweeping=false;
     patchOf=0;
     Object.assign(a,{x:home.x,z:home.z,yaw:facing,time:0,feed:0,neck:.94,pitch:.55,
       look:-.096,roll:0,brace:0,drive:0,spin:0,chew:0,impact:0,down:0,side:1,vx:0,vz:0});
@@ -116,7 +118,10 @@ export function createEncounter(ctx,site) {
   function defend(dt) {
     if(a.state==='windup') {
       if(a.age<lock) {
-        if(wild) {
+        if(sweeping) {
+          aim=heading(a,player);
+          travel=clamp(distance(a,player)-2.15,-.46,.34);
+        } else if(wild) {
           const mark=foresee(a,player,warning-a.age+.3,.25);
           aim=mark.yaw;
           travel=clamp(mark.gap-2,-.35,3.9);
@@ -158,7 +163,7 @@ export function createEncounter(ctx,site) {
       const push=.104*(1-Math.exp(-11*a.age));
       move(start.x+a.vx*push,start.z+a.vz*push);
       if(a.state==='flinch'&&a.age>.51) enter('return');
-    } else if(wild && canPursue(ctx,a,home,11,24,target.engaged)) {
+    } else if(wild && canPursue(ctx,a,home,7.8,20,target.engaged)) {
       if(a.state!=='approach') enter('approach');
       aim=heading(a,a.trail??player);
       const off=turn(aim,dt), d=distance(a,player);
@@ -167,7 +172,11 @@ export function createEncounter(ctx,site) {
         const pace=min(7.1,2.6+a.age*7.5,a.trail ? 9 : 1.6+(d-2.6)*3.4)*smooth(.75,.2,off);
         move(a.x+dt*pace*sin(a.yaw),a.z+dt*pace*cos(a.yaw));
       }
-      if(!a.trail && d<3.5 && off<.3) {again=false; enter('windup');}
+      if(!a.trail && d<3.5 && off<.3) {
+        again=false;
+        sweeping=d<2.95;
+        enter('windup');
+      }
     } else if(a.state==='approach') enter('return');
     else if(!ctx.fullWorld&&threat&&distance(a,player)<3.15&&open()) {
       aim=heading(a,player);
@@ -209,7 +218,8 @@ export function createEncounter(ctx,site) {
     a.impact=damp(a.impact,hit?1-smooth(.12,.49,age):0,23,dt);
     a.brace=damp(a.brace,state==='windup'||strike?1:away,9,dt);
     a.drive=damp(a.drive,strike?sin(PI*k):0,23,dt);
-    const wide=wild ? .4 : 1.04, sweep=strike?lerp(-wide,wide+.07,k):(wide+.07)*away-wide*coil;
+    const wide=sweeping ? 1.16 : wild ? .4 : 1.04;
+    const sweep=(again ? -1 : 1)*(strike?lerp(-wide,wide+.07,k):(wide+.07)*away-wide*coil);
     // Drop the fork into the cut before release. The tips are already
     // travelling down when the shoulders turn through the locked bearing.
     const low=strike?1:away+.39*coil+.61*(state==='windup'?smooth(.83,warning,age):0);
@@ -248,18 +258,20 @@ export function createEncounter(ctx,site) {
         if(ctx.hurt({source:target,kind:'antler',x:a.x,z:a.z,damage:power.damage,knockback:4.7})==='hit') hits++;
       }
       if(a.age>=swing) {
-        // Badly hurt, it hooks back at once with the other side of the rack.
-        if(wild && !again && target.hp<target.maxHp*.5 && distance(a,player)<5) {
-          again=true;
+        // A wounded stag can hook back with the other side of its rack,
+        // but only if the walker stayed in reach of the first thrust.
+        if(wild && !sweeping && target.hp<target.maxHp*.5 && distance(a,player)<3.15 && open()) {
+          again=sweeping=true;
           enter('windup');
-          a.age=.24;
+          a.age=.12;
         } else enter('recover');
       }
     }
   }
   function state() {
     return {state:a.state,age:a.age,x:a.x,z:a.z,yaw:a.yaw,hp:target.hp,engaged:target.engaged,
-      locked:a.state==='lunge'||(a.state==='windup'&&a.age>=lock),attempts,hits};
+      locked:a.state==='lunge'||(a.state==='windup'&&a.age>=lock),attempts,hits,
+      sweeping:sweeping && (a.state==='windup'||a.state==='lunge')};
   }
   const ready=rig.ready.then(()=>{
     patch.texture(rig.grain);

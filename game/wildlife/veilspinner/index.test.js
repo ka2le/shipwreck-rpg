@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {startPose} from '../../../shared/walk.js';
 import {walker} from '../../../prototypes/valley-sword-01/trail.js';
 import {combat} from '../../../prototypes/valley-sword-01/sword/combat.js';
+import {habitat} from '../sites.js';
 import {createEncounter} from './index.js';
 
 function visit() {
@@ -81,4 +82,75 @@ test('A cut interrupts the weave, a full combo drops both fans, and retry respec
   assert.equal(target.hp,target.maxHp);
   assert.equal(actor.state().watering,true);
   assert.equal(actor.state().casts,0);
+});
+
+// The Full world on level ground, with somebody who keeps an eye on the spider.
+function hunt(constrain=(x,z)=>({x,z})) {
+  const site=habitat('veilspinner',0,0,0,1818).ground(()=>0);
+  const player={maxHp:2000},world={height:()=>0,constrain};
+  const actor=createEncounter({...world,quality:'phone',fullWorld:true,player,
+    hostile:()=>true,clearPath:()=>true,hurt:event=>sword.hurt(event)},site);
+  const [target]=actor.targets,move=walker(world,actor.targets);
+  const sword=combat({player,targets:actor.targets,fullWorld:true});
+  const gap=()=>Math.hypot(player.x-target.x,player.z-target.z);
+  Object.assign(player,startPose(world,{x:0,z:6.5}));
+  sword.reset();
+  actor.reset();
+  function step(forward=0,side=0) {
+    player.yaw=Math.atan2(player.x-target.x,player.z-target.z);
+    move(player,side,forward,1/30,false,false);
+    sword.update(1/30,false);
+    actor.update(1/30);
+    return actor.state();
+  }
+  return {sword,step,gap};
+}
+
+test('In the Full world the spider circles its prey and throws each net from another side',()=>{
+  const {sword,step}=hunt(),throws=[];
+  let last='collect',side=1,dodge=0;
+  for(let i=0;i<420;i++) {
+    const s=step(0,dodge-->0 ? side : 0);
+    if(s.locked && dodge<=0) {
+      side=-side;
+      dodge=22;
+    }
+    if(s.state==='lunge' && last!=='lunge') throws.push(s);
+    last=s.state;
+  }
+  assert.ok(throws.length>=3);
+  for(let i=1;i<throws.length;i++) assert.ok(Math.hypot(throws[i].x-throws[i-1].x,throws[i].z-throws[i-1].z)>1.5);
+  assert.equal(sword.state().taken,0,'a step to the side after the lock avoids every net');
+});
+
+test('A chased spider springs away twice at most and is then caught out of breath',()=>{
+  const {step,gap}=hunt();
+  let last={state:'collect',hits:0},side=1,dodge=0,springs=0,caught=0;
+  for(let i=0;i<900;i++) {
+    const evading=dodge-->0,s=step(evading ? 0 : 1,evading ? side : 0);
+    if(s.locked && dodge<=0) {
+      side=-side;
+      dodge=22;
+    }
+    if(s.hits>last.hits) springs=0;
+    if(s.state==='spring' && last.state!=='spring') springs++;
+    assert.ok(springs<=2);
+    if(s.winded) {
+      if(!last.winded) caught++;
+      if(s.age>.9) assert.ok(gap()<1.3,'nobody could reach it');
+      springs=0;
+    }
+    last=s;
+  }
+  assert.ok(caught>=1);
+});
+
+test('The spider turns round where the ground ends and still throws',()=>{
+  const {step}=hunt((x,z)=>({x:Math.max(-3,Math.min(3,x)),z:Math.max(-1.5,z)}));
+  let s;
+  for(let i=0;i<300;i++) {
+    s=step();
+    assert.ok(Math.abs(s.x)<3.01 && s.z>-1.51);
+  }
+  assert.ok(s.casts>=2);
 });

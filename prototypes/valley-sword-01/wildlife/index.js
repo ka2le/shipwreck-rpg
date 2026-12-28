@@ -2,11 +2,16 @@ import { Frustum, MathUtils, Matrix4, Sphere, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createWildlife as grazers, inGrove, limitMaps, release } from '../../living-grove-01/wildlife/index.js';
 import { bloomRig } from './bloom-rig.js';
+import { createMeal, silverfish } from './meal.js';
 import bloomUrl from '../../pelican-bloom-01/model/pelican-bloom.glb?url';
 import { plantBloom, scale } from './rosette.js';
 import { SIGHT, dissolve } from './sight.js';
 import { farther } from '../../../game/wildlife/distant.js';
 import { arrive, plainBones } from '../../../game/wildlife/arrive.js';
+
+// The bloom by the waterfall has open sky over the pool, in full view of the trail. Fish reach it from there.
+// Those under the trees and along the shore get none.
+const POOL={x:.43,z:-.9};
 
 export function createWildlife(options) {
   const {quality, renderer, scene, shared} = options;
@@ -41,6 +46,8 @@ export function createWildlife(options) {
     motion.place('waterfall-bloom');
     flower.visible=false;
     await arrive(flower,{renderer,camera,scene});
+    if (disposed) return;
+    motion.meal=createMeal(motion,silverfish(scene,shared),POOL);
     status='ready';
   }
 
@@ -72,11 +79,12 @@ export function createWildlife(options) {
     },
     state() {
       return {...snails.state(), bloom:{x,y,z,scale,status,distance,seconds,
-        visible:!!flower?.visible, motion:motion?.state()}};
+        visible:!!flower?.visible, motion:motion?.state(), meal:motion?.meal?.state()}};
     },
     dispose() {
       disposed=true;
       motion?.leave();
+      motion?.meal?.dispose();
       plain?.dispose();
       if (flower) release(flower);
       bed.dispose();

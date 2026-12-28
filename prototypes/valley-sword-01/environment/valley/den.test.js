@@ -15,6 +15,20 @@ test('all den meshes cover the storm shelter and leave room for the pack and a s
     }};
     const group=cave({Q:{name},seed,noise,land,mats,solids,root:new THREE.Group()});
     const stone=group.getObjectByName('shelter-stone');
+    const track=group.getObjectByName('den-silt').geometry.attributes.position;
+    for(let i=0;i<track.count;i++) {
+      if(Math.abs(track.getX(i))>2.1 || track.getZ(i)<-3.3 || track.getZ(i)>5) continue;
+      assert.ok(track.getY(i)>0 && track.getY(i)<.021,`${name} floor clears paw shadows`);
+    }
+    const teeth=group.getObjectByName('den-dripstone').geometry;
+    teeth.computeBoundingBox();
+    assert.ok(teeth.boundingBox.min.y>=2.64,`${name} overhead clearance`);
+    for (const mesh of ['den-scree','den-silt','den-dripstone','den-bones','shelter-stone']) {
+      const {position,aHearth}=group.getObjectByName(mesh).geometry.attributes;
+      assert.equal(aHearth.count,position.count);
+      assert.ok(aHearth.array.every(Number.isFinite));
+      assert.ok(aHearth.array.some(k=>k>0),`${name} light on ${mesh}`);
+    }
     ray.ray.direction.set(0,-1,0);
     for (const z of [-CAVE.back,-2,0,3,CAVE.front]) {
       for (const x of [-CAVE.half,-1.7,0,1.7,CAVE.half]) {
