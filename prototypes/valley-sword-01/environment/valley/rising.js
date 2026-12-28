@@ -88,7 +88,7 @@ const columnFragment=/* glsl */`
     float thickness=weight+.34*(1.-torn)-.40*torn-.42*over-.19*side*side+air*(.22+1.02*torn);
     float alpha=edge*smoothstep(.02,.72,thickness)*(.52+.48*weight);
     float high=vP.y-POOL.y;
-    alpha*=smoothstep(.0,.6,high)*(1.-smoothstep(WHOLE-.22,WHOLE-.02,t));
+    alpha*=smoothstep(.0,.2,high)*(1.-smoothstep(WHOLE-.22,WHOLE-.02,t));
     alpha*=smoothstep(.35,1.6,distance(vP,cameraPosition));
     // A band that is seen from its edge would be drawn as a white pipe.
     alpha*=far*mix(1.,smoothstep(.10,.55,abs(facing)),step(.001,side));
@@ -341,7 +341,8 @@ export function risingWater(env,uDay) {
   still(group,wetStone(env),crag(mineral(mats.rock),seasons),'wet-shoal',{ cast:false });
   add('gorge-pool',6,channel(env),riverVertex,riverFragment);
   add('brim-pool',6,brim(env),brimVertex,brimFragment);
-  add('rising-column',7,column(env),columnVertex,columnFragment);
+  // Its far side first and then the near one, or the threads would cut each other along the edges of the mesh.
+  add('rising-column',7,column(env),columnVertex,columnFragment).material.forceSinglePass=false;
   add('rising-spray',8,spray(env),sprayVertex,sprayFragment,THREE.Points);
   add('uptake',9,uptake(env),uptakeVertex,uptakeFragment);
   return group;
