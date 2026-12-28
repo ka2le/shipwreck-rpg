@@ -102,7 +102,7 @@ export function fitSun(light) {
   cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 4; cam.far = 125; cam.updateProjectionMatrix();
 }
 
-export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, camps, dense = false, flightStart, strokes, beds, rising, onForest, trees }) {
+export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, camps, dense = false, flightStart, strokes, beds, rising, onForest, trees, mountains }) {
   const Q = QUALITY[quality] || HIGH;
   seed = (Math.abs(Math.floor(seed)) || 1) % 100000;
 
@@ -217,7 +217,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const wildlife=await populate({scene,renderer,quality,seed,shared,tex,mats,noise,terrain:wide,habitats});
   const travel=shadowTravel(sun,renderer,shared);
   if (ways.land.paint) { Object.assign(flora,districtFlora({Q,seed,mats,tex})); await breathe(); }
-  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,camps,dense,flightStart,art,plant:trees?.plant}));
+  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,camps,dense,flightStart,art,plant:trees?.plant,mountains}));
   onForest?.(valley.forest,shared);
   // The stones of the first two woods can be climbed like those of the valley. So can the log beside the path.
   { const {holds}=ways.land, stones=[];

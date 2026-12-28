@@ -50,7 +50,7 @@ function nearby(circles, S=32) {
 }
 
 // Set trees and stones by looking at the ground they would stand on. Returns plain typed lists.
-export function* plantForest({ land, woodland, patch, solids, seed, reserved, bare=[], camps=[], dense=false }) {
+export function* plantForest({ land, woodland, patch, solids, seed, reserved, bare=[], camps=[], dense=false },mountains) {
   if (dense) bare=[...bare,...GLADES,...(land.rising ? BRIM : [])];
   const PITCH=land.paint ? 6.35 : 8.2;
   const occupied=(x,z,r)=>reserved?.(x,z,r) || land.paint && bare.some(b=>abs(x-b.x)<r+b.r && (x-b.x)**2+(z-b.z)**2<(r+b.r)**2);
@@ -119,8 +119,11 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
     }
   }
   yield;
-  const slopes=dense ? yield* plantSlopes(land,woodland,roll,list) : null;
+  const slopes=dense ? yield* plantSlopes(land,woodland,roll,list,mountains) : null;
   if (dense) yield* closeGaps();
+  // A few of the high firs stand on closed ground inside the survey.
+  if (mountains) for (let i=0; i<wild.y.length; i++)
+    wild.y[i]=mountains(wild.x[i],wild.z[i],wild.y[i],land.base);
   return { trees:wild, stand, rocks, slopes };
 
   // Young trees close the gaps of a wood. They keep off the trails, the camps and every trunk that stands
@@ -156,7 +159,7 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
 
 // The slopes that close the valley in are out of reach, so their woods only exist as cards. They climb from the
 // edge of the planted ground to the tree line and thin out on the way.
-function* plantSlopes(land, woodland, roll, list) {
+function* plantSlopes(land, woodland, roll, list, mountains) {
   const out={ ...list(), snow:[], autumn:[], wood:[], tone:[] }, P=9.2;
   for (let j=floor(-2350/P); j<floor(760/P); j++) {
     for (let i=floor(-1560/P); i<floor(1560/P); i++) {
@@ -168,8 +171,12 @@ function* plantSlopes(land, woodland, roll, list) {
       if (pick>.95*w) continue;
       if (hypot(land.plain(x+3,z)-land.plain(x-3,z),land.plain(x,z+3)-land.plain(x,z-3))/6>1.25) continue;
       const p=land.probe(x,z), q=land.season(x,z,p.snow), s=lerp(.72,1.25,roll(i,j,83))*lerp(1,.62,smooth(60,190,y));
+      // Keep slope cards on the same distant ground. A bare pass can
+      // decline a tree without disturbing the survey or any other stand.
+      const root=mountains ? mountains(x,z,p.y,land.base,true) : p.y;
+      if (root===null) continue;
       const broad=q.autumn>.35 && roll(i,j,84)<.7 || y<-40 && roll(i,j,84)<.32;
-      out.x.push(x); out.y.push(p.y-.5); out.z.push(z); out.s.push(s); out.a.push(roll(i,j,85)*TAU); out.kind.push(broad ? roll(i,j,86)>.5?1:0 : roll(i,j,86)<.4 ? 7 : 2+(roll(i,j,86)>.7?1:0)); out.h.push(roll(i,j,87));
+      out.x.push(x); out.y.push(root-.5); out.z.push(z); out.s.push(s); out.a.push(roll(i,j,85)*TAU); out.kind.push(broad ? roll(i,j,86)>.5?1:0 : roll(i,j,86)<.4 ? 7 : 2+(roll(i,j,86)>.7?1:0)); out.h.push(roll(i,j,87));
       out.leanX.push(0); out.leanZ.push(0); out.snow.push(.85*clamp(p.snow,0,1)); out.autumn.push(q.autumn); out.wood.push(.8*w); out.tone.push(1);
     }
     if (j%20===0) yield;

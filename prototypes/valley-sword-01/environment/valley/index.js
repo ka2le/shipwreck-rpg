@@ -40,7 +40,7 @@ export function reserveClearings(clearings) {
   };
 }
 
-export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], camps=[], dense=false, flightStart, art, plant=createForest }) {
+export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], camps=[], dense=false, flightStart, art, plant=createForest, mountains }) {
   const { land, solids }=ways, group=new THREE.Group(); group.name='wide-valley'; group.visible=false;
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
   // dense closes the woods, lets them climb and plants more beside the trails. Studies in one clearing do without.
@@ -49,11 +49,11 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   env.seasons=yield* paintLand(land,woodland);
   // The same small map tells every leaf and stone how much shade to expect beyond the shadow map.
   if (shared.uWoods) { shared.uWoods.value=env.seasons.uLand.value; shared.uWoodsR.value.copy(env.seasons.uLandR.value); }
-  const tiles=createTiles({ ...env, thaws:!!flightStart }); env.patch=tiles.patch; yield;
+  const tiles=createTiles({ ...env, thaws:!!flightStart, mountains }); env.patch=tiles.patch; yield;
   const beds=land.beds && drawBeds(env); yield;
   // Landmarks settle first. Trees and plants then keep clear of them.
   const marks=yield* createLandmarks(env); yield;
-  const plan=yield* plantForest(env), forest=yield* plant({ ...env, plan }); yield;
+  const plan=yield* plantForest(env,mountains), forest=yield* plant({ ...env, plan }); yield;
   if (land.paint) env.eachTrunk=forest.eachTrunk;
   // Keep the grazing grounds and snow beds clear of knee-high plants.
   env.bare.push(...clearings);

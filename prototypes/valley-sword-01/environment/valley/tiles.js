@@ -14,7 +14,7 @@ const { hypot, max, min } = Math;
 const SIZE=24, TOP=5, X0=-2304, Z0=-2688, NX=6, NZ=5;
 
 // thaws: somebody may take the snow away again, so no tile counts on lying under it from edge to edge.
-export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room, thaws=false }) {
+export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room, thaws=false, mountains }) {
   const N=Q.name==='high' ? 64 : Q.name==='low' ? 48 : 32, near=Q.name==='high' ? 44 : Q.name==='low' ? 37 : 33;
   const W=N+1, verts=W*W+4*W, RANGE=Array.from({length:TOP+1},(_,l)=>near*2**l), noise=land.noise, n2=noise.n2, patch=homePatch(noise);
   const group=new THREE.Group(); group.name='valley-ground'; parent.add(group);
@@ -70,7 +70,10 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
       for (let i=-1; i<=N+1; i++) {
         const x=x0+i*step, p=land.probe(x,z), inner=i>=0 && j>=0 && i<=N && j<=N;
         const s=x<56 && x>-56 && z>-90 && z<54 ? patch(x,z) : -9;
-        const y=p.y-sink(s)+(land.paint ? ledge(x,z,p,room,n2,land.base) : 0);
+        const ground=p.y-sink(s)+(land.paint ? ledge(x,z,p,room,n2,land.base) : 0);
+        // A study may reshape the distant skyline outside the surveyed walk.
+        // All tile levels, normals, skirts and morph targets use this same surface.
+        const y=mountains ? mountains(x,z,ground,land.base) : ground;
         H[(j+1)*G+i+1]=y;
         if (!inner) continue;
         const o=(j*W+i)*4, d=p.trail, wet0=max(1+1.1*(LAKE-p.y+.28),p.level>-900 ? 1+1.1*(p.level-p.y+.22) : 0);
