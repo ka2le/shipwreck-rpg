@@ -30,7 +30,7 @@ export function mountTravel({destinations,initial,touch,active,hold,choose}) {
   const list=panel.querySelector('[role=listbox]'), empty=panel.querySelector('.empty');
   const options=new Map(), sections=new Map();
   let selected=destination(destinations,initial), current, visible=destinations;
-  let resume,locked;
+  let resume,unlock;
   for(const place of destinations) {
     if(!sections.has(place.group)) {
       const group=document.createElement('div'), label=document.createElement('h3');
@@ -77,7 +77,11 @@ export function mountTravel({destinations,initial,touch,active,hold,choose}) {
   }
   function open(keyboard) {
     if(document.querySelector('dialog[open]')) return;
-    locked=!!document.pointerLockElement;
+    // The browser can clear pointerLockElement before it delivers the
+    // unlock event. Let the walk receive that event while still on hold.
+    unlock=document.pointerLockElement
+      ? new Promise(done=>document.addEventListener('pointerlockchange',done,{once:true}))
+      : null;
     resume=active() ? hold() : null;
     button.setAttribute('aria-expanded','true');
     search.autofocus=keyboard || !touch;
@@ -86,13 +90,17 @@ export function mountTravel({destinations,initial,touch,active,hold,choose}) {
     if(search.autofocus) search.select();
     if(!current && visible.length) point(selected ?? visible[0]);
   }
-  function close() {
+  function dismiss(done) {
     button.setAttribute('aria-expanded','false');
     panel.close();
-    if(resume) resume(); else button.focus({preventScroll:true});
+    if(unlock) unlock.then(done);
+    else done();
+  }
+  function close() {
+    dismiss(resume ?? (()=>button.focus({preventScroll:true})));
   }
   function jump(place,event) {
-    const capture=locked || (!resume && !touch && event.detail>0);
+    const capture=!!unlock || (!resume && !touch && event.detail>0);
     if(selected) options.get(selected).removeAttribute('aria-current');
     selected=place;
     options.get(place).setAttribute('aria-current','location');
@@ -100,9 +108,7 @@ export function mountTravel({destinations,initial,touch,active,hold,choose}) {
     const url=new URL(location.href);
     url.searchParams.set('start',place.id);
     history.replaceState(history.state,'',url);
-    button.setAttribute('aria-expanded','false');
-    panel.close();
-    choose(place.start,capture);
+    dismiss(()=>choose(place.start,capture));
   }
   if(selected) options.get(selected).setAttribute('aria-current','location');
   button.onclick=e=>open(e.detail===0);
