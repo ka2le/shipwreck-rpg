@@ -12,7 +12,7 @@ import { createCover } from './cover.js';
 import { createWaters } from './waters.js';
 import { createLandmarks } from './landmarks.js';
 import { createAir } from './air.js';
-import { KEEPS } from './keeps.js';
+import { KEEPS, LAWNS } from './keeps.js';
 
 // Moist grove air inside, clear mountain air outside: density, falloff with height, base, near dimming.
 const CLEAR=[.0011,.0075,-70,.4], COOL=[.47,.58,.66];
@@ -58,7 +58,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   // Keep the grazing grounds and snow beds clear of knee-high plants.
   env.bare.push(...clearings);
   if (dense) env.bare.push(...KEEPS);
-  if (dense) env.grazed=clearings.filter(c=>c.kind).concat(camps.filter(c=>c.big));
+  if (dense) env.grazed=clearings.filter(c=>c.kind).concat(camps.filter(c=>c.big),LAWNS);
   const cover=yield* createCover(env,flightStart), waters=yield* createWaters(env), weather=createAir(env); yield;
   const scree=land.paint && createScree(env,tiles.spacing);
   const start=flightStart || SPAWN;
