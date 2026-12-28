@@ -224,6 +224,11 @@ export function createSword(ctx) {
     // How fast the walker is falling, 0 to 1.
     hurl(speed) { rushing = speed; },
     get attacking() { return !!rules.swing; },
+    // Let little creatures duck a passing hand without registering as targets.
+    get striking() {
+      const s=rules.swing;
+      return s && s.t>=s.spec.hit[0] && s.t<=s.spec.hit[1] ? s.spec : null;
+    },
     // How far the blow that is under way can be heard, see pursuit.js.
     get noise() { return rules.swing && (gear?.noise ?? true); },
     // The same sword for the world, where it waits to be found.

@@ -29,6 +29,7 @@ const regions={
   moonbell:'Moonbell ridge', deepwood:'Deep wood'
 };
 const aliases={
+  crawlers:'tiny insects beetles trees rocks punch scatter',
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',
   'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'white-stag':'shapeshifter', 'earth-wave':'gravity',
   'seasonal-oak':'season tree winter spring summer autumn', 'night-rock':'night cave moon',
