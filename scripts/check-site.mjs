@@ -271,7 +271,8 @@ try{
   await valley.keyboard.press('Escape');
   await valley.waitForSelector('#satchel',{state:'hidden'});
   // The mole once raced for treasure without being drawn.
-  await valley.waitForFunction(()=>window.groveReport().combat.loot?.shown);
+  // The walk goes on a moment after the satchel has closed. Keys do nothing until then.
+  await valley.waitForFunction(()=>window.groveReport().active && window.groveReport().combat.loot?.shown);
   await valley.keyboard.press('f');
   await valley.waitForSelector('#flight-hud:visible');
   await valley.keyboard.down('e');
