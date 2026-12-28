@@ -12,7 +12,7 @@ export class Moments {
   // gear is told when the hero really has it.
   constructor(arm, {camera, audio, gear, quake = () => {}}) {
     Object.assign(this, {arm, camera, audio, gear, quake});
-    this.grasp = {pose: [V(0, 0, 0), V(0, 1, 0), V(1, 0, 0)], weight: 0};
+    this.grasp = {pose: [V(0, 0, 0), V(0, 1, 0), V(1, 0, 0)], weight: 0, draw: true};
     const shape = stone();
     // One material for each of them, so that all are ready before the first is found.
     this.loose = new Map(EMERALDS.map(e => {
@@ -102,19 +102,25 @@ export class Moments {
     if (dead && this.pull) this.reset();
     const {pull, site, grasp, arm} = this;
     if (pull) {
-      const t = pull.t += dt, tug = smoothstep(t, .3, .5) * (1 - smoothstep(t, .55, .66)) * .45 + smoothstep(t, .68, PULL);
+      const t = pull.t += dt, tug = smoothstep(t, .3, .5) * (.36 - .24 * smoothstep(t, .53, .68)) + .88 * smoothstep(t, .68, PULL);
+      // The grove has already drawn the hilt. Grip that exact position, then
+      // ease the wood apart for the next frame. The first tug gains a little.
+      const {at, point, edge} = site.hilt(), [hand, blade, side] = grasp.pose;
       site.strain(tug, t);
-      const {at, point, edge} = site.hilt(), side = this.aim(edge);
-      if (side.x > 0) side.negate(); // both faces of the sword are alike, so take it the way the hand likes it
-      this.see(at, grasp.pose[0]);
-      this.aim(point, grasp.pose[1]);
-      grasp.pose[2].copy(side);
-      grasp.weight = smoothstep(t, .02, .3);
+      this.aim(point, blade);
+      this.aim(edge, side);
+      if (side.x < 0) side.negate();
+      const reach = 1 - smoothstep(t, .02, .3);
+      this.see(at, hand);
+      hand.x += reach * lerp(.19, .41, this.narrow);
+      hand.y -= reach * reach * .42;
+      hand.z += reach * .37;
+      grasp.weight = 1;
       arm.brace = grasp;
       if (t > .3 && !pull.groan) { pull.groan = true; this.audio.creak(1); this.quake(.12); }
       if (t > .68 && !pull.groaned) { pull.groaned = true; this.audio.creak(2); this.quake(.2); }
       if (t >= PULL) {
-        const pose = grasp.pose.map(v => v.clone()), k = this.narrow;
+        const k = this.narrow;
         this.pull = null;
         arm.brace = null;
         grasp.weight = 0;
@@ -123,15 +129,20 @@ export class Moments {
         this.audio.drawn();
         this.quake(.3);
         arm.heat = 1;
-        // Out of the wood, round with the point and up into the light.
-        const x = lerp(.4, 1, k), hold = [V(.27 * x, lerp(-.34, -.29, k), lerp(-1.02, -.88, k)), V(lerp(-.34, -.68, k), .7, -.3), V(-.8, -.55, -.12)];
+        // Lift first. Let the point trail the hand, turn the edge through
+        // the light on the right, then let its weight lead the descent.
+        const x = Math.min(1, arm.camera.aspect / 1.53), depth = .14 * (1 - k);
+        const key = (t, h, y, z, dx, dy, dz, edge) => [t, V(h * x, y, z), V(dx * x, dy, dz), edge];
         arm.play([
-          [.26, V(.13 * x, -.13, -.8), V(.04, -.94, -.32), V(-1, -.02, 0)],
-          [.46, V(.2 * x, -.17, -.74), V(-.06, -.2, -1), V(-.95, -.2, .02)],
-          [.7, V(.27 * x, -.27, -.8), V(-.42 * x, .72, -.55), V(-.86, -.42, -.1)],
-          [.95, ...hold],
-          [1.95, hold[0].clone().add(V(-.01, .012, .015)), hold[1].clone().add(V(-.06, .02, .02)), hold[2]]
-        ], pose);
+          key(.17, .14, -.16, -.93, .13, -.84, -.52, V(.94, .22, -.26)),
+          key(.34, .31, -.19, -.84 - depth, .31, -.47, -.83, V(.44, .85, -.31)),
+          key(.51, .38, -.26, -.8 - depth, .21, .08, -.97, V(-.46, .82, -.04)),
+          key(.71, .38, -.3, -.83 - depth, .03, .58, -.81, V(-.93, .26, .18)),
+          key(.96, .36, -.29, -.86 - depth, -.055 * k, .77, -.64, V(-.93, .08, .11)),
+          key(1.26, .34, -.28, -.85 - depth, -.09 * k, .76, -.65, V(-.91, -.21, -.21)),
+          key(1.56, .36, -.3, -.82 - depth, -.06 * k, .71, -.7, V(-.94, -.05, -.07)),
+          key(1.82, .40, -.34, -.79 - depth, -.05 * k, .62, -.78, V(-.87, -.12, -.23))
+        ], grasp.pose);
         // What was found too early now has its place.
         for (const id of this.gear.loose) this.queue.push([id, null]);
       }

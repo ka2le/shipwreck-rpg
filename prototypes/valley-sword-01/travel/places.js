@@ -36,7 +36,7 @@ const aliases={
   'rats-hill':'octorat single second left fork',
   'rats-pond':'octorat single second right fork waterfall',
   'spur-rats-0':'octo-rats octorats two 2 bare hands before sword fireflies',
-  sword:'fireflies blade',
+  sword:'fireflies blade pickup draw hilt',
   'singlewing-fern':'bats swoop sword combat',
   'silkslug-fern':'silk slug snap dodge',
   'mantleback-shore':'spores shove dodge',

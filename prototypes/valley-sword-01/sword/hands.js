@@ -272,7 +272,7 @@ export function makeHand() {
   hand.rotation.y = Math.PI + 1.16;
   hand.position.y = .024;
   hand.updateMatrix();
-  return {hand, wrist: wrist.applyMatrix4(hand.matrix)};
+  return {hand, wrist: wrist.applyMatrix4(hand.matrix), wristAxis: along.transformDirection(hand.matrix)};
 }
 
 // The same glove, open on the edge of a ledge. Palm down, fingers along -Z and bent

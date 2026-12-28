@@ -6,6 +6,12 @@ For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead
 
 For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Drawing the sword
+
+Does the blade feel heavy as it comes free, and can you still see the trail? [Start at the hollow tree with bare hands](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=sword&arms=bare). Hold **W** to reach the hilt. Let go as the wood creaks. Watch the point turn up on the right, catch the light and drop back to its usual low carry. Press **E** once the sword comes free to cut the motion short.
+
+To try again, open **Pause**, choose **Start over** and **With bare hands**. The [previous draw](https://github.com/ka2le/shipwreck-rpg/tree/4b03223/prototypes/valley-sword-01) held the blade across the trail.
+
 ## Finding the sword
 
 Does fighting two octo-rats together feel manageable after facing them one at a time? [Start with bare hands](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?arms=bare) for this visit, or compare the [previous opening](https://github.com/ka2le/shipwreck-rpg/tree/80420b7/prototypes/valley-sword-01).

@@ -102,9 +102,9 @@ export class SwordArm {
     this.camera = new THREE.PerspectiveCamera(54, 1, .02, 6);
     this.arm = new THREE.Group();
     const world = lowCarry && old;
-    const {hand, wrist} = world ? makeWorldHand() : makeHand();
+    const {hand, wrist, wristAxis} = world ? makeWorldHand() : makeHand();
     this.sword = makeSword(old);
-    this.wrist = wrist; this.hand = hand;
+    this.wrist = wrist; this.hand = hand; this.wristAxis = wristAxis; this.gripAngle = hand.rotation.y;
     this.held = new THREE.Group(); this.held.add(this.sword.sword, hand);
     this.forearm = world ? makeWorldForearm(hand.material) : makeForearm();
     this.arm.add(this.held, this.forearm); this.scene.add(this.arm);
@@ -118,7 +118,7 @@ export class SwordArm {
 
   reset() {
     blendPose(this.rest, this.rest, 0, this.now);
-    this.carry = 1; this.act = null; this.far = 0;
+    this.carry = 1; this.act = null; this.far = this.roll = this.align = 0;
     this.points.length = 0; this.lag.setScalar(0); this.swing = null;
     this.lastT = this.step = this.stride = this.jolt = this.heat = this.drop = this.time = this.tilt = 0;
   }
@@ -188,7 +188,7 @@ export class SwordArm {
   // A little scene the hand plays by itself, unless a swing cuts it short. keys are [time, ...pose].
   play(keys, from) {
     if (from) { blendPose(from, from, 0, this.now); this.carry = 0; }
-    this.act = {keys, t: 0, start: pose().map((v, i) => v.copy(this.now[i]))};
+    this.act = {keys, t: 0, draw: !!from, release: !!from, start: pose().map((v, i) => v.copy(this.now[i]))};
   }
   stage(dt) {
     const {act} = this, {keys, start} = act, list = [[0, ...start], ...keys, [keys.at(-1)[0] + .5, ...this.rest]];
@@ -197,7 +197,9 @@ export class SwordArm {
     let i = 0;
     while (i < list.length - 2 && act.t > list[i + 1][0]) i++;
     const at = j => list[clamp(j, 0, list.length - 1)].slice(1), k = clamp((act.t - list[i][0]) / (list[i + 1][0] - list[i][0]), 0, 1);
-    curvePose(at(i - 1), at(i), at(i + 1), at(i + 2), i === 0 || i === list.length - 2 ? smoothstep(0, 1, k) : k, this.now);
+    // Accelerate out of the wood without stopping on the first key.
+    const u = act.draw && !i ? k * k * (2 - k) : i === 0 || i === list.length - 2 ? smoothstep(0, 1, k) : k;
+    curvePose(at(i - 1), at(i), at(i + 1), at(i + 2), u, this.now);
     act.over = i === list.length - 2 ? k : 0;
   }
 
@@ -209,6 +211,8 @@ export class SwordArm {
     if (swing && swing !== this.swing) { for (let i = 0; i < 3; i++) this.start[i].copy(this.now[i]); this.lastT = 0; }
     this.swing = swing;
     if (swing) this.act = null;
+    // The grove has already drawn the planted sword on the release frame.
+    const release = this.act?.release;
     const pace = swing?.spec.pace ?? 1, t = swing ? swing.t * pace : 0;
     // Let the guard rise as the pack closes. A cut can interrupt the lift.
     if (this.lowCarry) {
@@ -226,7 +230,8 @@ export class SwordArm {
         this.points.push({a: V(0, .26, 0).applyMatrix4(m), b: V(0, BLADE.to * .995 + longer, 0).applyMatrix4(m), age: Math.max(0, t - s) / pace});
       }
       this.lastT = t; this.sample(n, t, this.now);
-    } else if (this.act) this.stage(dt);
+    } else if (release) this.act.release = false;
+    else if (this.act) this.stage(dt);
     else blendPose(this.now, this.rest, 1 - Math.exp(-11 * dt), this.now);
     // On the edge of a ledge the fist holds on to the stone, see grip.js. The same when it pulls the sword out.
     const brace = this.brace?.weight || 0;
@@ -236,6 +241,7 @@ export class SwordArm {
     // Weight: the arm trails the view, bobs with each step and leans into strafes.
     const ease = 1 - Math.exp(-13 * dt);
     this.lag.x += (clamp(look.x * 1.5, -.13, .13) - this.lag.x) * ease; this.lag.y += (clamp(look.y * 1.5, -.1, .1) - this.lag.y) * ease; this.lag.z += (strafe * .05 - this.lag.z) * ease;
+    if (this.brace?.draw) this.lag.setScalar(0);
     this.stride += (Math.min(1, speed / 4) - this.stride) * (1 - Math.exp(-9 * dt)); this.step = player.stride * 1.95;
     const calm = swing ? .3 : this.act ? .3 + .7 * (this.act.over ?? 0) : 1 - brace, bobX = Math.cos(this.step) * .014 * this.stride * calm, bobY = -Math.abs(Math.sin(this.step)) * .02 * this.stride * calm, breath = Math.sin(this.time * 1.6) * .0045 * calm, jolt = this.jolt * this.jolt;
     this.arm.position.set(bobX - this.lag.x * .32, bobY + breath + this.lag.y * .3 - jolt * .06 - this.drop * .7, jolt * .05);
@@ -250,14 +256,34 @@ export class SwordArm {
     }
 
     this.held.visible = this.forearm.visible = this.armed || brace > 0;
-    this.sword.sword.visible = this.armed;
+    this.sword.sword.visible = this.armed && !release;
     this.held.matrixAutoUpdate = false; this.matrixFor(this.now, this.held.matrix); this.held.matrixWorldNeedsUpdate = true;
-    const wrist = this.forearm.position.copy(this.wrist).applyMatrix4(this.held.matrix);
+    // The thumb starts down. Roll the gloved palm around the shaft as
+    // the point comes forward. Bring the elbow round with the wrist wraps.
+    if (this.brace?.draw || this.act?.draw) {
+      const age = this.act?.t ?? 0, basis = this.held.matrix.elements;
+      // Grip from the right whichever side of the tree we came from.
+      const approach = Math.atan2(-basis[8], basis[0]) * (1 - smoothstep(0, .17, age));
+      this.roll = approach - 2.04 * (1 - smoothstep(.12, .74, age));
+      this.align = lerp(.5, .76, smoothstep(.22, .7, age)) * (1 - (this.act?.over || 0));
+    } else if (this.roll || this.align) {
+      // A cut can interrupt the turn. Recover the fighting grip in the wind-up.
+      this.roll += clamp(-this.roll, -dt * 26, dt * 26);
+      this.align = Math.max(0, this.align - dt * 8);
+    }
+    this.hand.rotation.y = this.gripAngle + this.roll;
+    const wrist = this.forearm.position.copy(this.wrist);
+    if (this.roll) wrist.applyAxisAngle(V(0, 1, 0), this.roll);
+    wrist.applyMatrix4(this.held.matrix);
     const forearm = V(.42 + wrist.x * .32, -.66, .02).sub(wrist);
     // Stretched out far, the elbow is still out of sight.
     this.far += (Math.max(brace, this.act ? 1 : 0) - this.far) * (1 - Math.exp(-14 * dt));
     this.forearm.scale.y = lerp(1, Math.max(1, forearm.length() / .58), Math.max(brace, this.far));
     forearm.normalize();
+    if (this.align && this.wristAxis) {
+      const along = this.wristAxis.clone().applyAxisAngle(V(0, 1, 0), this.roll).transformDirection(this.held.matrix);
+      forearm.lerp(along, this.align).normalize();
+    }
     // Keep the bracer at least 37 degrees off the wrist-to-pommel line.
     // Bias the elbow right when they line up so it doesn't flip sides.
     const pommel = V(0, -.128, 0).applyMatrix4(this.held.matrix).sub(wrist).normalize();
