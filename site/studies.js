@@ -3,6 +3,10 @@ import './studies.css';
 
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
+  ['wind-walk-01', 'Walk on the wind – Test 1', 'Follow the leaves out over the gorge. Stop above the river.'],
+  ['night-cave-01', 'Enter the night inside a rock – Test 1', 'Step through the boulder and wade into the moonlit lake.'],
+  ['walking-mountain-01', 'Watch a mountain walk – Test 1', 'Watch the double summit just to the right of the sun.'],
+  ['sky-jellies-01', 'Watch giant jellyfish swim overhead – Test 1', 'Walk left along the shore as the blue jellyfish crosses the lake.'],
   ['sleeping-hill-02', 'Climb the sleeping hillside – Test 2', 'Look down from the ridge, then walk around the pools.'],
   ['root-door-02', 'Shrink at the root door – Test 2', 'Circle the oak at full height or step off the path among the beetles.'],
   ['season-tree-02', 'Turn the seasons around a tree – Test 2', 'Walk around the flowering oak to see frost, autumn leaves and fruit.'],
