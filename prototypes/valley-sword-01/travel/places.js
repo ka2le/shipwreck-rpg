@@ -34,6 +34,7 @@ const aliases={
   rats:'fists punches bare hands combat',
   'singlewing-fern':'bats swoop sword combat',
   'silkslug-fern':'silk slug snap dodge',
+  'mantleback-shore':'spores shove dodge',
   crawlers:'tiny insects beetles trees rocks punch scatter',
   overlook:'far really distant trees forest canopy horizon',
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',

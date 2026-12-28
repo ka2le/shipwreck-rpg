@@ -6,6 +6,16 @@ Try **Sword · hollow tree** first. Walk straight ahead to draw the blade, then 
 
 For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## Catching a leap
+
+Can you interrupt a spring with one punch and land the second before the rat slips away? Compare the [previous fight](https://github.com/ka2le/shipwreck-rpg/tree/edd030e/prototypes/valley-sword-01) with these approaches. **R** repeats the approach. The equipment in these links lasts for the visit.
+
+- [Bare hands in the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?arms=bare). Walk forward with **W**. When the first octo-rat springs, face it and tap **E** or click. Step in with the opposite fist. Each glove meets one body while extended. The rats run and leap at their old speed.
+- [Sword at the fern roost](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=singlewing-fern&arms=sword). Watch the Singlewing spread its wings, sidestep as it dives, then cut as it flares low in front of you. The blade comes up when a fight starts and drops back out of the way on the trail.
+- [Silk Slug](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=silkslug-fern&arms=sword) and [Mantleback](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=mantleback-shore&arms=sword). Watch the slug turn or the spores fly. Step across the strike with **A** or **D**. A light cut alone won't stop either animal.
+
+Hold to keep swinging. Release to finish the current blow or tap again during recovery to queue the next. Listen for a scrape on a glancing blow and a heavier impact when you catch an exposed opponent.
+
 ## Paths between the trees
 
 Walk between the trees on the [first ridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=gate-ridge) and look back. Through the gap you can see the opposite shore. Step through to reach it, turn around and walk back, or follow the lake east to another pair of trees. Each of the [six crossings](portals/README.md) connects two places in the valley. The [tree portal study](../tree-portal-02/README.md) keeps the earlier walk.
