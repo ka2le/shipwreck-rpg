@@ -225,6 +225,12 @@ async function boot(){
       'walking-mountain-01':()=>import('../prototypes/walking-mountain-01/trail.js'),
       'night-cave-01':()=>import('../prototypes/night-cave-01/trail.js'),
       'sky-jellies-01':()=>import('../prototypes/sky-jellies-01/trail.js'),
+      'root-door-03':()=>import('../prototypes/root-door-03/trail.js'),
+      'sleeping-hill-03':()=>import('../prototypes/sleeping-hill-03/trail.js'),
+      'season-tree-03':()=>import('../prototypes/season-tree-03/trail.js'),
+      'rising-falls-02':()=>import('../prototypes/rising-falls-02/trail.js'),
+      'looped-hill-02':()=>import('../prototypes/looped-hill-02/trail.js'),
+      'tree-portal-02':()=>import('../prototypes/tree-portal-02/trail.js'),
       'root-door-02':()=>import('../prototypes/root-door-02/trail.js'),
       'sleeping-hill-02':()=>import('../prototypes/sleeping-hill-02/trail.js'),
       'season-tree-02':()=>import('../prototypes/season-tree-02/trail.js'),
@@ -244,6 +250,7 @@ async function boot(){
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
     const edgePass=['wind-walk-02','walking-mountain-02','night-cave-02','sky-jellies-02',
       'wind-walk-01','walking-mountain-01','night-cave-01','sky-jellies-01',
+      'root-door-03','season-tree-03','sleeping-hill-03','rising-falls-02',
       'root-door-02','season-tree-02','sleeping-hill-02',
       'root-door-01','season-tree-01','rising-falls-01','treegen-02','treegen-03'].includes(study)
       || (study==='treegen-01' && qualities.includes(requested));
