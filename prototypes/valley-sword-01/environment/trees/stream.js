@@ -50,6 +50,7 @@ function detail(group,id,file,shared,reach) {
   const shade=draw.map(b=>batch(group,b.geometry,b.material,id+'-shadow',0,true));
   if(crown)shade[1].instanceColor=crown.instanceColor;
   return {
+    wood,
     draw(entries) {
       entries.sort((a,b)=>a.d-b.d);
       for(const b of draw)place(b,entries);
@@ -152,16 +153,24 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
     for(const {mode,host} of rows)host.visible=mode==='valley'?revealed:
       mode==='stand'?distance>149:mode==='upper'? !revealed:mode==='lower'?revealed:true;
   }
-  function queue(x,z,first=false) {
+  function queue(x,z,first=false,gate) {
     for(const s of slots)s.d=Infinity;
     query(x,z,reach*1.2+ahead+4,({x:tx,z:tz,k,s})=>{
       const d=hypot(x-tx,z-tz)-reach*kinds[k].range*grade(s);
       slots[k].d=min(slots[k].d,d);
     });
+    // One resident set serves both eyes. Keep the two trunks of a gate on either side of the crossing.
+    if(gate) {
+      query(gate.x,gate.z,reach,({x:tx,z:tz,k,s})=>{
+        const d=hypot(gate.x-tx,gate.z-tz)-reach*kinds[k].range*grade(s);
+        slots[k].d=min(slots[k].d,d+5);
+      });
+      slots[gate.form].d=slots[gate.sourceForm].d=-100;
+    }
     // Keep an extra four metres on the way out. Otherwise repeated short
     // steps along a boundary continually discard and re-decode the same GLB.
     const priority=s=>s.d-(s.model || s.loading?4:0);
-    const wanted=slots.filter(s=>priority(s)<ahead).sort((a,b)=>priority(a)-priority(b)).slice(0,maxResident);
+    const wanted=slots.filter(s=>priority(s)<ahead).sort((a,b)=>priority(a)-priority(b)).slice(0,maxResident+(gate ? 2 : 0));
     for(const slot of slots)slot.wanted=wanted.includes(slot);
     for(const slot of slots)if(slot.model && !wanted.includes(slot)){
       slot.model.dispose();slot.model=null;loaded[slot.k]=0;
@@ -230,6 +239,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
 
   return {
     group,stage,
+    wood:k=>slots[k].model?.wood,
     async prepare({x,z}) {
       show(x,z,z<7);
       await queue(x,z,true);
@@ -241,7 +251,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
       for(const slot of slots){ slot.model?.strike();slot.proxy.visible=false; }
       boulders.strike();
     },
-    update(x,z,camera){
+    update(x,z,camera,gate,through=false){
       // The first pass has no camera. Select all four distance and season
       // shaders before compile() so crossing the grove lip just reveals them.
       cards.update(x,z);
@@ -252,7 +262,8 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
       if(lean!==sway){ sway=lean;changed=true; }
       if(!view.update(camera.position,camera,changed || wasRevealed!==parent.visible))return;
       changed=false;wasRevealed=parent.visible;lx=x;lz=z;
-      queue(x,z);gather(x,z);
+      if(!through)queue(x,z,false,gate);
+      gather(x,z);
     },
     standIn(){},day(){},
     counts:{trees:trees.x.length,young:trees.x.length-trees.young,slopes:slopes?.x.length??0,rocks:rocks.x.length},

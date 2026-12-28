@@ -81,7 +81,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
         const wood=d<3 ? 0 : woodland(x,z,p.y)*smooth(3,8,d), snow=p.snow, q=land.season(x,z,snow);
         const wet=clamp(max(.27+.16*n2(x*.42,z*.4),wet0),0,1);
         A[o]=byte(path); A[o+1]=byte(wet);
-        A[o+2]=byte(.47+.47*n2(x*.14+2,z*.13-6)+.22*smooth(.1,.6,1-wood)-.68*path+.12*n2(x*.031,z*.031)+(land.paint ? thawed(x,z,n2) : 0));
+        A[o+2]=byte(.47+.47*n2(x*.14+2,z*.13-6)+.22*smooth(.1,.6,1-wood)-.68*path+.12*n2(x*.031,z*.031)+(land.paint ? thawed(x,z,n2,land.garden) : 0));
         A[o+3]=byte((1-.34*wood)*sky(x,z));
         L[o]=byte(snow); L[o+1]=byte(q.autumn); L[o+2]=byte(.5+.5*q.mineral-.5*q.hot); L[o+3]=byte(wood);
         if (y<lo) lo=y; if (y>hi) hi=y;
@@ -120,7 +120,11 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
     return { level, i, j, x, z, size, key:k, hidden, mesh:null, seen:-9, kids:null };
   }
   for (let j=0; j<NZ; j++) for (let i=0; i<NX; i++) roots.push(node(TOP,i,j));
-  const away=t=>hypot(max(t.x-eyeX,0,eyeX-t.x-t.size),max(t.z-eyeZ,0,eyeZ-t.z-t.size));
+  // Refine a second branch of this same tree while close enough to see through a gate.
+  // Both ends stay resident during the step across, even when the walker turns straight back.
+  let destination;
+  const distance=(t,x,z)=>hypot(max(t.x-x,0,x-t.x-t.size),max(t.z-z,0,z-t.z-t.size));
+  const away=t=>destination ? min(distance(t,eyeX,eyeZ),distance(t,destination.x,destination.z)) : distance(t,eyeX,eyeZ);
   const ready=t=>t.hidden || live.get(t.key)===t;
   function ask(t,urgency) { if (!t.hidden && !ready(t)) { t.want=urgency; queue.push(t); } }
 
@@ -130,7 +134,11 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
     if (t.level>0 && d<RANGE[t.level-1]) {
       t.kids ||= [0,1,2,3].map(k=>node(t.level-1,t.i*2+(k&1),t.j*2+(k>>1)));
       let whole=true;
-      for (const k of t.kids) if (!ready(k)) { whole=false; ask(k,away(k)-t.level*4); }
+      for (const k of t.kids) {
+        if (!ready(k)) { whole=false; ask(k,away(k)-t.level*4); }
+        // When warming two banks, protect a ready quarter while its siblings are still being built.
+        else if (destination) k.seen=frame;
+      }
       if (whole) { t.seen=frame; for (const k of t.kids) choose(k,out); return; }
       if (!ready(t)) { ask(t,d-400); for (const k of t.kids) if (ready(k)) choose(k,out); return; }
     } else if (!ready(t)) { ask(t,d-200); for (const k of t.kids || []) if (!k.hidden && ready(k)) out.push(k); return; }
@@ -166,12 +174,18 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
       select(x,z); lastX=x; lastZ=z;
     },
     // hidden: nobody sees the valley just now, as after a return to the start. Then no jump is worth a stall.
-    update(x,z,{ hidden=false }={}) {
-      const far=hypot(x-lastX,z-lastZ);
-      if (far>45 && !hidden) { for (const s=this.prepare(x,z); !s.next().done;); return; }
-      if (far>1.5 || queue.length || job || hidden && stats.waiting) {
+    update(x,z,{ hidden=false, gate }={}) {
+      const far=hypot(x-lastX,z-lastZ), change=gate!==destination;
+      const crossing=destination && hypot(x-destination.x,z-destination.z)<6;
+      if (far>45 && !hidden && !crossing) {
+        destination=undefined;
+        for (const s=this.prepare(x,z); !s.next().done;);
+        if (!gate) return;
+      }
+      destination=gate;
+      if (change || far>1.5 || queue.length || job || (hidden || gate) && stats.waiting) {
         lastX=x; lastZ=z; select(x,z); work(performance.now()+(hidden ? 5 : 2.4));
-        if (hidden && !queue.length && !job) select(x,z); // what has just been finished may need finer parts
+        if ((hidden || gate) && !queue.length && !job) select(x,z); // what has just been finished may need finer parts
       }
     },
     dispose() { for (const m of group.userData.materials) m.dispose(); },

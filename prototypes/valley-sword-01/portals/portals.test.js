@@ -1,25 +1,64 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AWAY, GATES, crossed, gate, inHollow, local, nearest, place } from './places.js';
-import { choose, waymarks } from './choice.js';
-import { RIM, bounds, fence, lay } from './hollow.js';
+import * as T from 'three';
+import { GATES, PAIRS, crossed, exitFrame, gate, gateApproach, local, nearest, place } from './places.js';
+import { waymarks } from './choice.js';
+import { across } from './view.js';
+import { createPortals } from './index.js';
 import { Noise } from '../../valley-01/util.js';
+import { makeTerrain } from '../../valley-01/terrain.js';
+import { lowerTerrain } from '../environment/terrain.js';
+import { finish } from '../environment/valley/land.js';
+import { openValley } from '../environment/valley/roam.js';
+import { clearings } from '../routes.js';
 
-const { hypot, abs, sin, cos, PI }=Math;
+const { hypot, abs, sin, cos }=Math;
 const store=(text=null)=>({ text,read() { return this.text; },save(t) { this.text=t; } });
+const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
+const close=(a,b)=>assert.ok(abs(a-b)<1e-8,`${a} vs ${b}`);
 
-test('the way into a gap and back again leads to the same spot',()=>{
-  for (const at of [...GATES,...GATES.map(g=>g.home)]) for (const [u,v] of [[0,0],[1.2,-3],[-2,5.5]]) {
-    const p=place(at,u,v), l=local(at,p.x,p.z);
-    assert.ok(hypot(l.u-u,l.v-v)<1e-9);
+test('twelve distinct gaps form six reciprocal routes separated by short walks',()=>{
+  assert.equal(PAIRS.length,6);
+  assert.equal(GATES.length,12);
+  assert.equal(new Set(GATES.map(g=>g.id)).size,12);
+  for (const g of GATES) {
+    const partner=gate(g.partner);
+    assert.equal(partner.partner,g.id);
+    assert.ok(distance(g,partner)>400,g.id);
+    assert.equal(nearest(g.x+1,g.z).g,g);
+    for (const other of GATES) if (g!==other) assert.ok(distance(g,other)>100);
+  }
+  for (const [i,[,to]] of PAIRS.entries()) {
+    const [next]=PAIRS[(i+1)%PAIRS.length];
+    assert.ok(distance(to,next)<180,to.id);
   }
 });
 
-test('the valley and the hollow never share a place',()=>{
+test('each crossing changes terrain and has dry, walkable ground on both approaches',()=>{
+  const noise=Noise(17653), lower=lowerTerrain(makeTerrain(noise));
+  const { land }=finish(openValley(noise,lower,{beds:{clearings},rising:true,breaker:true}));
   for (const g of GATES) {
-    assert.equal(inHollow(g.x),false);
-    assert.equal(inHollow(AWAY+g.home.x),true);
-    assert.equal(nearest(g.x+1,g.z).g,g);
+    const to=gate(g.partner);
+    assert.notEqual(land.paint(g.x,g.z).brush,land.paint(to.x,to.z).brush,g.id);
+    for (const u of [-1,0,1]) {
+      let last;
+      for (let v=-(g.from??6.5);v<=7;v+=.25) {
+        const {x,z}=place(g,u,v), {y,wet}=land.probe(x,z);
+        assert.ok(wet>0,g.id);
+        if (last!==undefined) assert.ok(abs(y-last)<.25,g.id);
+        last=y;
+      }
+    }
+  }
+});
+
+test('bookmarks show the plain side and the travel menu faces the live view',()=>{
+  assert.equal(gateApproach('unknown'),null);
+  for (const g of GATES) for (const trail of [true,false]) {
+    const p=gateApproach(g.id,trail), {u,v}=local(g,p.x,p.z);
+    close(u,0);
+    assert.equal(v<0,trail);
+    close((p.x-g.x)*sin(p.yaw)+(p.z-g.z)*cos(p.yaw),abs(v));
   }
 });
 
@@ -30,74 +69,82 @@ test('only a step between the two trees counts as going through',()=>{
     assert.equal(go(.5,-.1,.4,.2),-1,'towards it');
     assert.equal(go(0,.4,1,.2),0,'in front of it');
     assert.equal(go(4,.2,4,-.2),0,'past the trees');
-    // However long a frame takes, the point where the line is crossed decides.
     assert.equal(go(-6,3,6,-3),1); assert.equal(go(3,3,9,-3),0);
   }
 });
 
-test('two gates are known from the start and the others once somebody has come through them',()=>{
+test('the body follows the same transform as the live view, keeps its stride and can turn back',()=>{
+  const height=(x,z)=>nearest(x,z).g.slot*9;
+  for (const g of GATES) {
+    const to=gate(g.partner), pose={yaw:g.turn+.12,pitch:.16,vx:-3*sin(g.turn),vz:-3*cos(g.turn),vy:-.02};
+    const network=createPortals({scene:new T.Scene(),world:{height},pose,save:false});
+    let carried=0, turned=0;
+    network.tell({ carry:()=>carried++,turned:a=>turned+=a });
+    const move=(at,u,v)=>{
+      const {x,z}=pose;
+      Object.assign(pose,place(at,u,v));
+      pose.y=height(pose.x,pose.z)+.4;
+      if (x!==undefined) network.step(x,z);
+    };
+    move(g,.73,-.08);
+    move(g,.73,.11);
+    assert.equal(network.state().last,null);
+    const ahead=place(g,.73,-.08), start={...g,y:height(g.x,g.z)};
+    const eye=new T.PerspectiveCamera(), preview=new T.PerspectiveCamera();
+    eye.position.set(ahead.x,start.y+.4,ahead.z);
+    eye.rotation.set(pose.pitch,pose.yaw,0,'YXZ');
+    across(eye,start,exitFrame(g,height),preview);
+    move(g,.73,-.08);
+    close(distance(pose,preview.position),0);
+    close(pose.y,preview.position.y);
+    eye.rotation.set(pose.pitch,pose.yaw,0,'YXZ');
+    close(abs(preview.quaternion.dot(eye.quaternion)),1);
+    close(cos(pose.yaw-to.turn-.12),-1);
+    close(pose.pitch,.16); close(pose.vy,-.02);
+    close(pose.vx,3*sin(to.turn)); close(pose.vz,3*cos(to.turn));
+    assert.deepEqual(network.state().last,{from:g.id,to:to.id});
+    move(to,-.73,.32);
+    assert.equal(carried,1);
+    move(to,-.73,-.1);
+    assert.deepEqual(network.state().last,{from:to.id,to:g.id});
+    close(local(g,pose.x,pose.z).u,.73);
+    close(local(g,pose.x,pose.z).v,.1);
+    close(cos(turned),1);
+    network.reset();
+    assert.equal(network.state().last,null);
+    network.dispose();
+  }
+});
+
+test('stopping exactly on the plane does not bounce or strand the player',()=>{
+  for (const g of GATES) {
+    const to=gate(g.partner), start=place(g,0,.2), pose={x:g.x,z:g.z,y:0,yaw:g.turn,vx:0,vz:0};
+    const network=createPortals({scene:new T.Scene(),world:{height:()=>0},pose,save:false});
+    network.step(start.x,start.z);
+    assert.ok(local(to,pose.x,pose.z).v>0);
+    network.step(pose.x,pose.z);
+    assert.equal(network.state().last.to,to.id);
+    const {x,z}=pose;
+    Object.assign(pose,place(to,0,-.01));
+    network.step(x,z);
+    assert.equal(network.state().last.to,g.id);
+    network.dispose();
+  }
+});
+
+test('keep discoveries across visits and isolate travel marks',()=>{
   const kept=store(), marks=waymarks([],kept);
   assert.deepEqual(marks.list().sort(),['meadow','ridge']);
   assert.equal(marks.wake('river'),true);
   assert.equal(marks.wake('river'),false);
-  assert.ok(waymarks([],kept).has('river'),'on the next visit too');
+  assert.ok(waymarks([],kept).has('river'));
+  const study=waymarks([],null);
+  assert.ok(!study.has('river'));
+  study.wake('pass');
+  assert.ok(!waymarks([],kept).has('pass'));
   marks.forget();
   assert.deepEqual(waymarks([],kept).list().sort(),['meadow','ridge']);
   assert.ok(waymarks([],{ read() { throw Error('no storage'); },save() { throw Error('no storage'); } }).has('ridge'));
   assert.ok(waymarks([],store('null')).has('ridge'));
   assert.ok(waymarks([],store('nonsense')).has('ridge'));
-});
-
-test('the valley gathers around the gate somebody walks up to and stays there while they are in it',()=>{
-  const ahead=(from,to)=>{ const d=hypot(to.x-from.x,to.z-from.z); return { x:(to.x-from.x)/d,z:(to.z-from.z)/d }; };
-  for (const g of GATES) for (const h of GATES) {
-    const eye=place(g.home,0,-3.5), look=ahead(eye,g.home);
-    assert.equal(choose(GATES,h,eye,look),g);
-  }
-  const ridge=gate('ridge'), eye=place(ridge.home,.6,-1.5);
-  for (const g of GATES) assert.equal(choose(GATES,ridge,eye,ahead(eye,g===ridge ? { x:0,z:0 } : g.home)),ridge);
-  // Somebody in the middle who looks around a little does not send it back and forth.
-  const middle={ x:0,z:4 }, first=choose(GATES,null,middle,ahead(middle,ridge.home));
-  let changes=0, now=first;
-  for (let i=0; i<200; i++) { const a=.05*sin(i*.7)+PI, next=choose(GATES,now,middle,{ x:sin(a),z:cos(a) }); if (next!==now) changes++; now=next; }
-  assert.ok(changes<=1);
-});
-
-test('nobody gets out of the hollow except through an open gap',()=>{
-  const { solids }=bounds();
-  for (const wide of [false,true]) {
-    const keep=fence(solids,()=>wide);
-    for (let n=0; n<360; n++) {
-      const a=n/360*2*PI; let x=0, z=2;
-      for (let i=0; i<900; i++) {
-        const p=keep(x+sin(a)*.06,z+cos(a)*.06); x=p.x; z=p.z;
-        const out=GATES.find(g=>{ const l=local(g.home,x,z); return l.v>=0 && abs(l.u)<g.apart; });
-        if (out) { assert.ok(wide,out.id+' is shut'); break; }
-      }
-      const through=GATES.some(g=>{ const l=local(g.home,x,z); return abs(l.v)<2 && abs(l.u)<g.apart; });
-      assert.ok(through || hypot(x,z)<=RIM+.8,`${n} degrees: ${x.toFixed(1)}, ${z.toFixed(1)}`);
-    }
-  }
-});
-
-test('every gap can be walked up to from the middle of the hollow',()=>{
-  const { solids }=bounds(), keep=fence(solids,()=>true);
-  for (const g of GATES) {
-    let x=0, z=0, i=0;
-    for (; i<900 && local(g.home,x,z).v<0; i++) {
-      const to=local(g.home,x,z).v<-3 ? place(g.home,0,-2) : place(g.home,0,1), d=hypot(to.x-x,to.z-z);
-      ({ x,z }=keep(x+(to.x-x)/d*.07,z+(to.z-z)/d*.07));
-    }
-    assert.ok(i<900,g.id);
-  }
-});
-
-test('the ground goes on without a step where the two lands meet',()=>{
-  const outside=(g,u,v)=>.13*g.slot-.05*u+.08*v, height=lay(Noise(17653),outside);
-  for (const g of GATES) for (const u of [-1.5,0,1.5]) {
-    const p=place(g.home,u,0);
-    assert.ok(abs(height(p.x,p.z)-outside(g,u,0))<1e-6,g.id);
-    // and the way up to it is no wall
-    for (let v=-6; v<0; v+=.2) { const a=place(g.home,u,v), b=place(g.home,u,v+.2); assert.ok(abs(height(a.x,a.z)-height(b.x,b.z))<.2,g.id+' '+v.toFixed(1)); }
-  }
 });

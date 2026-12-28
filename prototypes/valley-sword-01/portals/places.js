@@ -1,42 +1,55 @@
-// Six pairs of old trees with a grown-together bough between them. Whoever has walked through one from the trail and
-// looks back sees a moonlit hollow full of snow where the wood should be. All six lead into that same hollow, so
-// from there each of them leads out to another part of the valley. See docs/vision/progression.md.
-//
-// x, z is the middle of the gap. turn is the way somebody walks through it from the trail, in the terms of a yaw plus
-// half a turn: along (sin turn, cos turn). Behind it, on that side, the gap opens. trees stand apart metres to either
-// side: the shape of the model, its size, height and yaw. kind is the collision family of forest.js. slot counts from
-// the left along the row in the hollow. Those that are known lie open to everybody; the others only to somebody who
-// has found them out in the valley. from is how far before the gap ?start=gate-... sets somebody down. day is the light that falls into the hollow, soil the ground it thaws and litter
-// what the wind has carried in from there.
+// The face hidden from the trail is the way through. Its normal is (sin turn, cos turn).
+// Forest planting, live views, footsteps, bookmarked starts and the travel study share these sites.
+// Slot is the original seed for the bark and frost on each arch. Kind sets its solid trunk radius.
 const { sin, cos, hypot, abs, PI }=Math;
 
-export const GATES=[
-  { id:'ridge', x:1, z:-184, turn:1.96, slot:2, known:true, form:7, kind:7, apart:2.5, bough:4.1, trees:[[1.24,1.2,.6],[1.36,1.28,2.9]],
-    day:[.62,.80,.42],soil:[.085,.068,.040],litter:[[.13,.17,.05],[.20,.13,.06]] },
-  { id:'meadow', x:142, z:-278, turn:0, slot:3, known:true, form:10, kind:6, apart:2.5, bough:4.1, trees:[[1.2,1.15,2.1],[1.3,1.2,.4]],
-    day:[.80,.98,.46],soil:[.070,.090,.030],litter:[[.24,.36,.07],[.62,.30,.40]] },
-  { id:'shore', x:9, z:-727, turn:3.93, slot:4, form:1, kind:1, apart:2.45, bough:4.1, trees:[[1.4,1.32,1.2],[1.28,1.25,4.4]],
-    day:[.62,.92,.66],soil:[.075,.070,.038],litter:[[.20,.34,.10],[.33,.36,.10]] },
-  { id:'autumn', x:-338, z:-530, turn:1.96, slot:1, from:5.2, form:6, kind:6, apart:2.6, bough:4.1, trees:[[1.3,1.22,.3],[1.2,1.18,3.4]],
-    day:[1.25,.70,.24],soil:[.130,.060,.022],litter:[[.75,.22,.03],[.72,.42,.05]] },
-  { id:'river', x:97, z:-993, turn:4.32, slot:5, form:2, kind:2, apart:2.4, bough:4.1, trees:[[1.4,1.25,1],[1.5,1.3,4]],
-    day:[.86,.80,.62],soil:[.080,.060,.040],litter:[[.42,.18,.42],[.18,.15,.06]] },
-  { id:'whiteback', x:-346, z:-1117, turn:3.93, slot:0, form:3, kind:3, apart:2.4, bough:4.1, trees:[[1.4,1.1,2],[1.3,1.05,5]],snow:1,
-    day:[.80,.98,1.22],soil:[.30,.36,.44],litter:[[.16,.18,.13],[.11,.09,.07]] },
+export const PAIRS=[
+  [
+    { id:'ridge', pitch:.24, label:'First ridge', x:1, z:-184, turn:1.96, slot:2, known:true, form:7, kind:7, apart:2.5, trees:[[1.24,1.2,.6],[1.36,1.28,2.9]] },
+    { id:'shore', pitch:.09, label:'Far lake bank', x:-19, z:-704, turn:.61, slot:4, form:1, kind:1, apart:2.45, trees:[[1.4,1.32,1.2],[1.28,1.25,4.4]] },
+  ],[
+    { id:'mouth', pitch:-.06, label:'River willows', x:146, z:-736, turn:2.04, slot:6, form:5, kind:5, apart:2.55, trees:[[1.19,1.16,.5],[1.32,1.17,4.7]] },
+    { id:'rimefold', pitch:-.02, label:'Rimefold', x:492, z:-974, turn:2.01, slot:7, form:7, kind:7, apart:2.45, trees:[[1.36,1.22,1.9],[1.26,1.2,4.6]],snow:1 },
+  ],[
+    { id:'pass', pitch:-.21, label:'Snow pass', x:391, z:-1097, turn:-.98, slot:8, form:7, kind:7, apart:2.5, trees:[[1.42,1.25,.82],[1.4,1.23,3]],snow:1 },
+    { id:'autumn', pitch:.16, label:'Autumn wood', x:-338, z:-530, turn:1.96, slot:1, from:5.2, form:6, kind:6, apart:2.6, trees:[[1.3,1.22,.3],[1.2,1.18,3.4]] },
+  ],[
+    { id:'amber', pitch:.31, label:'Amber glen', x:-329, z:-673, turn:1.55, slot:9, form:10, kind:6, apart:2.55, trees:[[1.27,1.1,.4],[1.25,1.19,2.6]] },
+    { id:'river', pitch:.01, label:'River heath', x:97, z:-993, turn:4.32, slot:5, form:7, kind:7, apart:2.4, trees:[[1.4,1.25,1],[1.5,1.3,4]] },
+  ],[
+    { id:'springs', pitch:.37, label:'Spring cedars', x:177, z:-1074, turn:5.01, slot:10, form:7, kind:7, apart:2.55, trees:[[1.34,1.23,.7],[1.22,1.24,2.1]] },
+    { id:'whiteback', pitch:.08, label:'Whiteback', x:-328, z:-1159, turn:3.34, slot:0, form:3, kind:3, apart:2.4, trees:[[1.4,1.1,2],[1.3,1.05,5]],snow:1 },
+  ],[
+    { id:'lantern', pitch:.41, label:'Lantern snowline', x:-377, z:-1011, turn:.58, slot:11, form:7, kind:7, apart:2.5, trees:[[1.29,1.19,1.8],[1.27,1.12,4]],snow:1 },
+    { id:'meadow', pitch:-.2, label:'Beck meadows', x:142, z:-278, turn:0, slot:3, known:true, form:10, kind:6, apart:2.5, trees:[[1.2,1.15,2.1],[1.3,1.2,.4]] },
+  ],
 ];
+export const GATES=PAIRS.flatMap(pair=>pair.map((g,i)=>({ ...g, bough:4.1, partner:pair[1-i].id })));
 export const gate=id=>GATES.find(g=>g.id===id);
 
-// The hollow has a small map of its own around its pond. For everybody who asks where the walker is, that map lies
-// this far beyond the valley's.
-export const AWAY=9000;
-export const inHollow=x=>x>AWAY-1000;
+// The bookmarked starts still show the ordinary side. The travel study starts facing the view.
+export function gateApproach(id,trail=false) {
+  const g=gate(id);
+  if (!g) return null;
+  const {x,z}=place(g,0,trail ? -(g.from ?? 6.5) : 6);
+  return {x,z,yaw:g.turn+(trail ? PI : 0),pitch:trail ? -.04 : g.pitch ?? -.04};
+}
 
-// The six gaps stand in a bow around the pond and look across it towards the moon, which hangs low over +z.
-const BOW=21, FAN=1.12;
-for (const g of GATES) {
-  const a=(g.slot/(GATES.length-1)*2-1)*FAN;
-  // turn points out of the hollow, as it points away from the trail outside.
-  g.home={ x:BOW*sin(a),z:-BOW*cos(a),turn:PI-a*.86 };
+// The paired face looks out, so its frame as seen through the gap is turned by half a turn.
+// Keeping the same transform for the eye and the body also preserves off-centre crossings.
+export function exitFrame(g,height) {
+  const to=gate(g.partner);
+  return { x:to.x, z:to.z, y:height(to.x,to.z), turn:to.turn+PI };
+}
+
+export function crossPose(pose,from,exit,height) {
+  const {u,v}=local(from,pose.x,pose.z);
+  const {x,z}=place(exit,u,Math.min(v,-.001));
+  const dy=height(x,z)-height(pose.x,pose.z);
+  const a=exit.turn-from.turn, angle=Math.atan2(sin(a),cos(a)), {vx,vz}=pose;
+  pose.x=x; pose.z=z; pose.y+=dy; pose.yaw+=angle;
+  pose.vx=vx*cos(a)+vz*sin(a); pose.vz=vz*cos(a)-vx*sin(a);
+  return {angle,dy};
 }
 
 // Where something is, seen from a gap: u along it and v through it, positive on the open side out in the valley.
@@ -70,6 +83,6 @@ export function crossed(g,at,ox,oz,x,z) {
   local(at,ox,oz,A); local(at,x,z,B);
   if (A.v>0===B.v>0) return 0;
   const u=A.u+(B.u-A.u)*A.v/(A.v-B.v);
-  return abs(u)<g.apart ? A.v>0 ? 1 : -1 : 0;
+  return abs(u)<g.apart-.6 ? A.v>0 ? 1 : -1 : 0;
 }
 export const nearest=(x,z)=>GATES.reduce((best,g)=>{ const d=hypot(g.x-x,g.z-z); return d<best.d ? { g,d } : best; },{ g:null,d:Infinity });

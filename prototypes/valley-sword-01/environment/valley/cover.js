@@ -174,7 +174,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     };
     // A sward first. It thins under trees, in leaf litter and on stone, and stops at the snow.
     const mid=read(x0+4,z0+4), sward=(mid.depth>.1 ? .1 : 1)*(1-.62*mid.w)*(1-.85*mid.autumn)*(1-mid.snow)*(1-.96*mid.mineral)*(1-.7*mid.hot)*lerp(1,.6,smooth(70,130,mid.up));
-    const lush=dense && thawed(x0+4,z0+4,n2)>.5; // the garden on the summit
+    const lush=dense && thawed(x0+4,z0+4,n2,land.garden)>.5;
     const blades=distant ? 0 : round(C*C*(land.paint ? 2.85 : 1.55)*thick*(lush ? 2.1 : sward)*clamp(.86+.7*n2(x0*.045,z0*.045),.2,1.5));
     for (let k=0; k<blades; k++) {
       const x=x0+R()*C, z=z0+R()*C, tall=lerp(.75,1.5,clamp(.5+.9*n2(x*.09,z*.09),0,1))*R.range(.75,1.2);
@@ -187,7 +187,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
       if (carries) G=Rand((own^Math.imul(k+1,0x9e3779b1))>>>0);
       const x=x0+G()*C, z=z0+G()*C, f=read(x,z);
       let life, chance=1;
-      const garden=dense && thawed(x,z,n2)>.35;
+      const garden=dense && thawed(x,z,n2,land.garden)>.35;
       if (garden) life='garden';
       else if (f.depth>.03) { if (f.depth>.38) continue; life='shallows'; f.wade=true; chance=.55; }
       else if (f.depth>-.55 || f.wet<1.9) { life='reeds'; f.wade=true; }
@@ -282,7 +282,8 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
         const k=key(i,j); if (cells.has(k)) continue;
         const px=(i+.5)*C, pz=(j+.5)*C, d=hypot(px-x,pz-z);
         if (forward ? d<=r || hypot(px-cx,pz-cz)>r : d>r) continue;
-        queue.push({i,j,k,x:px,z:pz,d});
+        // A gate can show the second patch immediately. Fill its centre alongside our own.
+        queue.push({i,j,k,x:px,z:pz,d:forward && lead.gate ? hypot(px-cx,pz-cz)+8 : d});
       }
     }
     circle(x,z,false);
@@ -365,6 +366,10 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     // Called before the field is handed to the materials, so that plants and grid move in the same frame.
     tread(dt,eye) { field.follow(eye.x,eye.z); field.update(dt,eye.x,eye.z); },
     waiting:()=>queue.length+(underwood?.waiting() ?? 0),
+    // Repack the same warmed cells for the other eye, leaving the contact field at the walker.
+    through(camera) {
+      if (view.update(camera.position,camera)) compose(camera.position);
+    },
     update(eye,camera,ahead=eye,behind=false) {
       const {x,z}=eye;
       const jump=hypot(x-lastX,z-lastZ);

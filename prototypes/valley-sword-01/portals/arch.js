@@ -78,26 +78,3 @@ export function pane(gate,[left,right],line,soil) {
   geometry.computeBoundingBox();
   return geometry;
 }
-
-// What has dripped from the bough and frozen. Longest near the trunks, and never where a head would go through it.
-export function icicles(gate,line,seed) {
-  const g=new Geo(), R=Rand(seed);
-  for (let i=0; i<30; i++) {
-    const t=lerp(.09,.91,R()), p=line(t,R()<.5 ? 0 : 1), side=abs(t*2-1), L=(.14+.5*R()*R())*(.55+1.1*side*side), r=.018+.045*L, seam=R.range(0,6);
-    const path=[0,.3,.65,1].map(k=>new T.Vector3(p.x+.02*sin(k*4+seam)*L,p.y-.1-L*k,p.z+R.range(-.02,.02)));
-    sweep(g,path,k=>r*(1-k)**.8*(1+.18*sin(k*17+seam))+.0015,5,(k,u,l)=>[u,l],()=>[]);
-  }
-  return g.build();
-}
-
-// A stem, or its leaves, baked where it stands. The flare of its foot leans with the ground exactly as the shader of the
-// valley's trees lets it, or the two halves of a trunk would not meet in the gap. height is asked in the terms of the gap.
-export function planted(source,gate,side,height) {
-  const [s,tall,yaw]=gate.trees[side], base=side ? gate.apart : -gate.apart, foot=height(base,0), d=s*1.12;
-  const du=height(base+d,0)-height(base-d,0), dv=height(base,d)-height(base,-d), div=max(2*d,hypot(du,dv));
-  const matrix=new T.Matrix4().makeRotationY(yaw-gate.turn).scale(new T.Vector3(s,tall,s)).setPosition(base,foot-.09*s,0);
-  const geometry=source.clone(), p=geometry.attributes.position, low=Float32Array.from({ length:p.count },(_,i)=>p.getY(i));
-  geometry.applyMatrix4(matrix);
-  for (let i=0; i<p.count; i++) if (low[i]<1.3) p.setY(i,p.getY(i)+((p.getX(i)-base)*du+p.getZ(i)*dv)/div*(1-smooth(.17,1.3,low[i])));
-  return geometry;
-}

@@ -27,14 +27,14 @@ export function spill(gate,y0,outside,shared,quality) {
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec4 wide=texture2D(uNoise,vWP.xz*.19), fine=texture2D(uNoise,vWP.xz*1.3);
         float cover=vLie*1.02+.12-.95*wide.r-.52*fine.g;
-        diffuseColor.a=smoothstep(.0,.17,cover);
+        diffuseColor.a*=smoothstep(.0,.17,cover);
         if (diffuseColor.a<.01) discard;
         diffuseColor.rgb*=.80+.28*fine.r;`)
-      // The moon behind the gap shines on it.
+      // A faint blue sheen right at the gap.
       .replace('#include <opaque_fragment>','outgoingLight+=diffuseColor.rgb*vec3(.10,.20,.42)*exp(-max(0.,vAt.y)*.62);\n#include <opaque_fragment>')
       .replace('#include <tonemapping_fragment>','gl_FragColor.rgb=groveAir(gl_FragColor.rgb,vWP);\n#include <tonemapping_fragment>');
   };
-  const snow=new T.Mesh(sheet,m); snow.receiveShadow=true; snow.renderOrder=-60; snow.name='gate-snow';
+  const snow=new T.Mesh(sheet,m); snow.receiveShadow=true; snow.renderOrder=-49; snow.name='gate-snow';
   root.add(snow);
 
   const N=phone ? 26 : 54, at=new Float32Array(N*3), own=new Float32Array(N);
@@ -60,5 +60,9 @@ export function spill(gate,y0,outside,shared,quality) {
       }` }));
   flakes.frustumCulled=false; flakes.renderOrder=31; flakes.name='gate-flakes';
   root.add(flakes);
-  return { root,update(time,px) { flakes.material.uniforms.uPx.value=px; } };
+  return { root,update(px,clear) {
+    root.visible=clear>0;
+    m.opacity=clear;
+    flakes.material.uniforms.uPx.value=px;
+  } };
 }

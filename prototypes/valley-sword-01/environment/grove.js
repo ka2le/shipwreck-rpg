@@ -215,7 +215,12 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const upperBounds=new THREE.Box3(new THREE.Vector3(-30,-6,-22),new THREE.Vector3(30,26,30));
   const frustum=new THREE.Frustum(), vp=new THREE.Matrix4();
   const wildlife=await populate({scene,renderer,quality,seed,shared,tex,mats,noise,terrain:wide,habitats});
-  const travel=shadowTravel(sun,renderer,shared);
+  let travel=shadowTravel(sun,renderer,shared);
+  // The walker and the view through a gate each keep one shadow, stationary until that eye moves.
+  // Clone the opening fit now, before the travel routine moves it. The GPU map is lazy.
+  const gateSun=sun.clone(false);
+  gateSun.shadow.mapSize.clampScalar(1,2048);
+  const gateLight=shadowTravel(gateSun,renderer,shared);
   if (ways.land.paint) { Object.assign(flora,districtFlora({Q,seed,mats,tex})); await breathe(); }
   const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,camps,dense,flightStart,art,plant:trees?.plant,mountains}));
   onForest?.(valley.forest,shared);
@@ -273,6 +278,26 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
 
   let first = true;
 
+  function through({camera,renderGate}) {
+    const saved=travel, shade=sun.shadow, redraw=renderer.shadowMap.needsUpdate;
+    const position=sun.position.clone(), target=sun.target.position.clone(), firstWalk=home.visible;
+    try {
+      travel=gateLight;
+      renderer.shadowMap.needsUpdate=!gateSun.shadow.map;
+      travel.update(camera.position,0);
+      sun.position.copy(gateSun.position); sun.target.position.copy(gateSun.target.position);
+      sun.shadow=gateSun.shadow;
+      home.visible=camera.position.length()<200;
+      vista.update(camera.position,camera.far);
+      renderGate();
+    } finally {
+      travel=saved; sun.shadow=shade; renderer.shadowMap.needsUpdate=redraw;
+      sun.position.copy(position); sun.target.position.copy(target);
+      home.visible=firstWalk;
+      vista.update(eye,camera.far);
+    }
+  }
+
   function update(time, delta, camera, ahead, flying=false) {
     const dt = Math.min(Math.max(delta || 0, 0), 0.1);
     if (first) {
@@ -305,6 +330,10 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
       valley.group.visible=revealed; farRange.visible=!revealed;
       mist.geometry.setDrawRange(0,revealed ? mist.geometry.index.count-18 : Infinity);
     }
+    if (ahead?.renderGate) {
+      const portal=ahead;
+      ahead={ ...portal, renderGate:()=>through(portal) };
+    }
     valley.update(time,dt,camera,eye,ahead);
     home.visible=!revealed || !valley.state.away;
     mist.visible=eye.z>-92;
@@ -336,6 +365,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   return {
     spawn: { ...SPAWN },
     prepareTrees:valley.forest.prepare,
+    gateWood:valley.forest.wood,
     treeReport:valley.forest.report,
     habitatTree:art?.habitat,
     land: ways.land,
@@ -387,6 +417,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     },
     rebakeShadows() { renderer.shadowMap.needsUpdate = true; },
     dispose() {
+      gateSun.dispose();
       wildlife.dispose();
       approach.dispose();
       valley.dispose(); revealGround.dispose();

@@ -67,6 +67,19 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
 
   const base=shared.uFogP.value.clone(), cool=shared.uFogCool.value.clone();
   const state={ away:false,behind:false }, thin=dense ? CLEARER : CLEAR[0], out=dense ? -67 : -77; // the mist is behind the walker at the first overlook
+  // Only selection for the eye changes across a gate. No second simulation or second stream of terrain.
+  function focus(time,dt,camera,eye,ahead,through=false) {
+    forest.update(eye.x,eye.z,land.paint ? camera : null,ahead?.gate,through);
+    if (beds) beds.update(eye,camera);
+    if (through) cover.through(camera);
+    else {
+      if (scree) scree.update(eye.x,eye.z);
+      cover.update(eye,camera,ahead,state.behind);
+    }
+    waters.update(time,dt,eye);
+    marks.update(time,dt,eye);
+    weather.update(time,dt,eye);
+  }
   return {
     group, land, tiles, forest, cover, state,
     get mist() { return base.x; }, set mist(v) { base.x=v; },
@@ -79,14 +92,12 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
         if(art)forest.update(eye.x,eye.z,camera); // the opening wood shares the model cache
         tiles.update(eye.x,eye.z,{ hidden:true }); return;
       }
-      tiles.update(eye.x,eye.z,{ hidden:state.behind });
-      forest.update(eye.x,eye.z,land.paint ? camera : null);
-      if (beds) beds.update(eye,camera);
-      if (scree) scree.update(eye.x,eye.z);
-      cover.update(eye,camera,ahead,state.behind);
-      waters.update(time,dt,eye);
-      marks.update(time,dt,eye);
-      weather.update(time,dt,eye);
+      tiles.update(eye.x,eye.z,{ hidden:state.behind, gate:ahead?.gate });
+      if (ahead?.renderGate) {
+        focus(time,0,ahead.camera,ahead.camera.position,null,true);
+        ahead.renderGate();
+      }
+      focus(time,dt,camera,eye,ahead);
       // Past 186 m the cards that stand in for the old grove are complete. Its models are put away behind the
       // walker's back if possible, and are back before the first card lets go.
       const d=Math.hypot(eye.x,eye.z+30), e=camera.matrixWorld.elements, facing=(e[8]*eye.x+e[10]*(eye.z+30))/(d||1)>.2;
