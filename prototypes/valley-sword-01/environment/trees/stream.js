@@ -111,11 +111,11 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
   });
   const loaded=new Float32Array(kinds.length), {plates}=art;
   const cards=yield* createCards({parent:group,kinds,Q,shared,seasons,painted:true,plates,loaded,show:[reach*.56,reach*.84]});
-  const height=(source,i)=>source.tall?.[i] ?? source.s[i]*(.81+.38*source.h[i]);
+  const height=(source,i)=>source.own?.get(i)?.tall ?? source.tall?.[i] ?? source.s[i]*(.81+.38*source.h[i]);
   const size=(source,i)=>[source.s[i],height(source,i)];
   const rows=[], circle=new THREE.Matrix4();
   function add(source,mode,portraitOnly=false) {
-    const host=new THREE.Group(), form=source.form ?? source.kind.map((_,i)=>variety(source,i,land));
+    const host=new THREE.Group(), form=source.form ?? source.kind.map((_,i)=>source.own?.get(i)?.form ?? variety(source,i,land));
     cards.group.add(host);
     cards.sow({...source,kind:form},k=>k,size,mode==='stand'?[150,186]:null,host);
     const lookup=!portraitOnly && index(source), cache=[];

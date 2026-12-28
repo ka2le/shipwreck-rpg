@@ -74,7 +74,7 @@ export function* createUnderwood({ parent, Q, shared, seasons, slots, grow, cell
       while (performance.now()<until && step());
       cards.update(x,z);
     },
-    count:cards.count,
+    count:cards.count, waiting:()=>queue.length+(job ? 1 : 0),
     dispose() { cards.dispose(); plots.clear(); queue.length=0; job=null; },
   };
 }

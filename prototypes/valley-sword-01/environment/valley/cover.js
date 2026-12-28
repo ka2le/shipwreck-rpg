@@ -342,11 +342,12 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     },
     // Called before the field is handed to the materials, so that plants and grid move in the same frame.
     tread(dt,eye) { field.follow(eye.x,eye.z); field.update(dt,eye.x,eye.z); },
-    update(eye,camera,ahead=eye) {
+    waiting:()=>queue.length+(underwood?.waiting() ?? 0),
+    update(eye,camera,ahead=eye,behind=false) {
       const {x,z}=eye;
       const jump=hypot(x-lastX,z-lastZ);
       if (jump>C/2 || hypot(ahead.x-leadX,ahead.z-leadZ)>C/2) plan(x,z,ahead);
-      const until=performance.now()+(jump>30 && z<-60 ? 16 : 1.4);
+      const until=performance.now()+(behind ? 5 : jump>30 && z<-60 ? 16 : 1.4);
       let dirty=false;
       while (queue.length) {
         if (growNext()) dirty=true;

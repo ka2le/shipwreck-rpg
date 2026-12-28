@@ -345,6 +345,9 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
       fall:(x,z,ox,oz,feet)=>amongAnimals(ways.loose.fall(x,z,ox,oz,feet),ox,oz),
     }),
     update,
+    // Nobody can see the valley just now: gather it around the next place without a stall. settled() says when it stands.
+    behind(on) { valley.state.behind=on; },
+    settled:()=>valley.settled(),
     // A storm: where its eye stands, how dark it makes the day, how hard it blows (0..1) and how far around.
     overcast(x,z,density,wind=0,reach=150) {
       shared.uGale.value.set(x,z,wind,reach);

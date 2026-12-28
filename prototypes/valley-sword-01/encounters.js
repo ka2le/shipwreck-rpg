@@ -43,7 +43,7 @@ const arms='shipwreck.valley-sword.arms';
 
 // options.arms names what the hero carries for this visit only, for trying things out.
 export async function encounters(options) {
-  const {world, player, scene, camera, quality, shared, renderer, fail}=options;
+  const {world, player, scene, camera, quality, shared, renderer, fail, portals}=options;
   const loader=new GLTFLoader(), targets=[], actors=[], rats=[], placed=[];
   const obstacles=[];
   const carrion=remains.map(site=>groundPoint(world,site));
@@ -63,7 +63,7 @@ export async function encounters(options) {
       return clearPath(world,x,z,tx,tz);
     },
     hurt(hit) {
-      if(!options.active() || ctx.bites?.captured || !ctx.clearPath(player.x,player.z,hit.x,hit.z)) return 'miss';
+      if(!options.active() || ctx.apart || ctx.bites?.captured || !ctx.clearPath(player.x,player.z,hit.x,hit.z)) return 'miss';
       // Nobody bites from the foot of a cliff, or down from its edge.
       if(Math.abs(world.height(hit.x,hit.z)-player.y+EYE)>3.2+.8*Math.hypot(hit.x-player.x,hit.z-player.z)) return 'miss';
       return sword.hurt(hit);
@@ -166,6 +166,24 @@ export async function encounters(options) {
   const hollow=hollowWildlife(ctx,[...worldSites,...woods],load,SIGHT[quality]);
   await hollow.prepare();
 
+  // Somebody in the snow behind a gate is out of reach. Meanwhile the animals around that gate go on with their lives,
+  // so that nobody appears out of nothing when the walker comes out.
+  function apart(dt,{x,y,z}) {
+    const was={x:player.x,y:player.y,z:player.z};
+    Object.assign(player,{x,y,z});
+    ctx.apart=true;
+    try { hollow.update(dt); } finally { ctx.apart=false; Object.assign(player,was); }
+  }
+  portals?.tell({
+    carry(p,dy) { footing.carry(p,dy); },
+    turned(angle) { sword.turned(angle); },
+    moved({into,elsewhere}) {
+      ctx.tracks.reset();
+      if(!into && elsewhere) sky.leave();
+      options.moved?.(into);
+    }
+  });
+
   return {
     step(realDt,input,bob) {
       const dt=sword.timeStep(realDt);
@@ -183,6 +201,7 @@ export async function encounters(options) {
       }
       sword.hurl(player.debugFlight ? 0 : footing.rush);
       sword.update(dt);
+      if(portals?.inside) { apart(dt,portals.ghost); return dt; }
       ctx.tracks.update(dt,sword.noise);
       for (const actor of actors) actor.update(dt);
       approachNest();

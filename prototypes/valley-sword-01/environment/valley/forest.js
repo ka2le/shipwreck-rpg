@@ -16,6 +16,7 @@ import { districtTrees } from './crowns.js';
 import { createBoulders } from './boulders.js';
 import { inStone } from './rock-garden.js';
 import { GLADES } from './keeps.js';
+import { gateTrees } from '../../portals/places.js';
 
 const { abs, floor, hypot, max, min }=Math;
 
@@ -107,6 +108,16 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
   // Added only now, so that stones may lie against each other.
   for (const q of heavy) solids.add(...q);
   for (let i=0; i<wild.x.length; i++) solids.add(wild.x[i],wild.z[i],GIRTH[wild.kind[i]]*wild.s[i]);
+  // The pairs that hide a way through, see portals/. own names the exact model and height of these.
+  if (dense) {
+    wild.own=new Map();
+    for (const t of gateTrees()) {
+      wild.own.set(wild.x.length,t);
+      wild.x.push(t.x); wild.y.push(land.height(t.x,t.z)-.09*t.s); wild.z.push(t.z); wild.s.push(t.s); wild.a.push(t.a);
+      wild.kind.push(t.kind); wild.h.push(.5); wild.leanX.push(0); wild.leanZ.push(0);
+      solids.add(t.x,t.z,GIRTH[t.kind]*t.s);
+    }
+  }
   yield;
   const slopes=dense ? yield* plantSlopes(land,woodland,roll,list) : null;
   if (dense) yield* closeGaps();

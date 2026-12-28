@@ -15,12 +15,15 @@ export class Forest {
     this.buffer = c.createBuffer(1,c.sampleRate*5,c.sampleRate);
     const data=this.buffer.getChannelData(0);
     for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
-    this.layer(200,.48,.083,-.35);
-    this.layer(820,.056,.127,.6);
-    this.layer(4200,.013,.21,-.5);
+    // The wood itself, so that another place can take over from it.
+    this.wood=c.createGain();
+    this.wood.connect(this.master);
+    this.layer(200,.48,.083,-.35,this.wood);
+    this.layer(820,.056,.127,.6,this.wood);
+    this.layer(4200,.013,.21,-.5,this.wood);
     this.leaves=this.layer(3200,0,0,.2);
   }
-  layer(hz,gain,speed,pan) {
+  layer(hz,gain,speed,pan,into=this.master) {
     const c=this.ctx, src=c.createBufferSource(), tone=c.createBiquadFilter(), level=c.createGain();
     const stereo=c.createStereoPanner();
     stereo.pan.value=pan; src.buffer=this.buffer; src.loop=true;
@@ -31,10 +34,12 @@ export class Forest {
       intensity.gain.value=gain*.55; wind.frequency.value=speed;
       wind.connect(intensity).connect(level.gain); wind.start();
     }
-    src.connect(tone).connect(level).connect(stereo).connect(this.master);
+    src.connect(tone).connect(level).connect(stereo).connect(into);
     src.start(0,Math.random()*4);
     return level.gain;
   }
+  // How much of the wood can be heard: 1 all of it, 0 nothing.
+  hush(k) { this.wood?.gain.setTargetAtTime(k,this.ctx.currentTime,.35); }
   mute(on) {
     this.muted=on;
     if (this.ctx) this.master.gain.setTargetAtTime(on?0:.64,this.ctx.currentTime,.05);

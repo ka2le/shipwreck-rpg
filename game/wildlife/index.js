@@ -24,7 +24,7 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     if (result === 'hit' && hit.snare) snare = Math.min(1, hit.snare);
     return result;
   }
-  const hostile = () => ctx.active() && player.hp > 0 && !ctx.bites?.captured;
+  const hostile = () => ctx.active() && !ctx.apart && player.hp > 0 && !ctx.bites?.captured;
   const distance = site => Math.hypot(player.x-site.x, player.z-site.z);
 
   function call(bird) {

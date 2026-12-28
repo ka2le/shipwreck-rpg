@@ -66,7 +66,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   forest.update(flightStart?.x ?? 0,flightStart?.z ?? -40);
 
   const base=shared.uFogP.value.clone(), cool=shared.uFogCool.value.clone();
-  const state={ away:false }, thin=dense ? CLEARER : CLEAR[0], out=dense ? -67 : -77; // the mist is behind the walker at the first overlook
+  const state={ away:false,behind:false }, thin=dense ? CLEARER : CLEAR[0], out=dense ? -67 : -77; // the mist is behind the walker at the first overlook
   return {
     group, land, tiles, forest, cover, state,
     get mist() { return base.x; }, set mist(v) { base.x=v; },
@@ -79,11 +79,11 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
         if(art)forest.update(eye.x,eye.z,camera); // the opening wood shares the model cache
         tiles.update(eye.x,eye.z,{ hidden:true }); return;
       }
-      tiles.update(eye.x,eye.z);
+      tiles.update(eye.x,eye.z,{ hidden:state.behind });
       forest.update(eye.x,eye.z,land.paint ? camera : null);
       if (beds) beds.update(eye,camera);
       if (scree) scree.update(eye.x,eye.z);
-      cover.update(eye,camera,ahead);
+      cover.update(eye,camera,ahead,state.behind);
       waters.update(time,dt,eye);
       marks.update(time,dt,eye);
       weather.update(time,dt,eye);
@@ -93,6 +93,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
       state.away=state.away ? d>188 : d>240 || d>191 && !facing;
       forest.standIn(d);
     },
+    settled() { return !tiles.stats.waiting && !cover.waiting() && !forest.report?.().pending; },
     // Around the drawing of the shadow map: what throws a shadow without being seen, and off again.
     stage(map) { if (group.visible || art) forest.stage(map); if (art && group.visible) cover.stage(); },
     strike() { forest.strike(); if (art) cover.strike(); },

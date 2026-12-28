@@ -15,6 +15,9 @@ import { STROKES } from './environment/valley/brushes.js';
 import { createEdges } from './edges.js';
 import { medal } from './sword/fittings.js';
 import { arms } from './sword/gear.js';
+import { createPortals } from './portals/index.js';
+import { ICE } from './portals/hollow.js';
+import { GATES } from './portals/places.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
@@ -28,7 +31,7 @@ function save(key,value) { try{localStorage.setItem(namespace+key,value);}catch{
 const forest=new Forest(read('mute')==='yes');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch=matchMedia('(pointer:coarse)').matches;
-let renderer,edges,world,scene,camera,input,combat,route,active=false,ready=false,starting=false;
+let renderer,edges,world,portals,scene,camera,input,combat,route,active=false,ready=false,starting=false;
 const pose={debugFlight:false};
 const flight=byId('debug-flight'),flightHud=byId('flight-hud');
 const bites=createBites(forest,()=>input?.clear());
@@ -124,7 +127,7 @@ function detailChanged(next){
     const {yaw,pitch}=pose;
     const {x,z}=pose.debugFlight ? landingPoint(world,pose) : pose;
     const carried={hp:pose.hp,potions:combat.satchel.bag.potions};
-    try{sessionStorage.setItem(namespace+'return',JSON.stringify({x,z,yaw,pitch,...carried}));}catch{}
+    try{sessionStorage.setItem(namespace+'return',JSON.stringify({...portals.outside({x,z,yaw,pitch}),...carried}));}catch{}
   }
   save('quality',next);
   const url=new URL(location.href);
@@ -149,12 +152,14 @@ function reset(start=entry,retry=false){
   pose.debugFlight=false;
   flightHud.hidden=true;
   if(ready && !retry) flight.checked=false;
+  portals?.reset();
   route.reset(pose,start);
   input?.clear(); combat?.reset(retry); forest.nextStep=.5; elapsed=0;
   heading.textContent=title;
 }
 function updateFlight(){
   if(!ready || !pose.hp || pose.debugFlight===flight.checked) return;
+  if(portals.inside) {flight.checked=false;return;} // there is nothing above the hollow
   bites.reset();
   setFlight(world,pose,flight.checked);
   if(!pose.debugFlight) route.resume(pose);
@@ -237,7 +242,7 @@ again.onclick=e=>{
   if(!fresh.hidden) byId('keep').focus({preventScroll:true});
 };
 byId('keep').onclick=startOver;
-byId('bare').onclick=e=>{combat.gear.drop();startOver(e);};
+byId('bare').onclick=e=>{combat.gear.drop();portals.marks.forget();startOver(e);};
 addEventListener('keydown',e=>{
   if(ready && !active && pose.hp<=0 && !document.querySelector('dialog[open]') && !e.repeat && e.code==='KeyR'){
     reset(); begin(false);
@@ -261,10 +266,13 @@ function draw(now){
     const distance=pose.walked;
     const steps=Math.ceil(frameTime*30);
     for(let i=0;i<steps && pose.hp>0;i++) {
+      const {x,z}=pose;
       dt+=combat.step(frameTime/steps,input,!reduced);
-      if(pose.steady!==false) route.record(pose); // not from the air, the river or halfway down a cliff
+      portals.step(x,z);
+      if(pose.steady!==false && !portals.inside) route.record(pose); // not from the air, the river or halfway down a cliff
     }
-    forest.update(pose.walked,world.contact(),pose.walked-distance>.001);
+    if(portals.inside) portals.walk(pose.walked,pose.walked-distance>.001,world.height(pose.x,pose.z)<ICE+.01);
+    else forest.update(pose.walked,world.contact(),pose.walked-distance>.001);
     if(pose.hp<=0) pause();
   }
   elapsed+=active?dt:frameTime;
@@ -274,8 +282,7 @@ function draw(now){
   combat.before(viewDt);
   bites.view(camera);
   camera.updateMatrixWorld();
-  world.update(elapsed,active?dt:frameTime,camera,undefined,pose.debugFlight);
-  renderer.render(scene,camera);
+  portals.update(elapsed,active?dt:frameTime,camera,pose.debugFlight);
   combat.after(viewDt);
   edges?.draw();
   if(seconds>0){
@@ -325,6 +332,9 @@ async function boot(){
         return createWildlife({...options,bites,reduced,onModelError:fail});
       }
     });
+    portals=createPortals({scene,world,renderer,quality:quality.value,shared,sound:forest,pose,seed:17653,
+      open:args.get('portals')==='all' ? GATES.map(g=>g.id) : []});
+    entry=portals.start(args.get('start')) ?? entry;
     route=retreat(world);
     if(preview) entry=paintStart(world,args) ?? entry;
     let start;
@@ -335,7 +345,7 @@ async function boot(){
     reset(start);
     await world.prepareTrees(pose);
     combat=await encounters({arms:arms(args.get('arms')),scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
-      player:pose,world,shared,terrain,tex,bites,active:()=>active,hold,muted:()=>forest.muted,reset,fail});
+      player:pose,world,shared,terrain,tex,bites,portals,moved:into=>{ if(!into) route.resume(pose); },active:()=>active,hold,muted:()=>forest.muted,reset,fail});
     if(start) {
       pose.hp=Math.min(pose.maxHp,Math.max(1,start.hp || pose.maxHp));
       combat.satchel.bag.potions=start.potions ?? 0;

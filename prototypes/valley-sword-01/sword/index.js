@@ -12,6 +12,7 @@ import {swordHud, attackControls} from './hud.js';
 import {Sound} from './audio.js';
 import {sparks} from './sparks.js';
 import {canopy} from './canopy.js';
+import {MOON} from '../portals/night.js';
 import {inGrove} from '../../living-grove-01/wildlife/index.js';
 
 // ctx.gear is what the hero of the Full world carries, see gear.js. Without it this is the sword of the studies.
@@ -27,7 +28,18 @@ export function createSword(ctx) {
   const powers = gear && new Powers(arm), aura = gear && createAura(ctx);
   renderer.compile(arm.scene, arm.camera); // most of the arm is out of view until the first swing
   const hud = swordHud(ctx), controls = attackControls(ctx, hud.button);
-  const inverse = new THREE.Quaternion(), sun = new THREE.Vector3();
+  const inverse = new THREE.Quaternion(), sun = new THREE.Vector3(), moon = new THREE.Vector3(...MOON);
+  const warm = [arm.sun.color.clone(), arm.sky.color.clone(), arm.sky.groundColor.clone()], cold = [0xa9ccff, 0x7f92dc, 0x3f4470].map(c => new THREE.Color(c));
+  // In the snow hollow the moon lights the arm. k goes from 0 to 1 on the way in.
+  let chill = 0;
+  function moonlight(k) {
+    if (k === chill) return;
+    chill = k;
+    [arm.sun.color, arm.sky.color, arm.sky.groundColor].forEach((c, i) => c.lerpColors(warm[i], cold[i], k));
+    arm.sun.intensity = 3.1 - 1.5 * k;
+    arm.sky.intensity = 1.15 - .45 * k;
+    arm.scene.environmentIntensity = 1 - .62 * k;
+  }
   const intensity = reduced ? .2 : 1, fov = camera.fov;
   const states = new Map();
   let yaw, pitch, kick, roll, shake, punch, clock, fall, rush = 0, rushing = 0, lean = 1, wary = 0;
@@ -158,7 +170,8 @@ export function createSword(ctx) {
     const look = {x: (yaw - player.yaw) * intensity, y: (pitch - player.pitch) * intensity};
     yaw = player.yaw; pitch = player.pitch;
     inverse.copy(camera.quaternion).invert();
-    sun.copy(SUN).applyQuaternion(inverse);
+    moonlight(ctx.portals?.chill.value ?? 0);
+    sun.copy(SUN).normalize().lerp(moon, chill).applyQuaternion(inverse);
     arm.scene.environmentRotation.setFromQuaternion(inverse);
     const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0, ready: wary > 0};
     moments?.before(dt, !!rules.swing, pose.dead);
@@ -201,6 +214,8 @@ export function createSword(ctx) {
   }
 
   return {
+    // The walker was turned round without moving their head. The arm has nothing to catch up with.
+    turned(angle) { yaw += angle; },
     clear, reset, update, render, camera: react, hurt: rules.hurt, bruise: rules.bruise, heal: rules.heal, timeStep: rules.timeStep,
     hud: hud.root, refuse: hud.refuse, drinking,
     // The ground trembles under something heavy. strength 1 is a blow to the walker.

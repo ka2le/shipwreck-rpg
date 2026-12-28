@@ -166,7 +166,10 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
     update(x,z,{ hidden=false }={}) {
       const far=hypot(x-lastX,z-lastZ);
       if (far>45 && !hidden) { for (const s=this.prepare(x,z); !s.next().done;); return; }
-      if (far>1.5 || queue.length || job) { lastX=x; lastZ=z; select(x,z); work(performance.now()+(hidden ? 5 : 2.4)); }
+      if (far>1.5 || queue.length || job) {
+        lastX=x; lastZ=z; select(x,z); work(performance.now()+(hidden ? 5 : 2.4));
+        if (hidden && !queue.length && !job) select(x,z); // what has just been finished may need finer parts
+      }
     },
     dispose() { for (const m of group.userData.materials) m.dispose(); },
   };

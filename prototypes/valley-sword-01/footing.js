@@ -369,6 +369,11 @@ export function createFooting(ctx,felt={}) {
     get hoist() { return mode==='climb' ? pull : null; },
     // 0 on the ground to 1 in a long fall.
     get rush() { return mode==='air' ? clamp((-vy-5)/14,0,1) : 0; },
+    // Somebody has been set down elsewhere in the middle of a step, dy higher up. Whatever the body was doing goes on.
+    carry(p,dy=0) {
+      feet+=dy; last={x:p.x,y:p.y,z:p.z}; camp={x:p.x,z:p.z}; astray=false;
+      if(mode==='climb') enter('air');
+    },
     // For tools and tests: as after a fall.
     stray() { astray=true; },
     state:()=>({mode,feet,vy,dip,stagger,astray})};
