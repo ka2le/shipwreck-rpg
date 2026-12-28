@@ -74,25 +74,37 @@ test('walking and jumping to a lip plant the two gloves separately, then push of
       if (!feet.hoist) { if (first) break; else continue; }
       const {t} = feet.hoist;
       frame(feet.hoist, ground, player);
+      assert.ok(Math.abs(camera.rotation.x + .21) < .12, 'slight nod while the input look is preserved');
+      if (!jump && t > .12 && t < .55) {
+        for (const rig of [left, right]) {
+          if (!rig.root.visible) continue;
+          const cuff = V(0, -.145, 0).applyMatrix4(rig.bracer.matrixWorld).project(arm.camera);
+          assert.ok(cuff.y < -1, 'sleeve end of the bracer stays below the view');
+          const middle = tip(rig, 'middle');
+          assert.ok(middle.y > ground.floor(middle.x, middle.z) + .005, 'finger clears the lip');
+        }
+      }
       if (t > .05 && t < .09) first = left.root.visible && !right.root.visible;
       if (t > .11 && !curl) curl = left.digits[4].joints[1].quaternion.clone();
       if (t > .27 && !hold) {
         hold = tip(left, 'middle');
-        assert.ok(tip(right, 'middle').y > hold.y + .035);
+        assert.ok(tip(right, 'middle').y > hold.y + .02, 'right hand still approaching');
         assert.ok(curl.angleTo(left.digits[4].joints[1].quaternion) > .25);
         checkContact(left, ground);
       }
-      if (hold && t < .6) assert.ok(hold.distanceTo(tip(left, 'middle')) < 1e-6);
+      if (hold && t < .59) assert.ok(hold.distanceTo(tip(left, 'middle')) < 1e-6);
       if (t > .365 && !loaded) {
         loaded = {tip: tip(right, 'middle'), elbow: world(right.elbow)};
         checkContact(right, ground);
         for (const rig of [left, right]) {
           const p = rig.wrist.getWorldPosition(V()).project(arm.camera);
-          assert.ok(Math.abs(p.x) < 1 && Math.abs(p.y) < 1);
+          const pad = rig.palm.getObjectByName('middleTip').getWorldPosition(V()).project(arm.camera);
+          assert.ok(Math.abs(p.x) < 1 && p.y > -1 && p.y < -.45);
+          assert.ok(pad.y < -.24 && pad.y - p.y > (jump ? .2 : .28), 'hand reads large below the centre');
         }
         if (jump) assert.ok(arm.arm.position.y < -.5, 'sword lowered');
       }
-      if (loaded && t < .54) assert.ok(loaded.tip.distanceTo(tip(right, 'middle')) < 1e-6);
+      if (loaded && t < .525) assert.ok(loaded.tip.distanceTo(tip(right, 'middle')) < 1e-6);
       if (t > .52 && !peel) peel = loaded.elbow.distanceTo(world(right.elbow)) > .05;
       if (t > .585 && t < .6) released = tip(right, 'middle').y > loaded.tip.y + .03;
     }

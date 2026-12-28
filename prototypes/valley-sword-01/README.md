@@ -21,9 +21,9 @@ Compare the [previous walk](https://github.com/ka2le/shipwreck-rpg/tree/702d5d3/
 
 ## Climbing a ledge
 
-Do the hands look like they take your weight? [Start beside the lake](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=shore-shelves&arms=bare) and hold **W** for about three seconds. The left hand should land first and stay on the stone while the right pushes away. Press **R** to repeat, or search for **climb** in Teleport. [Try it with the sword](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=shore-shelves&arms=sword) to see it dip out of view and return to low carry.
+Do the hands feel the right size as you climb? [Start beside the lake](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=shore-shelves&arms=bare) and hold **W** for about three seconds. Watch the left hand land first and the right push away near the bottom of the view. Press **R** to repeat, or search for **climb** in Teleport. [Try it with the sword](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=shore-shelves&arms=sword) to see it dip out of view and return to low carry.
 
-The [climb](sword/grip.js) is under review. It gives each hand its own copy of the [arm skeleton](sword/arm-rig.js) used in the approved sword draw. Each finger follows the shape of the ledge. [Footing](footing.js) still decides where and when to climb.
+The [previous climb in 702d5d3](https://github.com/ka2le/shipwreck-rpg/tree/702d5d3/prototypes/valley-sword-01) showed too much sleeve and made the hands look small. The [revision under review](sword/grip.js) brings the gloves closer and softens the head movement. Both hands use the [arm skeleton](sword/arm-rig.js) from the approved sword draw. [Footing](footing.js) still decides where and when to climb.
 
 ## Drawing the sword
 

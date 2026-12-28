@@ -163,7 +163,7 @@ export function createSword(ctx) {
       if (t < .1) lean = -Math.sign(lean) * (low ? .5 : 1) * Math.min(1, .55 + up.rise * .4);
       if (low) camera.rotation.x -= .055 * arc * arc * intensity;
       else grip.follow(up, camera, intensity);
-      camera.rotation.z += (low ? lean * .022 * arc : .041 * Math.sin(2 * Math.PI * smoothstep(t, .05, .91))) * intensity;
+      camera.rotation.z += (low ? lean * .022 * arc : .009 * Math.sin(2 * Math.PI * smoothstep(t, .05, .91))) * intensity;
     }
     camera.rotation.x += (kick + Math.sin(clock * 31) * tremor - (s?.spec.heavy ? cut * .022 : 0)) * intensity;
     camera.rotation.y += (Math.sin(clock * 40) * tremor + way * cut * .012) * intensity;

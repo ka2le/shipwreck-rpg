@@ -36,11 +36,11 @@ function shade(mesh, a, b, normal, width) {
 // starts further in on one side. Prefer a nearby patch with a gentle slope.
 function patch(height, wide, depth) {
   let best, least = Infinity;
-  for (const x of [wide, wide * .83, Math.max(.095, wide * .55)]) for (const z of [depth, 0, -.10, -.17, -.25]) {
+  for (const x of [wide, wide * .83, Math.max(.095, wide * .55)]) for (const z of [depth, 0, -.07, -.15, -.23]) {
     const y = height(x, z);
     const a = height(x - .043, z), b = height(x + .043, z);
     const c = height(x, z - .048), d = height(x, z + .048);
-    const cost = 1.65 * Math.abs(x - wide) + Math.abs(z - depth) * .9 + Math.abs(y) * .3
+    const cost = 1.65 * Math.abs(x - wide) + Math.abs(z - depth) * 1.45 + Math.abs(y) * .3
       + Math.abs(a - b) + Math.abs(c - d) + Math.abs(a + b + c + d - 4 * y) * 2;
     if (cost < least) {
       least = cost;
@@ -54,8 +54,10 @@ function patch(height, wide, depth) {
 // Fit the pads, including the splayed thumb, to the actual profile. The
 // proximal joints arch a little, the last joints follow the stone down.
 function purchase(rig, height, wide, shadows) {
-  const {point, normal} = patch(height, wide, rig.side < 0 ? -.09 : -.048);
-  const back = V(rig.side < 0 ? .025 : .32, 0, 1).projectOnPlane(normal).normalize();
+  const {point, normal} = patch(height, wide, rig.side < 0 ? -.056 : -.032);
+  const spread = smoothstep(wide, .11, .2);
+  const slant = (rig.side < 0 ? .08 : .25) * spread;
+  const back = V(slant, 0, 1).projectOnPlane(normal).normalize();
   const across = V().crossVectors(back, normal);
   const rotation = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(normal, across, back))
     .multiply(turn(UP, .245));
@@ -83,44 +85,47 @@ function purchase(rig, height, wide, shadows) {
     }
     return direction;
   }));
-  return {hand, rotation, normal, fingers, pivot};
+  return {hand, rotation, normal, fingers, pivot, spread};
 }
 
 function climb(rig, site, shadows, eye, t) {
   const lead = rig.side < 0;
-  const start = lead ? 0 : .095, land = lead ? .25 : .35, lift = lead ? .60 : .51;
+  const start = lead ? .03 : .115, land = lead ? .25 : .344, lift = lead ? .555 : .486;
   const reach = smoothstep(t, start + .025, land);
-  const raise = smoothstep(t, start, land - .053);
-  const heel = smoothstep(t, lift, lift + .075);
-  const peel = smoothstep(t, lift + .043, lift + .185);
+  const raise = smoothstep(t, start, land - .063);
+  const heel = smoothstep(t, lift, lift + .070);
+  const peel = smoothstep(t, lift + .04, lift + .164);
   const load = smoothstep(t, land, land + .135) * (1 - smoothstep(t, lift - .04, lift + .055));
   const palm = site.hand.clone();
-  palm.x = lerp(.29, palm.x, reach) + (lead ? .025 : .063) * Math.sin(Math.PI * reach);
-  palm.y = lerp(eye.y - .57, palm.y, raise) + (lead ? .131 : .116) * Math.sin(Math.PI * reach);
-  palm.z = lerp(Math.max(.263, eye.z - .22), palm.z, smoothstep(t, start + .054, land));
-  const rotation = site.rotation.clone().multiply(turn(UP, .27 * reach * (1 - raise) - .55 * (1 - raise) + .39 * heel + .23 * peel))
-    .multiply(turn(V(0, 0, 1), .65 * (1 - reach) - .24 * peel));
+  palm.x = lerp(.231, palm.x, reach) + (lead ? .006 : .016) * Math.sin(Math.PI * reach);
+  palm.y = lerp(eye.y - .54, palm.y, raise) + (lead ? .042 : .051) * Math.sin(Math.PI * reach);
+  // Clear the lip before extending the pads onto its upper surface.
+  palm.z = lerp(Math.max(.218, eye.z - .27), palm.z, smoothstep(t, start + .075, land));
+  const rotation = site.rotation.clone().multiply(turn(UP, -.34 * (1 - raise) + .25 * heel + .16 * peel))
+    .multiply(turn(V(0, 0, 1), .32 * (1 - reach) - .16 * peel));
   if (heel) {
     // Pivot about the longest fingertip before lifting it off the rock.
     palm.add(site.pivot.clone().applyQuaternion(site.rotation)).sub(site.pivot.clone().applyQuaternion(rotation));
-    palm.addScaledVector(site.normal, .086 * Math.sin(Math.PI * peel));
-    palm.lerp(V(.34, Math.max(site.hand.y + .16, eye.y - .67), eye.z - .04), peel);
+    palm.addScaledVector(site.normal, .052 * Math.sin(Math.PI * peel));
+    palm.lerp(V(.30, Math.max(site.hand.y + .125, eye.y - .67), eye.z - .04), peel);
   }
 
   // Open the fingers as they clear the lip. The index leads on the first
   // hand. Leave the fingertips behind the heel for the final push.
   for (let i = 0; i < 5; i++) {
     const wait = (lead ? [0, .008, .016, .023, .033] : [.014, 0, .008, .02, .026])[i];
-    const spread = smoothstep(t, start + wait, land - .026 + wait);
-    rig.curl(i, .46 * (1 - reach) + .32 * peel);
+    const spread = smoothstep(t, start + wait, land - .043 + wait);
+    rig.curl(i, .30 * (1 - reach) + .25 * peel);
     const settle = spread * (1 - smoothstep(t, lift + .05 + wait, lift + .14));
     rig.digits[i].joints.forEach((joint, j) => joint.quaternion.slerp(site.fingers[i][j], settle));
   }
   const push = smoothstep(t, .39, .65);
-  const shift = .037 * Math.sin(Math.PI * smoothstep(t, .1, .61));
+  const shift = .022 * Math.sin(Math.PI * smoothstep(t, .1, .58));
   const tuck = 1 - reach + peel;
-  const shoulder = V(.215 + .026 * tuck - rig.side * shift, eye.y - .236 - .061 * load, eye.z + .123 * tuck - .072 * load);
-  const elbow = V(.91, -.77 + .55 * load + .42 * push, .55);
+  const shoulder = V(.217 + .023 * tuck - rig.side * shift, eye.y - .282 - .035 * load, eye.z + .10 + .045 * tuck - .026 * load);
+  // When the hands need to be closer together, the elbows can still
+  // bend out past the sides of the view.
+  const elbow = V(lerp(1.05, .64, site.spread), lerp(-.65, -.97, site.spread) + .24 * load + .18 * push, .45);
   rig.reach(shoulder, elbow, palm, rotation);
   shadows.children[0].material.opacity = smoothstep(t, land - .066, land) * (1 - smoothstep(t, lift, lift + .076));
 }
@@ -133,6 +138,7 @@ export class Grip {
     arm.scene.add(this.frame);
     this.hands = [-1, 1].map(side => {
       const rig = new ArmRig(arm.hand.material, side), shadows = makeShadows();
+      rig.bracer.scale.x = rig.bracer.scale.z = .92;
       rig.root.add(shadows);
       this.frame.add(rig.root);
       return {rig, shadows};
@@ -151,17 +157,19 @@ export class Grip {
   // then straighten over the hands. The input pose and feet stay untouched.
   follow(hoist, camera, intensity) {
     const {t, edge, rise, x, y, z, way} = hoist;
-    this.glance ??= clamp(.49 + camera.rotation.x, 0, .275);
-    const brace = smoothstep(t, 0, .24) * (1 - smoothstep(t, .43, .83));
+    this.glance ??= clamp(.305 + camera.rotation.x, 0, .11);
+    const brace = smoothstep(t, 0, .23) * (1 - smoothstep(t, .43, .91));
     const spring = .34 * smoothstep(t, 0, .26) + .66 * smoothstep(t, .24, .84);
-    const stand = .16 * smoothstep(t, .16, .5) + .84 * smoothstep(t, .49, .9);
-    const crouch = clamp(y + 1.42 - edge.y, -.40, .38);
+    const stand = .115 * smoothstep(t, 0, .35) + .885 * smoothstep(t, .408, .92);
+    const crouch = clamp(y + 1.39 - edge.y, -.38, .36);
     camera.position.y -= (Math.min(rise, 1.85) * (spring - stand) + crouch * brace) * intensity;
     // Catching from a jump can start much further out than walking into
     // the same lip. Let the chest take up that distance before the boots.
     const distance = Math.hypot(edge.x - x, edge.z - z);
     const gap = distance - .12 * way;
-    const lean = clamp(gap - clamp(gap, .46, .645), -.23, .6) * brace * intensity;
+    const far = lerp(.555, .345, smoothstep(camera.aspect, .45, 1.42));
+    const lean = clamp(gap - clamp(gap, far - .025, far), -.18, .55)
+      * smoothstep(t, 0, .30) * (1 - smoothstep(t, .5, .99)) * intensity;
     if (distance) camera.position.addScaledVector(V(edge.x - x, 0, edge.z - z), lean / distance);
     camera.rotation.x -= this.glance * brace * intensity;
   }
@@ -173,7 +181,7 @@ export class Grip {
     const {edge, to} = hoist;
     const back = this.back = V(hoist.x - to.x, 0, hoist.z - to.z).normalize();
     const right = this.right = V().crossVectors(UP, back);
-    const wide = lerp(.116, .237, smoothstep(camera.aspect, .45, 1.42));
+    const wide = lerp(.110, .226, smoothstep(camera.aspect, .45, 1.42));
     for (const hand of this.hands) {
       const {rig} = hand;
       const height = (x, z) => ground.floor(edge.x + x * rig.side * right.x + z * back.x,
@@ -202,7 +210,7 @@ export class Grip {
     this.frame.matrixWorldNeedsUpdate = true;
 
     for (const {rig, site, shadows} of this.hands) {
-      rig.root.visible = (rig.side > 0 || this.leftFree) && t > (rig.side > 0 ? .10 : 0) && t < (rig.side > 0 ? .71 : .8);
+      rig.root.visible = (rig.side > 0 || this.leftFree) && t > (rig.side > 0 ? .115 : .03) && t < (rig.side > 0 ? .65 : .72);
       if (rig.root.visible) climb(rig, site, shadows, eye, t);
     }
     if (arm.armed) {
