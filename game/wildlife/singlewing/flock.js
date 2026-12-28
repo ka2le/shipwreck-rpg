@@ -13,10 +13,11 @@ const heading=(a,b)=>atan2(b.x-a.x,b.z-a.z);
 const sight=11, leash=27, at=2, beat=.85;
 // The stall before the dive, how long of it still follows the walker, the dive, and the low glide after it.
 const warning=.7, lock=.46, rush=.54, low=1;
+const clearance=.84, biteRadius=.56;
 
 // The Full world's roosts. The flock wheels above the walker, out of the sword's reach, and comes down in turns: a
-// stall with both wings spread, a fast dive along a fixed line and then a slow glide near the ground. That is when
-// it can be cut. A bat that dives into a trunk drops like a stone.
+// stall with both wings spread, a fast dive along a fixed line and a low, exposed backstroke on the same side.
+// A bat that dives into a trunk drops like a stone.
 export function createFlock(ctx,site) {
   const {player,height}=ctx, root=new Group(), light=ctx.quality==='phone';
   const {scale,skin,ready}=maps(), power=strength(ctx,site);
@@ -48,7 +49,7 @@ export function createFlock(ctx,site) {
   function enter(a,state) {
     a.state=a.target.state=state;
     a.age=0;
-    Object.assign(a.launch,{x:a.x,y:a.y,z:a.z});
+    Object.assign(a.launch,{x:a.x,y:a.y,z:a.z,yaw:a.yaw});
   }
   // Their rounds in front of the roost, each at a height and in a direction of its own.
   function round(a,ahead=0) {
@@ -62,7 +63,7 @@ export function createFlock(ctx,site) {
     for(const a of flock) {
       Object.assign(a,{time:a.slot*1.7,phase:a.slot*2.1,water:0,vx:0,vy:0,vz:0,steadyUntil:-1,pause:0,held:0,orbit:a.slot%2 ? 1 : -1,
         look:0,brake:0,alert:0,lift:.065,dive:0,bank:0,pitch:-.05,roll:0,tuck:0,sweep:0,impact:0,side:1,
-        spent:false,attempts:0,hits:0,down:0});
+        attempts:0,hits:0,down:0});
       const p=round(a),q=round(a,.1);
       Object.assign(a,p,{yaw:heading(p,q)});
       a.target.hp=a.target.maxHp;
@@ -96,6 +97,12 @@ export function createFlock(ctx,site) {
       a.x+=sin(free ? course : way)*step;
       a.z+=cos(free ? course : way)*step;
     }
+    // Give way if the walker steps into the low glide, without shoving them off the trail.
+    if(a.target.hp && a.y<player.y+.45 && range(a,player)<clearance) {
+      const away=heading(player,a);
+      const x=player.x+clearance*sin(away),z=player.z+clearance*cos(away);
+      if(!solid(x,z)) {a.x=x;a.z=z;}
+    }
     const ground=height(a.x,a.z)+floor;
     a.y+=a.vy*dt;
     if(a.y<ground) {
@@ -122,7 +129,19 @@ export function createFlock(ctx,site) {
   function turn(a,goal,dt,rate) { a.yaw+=clamp(wrapPi(goal-a.yaw),-rate*dt,rate*dt); }
   const sees=a=>ctx.clearPath(a.x,a.z,player.x,player.z);
 
-  function wheel(a,dt,alive) {
+  // The next attacker cuts across the ring to give its warning in view. The others keep circling.
+  const toFront=a=>wrapPi(player.yaw-heading(a,player));
+  function nextDiver(alive) {
+    if(!alert || wait>.55 || alive.filter(a=>a.state==='windup'||a.state==='lunge').length>=at) return;
+    let best=Infinity, next;
+    for(const a of alive) {
+      if(a.state!=='hunt' || a.pause) continue;
+      const score=abs(toFront(a))+.25*max(0,range(a,player)-6);
+      if(score<best && sees(a)) {next=a;best=score;}
+    }
+    return next;
+  }
+  function wheel(a,dt,alive,approach) {
     const from=heading(player,a),spread=min(1.7,1.8*PI/alive.length);
     let push=0;
     for(const b of alive) if(a!==b) {
@@ -130,7 +149,7 @@ export function createFlock(ctx,site) {
       if(abs(off)<spread) push+=sign(off||a.slot-b.slot)*(spread-abs(off));
     }
     if(abs(push)>.5) a.orbit=sign(push);
-    const angle=from+clamp(push*.6+a.orbit*.62,-1.2,1.2), r=4.7+.35*sin(a.time*1.3+a.slot);
+    const angle=from+clamp(approach ? toFront(a) : push*.6+a.orbit*.62,-1.2,1.2), r=4.7+.35*sin(a.time*1.3+a.slot);
     const x=player.x+sin(angle)*r,z=player.z+cos(angle)*r;
     fly(a,{x,z,y:max(height(x,z),player.y-1.62)+2.35+.3*sin(a.time*1.9+a.slot*2)},range(a,player)>7.5 ? 8.6 : 6.1,dt);
   }
@@ -139,7 +158,8 @@ export function createFlock(ctx,site) {
     const d=range(a,player),to=heading(a,player);
     if(a.age<lock) {
       const mark=foresee(a,player,warning-a.age+rush*.55,.5);
-      Object.assign(a.axis,{x:sin(mark.yaw),z:cos(mark.yaw),yaw:mark.yaw,span:clamp(mark.gap,2,8.5)});
+      Object.assign(a.axis,{x:sin(mark.yaw),z:cos(mark.yaw),yaw:mark.yaw,span:clamp(mark.gap,2,8.5),
+        y:height(mark.x,mark.z)+1.25});
     }
     const pull=a.age<lock ? clamp((d-3.9)*3,-2.4,5.2) : 0,k=1-exp(-7*dt);
     a.vx+=(sin(to)*pull-a.vx)*k;
@@ -149,35 +169,37 @@ export function createFlock(ctx,site) {
     turn(a,a.axis.yaw,dt,9);
     if(a.age<warning) return;
     a.attempts++;
-    a.spent=false;
     enter(a,'lunge');
     a.prev=a.animal.muzzle();
   }
   function dive(a,dt) {
     const {axis,launch}=a,u=min(1,a.age/rush),before=min(1,max(0,a.age-dt)/rush);
-    const way=t=>(axis.span+2.3)*t*(.62+.38*t),step=way(u)-way(before);
-    const x=launch.x+axis.x*way(u),z=launch.z+axis.z*way(u),there=way(u)/axis.span;
+    // Close just as fast, but stop the body short of the walker's chest. Never turn across a sidestep.
+    const dx=player.x-a.x,dz=player.z-a.z,way=t=>(axis.span+2.3)*t*(.62+.38*t);
+    const along=dx*axis.x+dz*axis.z,across=dx*axis.z-dz*axis.x;
+    const room=(abs(across)>biteRadius ? min(along,axis.span-way(before)) : along)-clearance;
+    const step=min(max(0,room),way(u)-way(before));
     a.vx=axis.x*step/(dt||1);
     a.vz=axis.z*step/(dt||1);
-    const goal=lerp(launch.y,height(x,z)+1.18,smooth(.05,.86,there))+.35*smooth(1.05,1.6,there);
+    const goal=lerp(launch.y,axis.y,smooth(.05,.8,way(u)/axis.span));
     a.vy=(goal-a.y)/(dt||1);
     turn(a,axis.yaw,dt,11);
-    if(glide(a,dt) && a.age>.08 && !a.spent) {
+    if(glide(a,dt,.7) && a.age>.08) {
       // Stunned by the trunk it hit.
       Object.assign(a,{vx:-axis.x*2,vz:-axis.z*2,vy:.6,impact:1});
       enter(a,'flinch');
       return;
     }
-    if(a.age>=rush) enter(a,'recover');
+    return room<=step || a.age>=rush;
   }
   function bite(a) {
     const now=a.animal.muzzle(),{prev}=a,dx=now.x-prev.x,dz=now.z-prev.z;
     const t=clamp(((player.x-prev.x)*dx+(player.z-prev.z)*dz)/(dx*dx+dz*dz||1),0,1);
     const x=prev.x+dx*t,z=prev.z+dz*t,y=lerp(prev.y,now.y,t);
     a.prev=now;
-    if(a.spent || hypot(player.x-x,player.z-z)>.56 || y>player.y+.2 || y<player.y-1.25 || !sees(a)) return;
-    a.spent=true;
+    if(hypot(player.x-x,player.z-z)>biteRadius || y>player.y+.2 || y<player.y-1.25 || !sees(a)) return false;
     if(ctx.hurt({source:a.target,kind:'swoop',x,z,damage:power.damage,knockback:4.2})==='hit') a.hits++;
+    return true;
   }
   function screech(a) {
     const {forest}=ctx,d=range(a,player);
@@ -187,21 +209,21 @@ export function createFlock(ctx,site) {
     forest.sound(true,pan,.1,.3,4100,2300+a.slot*200,.045*(1-d/20));
   }
 
-  function behave(a,dt,alive) {
+  function behave(a,dt,alive,next) {
     a.held=max(0,a.held-dt);
     a.pause=max(0,a.pause-dt);
     if(a.state==='windup') {
       if(alert) aim(a,dt);
       else enter(a,'circle');
-    } else if(a.state==='lunge') dive(a,dt);
+    } else if(a.state==='lunge') return dive(a,dt);
     else if(a.state==='recover') {
-      // Low and slow, with its back to the walker at first.
-      const k=1-exp(-5.5*dt),p={x:a.x+sin(a.yaw),z:a.z+cos(a.yaw)};
-      a.vx+=(sin(a.yaw)*1.5-a.vx)*k;
-      a.vz+=(cos(a.yaw)*1.5-a.vz)*k;
-      a.vy+=((height(p.x,p.z)+1.22-a.y)*4-a.vy)*k;
+      // Fan the wings to drift back low, then bank out to rejoin the circle.
+      const k=1-exp(-5.5*dt),s=sin(a.launch.yaw),c=cos(a.launch.yaw);
+      a.vx+=(c*a.orbit*.6-s*.24-a.vx)*k;
+      a.vz+=(-s*a.orbit*.6-c*.24-a.vz)*k;
+      a.vy+=((height(a.x,a.z)+1.35-a.y)*4-a.vy)*k;
       glide(a,dt);
-      if(alert) turn(a,heading(a,player),dt,2.6*smooth(.15,.5,a.age));
+      if(alert) turn(a,heading(a,player),dt,3.8*smooth(.06,.4,a.age));
       if(a.age>=low) {
         a.pause=.5+.5*abs(sin(a.time*5));
         enter(a,alert ? 'hunt' : 'circle');
@@ -214,13 +236,15 @@ export function createFlock(ctx,site) {
       if(a.age>.5) enter(a,'recover');
     } else if(alert && !a.held) {
       if(a.state!=='hunt') enter(a,'hunt');
-      const d=range(a,player),striking=alive.filter(b=>b.state==='windup' || b.state==='lunge').length;
-      if(!wait && !a.pause && striking<at && d>2.6 && d<6.4 && a.age>.35 && sees(a)) {
+      const d=range(a,player);
+      // Widen the angle if the walker keeps turning away.
+      const arc=.47+PI*smooth(1.2,2.7,-wait);
+      if(a===next && wait<=0 && abs(toFront(a))<arc && d>2.6 && d<6.4 && a.age>.35) {
         wait=beat*(alive.length<3 ? .8 : 1);
         screech(a);
         enter(a,'windup');
         aim(a,dt);
-      } else wheel(a,dt,alive);
+      } else wheel(a,dt,alive,a===next);
     } else {
       if(a.state!=='circle') enter(a,'circle');
       const p=round(a,.55);
@@ -246,7 +270,7 @@ export function createFlock(ctx,site) {
     a.bank=damp(a.bank,bank,7,dt);
     a.alert=damp(a.alert,+(tell || state==='hunt'),6,dt);
     a.dive=damp(a.dive,+strike,14,dt);
-    a.brake=damp(a.brake,tell ? smooth(.04,.4,age) : state==='recover' ? .5*(1-smooth(.1,.6,age)) : 0,13,dt);
+    a.brake=damp(a.brake,tell ? smooth(.04,.4,age) : state==='recover' ? .9*(1-smooth(.1,.6,age)) : 0,13,dt);
     a.impact=damp(a.impact,state==='flinch' ? 1-smooth(.15,.5,age) : 0,20,dt);
     a.lift=damp(a.lift,.065+.086*a.alert,9,dt);
     a.sweep=.3*a.dive;
@@ -275,7 +299,7 @@ export function createFlock(ctx,site) {
     target.y=a.y;
   }
   function update(dt) {
-    wait=max(0,wait-dt);
+    wait-=dt;
     const alive=flock.filter(a=>a.target.hp>0),called=alert;
     if(!alive.length || !ctx.hostile() || range(player,site)>leash) alert=false;
     else if(alive.some(a=>range(a,player)<(called ? leash : sight+(ctx.tracks?.noise ?? 0)) && sees(a))) {
@@ -286,17 +310,24 @@ export function createFlock(ctx,site) {
       wait=.7;
       for(const a of alive) a.held=.12+.17*a.slot;
     }
+    const next=nextDiver(alive);
+    // Only count time spent lining up. The last flier still needs to come round after its rest.
+    if(!next) wait=max(0,wait);
     for(const a of flock) {
       const was=a.yaw;
+      let endDive=false;
       a.age+=dt;
       a.water+=dt;
       if(!a.target.hp) fall(a,dt);
       else {
         a.time+=dt;
-        behave(a,dt,alive);
+        endDive=behave(a,dt,alive,next);
       }
       posture(a,dt,was);
-      if(a.state==='lunge') bite(a);
+      if(a.state==='lunge' && (bite(a) || endDive)) {
+        Object.assign(a,{vx:-a.axis.x*4.4,vz:-a.axis.z*4.4,vy:1.55});
+        enter(a,'recover');
+      }
       a.target.engaged=alert && a.target.hp>0;
     }
     den.pose({...flock[0],y:9},0,range(site,player)<(light ? 9 : 13)*(ctx.sight ?? 1));
