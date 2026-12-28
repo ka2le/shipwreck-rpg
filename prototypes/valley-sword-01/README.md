@@ -20,7 +20,7 @@ Would you notice? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/protot
 - Along the [river road](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=gate-river).
 - Below [Whiteback](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=gate-whiteback), in the snow.
 
-These links start nine metres before the gate, on the side where it shows nothing. Add `&portals=all` to have all of them open for the visit.
+These links start a few metres before the gate, on the side where it shows nothing. Add `&portals=all` to have all of them open for the visit.
 
 </details>
 

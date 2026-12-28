@@ -6,7 +6,7 @@
 // half a turn: along (sin turn, cos turn). Behind it, on that side, the gap opens. trees stand apart metres to either
 // side: the shape of the model, its size, height and yaw. kind is the collision family of forest.js. slot counts from
 // the left along the row in the hollow. Those that are known lie open to everybody; the others only to somebody who
-// has found them out in the valley. day is the light that falls into the hollow, soil the ground it thaws and litter
+// has found them out in the valley. from is how far before the gap ?start=gate-... sets somebody down. day is the light that falls into the hollow, soil the ground it thaws and litter
 // what the wind has carried in from there.
 const { sin, cos, hypot, abs, PI }=Math;
 
@@ -17,7 +17,7 @@ export const GATES=[
     day:[.80,.98,.46],soil:[.070,.090,.030],litter:[[.24,.36,.07],[.62,.30,.40]] },
   { id:'shore', x:9, z:-727, turn:3.93, slot:4, form:1, kind:1, apart:2.45, bough:4.1, trees:[[1.4,1.32,1.2],[1.28,1.25,4.4]],
     day:[.62,.92,.66],soil:[.075,.070,.038],litter:[[.20,.34,.10],[.33,.36,.10]] },
-  { id:'autumn', x:-338, z:-530, turn:1.96, slot:1, form:6, kind:6, apart:2.6, bough:4.1, trees:[[1.3,1.22,.3],[1.2,1.18,3.4]],
+  { id:'autumn', x:-338, z:-530, turn:1.96, slot:1, from:5.2, form:6, kind:6, apart:2.6, bough:4.1, trees:[[1.3,1.22,.3],[1.2,1.18,3.4]],
     day:[1.25,.70,.24],soil:[.130,.060,.022],litter:[[.75,.22,.03],[.72,.42,.05]] },
   { id:'river', x:97, z:-993, turn:4.32, slot:5, form:2, kind:2, apart:2.4, bough:4.1, trees:[[1.4,1.25,1],[1.5,1.3,4]],
     day:[.86,.80,.62],soil:[.080,.060,.040],litter:[[.42,.18,.42],[.18,.15,.06]] },
