@@ -21,6 +21,7 @@ const TOP={ [OAK]:13.3,[ALDER]:12.9,[BIRCH]:13.1,[BEECH]:18,[WILLOW]:13.5,[BROAD
 
 export function plantBreaker(breaker,seed=1) {
   const R=Rand(seed*97+41), { wave }=breaker, list=[], w={};
+  breaker.trunks.length=0;
   const keys=['x','y','z','s','h','a','leanX','leanZ','tall','tilt','tone','kind','form'], source=Object.fromEntries(keys.map(k=>[k,[]]));
   const stand=(x,v,kind,s)=>{ const p=wave.at(x,v,{}), uy=cos(p.g), uz=sin(p.g), h=TOP[kind]*s; return { ...p,v,kind,s,uy,uz,h,wide:WIDE[kind]*s,crown:{ x,y:p.y+uy*h*.64,z:p.z+uz*h*.64 } }; };
   function fits(t,apart) {

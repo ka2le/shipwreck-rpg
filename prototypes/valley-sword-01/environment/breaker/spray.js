@@ -52,11 +52,9 @@ export function throwSpray(env,breaker,group,earth) {
     if (size>.3) for (let i=0;i<tier(Q,5,4,2);i++) { const a=R()*TAU; drip(new V(c.x+cos(a)*size*.35,c.y-size*.55,c.z+sin(a)*size*.35),size*R.range(.7,1.9),.012+.012*size,new V(cos(a)*size*.3,0,sin(a)*size*.3)); }
     if (size>.42) strands.push(place(c.x,c.y-size*.45,c.z,R()*TAU,1,null,0,size*1.3));
   }
-  const geometry=lumps.build(), P=geometry.attributes.position, N=geometry.attributes.normal, n=P.count, bytes=()=>new Uint8Array(n*4), ground=bytes(), land=bytes(), crest=bytes(), pull=new Int8Array(n*4), flow=new Float32Array(n*4), byte=v=>Math.round(255*clamp(v,0,1));
+  const geometry=round(lumps.build()), P=geometry.attributes.position, N=geometry.attributes.normal, n=P.count, bytes=()=>new Uint8Array(n*4), ground=bytes(), land=bytes(), crest=bytes(), pull=new Int8Array(n*4), flow=new Float32Array(n*4), byte=v=>Math.round(255*clamp(v,0,1));
   for (let i=0;i<n;i++) {
-    const [c,size]=g[i], tip=hypot(N.getX(i),N.getY(i),N.getZ(i))<.5 || hypot(P.getX(i)-c.x,P.getZ(i)-c.z)<.09*size;
-    if (tip) N.setXYZ(i,0,Math.sign(P.getY(i)-c.y),0);
-    const up=N.getY(i), high=(P.getY(i)-c.y)/size, x=P.getX(i)+BREAKER.x, z=P.getZ(i)+BREAKER.z;
+    const [c,size]=g[i], up=N.getY(i), high=(P.getY(i)-c.y)/size, x=P.getX(i)+BREAKER.x, z=P.getZ(i)+BREAKER.z;
     ground.set([0,byte(.3),byte(.35+.6*up),byte(.62+.38*up)],i*4); land.set([0,0,128,0],i*4);
     crest.set([byte(smooth(.45,-.1,up)),byte((.08+.6*smooth(.55,.05,size))*smooth(-.1,.5,up)),byte(.75*smooth(0,.6,up)),byte(.5*smooth(.2,-.8,up))],i*4);
     pull.set([0,-127,0,0],i*4); flow.set([x+high*.7*size,z+high*.9*size,1,clamp(.5+.6*up,.3,1)],i*4);
@@ -66,6 +64,17 @@ export function throwSpray(env,breaker,group,earth) {
   set('aGround',ground,4,true); set('aLand',land,4,true); set('aCrest',crest,4,true); set('aPull',pull,4,true); set('aFlow',flow,4,false); set('aMorph',new Float32Array(n),1,false);
   const drops=still(group,geometry,earth,'breaker-spray',{ order:2 }), roots=still(group,bark.build(),mats.bark,'breaker-roots');
   return { drops, near:[[[roots],Q.name==='high' ? 130 : Q.name==='phone' ? 60 : 95],[[copies(root,group,'hanging',strands)].filter(Boolean),46]] };
+}
+
+// A clod is round to its very tips, where a whole row of its points meets in one.
+function round(geometry) {
+  const P=geometry.attributes.position, N=geometry.attributes.normal, index=geometry.index, sums=new Map(), key=i=>[P.getX(i),P.getY(i),P.getZ(i)].map(v=>Math.round(v*500)).join(), a=new V(), b=new V(), c=new V();
+  for (let i=0;i<index.count;i+=3) {
+    const k=[0,1,2].map(j=>index.getX(i+j)); a.fromBufferAttribute(P,k[0]); b.fromBufferAttribute(P,k[1]).sub(a); c.fromBufferAttribute(P,k[2]).sub(a); b.cross(c);
+    for (const j of k) { const q=key(j); if (!sums.has(q)) sums.set(q,new V()); sums.get(q).add(b); }
+  }
+  for (let i=0;i<P.count;i++) { const n=sums.get(key(i)); if (n?.lengthSq()>1e-12) { a.copy(n).normalize(); N.setXYZ(i,a.x,a.y,a.z); } }
+  return geometry;
 }
 
 // Leaves on their way down. From the ceiling that is up, for whoever stands below.

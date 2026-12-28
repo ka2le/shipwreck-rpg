@@ -39,6 +39,20 @@ export function layBreaker(noise) {
   // From the trail the curl is seen as a whole. No new trunk stands in the way of that.
   const view=[[-13,33,4],[-6,31,5.5],[1,32,6],[8,33,6],[15,31,5]].map(([x,z,r])=>({ ...world(x,z,{}),r }));
 
+  // What the curl keeps dry. Every four metres along the crest: how deep it goes, how far out the lip hangs and how high.
+  const eaves=()=>Array.from({ length:13 },(_,i)=>{
+    let deep=1e9, out=-1e9, high=0; const p={};
+    for (let j=0;j<=40;j++) { wave.at(4*i-24,.1+.5*j/40,p); if (j<24) deep=min(deep,p.z); else if (p.z>out) { out=p.z; high=p.y; } }
+    return out-deep>1.5 ? [deep,out,high] : [deep,deep,high];
+  });
+  let edge=null;
+  function dry(x,y,z) {
+    if (away(x,z)) return false;
+    edge??=eaves(); local(x,z,l); const u=(l.x+24)/4, i=floor(u); if (u<0 || i>11) return false;
+    const [deep,out,high]=[0,1,2].map(k=>lerp(edge[i][k],edge[i+1][k],u-i));
+    return l.z>deep && l.z<out && y<high+2.5;
+  }
+
   // Somebody who walks on it: where on the surface, and how far they have turned with it.
   const at=(q,to={})=>{ const s=wave.at(q.x,q.v,to), w=world(s.x,s.z,l); s.x=w.x; s.z=w.z; return s; };
   const a={}, b={};
@@ -59,7 +73,7 @@ export function layBreaker(noise) {
     return hypot(b.x-a.x,b.y-a.y,b.z-a.z);
   }
   return {
-    way:BREAKER, view, wave, local, world, within, sunk, settle, at, move, trunks,
+    way:BREAKER, view, dry, get eaves() { return edge??=eaves(); }, wave, local, world, within, sunk, settle, at, move, trunks,
     // Step onto it here. y is the height of the feet.
     board(x,z,y) { local(x,z,l); const q=wave.find(l.x,l.z,y); return q; },
     // Circles that cover the outline, for whoever goes round it.

@@ -87,12 +87,12 @@ test('bark, crowns and hanging sprays all lean with the same storm', ()=>{
     const {uniforms,vertexShader}=shoots({geometry,material:{map}},shared,28,attached);
     for(const id of winds)assert.equal(uniforms[id],shared[id],id);
     assert.match(vertexShader,/blown=galeAt\(root\.xz\)/);
-    assert.match(vertexShader,/\(dodgeAway\(root\.xz\)\+blown\)\*bendAt\(p\.y-root\.y\)/); // a tree of its own, from its root
+    assert.match(vertexShader,/\(dodgeAway\(root\.xz\)\+blown\)\*bendAt\(position\.y\*length\(instanceMatrix\[1\]\.xyz\)\)/); // a tree of its own, from its root, whichever way it stands
     assert.match(vertexShader,/blown\*bendAt\(gw\.y - soil/);                          // a spray, with the limb it hangs from
   }
   const material=timber({material:new THREE.MeshStandardMaterial({map})},shared,28);
   const shader={uniforms:{},vertexShader:'void main(){\n#include <project_vertex>\n}',fragmentShader:''};
   material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.uGale,shared.uGale);
-  assert.match(shader.vertexShader,/vWP\.xz\+=bendAway\(root\.xz,vWP\.y-root\.y\)/);
+  assert.match(shader.vertexShader,/vWP\.xz\+=bendAway\(root\.xz,position\.y\*length\(instanceMatrix\[1\]\.xyz\)\)/);
 });

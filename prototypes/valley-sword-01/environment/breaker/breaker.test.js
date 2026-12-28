@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Noise } from '../../../valley-01/util.js';
+import { makeTerrain } from '../../../valley-01/terrain.js';
+import { lowerTerrain } from '../terrain.js';
+import { finish } from '../valley/land.js';
+import { openValley } from '../valley/roam.js';
+import { clearings, trailStart } from '../../routes.js';
+import { createFooting, EYE } from '../../footing.js';
+import { BREAKER } from './earth.js';
+import { aisle, plantBreaker } from './grove.js';
+import { sowBreaker } from './meadow.js';
+
+const SEED=17653, { abs, hypot }=Math, deg=180/Math.PI;
+const build=breaker=>{ const noise=Noise(SEED), old=lowerTerrain(makeTerrain(noise)); return { noise, ...finish(openValley(noise,old,{ beds:{ clearings },breaker })) }; };
+const plain=build(false), valley=build(true), { land, terrain, loose, noise }=valley, wave=land.breaker, world={ ...terrain,land,loose };
+const { list }=plantBreaker(wave,1);
+
+// Hold one key from a point on the ground in the wave's own axes and note where the walker has been.
+function walk([x,z],[tx,tz],{ seconds=45,fps=60,until=()=>false }={}) {
+  const a=wave.world(x,z,{}), b=wave.world(tx,tz,{}), p={ x:a.x,z:a.z,yaw:Math.atan2(a.x-b.x,a.z-b.z),pitch:0,vx:0,vz:0,walked:0,bob:0,hp:100,maxHp:100 };
+  p.y=loose.floor(a.x,a.z,world.height(a.x,a.z)+.2)+EYE;
+  const feet=createFooting({ world,targets:[],obstacles:[],bruise({ damage }) { p.hp-=damage; } },{}), trail=[];
+  for (let t=0;t<seconds;t+=1/fps) {
+    feet.move(p,0,1,1/fps,false,false);
+    const s=feet.state(), l=wave.local(p.x,p.z,{}), step={ t,mode:s.mode,x:l.x,z:l.z,y:p.y,turn:s.mode==='wave' ? s.wave.turn*deg : 0 };
+    trail.push(step); if (until(step)) break;
+  }
+  return { trail,p,feet };
+}
+
+test('the valley is as it was outside the wave, and the way to the wave is open',()=>{
+  for (let x=-260;x<=90;x+=6.1) for (let z=-640;z<=-270;z+=6.1) if (wave.within(x,z)<=-1) assert.equal(land.height(x,z),plain.land.height(x,z),`${x}, ${z}`);
+  const s=trailStart('earth-wave'), to=terrain.constrain(s.x,s.z); assert.ok(hypot(to.x-s.x,to.z-s.z)<.01);
+  assert.ok(wave.within(s.x,s.z)<-5);
+});
+
+test('holding forward carries a walker under the curl, over the ceiling and across the top',()=>{
+  for (const [from,to,fps] of [[[0,30],[0,-60],60],[[-6,30],[-6,-60],60],[[4,30],[4,-60],24],[[0,-32],[0,60],60]]) {
+    const { trail, p }=walk(from,to,{ fps,until:s=>from[1]>0 ? s.z<-28 : s.z>38 }), last=trail.at(-1);
+    assert.ok(from[1]>0 ? last.z<-28 : last.z>38,`came out at ${last.x.toFixed(1)}, ${last.z.toFixed(1)}`);
+    assert.ok(Math.max(...trail.map(s=>s.turn))>190,'hung upside down');
+    assert.equal(p.hp,100);
+    for (let i=1;i<trail.length;i++) assert.ok(abs(trail[i].turn-trail[i-1].turn)*fps<95,'the world turns gently');
+  }
+});
+
+test('whoever stands still stays where they are, whichever way is down',()=>{
+  const { p, feet, trail }=walk([0,30],[0,-60],{ until:s=>s.turn>150 }); assert.ok(trail.at(-1).turn>150);
+  for (let i=0;i<30;i++) feet.move(p,0,0,1/60,false,false);
+  const at=[p.x,p.y,p.z]; for (let i=0;i<240;i++) feet.move(p,0,0,1/60,false,false);
+  assert.ok(hypot(p.x-at[0],p.y-at[1],p.z-at[2])<.05);
+});
+
+test('trees grow up from the crest and down from the ceiling, clear of the way over',()=>{
+  const up=list.filter(t=>t.uy>.9), down=list.filter(t=>t.uy<-.8), side=list.filter(t=>abs(t.uy)<.5);
+  assert.ok(up.length>=12 && down.length>=6 && side.length>=3,`${up.length} up, ${down.length} down, ${side.length} sideways`);
+  for (const t of list) assert.ok(abs(t.x-aisle(t.v))>1.6,`${t.x}, ${t.v}`);
+});
+
+test('plants stand on the surface and follow it round',()=>{
+  const g=sowBreaker(wave,noise,1); let r; while (!(r=g.next()).done); const all=[...r.value.values()].flat();
+  assert.ok(all.length>9000);
+  assert.ok(all.every(p=>p.matrix.every(Number.isFinite) && p.card.every(Number.isFinite)));
+  assert.ok(all.filter(p=>p.matrix[5]<-.5*hypot(p.matrix[4],p.matrix[5],p.matrix[6])).length>600,'some hang');
+});
+
+test('it is dry under the curl and wet on top and in front',()=>{
+  const at=(x,y,z)=>{ const w=wave.world(x,z,{}); return wave.dry(w.x,land.height(w.x,w.z)+y,w.z); };
+  assert.ok(at(0,1.7,18)); assert.ok(at(-6,6,20));
+  assert.ok(!at(0,1.7,38)); assert.ok(!at(0,1.7,-26)); assert.ok(!at(0,30,20)); assert.ok(!wave.dry(BREAKER.x+90,-90,BREAKER.z));
+});
