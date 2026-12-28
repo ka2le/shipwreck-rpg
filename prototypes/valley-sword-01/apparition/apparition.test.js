@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Noise, wrapPi} from '../../valley-01/util.js';
 import {makeTerrain} from '../../valley-01/terrain.js';
 import {lowerTerrain} from '../environment/terrain.js';
-import {openValley} from '../environment/valley/roam.js';
+import {circles, openValley} from '../environment/valley/roam.js';
 import {finish} from '../environment/valley/land.js';
 import {GLADES} from '../environment/valley/keeps.js';
 import {clearings, trailStart, worldSites} from '../routes.js';
@@ -15,8 +15,8 @@ const noise = Noise(17653), {terrain, room, solids} = finish(openValley(noise, l
 const far = (a, b) => hypot(a.x - b.x, a.z - b.z), dt = 1 / 60;
 
 // Somebody at x,z, and a clock that runs until something is the case.
-function glade(x = HOME.x + 60, z = HOME.z + 40) {
-  const player = {x, z}, tale = story({height: terrain.height, player, random: () => 0}), a = tale.animal, seen = ['rest'], heard = [];
+function glade(x = HOME.x + 60, z = HOME.z + 40, options = {}) {
+  const player = {x, z}, tale = story({height: terrain.height, player, random: () => 0, ...options}), a = tale.animal, seen = ['rest'], heard = [];
   let was = {...a};
   const step = (h = dt) => {
     for (const e of tale.update(h)) heard.push(e.name);
@@ -130,4 +130,58 @@ test('both starts frame their animal outside earshot, and R repeats the same ope
     tale.reset();
     assert.equal(a.form, +(form === 'stag'));
   }
+});
+
+test('ordinary walks can meet either form, and neither can be caught at a full run', () => {
+  for (const first of ['stag', 'rabbit']) {
+    const {a, player, heard, until} = glade(undefined, undefined, {random: () => first === 'stag' ? .8 : .2});
+    assert.equal(a.initial, first);
+    let fastest = 0, changed = false;
+    until(() => {
+      const gap = far(a, player);
+      assert.ok(gap > 5, `${first} came within sword reach at ${a.phase}`);
+      // Pursue it at full speed even through the thicket.
+      player.x += (a.x - player.x) * 5.1 * dt / gap;
+      player.z += (a.z - player.z) * 5.1 * dt / gap;
+      if (first === 'stag') {
+        assert.equal(a.form, 1);
+        assert.equal(a.wave, -1);
+        assert.equal(a.grow, 1);
+      } else if (a.form > 0 && a.form < 1) {
+        assert.equal(a.phase, 'leap');
+        assert.ok(a.lift > 0 && a.wave > -.5);
+        changed = true;
+      }
+      fastest = max(fastest, a.speed);
+      return a.gone === 1;
+    });
+    assert.equal(changed, first === 'rabbit');
+    assert.equal(heard.includes('drum'), first === 'rabbit');
+    assert.ok(fastest >= 15);
+  }
+});
+
+test('it can pick a different landing and bend around a new obstacle farther along that ride', () => {
+  const start = trailStart('white-rabbit'), wood = circles();
+  const {a, tale, player, until} = glade(start.x, start.z, {blocked: wood.hits});
+  const approach = () => {
+    player.x = HOME.x + 5; player.z = HOME.z + 11;
+    until(() => a.phase === 'turn');
+  };
+  approach();
+  const original = tale.line, branch = original.point(LEAPS);
+  wood.add(branch.x, branch.z, .8, true);
+  tale.reset();
+  approach();
+  assert.notEqual(tale.line, original);
+  until(() => a.phase === 'gallop');
+  const obstruction = tale.line.point(44);
+  wood.add(obstruction.x, obstruction.z, .5);
+  let clearance = 99;
+  until(() => {
+    clearance = Math.min(clearance, far(a, obstruction) - .5);
+    return a.phase === 'bound';
+  });
+  assert.ok(clearance > 2.1, `only ${clearance} m to the stone`);
+  assert.ok(abs(a.side) < .1, 'back on the trail before jumping onto the rock');
 });

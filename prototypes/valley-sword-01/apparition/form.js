@@ -56,7 +56,7 @@ function wavefront(skins,parts) {
 }
 
 export function form(rabbit,stag,size) {
-  const a=measure(rabbit.skins.Rime,rabbit.bones,1), b=measure(stag.skins.Rime,stag.bones,size), names=Object.keys(a).filter(n=>b[n]);
+  const a=measure(rabbit.skins.Rime,rabbit.bones,rabbit.body.scale.x), b=measure(stag.skins.Rime,stag.bones,size), names=Object.keys(a).filter(n=>b[n]);
   wavefront(rabbit.skins,a); wavefront(stag.skins,b);
   const all=[...Object.values(rabbit.bones),...Object.values(stag.bones)];
   const joints=Object.fromEntries(names.map(n=>[n,{ p:new Vector3(),q:new Quaternion(),pa:new Vector3(),pb:new Vector3(),qa:new Quaternion(),qb:new Quaternion() }]));
@@ -93,7 +93,7 @@ export function form(rabbit,stag,size) {
       J.p.lerpVectors(J.pa,J.pb,k); J.q.slerpQuaternions(J.qa,J.qb,k);
     }
     hold(true);
-    for(const [mine,own,size] of [[a,'qa',1],[b,'qb',stag.root.scale.x]]) {
+    for(const [mine,own,size] of [[a,'qa',rabbit.body.scale.x],[b,'qb',stag.root.scale.x]]) {
       scaled.makeScale(size,size,size);
       for(const name of names) {
         const part=mine[name], J=joints[name], world=part.bone.matrixWorld;

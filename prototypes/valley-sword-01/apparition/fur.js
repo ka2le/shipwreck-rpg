@@ -19,7 +19,7 @@ const HASH=/* glsl */`
 
 // Adds to a finished material what the change needs: which side of the wave is drawn, the light along it and the light
 // within. old is the animal that goes. grow lets a crown rise from its burrs.
-export function changing(material,shine,{ old=false,grow=null,grown=true,key='' }={}) {
+export function changing(material,shine,{ old=false,grow=null,key='' }={}) {
   // Where the skins part, one sees into the animal, and there is light in there.
   const skin=key!=='-fur'; if(skin) material.side=DoubleSide;
   const compile=material.onBeforeCompile, name=material.customProgramCacheKey();
@@ -33,7 +33,7 @@ export function changing(material,shine,{ old=false,grow=null,grown=true,key='' 
         vSeam=aSeam; vBind=position;
         ${grow ? `{ // From the two burrs outwards. What has not grown yet waits, folded up, just inside the last ring that has.
           vec3 burr=vec3(sign(position.x)*.085,1.47,1.57), way=transformed-burr;
-          vBranch=${grown ? 'length(way)' : 'position.y>1.62 ? length(way) : -9.'};
+          vBranch=length(way);
           if (vBranch>0.) transformed=burr+way*mix(.42,1.,smoothstep(0.,1.,uGrow));
         }` : ''}`);
     shader.fragmentShader=`varying float vSeam; varying vec3 vBind; uniform float uWave, uLight, uGone; uniform vec3 uTint;
@@ -49,7 +49,7 @@ export function changing(material,shine,{ old=false,grow=null,grown=true,key='' 
           if (${old ? 'front<-.1' : 'front>0.'}) discard;
           rim=exp(-abs(front+.02)*34.)+.2*exp(-abs(front)*8.);
         }
-        ${grow ? `{ float reach=uGrow*1.75-vBranch+(flake-.5)*.12;
+        ${grow ? `{ float reach=uGrow*1.92-vBranch+(flake-.5)*.12;
           if (reach<0.) discard;
           if (vBranch>0.) rim=max(rim,exp(-reach*9.)*(1.-smoothstep(.93,1.,uGrow))); }` : ''}
         if (uGone>0.) {

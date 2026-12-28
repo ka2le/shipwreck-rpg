@@ -39,27 +39,57 @@ const DAY=[['sit',6],['nibble',3.4],['hop',1],['nibble',4.5],['wash',3.6],['sit'
   ['nibble',4],['wash',3],['hop',0]];
 const WAYS=['crouch','rise','nibble','wash','stretch','tuck','lay','prick'];
 
-export function story({ height,player,random=Math.random }) {
+export function story({ height,player,blocked,random=Math.random }) {
   const lines=RIDES.map(way=>ride(way)), a={ x:0,y:0,z:0 };  // a is the animal
   let line=lines[0];
   const events=[], aim={}, foot={}, from={}, to={};
-  let act, next, hop;
+  let act, next, hop, check, offset;
   const say=(name,more)=>events.push({ name,x:a.x,y:a.y,z:a.z,...more });
   const turn=(yaw,rate,dt)=>{ const d=wrapPi(yaw-a.yaw); a.yaw+=clamp(d,-rate*dt,rate*dt); return abs(d); };
 
   function enter(phase) { a.phase=phase; a.t=0; say(phase); }
   function reset() {
     const initial=openingAt(player) ?? (random()<.5 ? 'rabbit' : 'stag'), grown=+(initial==='stag');
-    Object.assign(a,{ ...HOME,initial,phase:'rest',t:0,time:0,rest:0,yaw:.14,pitch:0,speed:0,s:0,form:grown,wave:-1,grow:grown,gone:0,light:0,lift:0,air:0,land:0,plane:0,rise:0,
+    Object.assign(a,{ ...HOME,initial,phase:'rest',t:0,time:0,rest:0,yaw:-.58,pitch:0,speed:0,s:0,form:grown,wave:-1,grow:grown,gone:0,light:0,lift:0,air:0,land:0,plane:0,rise:0,
       look:0,nod:0,neck:-.7,head:.06,brace:0,drive:0,alarm:0,idle:0,aside:0,side:0,lean:0 });
     a.do=Object.fromEntries(WAYS.map(k=>[k,0]));
     a.y=height(a.x,a.z);
+    check=offset=0;
     act=0; next=DAY[0][1]; hop=null; events.length=0;
   }
-  // The way out that crosses the walker's view best, and that does not lead towards them.
+  // The full spread of the crown is a little over four metres. Sample a stride
+  // ahead at a time, using the same trunks, stones and bodies that stop the walker.
+  function clear(path,start,end,side=0) {
+    if(!blocked) return true;
+    const steps=max(1,Math.ceil((end-start)/1.65));
+    for(let i=0;i<=steps;i++) {
+      const s=lerp(start,end,i/steps), p=path.point(s,aim), yaw=side ? path.yaw(s) : 0;
+      if(blocked(p.x+side*cos(yaw),p.z-side*sin(yaw),2.2)) return false;
+    }
+    return true;
+  }
+  // Choose a clear landing before take-off. A lateral escape keeps the change in view.
   function choose() {
     const view=heading(player,a), across=l=>{ const d=abs(wrapPi(heading(HOME,l.point(LEAPS))-view)); return abs(d-1.25)+(d>1.75 ? 2*(d-1.75) : 0); };
-    line=lines.reduce((best,l)=>across(l)<across(best)-.05 ? l : best);
+    const order=lines.slice().sort((l,r)=>across(l)-across(r));
+    line=order.find(l=>clear(l,0,LEAPS+6)) ?? order[0];
+  }
+  // Look well past the leading hoof, commit to one side of an obstruction,
+  // and ease back to the middle only once the haunches have cleared it.
+  function steer(left,dt) {
+    if(a.s>=check) {
+      check=a.s+1.6;
+      const pass=sidestep(), start=a.s-2, end=min(line.length,a.s+13);
+      if(clear(line,start,end,pass)) offset=pass;
+      else {
+        const cost=side=>abs(side-pass)+.45*abs(side-offset);
+        const ways=[0,1.3,-1.3,2.4,-2.4,3.3,-3.3].sort((u,v)=>cost(u)-cost(v));
+        offset=ways.find(side=>clear(line,start,end,side)) ?? offset;
+      }
+    }
+    const rate=clamp((offset*smooth(0,7,left)-a.side)*3.8,-6,6);
+    a.side+=rate*dt;
+    return atan2(rate,a.speed);
   }
 
   const ease=(goal,rate,dt)=>{ for(const k of WAYS) a.do[k]+=((goal[k]??0)-a.do[k])*(1-exp(-rate*dt)); };
@@ -156,7 +186,7 @@ export function story({ height,player,random=Math.random }) {
         a.lift=a.y-height(a.x,a.z);
         a.speed=LEAPS/duration; a.s=LEAPS*u;
         a.yaw+=wrapPi(yaw-a.yaw)*min(1,8*dt);
-        a.pitch=atan2((to.y-from.y+4*rise*(1-2*u))/duration,a.speed);
+        a.pitch=atan2((to.y-from.y+4*rise*(1-2*u))/duration,a.speed)*smooth(0,.12,u);
         if(stag) {
           a.brace=smooth(.25,0,u);
         } else {
@@ -165,7 +195,7 @@ export function story({ height,player,random=Math.random }) {
           a.grow=smooth(.2,.84,u);
           a.light=smooth(-.3,.2,u)*smooth(1.02,.72,u);
         }
-        a.air=1; a.land=smooth(.66,1,u); a.plane=1;
+        a.air=smooth(0,.12,u); a.land=smooth(.66,1,u); a.plane=1;
         Object.assign(a.do,{ crouch:smooth(.08,0,u),lay:lerp(.9,.05,smooth(.05,.45,u)),stretch:smooth(0,.1,u),tuck:.5*smooth(.7,1,u),rise:0,nibble:0,wash:0,prick:0 });
         a.neck=lerp(-.62,-.4,u); a.head=lerp(-.1,.08,u); a.look=0;
         if(u===1) { a.form=1; a.wave=-1; a.grow=1; a.light=0; a.y=height(a.x,a.z); a.lift=0; enter('gallop'); }
@@ -175,9 +205,9 @@ export function story({ height,player,random=Math.random }) {
         const left=line.length-a.s, want=min(FULL,9.4+.17*(a.s-LEAPS),sqrt2(11.4,left,5));
         a.speed+=clamp(want-a.speed,-7*dt,8*dt); a.s=min(line.length,a.s+a.speed*dt);
         const p=line.point(a.s,foot), yaw=line.yaw(a.s);
-        a.side+=(sidestep()*smooth(0,9,left)-a.side)*min(1,3.4*dt);
+        const bend=steer(left,dt);
         a.x=p.x+a.side*cos(yaw); a.z=p.z-a.side*sin(yaw);
-        a.yaw+=wrapPi(yaw-a.yaw)*min(1,9*dt);
+        a.yaw+=wrapPi(yaw+bend-a.yaw)*min(1,9*dt);
         settle(dt);
         // It lies into the curves.
         a.lean+=(clamp(wrapPi(line.yaw(a.s+1)-line.yaw(a.s-1))*.5*a.speed**2*.045,-.24,.24)-a.lean)*min(1,5*dt);
@@ -214,14 +244,15 @@ export function story({ height,player,random=Math.random }) {
         a.light=.35*calls;
         if(t-dt<3.1 && t>=3.1) say('call');
         // Followed, or left alone for long enough, it goes.
-        if(t>6.4 && (gap<33 || t>75)) enter('leave');
+        if(gap<22 || t>6.4 && (gap<33 || t>75)) enter('leave');
         break;
       }
       case 'leave':
         a.look+=(toward(1.1)*smooth(2.2,1.2,t)-a.look)*min(1,2*dt);
         a.neck=lerp(a.neck,-.86,min(1,1.4*dt)); a.head=lerp(a.head,-.12,min(1,1.4*dt));
         settle(dt);
-        a.light=smooth(0,1.4,t)*.8; a.gone=smooth(.9,5.3,t);
+        // A shortcut to the ledge can shorten the farewell. Backing off never reverses it.
+        a.light=smooth(0,1.4,t)*.8; a.gone=max(a.gone,smooth(.9,5.3,t),smooth(18,8,gap));
         if(t>5.5) enter('away');
         break;
       case 'away':

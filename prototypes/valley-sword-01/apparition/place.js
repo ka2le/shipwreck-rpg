@@ -7,7 +7,7 @@ export const SPOTS=[HOME,{ x:-151.6,z:-546.2 },{ x:-153.1,z:-550.4 },{ x:-156.4,
 // it can always leap across the view of whoever disturbs it instead of straight away.
 const END=[[-211,-580.4],[-221,-588.6],[-228.6,-594.6]];
 export const RIDES=[
-  [[-154,-548],[-162,-553.6],[-171,-558.4],[-184,-564],[-198,-571],...END],
+  [[-154,-548],[-163,-548.2],[-173,-551.5],[-184,-561],[-198,-571],...END],
   [[-154,-548],[-160,-541.6],[-167.4,-536.6],[-177,-535],[-187,-539.4],[-194.4,-549],[-199.6,-560],[-204.8,-571],...END],
   [[-154,-548],[-152.4,-556.2],[-153,-564.6],[-158.4,-573.4],[-167.6,-579.4],[-179,-581.6],[-191,-581.6],[-203,-581.8],[-212.6,-584.4],...END.slice(1)],
 ].map(way=>way.map(([x,z])=>({ x,z })));
@@ -15,9 +15,9 @@ export const RIDES=[
 export const LANDING={ x:-239.4,z:-599 }, LEDGE={ x:-241.6,z:-600 };
 // Whoever comes along the shore trail looks in between the trunks from here.
 const windows=[[-119,-533],[-128.5,-501]];
-// Two views through the same gap in the willows. Leave room above the ears for the leap.
-export const VIEW={ id:'white-rabbit',x:-126.4,z:-536.2,yaw:1.12,pitch:.115 };
-export const STAG_VIEW={ id:'white-stag',x:-130.6,z:-538,yaw:1.11,pitch:.105 };
+// Two views between the ash and the willows. Leave room above the ears for the leap.
+export const VIEW={ id:'white-rabbit',x:-142.6,z:-525.2,yaw:.515,pitch:.135 };
+export const STAG_VIEW={ id:'white-stag',x:-141.2,z:-526.1,yaw:.57,pitch:.135 };
 
 // Only the two repeatable starts choose a form. A walk in from the shore can meet either one.
 export function openingAt(p) {
