@@ -190,10 +190,10 @@ export function floorMaterial({ tex, shared }, { far, morph, fine, kind='full', 
           if (vWP.y>165.) {
             float cap = smoothstep(165.,295.,vWP.y);
             vec3 face = normalize(cross(gX,gY));
-            vec2 bedding = vec2(vWP.x+.44*vWP.z,vWP.y+.25*vWP.x-.21*vWP.z);
-            vec4 slate = texture2D(uRock,bedding*.014+.08*b.gb);
+            mat3x2 bedding = .014*mat3x2(1.,.25,0.,1.,.44,-.21);
+            vec4 slate = textureGrad(uRock,bedding*vWP+.08*b.gb,bedding*gX,bedding*gY);
             float grade = gN.y+.18*(face.y-gN.y)+.65*(slate.r-.49)+.64*(a.r-.5)+.57*(b.r-.5);
-            float snow = smoothstep(.25,.43,grade+(vWP.y-312.)*.0007);
+            float snow = smoothstep(.14,.36,grade+(vWP.y-312.)*.0007);
             ice = mix(ice,snow,.73*cap);
             N = normalize(mix(N,face,.27*cap)+vec3((slate.gb-.5)*.82,0.)*cap);
           }` : ''}
