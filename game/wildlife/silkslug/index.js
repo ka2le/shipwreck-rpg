@@ -11,12 +11,12 @@ const {sin,cos,hypot,atan2,max,min}=Math;
 
 export function createEncounter(ctx,site) {
   const {player}=ctx, phone=ctx.quality==='phone', wild=ctx.fullWorld, power=strength(ctx,site,{hp:40,damage:18});
-  const lock=wild ? .44 : .32, release=wild ? .7 : .956, snap=wild ? .24 : .291, rest=wild ? 1.05 : 2.74, notice=wild ? 3.35 : 2.689;
+  const lock=wild ? .34 : .32, release=wild ? .49 : .956, snap=wild ? .21 : .291, rest=wild ? .84 : 2.74, notice=wild ? 3.6 : 2.689;
   const root=new Group(), home=new Group();
   const c=cos(site.yaw), s=sin(site.yaw), ground=site.point(0,0).y;
   const target={id:site.id+'-slug',kind:'silkslug',maxHp:power.hp,radius:.602,bodyRadius:.555,hit};
   const floor=ledge(home,site,phone);
-  const animal=sculpt(home,ctx.quality,floor);
+  const animal=sculpt(home,ctx.quality,floor,(x,z)=>site.point(x,z).y-ground);
   const lay=silk(home,floor,animal,phone);
   home.position.set(site.x,ground,site.z);
   home.rotation.y=site.yaw;
@@ -34,7 +34,7 @@ export function createEncounter(ctx,site) {
   }
   function reset() {
     Object.assign(a,{x:.252,z:.018,yaw:1.324,side:1,age:0,charge:0,
-      drive:0,impact:0,down:0,time:0,steadyUntil:-1,travel:0,distance:0,aim:0});
+      drive:0,run:0,impact:0,down:0,time:0,steadyUntil:-1,travel:0,distance:0,aim:0});
     elapsed=strikes=hits=0;
     caught=false;
     armed=true;
@@ -47,7 +47,7 @@ export function createEncounter(ctx,site) {
     a.side=side;
     a.impact=1;
     target.hp=max(0,target.hp-damage);
-    if(!target.hp || stagger(ctx,a,heavy,glancing)) enter(target.hp?'flinch':'dead');
+    if(!target.hp || stagger(ctx,a,heavy,glancing,true)) enter(target.hp?'flinch':'dead');
     return 'hit';
   }
   function pose() {
@@ -69,8 +69,10 @@ export function createEncounter(ctx,site) {
     const dx=jaw.x-last.x, dz=jaw.z-last.z;
     const t=clamp(((player.x-last.x)*dx+(player.z-last.z)*dz)/(dx*dx+dz*dz||1),0,1);
     const x=last.x+dx*t, z=last.z+dz*t, y=lerp(last.y,jaw.y,t);
-    if(hypot(player.x-x,player.z-z)>.27+(wild ? .4 : .242)||y>player.y+.16||y<player.y-1.654) return;
-    if(!ctx.clearPath(target.x,target.z,player.x,player.z)) return;
+    if(hypot(player.x-x,player.z-z)>.27+(wild ? .12 : .242)||y>player.y+.16||y<player.y-1.654) return;
+    // The saddle moves with the strike. Check cover from the takeoff point.
+    const base=wild ? site.point(a.x,a.z) : target;
+    if(!ctx.clearPath(base.x,base.z,player.x,player.z)) return;
     caught=true;
     if(ctx.hurt({source:target,x:target.x,z:target.z,kind:'smear',
       damage:power.damage,knockback:1.76,snare:.56})==='hit') hits++;
@@ -125,8 +127,12 @@ export function createEncounter(ctx,site) {
       }
     } else if(a.state==='windup') {
       if(a.age<lock) {
-        const at=wild ? foresee(target,player,release-a.age+snap*.6,.5) : player, u=at.x-site.x, w=at.z-site.z;
-        a.aim=atan2(u*c-w*s-a.x,u*s+w*c-a.z);
+        const at=wild ? foresee(target,player,release-a.age+snap,.69) : player, u=at.x-site.x, w=at.z-site.z;
+        const dx=u*c-w*s-a.x, dz=u*s+w*c-a.z;
+        a.aim=atan2(dx,dz);
+        // Lock the distance with the direction. At full stretch the lip is
+        // already 2.25 m ahead, and the slug drives a metre past its mark.
+        if(wild) a.run=clamp(hypot(dx,dz)+1-2.25,0,2.85);
       }
       const turn=wrapPi(a.aim-from.yaw);
       a.yaw=from.yaw+turn*smooth(0,min(.721,release*.8),a.age);

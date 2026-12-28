@@ -115,6 +115,7 @@ export function silk(root,floor,body,phone) {
     const amount=min(1,a.charge+a.drive);
     drool.mesh.visible=amount>.064;
     if(!drool.mesh.visible) return;
+    drool.mesh.geometry.boundingSphere.radius=3.66+a.run*a.drive;
     drool.mesh.material.opacity=amount;
     for(let i=0;i<13;i++) {
       const side=(i-6)/6;

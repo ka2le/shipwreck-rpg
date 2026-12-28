@@ -170,7 +170,7 @@ function feeler(side,joint,skin,pearls,light,phone) {
   };
 }
 
-export function sculpt(root,quality,floor) {
+export function sculpt(root,quality,floor,ground) {
   const phone=quality==='phone', high=quality==='high';
   const [skin,pearls,light]=['mantle','pearls','light'].map(part=>surface(true,'silkslug '+part+quality));
   const model=new Group(), bones=[];
@@ -202,30 +202,32 @@ export function sculpt(root,quality,floor) {
     emissive:0x00ffd3,emissiveMap:endGlow,roughness:.16,transparent:true,opacity:.87,depthWrite:false
   },rig);
   mantle.castShadow=!phone;
-  for(const mesh of [mantle,studs,bulbs]) {
-    mesh.boundingSphere.radius=3.45;
-    model.add(mesh);
-  }
+  const meshes=[mantle,studs,bulbs];
+  model.add(...meshes);
   model.name='Silk Slug';
   root.add(model);
   const jaw=v(), saddle=v();
   function pose(a) {
     const {yaw,time,drive,charge,down,impact,side}=a;
     const dx=sin(yaw), dz=cos(yaw);
-    const life=1-down;
-    // The deformation travels along the whole foot. A lunge stretches
-    // the forebody while the points laying down the silk stay planted.
+    const life=1-down, run=(a.run??0)*drive;
+    for(const mesh of meshes) mesh.boundingSphere.radius=3.45+run;
+    // The heel pushes to the lip of the stone. The rest of the surge
+    // unfolds along the sole, keeping the jaw and feelers together.
     for(let i=0;i<=segments;i++) {
       const t=i/segments, b=bones[i], fore=smooth(.43,.958,t);
       const pulse=sin(23*t-4.1*time)*life;
       const rear=smooth(.39,.02,t);
       const advance=drive*1.01-charge*.468-impact*.237;
-      const z=b.rest.z+advance*fore+.034*pulse+.121*down*rear;
+      const z=b.rest.z+advance*fore+.034*pulse+.121*down*rear+run*(.45+.55*smooth(0,.9,t));
       const x=sin(10*t-1.6*time)*.061*life+side*(.139*impact+.134*down)*fore;
       const lift=fore*(.413*charge+.137*drive+.021*life*(.95+sin(2.4*time)));
       const px=a.x+dx*z+dz*x, pz=a.z+dz*z-dx*x;
       const slope=(floor(px+dz*.36,pz-dx*.36)-floor(px-dz*.36,pz+dx*.36))/.72;
-      b.position.set(px,floor(px,pz)+lift,pz);
+      // Beyond the stone the path can rise or fall by more than a metre.
+      const ledge=floor(px,pz), over=run ? smooth(2.3,3.6,Math.hypot(px,pz)) : 0;
+      const y=over ? lerp(ledge,ground(px,pz)+.24,over) : ledge;
+      b.position.set(px,y+lift,pz);
       b.rotation.set(-fore*(.256*charge-.154*drive)+.086*impact,
         yaw+.095*cos(10*t-1.6*time)*life,slope+.37*impact*side+.145*side*down,'YXZ');
       b.scale.set(1+.049*pulse+.136*charge-.158*drive+.187*down,
