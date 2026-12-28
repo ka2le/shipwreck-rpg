@@ -93,6 +93,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
       state.away=state.away ? d>188 : d>240 || d>191 && !facing;
       forest.standIn(d);
     },
+    unsettled:()=>[tiles.stats.waiting,cover.waiting(),forest.report?.().pending],
     settled() { return !tiles.stats.waiting && !cover.waiting() && !forest.report?.().pending; },
     // Around the drawing of the shadow map: what throws a shadow without being seen, and off again.
     stage(map) { if (group.visible || art) forest.stage(map); if (art && group.visible) cover.stage(); },

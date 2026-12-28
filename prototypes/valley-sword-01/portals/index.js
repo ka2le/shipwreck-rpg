@@ -18,6 +18,7 @@ const { cos, exp, hypot, max, min, sin }=Math;
 const NEAR=150;            // metres from which the hollow is prepared
 const FAR=[25,33];         // where the snow in a gap can no longer be told from the wood
 const SHUT=.18;            // how far the ice of an open gate has melted while nothing stands behind it yet
+const PATIENCE=15;         // seconds
 // The unseen pictures of a place that has just been gathered: how many metres they reach, and how far round they look.
 const REACH=[[9,0],[26,0],[60,0],[140,0],[400,0],[4200,0],[90,1.6],[90,3.1],[90,-1.6]];
 const paintings=import.meta.glob('./views/*.webp',{ eager:true,query:'?url',import:'default' });
@@ -28,7 +29,7 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
   const group=new T.Group(); group.name='gates'; scene.add(group);
   let hollow=null, building=null, disposed=false, ways=[], inside=false;
   let here=null, came=null;                         // the gate the valley is gathered around, and the one last walked through
-  let arrived=false, leaving=false, calm=0, idle=0, stirred=0, carry=()=>{}, turned=()=>{}, moved=()=>{};
+  let arrived=false, leaving=false, calm=0, idle=0, stirred=0, waited=0, carry=()=>{}, turned=()=>{}, moved=()=>{};
   const chill={ value:0 };                          // 1 for somebody who stands in the moonlight
   const y0=g=>g.y ??= valley.height(g.x,g.z);
   const outside=(g,u,v)=>{ const { x,z }=place(g,u,v,P); return valley.height(x,z)-y0(g); };
@@ -185,7 +186,7 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
     const next=choose(GATES.filter(g=>marks.has(g.id)),here,eye.position,camera.getWorldDirection(facing));
     // Before the land goes elsewhere the ice closes over the last of it.
     leaving=next!==here;
-    if (leaving && ways[here.at].melt<=SHUT+.01) { here=next; arrived=leaving=false; calm=0; }
+    if (leaving && ways[here.at].melt<=SHUT+.01) { here=next; arrived=leaving=false; calm=waited=0; }
     const w=ways[here.at];
     const v=across(eye,spot(here.home,0),spot(here,y0(here)),beyond);
     let part=null;
@@ -197,7 +198,9 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
       place(here,max(-2.2,min(2.2,L.u)),max(-6,min(-.6,L.v)),P);
       beyond.position.set(P.x,y0(here)+1.62,P.z); beyond.rotation.set(0,here.turn+Math.PI,0); beyond.updateMatrixWorld();
       world.update(time,dt,beyond);
-      calm=world.settled?.() ? calm+1 : 0;
+      // On a poor connection a tree may never come. Nobody is kept waiting for it.
+      waited+=dt;
+      calm=(world.settled?.() ?? true) || waited>PATIENCE ? calm+1 : 0;
       // Once it stands, small pictures send all of it to the graphics card, a little further each time.
       if (calm>1 && calm<=REACH.length+1) glance(...REACH[calm-2]);
       if (calm>REACH.length+1) { arrived=true; idle=stirred=0; world.behind?.(false); }
