@@ -3,7 +3,7 @@
 // more than one floor, so every question comes with the height of the feet.
 import { clamp } from '../../../valley-01/util.js';
 import { LAKE } from './geography.js';
-import { BRIDGE, inGorge, onBridge } from './gorge.js';
+import { BRIDGE, browShore, inGorge, onBridge } from './gorge.js';
 import { INNER } from './land.js';
 import { ledge } from './ledge.js';
 
@@ -74,14 +74,15 @@ export function scramble({ land, room, lower, push, CLEAR, GATE }) {
     return to;
   }
 
+  const swum=(x,z)=>land.paint && inGorge(x,z) || land.rising && browShore(x,z,n2)<1.4;
   // From the open ground: does the closed part ahead go up, or down into water that is too deep to wade? Only
-  // the river in the gorge may be swum.
+  // the river in the gorge may be swum, and the pool it leaps into.
   function shut(x,z,feet) {
     const gx=room(x-2,z)-room(x+2,z), gz=room(x,z-2)-room(x,z+2), l=hypot(gx,gz);
     if (l<1e-4) return true;
     for (const d of [1.5,3,4.5,6]) {
       const u=x+gx/l*d, v=z+gz/l*d, p=land.probe(u,v), wet=max(LAKE,p.level);
-      if (p.y-feet>.9*d || wet-p.y>1.05 && wet>feet-1.3 && !(land.paint && inGorge(u,v))) return true;
+      if (p.y-feet>.9*d || wet-p.y>1.05 && wet>feet-1.3 && !swum(u,v)) return true;
       if (p.y<feet-1.2) return false;
     }
     return false;

@@ -49,6 +49,19 @@ export function tumble(ctx) {
       noise(false,0,0,.13,1300,260,.24);
       noise(false,.1,.01,.16,3000,900,.05);
     },
+    // The river takes hold, and pulls ever harder.
+    caught(gentle) {
+      if(!gentle) splash(.4);
+      noise(false,0,0,1.7,190,620,.9);
+      noise(false,side(),.15,2.2,620,3400,.2);
+    },
+    carried(dt,speed,u) {
+      if((wind-=dt)>0) return;
+      wind=.17;
+      const k=min(1,speed/17), over=u>1 ? .45 : 1;
+      noise(false,side(),0,.5,420+500*k,700+2300*k,(.03+.3*k*k)*over);
+      if(u<1 && random()<.4) noise(false,side(),0,.3,2400,5200,.03+.07*k);
+    },
     // Longer and louder the faster it goes.
     rush(dt,speed) {
       if((wind-=dt)>0) return;

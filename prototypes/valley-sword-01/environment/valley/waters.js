@@ -7,6 +7,7 @@ import { SPAWN } from '../../../valley-01/layout.js';
 import { LAKE } from './geography.js';
 import { FALLS } from './gorge.js';
 import { gorgeWater, meltWater } from './cataract.js';
+import { risingWater } from './rising.js';
 import { VALLEY_AIR } from './ground.js';
 import { MELT, rimScale } from './relief.js';
 import { ledges, cutbanks } from './basins.js';
@@ -171,7 +172,7 @@ export function* createWaters(env) {
   // ---- the fall, and the thread that feeds it from the snows ----
   const {fall,foot,lip}=land.paint ? meltWater(env,uDay) : distantFall(land,shared,uDay);
   group.add(fall);
-  const cataract=land.paint && gorgeWater(env,uDay);
+  const cataract=land.paint && (land.rising ? risingWater : gorgeWater)(env,uDay);
   if (cataract) group.add(cataract);
 
   return {

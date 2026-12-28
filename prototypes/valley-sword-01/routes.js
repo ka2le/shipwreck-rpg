@@ -143,6 +143,8 @@ export function trailStart(id) {
   // The reviewed lake view is already open. Reserving another clearing
   // here would move the very trees the walk starts under.
   if(id==='willow')return {x:22,z:-695,yaw:-2.88,pitch:.27};
+  // On the bank of the pool above the great fall, for the same reason.
+  if(id==='rim')return {x:-140.7,z:-147.8,yaw:-1.62,pitch:.16};
   // Links to a den that has moved lead to another one of its kind.
   return (worldSites.find(site=>site.id===id) ?? worldSites.find(site=>site.kind===id?.split('-')[0]))?.start ??
     overlooks.find(place=>place.id===id) ?? VIEWS.find(place=>place.id===id);

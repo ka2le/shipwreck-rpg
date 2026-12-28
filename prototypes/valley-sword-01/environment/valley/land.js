@@ -6,7 +6,7 @@ import { LAKE, PLACES, PADS, SNOWFIELDS, WARM, CRUST, BASINS, TARNS, STREAMS, TR
 import { basinDistance, createRelief, MELT, meltCourse, survey, smin } from './relief.js';
 import { network, layStreams, layTrails } from './paths.js';
 import { paintDistricts } from './brushes.js';
-import { BRIDGE, EXCURSIONS, FALLS, SHELVES, gorge, onBridge } from './gorge.js';
+import { BRIDGE, BROW, EXCURSIONS, FALLS, SHELVES, browShore, gorge, onBridge } from './gorge.js';
 import { thawed } from './keeps.js';
 
 const { abs, hypot, max, min } = Math;
@@ -17,7 +17,8 @@ export const GRADE = .37;
 // The old field rules here. Its last eight metres hand over on the slope below the overlook.
 export const homeWeight = (x,z) => z<-92 || z>92 || x>78 || x<-78 ? 0 : smooth(-92,-69,z)*smooth(78,44,abs(x))*smooth(92,50,z);
 
-export function* surveyLand(noise, home, {strokes,beds}={}) {
+// rising turns the great fall in the gorge upside down, see rising.js.
+export function* surveyLand(noise, home, {strokes,beds,rising=false}={}) {
   const paint=strokes===null ? null : paintDistricts(noise,INNER,strokes);
   const shelves=paint ? PADS.concat(SHELVES) : PADS;
   const { n2 }=noise, relief=createRelief(noise,paint,shelves);
@@ -117,10 +118,14 @@ export function* surveyLand(noise, home, {strokes,beds}={}) {
     }
     const garden=paint ? thawed(x,z,n2) : 0;
     if (garden>0) { y-=.42*P.snow*garden; P.snow*=1-garden; }
-    P.y=paint ? gorge(x,z,y,n2) : y;
+    P.y=paint ? gorge(x,z,y,n2,rising) : y;
     if (paint && x>FALLS.x-4 && x<-43 && abs(z-FALLS.z)<11 && P.y<FALLS.pool+.25) {
       P.level=FALLS.pool;
       P.wet=P.y-FALLS.pool;
+    }
+    if (rising && abs(x-BROW.x)<10 && abs(z-BROW.z)<11) {
+      const q=browShore(x,z,n2);
+      if (q<1.04) { P.level=BROW.level; P.wet=(q-1)*BROW.rx; }
     }
     return P;
   }
@@ -171,7 +176,7 @@ export function* surveyLand(noise, home, {strokes,beds}={}) {
     for (const [wx,wz,r] of WARM) S.hot=max(S.hot,smooth(r+3,r-13,hypot(x-wx,z-wz)+3*n2(x*.09,z*.09)));
     return S;
   }
-  return { LAKE, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, lakeQ:relief.lakeQ };
+  return { LAKE, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, rising:!!paint && rising, lakeQ:relief.lakeQ };
 }
 
 // For tests and tools that can wait.

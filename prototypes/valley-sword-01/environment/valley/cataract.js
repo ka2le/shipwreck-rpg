@@ -10,8 +10,8 @@ import { crag, still } from './relics.js';
 
 const { abs, sin, cos, max, min, hypot, sqrt }=Math;
 const { x:X, z:Z, top, pool }=FALLS;
-const OUT='#include <tonemapping_fragment>\n#include <colorspace_fragment>';
-const WATER=`uniform float uTime, uDay; uniform sampler2D uNoise, uWater;
+export const OUT='#include <tonemapping_fragment>\n#include <colorspace_fragment>';
+export const WATER=`uniform float uTime, uDay; uniform sampler2D uNoise, uWater;
   const vec3 foot=vec3(${X.toFixed(1)},${pool.toFixed(1)},${Z.toFixed(1)}); ${VALLEY_AIR}`;
 
 // A few of the wet blocks stand inside the channel. The upstream shoulders
@@ -26,7 +26,7 @@ const SHOAL=[
   [44.3,-4.91,2.3,2.03,1.92], [45.7,-3.55,.93,1.3,1.2], [48.3,4.6,2.04,1.87,1.63],
 ];
 
-function wetStone({noise,seed,Q}) {
+export function wetStone({noise,seed,Q,land}) {
   const g=new Geo({aFault:4}), phone=Q.name==='phone', R=Rand(seed*71+11);
   const slab=(y,x,z,rx,rz,ry)=>boulder(g,noise,R()*1e6,phone ? 6 : 9,phone ? 11 : 17,{
     x:X+x, y:y-ry*.31, z:Z+z, rx, ry, rz, yaw:R.range(-.42,.42), damp:y===top ? .68 : .86,
@@ -38,9 +38,11 @@ function wetStone({noise,seed,Q}) {
     slab(pool,x+r*R.range(.42,1.4),z+R.range(-.9,1),size,.79*size,size*R.range(.48,1.3));
   }
   slab(top,-3.49,8.77,3.03,3.24,2.25);
-  slab(top,-2.37,4.22,1.78,1.13,1.63);
-  slab(top,-1.96,.97,2.01,1.12,2.06);
-  slab(top,-2.5,-4.6,1.78,1.23,1.41);
+  // Under a river that leaps clear of the ledge these three would only stand in the way.
+  const low=land.rising ? .37 : 1;
+  slab(top,-2.37,4.22,1.78,1.13,1.63*low);
+  slab(top,-1.96,.97,2.01,1.12,2.06*low);
+  slab(top,-2.5,-4.6,1.78,1.23,1.41*low);
   slab(top,-3.4,-9.6,3.4,4.19,1.96);
   slab(top,-1.63,-7.4,1.63,1.57,1.29);
   return g.build();
@@ -136,12 +138,14 @@ const fallFragment=/* glsl */`
 
 // The shallow edge and eddies need only a small survey at load time.
 // The current emerging from the plunge slows and turns around each stone.
-function channel({Q,land,noise}) {
+// Where the fall rises, everything runs the other way: up the gorge and in
+// under the foot of the column, which draws harder the closer it comes.
+export function channel({Q,land,noise}) {
   const g=new Geo({aRun:4}), spacing=Q.name==='phone' ? .61 : .43;
   const cols=Math.ceil(20/spacing)+1, rows=Math.ceil(77/spacing)+1;
   for (let i=0;i<rows;i++) for (let j=0;j<cols;j++) {
     const x=2+i*spacing, z=-10+j*spacing, depth=pool-land.probe(X+x,Z+z).y;
-    const r=hypot(x-13,z*.64), surge=smooth(14,1,r);
+    const r=hypot(x-(land.rising ? 11.2 : 13),z*.64), surge=land.rising ? .46*smooth(9,3,r) : smooth(14,1,r);
     let atBank=smooth(.68,0,depth), eddy=0;
     for (const [cx,cz,a,b] of SHOAL) {
       const dx=(x-cx)/a, dz=(z-cz)/b;
@@ -153,13 +157,15 @@ function channel({Q,land,noise}) {
     const turn=(noise.n2(x*.24,z*.3)+clamp(eddy,-1,1))*.35;
     const speed=(.71+.74*surge)*(1-.32*atBank);
     const vx=(speed+1.6*surge*(x-13)/max(1,r)), vz=turn+surge*z/max(1,r);
-    const p=g.v(X+x,pool,Z+z,0,1,0,vx,vz,[depth,atBank,surge,r]);
+    const pull=(1.5*smooth(56,40,x)+.2+1.7*smooth(19,3,r))*(1-.4*atBank)/max(1,r);
+    const p=land.rising ? g.v(X+x,pool,Z+z,0,1,0,pull*(11.2-x)+turn*.4,turn-pull*z,[depth,atBank,surge,-r])
+      : g.v(X+x,pool,Z+z,0,1,0,vx,vz,[depth,atBank,surge,r]);
     if (i && j) { g.tri(p-cols-1,p-cols,p-1); g.tri(p-1,p-cols,p); }
   }
   return g.build();
 }
 
-const riverVertex=/* glsl */`
+export const riverVertex=/* glsl */`
   uniform float uTime; attribute vec4 aRun; varying vec4 vRun; varying vec2 vFlow; varying vec3 vP;
   void main(){
     vP=position; vRun=aRun; vFlow=uv;
@@ -168,7 +174,7 @@ const riverVertex=/* glsl */`
     gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
   }`;
 
-const riverFragment=/* glsl */`
+export const riverFragment=/* glsl */`
   ${WATER}
   varying vec4 vRun; varying vec2 vFlow; varying vec3 vP;
   void main(){
@@ -269,7 +275,7 @@ const sprayFragment=/* glsl */`
     ${OUT}
   }`;
 
-function waterUniforms({shared,tex,px},uDay,impact,across) {
+export function waterUniforms({shared,tex,px},uDay,impact,across) {
   return {uDay,uTime:shared.uTime,uNoise:shared.uNoise,uWater:{value:tex.water},uPx:px,
     uImpact:{value:impact},uAcross:{value:across},
     uSunDir:shared.uSunDir,uFogCool:shared.uFogCool,uFogWarm:shared.uFogWarm,uFogP:shared.uFogP};

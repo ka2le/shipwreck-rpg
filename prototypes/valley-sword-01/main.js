@@ -318,7 +318,7 @@ async function boot(){
     if(!renderer.getContextAttributes().antialias) edges=createEdges(renderer);
     resize();
     let terrain,shared,tex;
-    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,camps:grounds(),dense:true,beds:{clearings},trees,
+    world=await createGrove({scene,renderer,quality:quality.value,seed:17653,clearings,camps:grounds(),dense:true,beds:{clearings},rising:true,trees,
       strokes:preview ? [...STROKES,...painter.loadStrokes()] : undefined,
       populate(options) {
         ({terrain,shared,tex}=options);

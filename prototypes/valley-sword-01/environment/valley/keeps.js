@@ -1,9 +1,14 @@
+import { BROW, FALLS } from './gorge.js';
+
 // Room for what lies hidden in the valley, see finds/. Nothing is sown in KEEPS, and no tree stands in GLADES.
 
 // A small whirlwind dances where the trail comes into the golden wood. It flees down the slope from place to place.
 export const WHIRL=[[-241,-517],[-243.5,-533.5],[-262,-546],[-249.5,-561]].map(([x,z],i)=>({ x,z,r:i<3 ? 1.7 : 3.1,shade:.12 }));
 export const KEEPS=[...WHIRL];
 export const GLADES=WHIRL.map(({ x,z },i)=>({ x,z,r:i<3 ? 2.4 : 5.2 }));
+
+// Open sky over the pool above the great fall, where the river comes down and goes on up. Only while it climbs.
+export const BRIM=[{ x:BROW.x,z:BROW.z,r:12.2 },{ x:FALLS.x-3,z:FALLS.z,r:9.5 }];
 
 // Behind the standing stones on the highest summit lies a garden that never freezes. land.js takes the snow away
 // there and cover.js plants it. thawed is 1 in the middle of it and 0 where the snow begins.
