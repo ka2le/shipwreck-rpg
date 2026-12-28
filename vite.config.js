@@ -15,6 +15,8 @@ export default defineConfig({
         livingGrove: resolve('prototypes/living-grove-01/index.html'),
         groveSword: resolve('prototypes/grove-sword-01/index.html'),
         valleySword: resolve('prototypes/valley-sword-01/index.html'),
+        walkingMountain3: resolve('prototypes/walking-mountain-03/index.html'),
+        nightCave3: resolve('prototypes/night-cave-03/index.html'),
         sleepingHill3: resolve('prototypes/sleeping-hill-03/index.html'),
         rootDoor3: resolve('prototypes/root-door-03/index.html'),
         seasonTree3: resolve('prototypes/season-tree-03/index.html'),

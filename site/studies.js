@@ -3,6 +3,8 @@ import './studies.css';
 
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
+  ['walking-mountain-03', 'Watch a mountain shift – Test 3', 'Follow the waterfalls as the ridge slides through the snowy pass.'],
+  ['night-cave-03', 'Enter the night inside a rock – Test 3', 'Descend through the narrow opening and explore the moonlit chamber.'],
   ['sleeping-hill-03', 'Climb the sleeping hillside – Test 3', 'Look down between the ponds for a breath of vapour.'],
   ['root-door-03', 'Shrink at the root door – Test 3', 'Follow the stepping stones past the beetles to the amber acorn.'],
   ['season-tree-03', 'Turn the seasons around a tree – Test 3', 'Circle right into autumn and see what stays on the ground in winter.'],
