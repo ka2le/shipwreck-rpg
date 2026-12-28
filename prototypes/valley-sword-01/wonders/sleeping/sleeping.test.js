@@ -4,7 +4,7 @@ import * as T from 'three';
 import { startPose } from '../../../../shared/walk.js';
 import { Noise } from '../../../valley-01/util.js';
 import { makeTerrain } from '../../../valley-01/terrain.js';
-import { poolRise, pools } from '../../../sleeping-hill-02/land.js';
+import { breathing, lift, poolRise, pools } from '../../../sleeping-hill-02/land.js';
 import { createFooting, EYE } from '../../footing.js';
 import { lowerTerrain } from '../../environment/terrain.js';
 import { finish } from '../../environment/valley/land.js';
@@ -68,6 +68,16 @@ test('one moving floor carries the walker, pond beds, trees and vent through a b
   }
   meadow.reset();
   walk(0);
+  // The crown is broad at rest, before adding any of the original lift.
+  const ground=(x,z)=>world.height(hill.x+x,hill.z+z);
+  const crest=[4,6,8,10,12,14,16].map(z=>ground(0,z));
+  assert.ok(Math.max(...crest)-Math.min(...crest)<.65);
+  for(const side of [-1,1]) {
+    assert.ok(ground(0,10)-ground(16*side,10)<.75);
+    for(let x=16;x<=36;x+=4) {
+      assert.ok(ground(x*side,10)-ground((x+4)*side,10)<3.3);
+    }
+  }
   const stand=site.plantTrees(world.land,seed);
   const roots=stand.x.map((x,i)=>{
     const z=stand.z[i];
@@ -86,8 +96,17 @@ test('one moving floor carries the walker, pond beds, trees and vent through a b
   const beds=spots.map(p=>world.height(p.x,p.z));
   const {x,z,y}=player, tile=world.land.probe(x,z).y;
   assert.equal(meadow.state().vapour,false);
-  walk(117);
-  assert.ok(player.y-y>2 && player.y-y<2.5);
+  const amplitude=lift(x-hill.x,z-hill.z);
+  const checkBreath=frame=>{
+    const expected=breathing(frame/30);
+    close(meadow.state().breath,expected);
+    close(player.y-y,amplitude*expected,.002);
+  };
+  for(let frame=1;frame<=117;frame++) {
+    walk(1);
+    checkBreath(frame);
+  }
+  assert.ok(player.y>y+2.9);
   for(const [i,base] of roots.entries()) {
     const dy=world.height(stand.x[i],stand.z[i])-base;
     close(stand.root(i)-stand.y[i],dy);
@@ -97,15 +116,17 @@ test('one moving floor carries the walker, pond beds, trees and vent through a b
   close(feet.state().feet,world.height(x,z));
   close(world.land.probe(x,z).y,tile);
   close(field[i+1]-plantY,under()-soilY);
-  const rise=poolRise*meadow.state().breath;
-  close(pads.position.y,rise);
+  close(pads.position.y,poolRise);
   for(const [k,p] of spots.entries()) {
-    close(world.height(p.x,p.z)-beds[k],rise);
+    close(world.height(p.x,p.z)-beds[k],poolRise);
     close(world.loose.level(p.x,p.z),water.position.y+hill.y);
     assert.ok(world.loose.level(p.x,p.z)-world.height(p.x,p.z)>.5);
   }
-  walk(48);
-  assert.equal(meadow.state().vapour,true);
+  for(let frame=118;frame<=291;frame++) {
+    walk(1);
+    checkBreath(frame);
+    if(frame===165) assert.equal(meadow.state().vapour,true);
+  }
   feet.jump();
   walk(6);
   assert.equal(feet.state().mode,'air');

@@ -108,7 +108,7 @@ export function create(ctx) {
       if(d>=130) return;
       patch.rings.update(dt,d);
       clock.value=(clock.value+dt)%9.7;
-      const next=breathing(clock.value)*.72*(reduced?.45:1);
+      const next=breathing(clock.value)*(reduced?.45:1);
       const {terrain}=patch;
       // Take the rise out of the walking lag. A jump leaves the soil
       // behind and uses the ordinary gravity and the live landing height.

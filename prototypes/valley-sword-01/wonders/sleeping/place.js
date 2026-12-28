@@ -3,8 +3,12 @@ import { path, poolLevel } from '../../../sleeping-hill-02/land.js';
 import { shoreline } from '../../../sleeping-hill-03/spring.js';
 
 export const hill={x:-172,y:-82.4,z:-743};
-const spine=curve([[-30,7],[-16,8.35],[-8,8.6],[-2,8.75],[3,10.32],
-  [7,11.45],[11,11.78],[15,11.15],[22,8.1],[30,4.1],[36,1.3]]);
+// Continue the slope beneath the standing forest beyond the moving patch.
+const shapeRadius=42;
+// A long low crown above the ponds. Let the blend into the valley do
+// most of the descent so the approach doesn't fall away twice.
+const spine=curve([[-30,7],[-16,8.35],[-8,8.6],[-2,8.75],[3,9.54],
+  [7,10.04],[11,10.24],[15,10.08],[20,9.38],[28,7.88],[36,6.1]]);
 
 // The drawn surface laps over the coarser valley tiles, then tucks back
 // underneath. Leave clearance for their largest triangles below the pools.
@@ -12,11 +16,11 @@ export const overlap=d=>.69*smooth(32,23,d)+.84*smooth(19,14,d);
 
 function shape(x,z,p,noise) {
   const u=x-hill.x, v=z-hill.z, d=Math.hypot(u,v);
-  const shoulder=Math.hypot(u*.94,v-.7)+noise.n2(u*.083,v*.092);
-  const blend=smooth(36,16,shoulder)*smooth(36,28,d);
+  const shoulder=Math.hypot(u*.94,v-1.6)+.68*noise.n2(u*.083,v*.092);
+  const blend=smooth(shapeRadius,14,lerp(shoulder,d,smooth(16,shapeRadius,d)));
   const turf=smooth(.6,6,path(u,v));
-  let y=spine(v)+(.24+.93*turf)*noise.fbm(u*.105,v*.095)
-    +(.1+.15*turf)*noise.fbm(u*.42,v*.4);
+  let y=spine(v)+(.18+.64*turf)*noise.fbm(u*.105,v*.095)
+    +(.08+.12*turf)*noise.fbm(u*.42,v*.4);
   const shore=shoreline(u,v,noise);
   if(shore<1.66) {
     const bed=poolLevel+.92*Math.tanh((shore-1)*2.1);
@@ -57,6 +61,6 @@ function plantTrees(land,seed) {
 }
 
 export const sites=[{
-  id:'sleeping-hill',label:'Sleeping hillside',...hill,r:36,shapeRadius:36,shape,plantTrees,
+  id:'sleeping-hill',label:'Sleeping hillside',...hill,r:36,shapeRadius,shape,plantTrees,
   start:{x:hill.x+2.25,z:hill.z+6.6,yaw:.19,pitch:-.42}
 }];
