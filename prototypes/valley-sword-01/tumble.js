@@ -1,9 +1,9 @@
 // What a fall is heard, seen and felt by: the wind in the ears, gravel under the boots, and the ground.
-const {max,min,random}=Math;
+const {abs,max,min,random}=Math;
 
 export function tumble(ctx) {
   const {player:p,forest}=ctx;
-  let wind=0, gravel=0, water=0;
+  let wind=0, gravel=0, water=0, surf=0, turned=0, swing=0;
   const noise=(...a)=>{ if(forest?.ctx && !forest.muted) forest.sound(...a); };
   const side=()=>random()*1.1-.55;
   const feet=(up=0)=>({x:p.x,y:p.y-1.62+up,z:p.z});
@@ -20,6 +20,17 @@ export function tumble(ctx) {
       if(speed<3.4) return;
       dust()?.puff(feet(),.35+.75*k,ctx.quality==='phone' ? 3 : 4+Math.round(4*k),.8,.8);
       if(damage && !steep || height>5) dust()?.chips(feet(),4+Math.round(8*k),{tone:1,size:.09,force:.5+.4*k,up:.08,height:ctx.height});
+    },
+    // On the wave of earth. There is still water in it: it draws breath under the curl, and the air rushes past
+    // whoever is carried over with the ground.
+    surf(dt,g) {
+      const speed=min(1,abs(g-turned)/dt/1.4), under=max(0,min(1,(g-.5)/1.6)); turned=g;
+      if((surf-=dt)<=0) {
+        surf=3.1+1.5*random();
+        const pan=side(), v=.035+.13*under;
+        noise(false,pan,0,2.3,190,720,v); noise(false,-pan*.6,1.2,2.6,980,150,v*.8); noise(false,pan,1.5,1.9,3600,700,v*.13);
+      }
+      if((swing-=dt)<=0 && speed>.35) { swing=.34; noise(false,side()*.7,0,.75,240+130*speed,130,.05+.13*speed); }
     },
     plunge({speed}) {
       const k=min(1,speed/20);

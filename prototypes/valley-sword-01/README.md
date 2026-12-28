@@ -2,7 +2,7 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
-## Fourteenth walk · The white rabbit
+## The white rabbit
 
 Would you follow it? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and keep an eye on the wood while you walk along the shore. It grew out of [the study of the rabbit and the stag](https://ka2le.github.io/shipwreck-rpg/prototypes/white-stag-01/?start=rabbit).
 
@@ -19,6 +19,16 @@ Would you follow it? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/pro
 </details>
 
 [story.js](apparition/story.js) says what happens and when, without anything to look at. [place.js](apparition/place.js) holds the clearing and the ways, and keeps the trees off them. The rabbit is sculpted on the joints of the Rime Antler by [sculpt.py](apparition/sculpt.py), so that [form.js](apparition/form.js) can hang both skins on one skeleton while a wave of light runs from the nose to the tail.
+
+## A wave of earth
+
+How does it feel to walk up a wave that has set, and around to the top of it? [Start on the shore path](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=earth-wave), go in under the curl and keep holding **W**. Compare it with [the first study](https://ka2le.github.io/shipwreck-rpg/prototypes/looped-hill-01/).
+
+- **Gravity.** Down is where the ground is. It turns with every step up the face, so that the forest hangs overhead when you stand in the ceiling, and swings back round the lip. From ground to ground takes about 25 seconds. The world never turns faster than 85 degrees a second. Jumps come back to the side they left from.
+- **Growth.** Oaks and birches stand on the crest and hang from the ceiling, away from each other. Ferns, grass and flowers follow the ground, and white anemones grow where there was foam. Everything sways in the same storm.
+- **Water.** Bare furrows run the way the water was drawn up, roots drip from the lip and clods of earth hang where the spray was. Rain stays outside.
+
+[shape.js](environment/breaker/shape.js) is the surface and [earth.js](environment/breaker/earth.js) its place in the valley and the steps on it. [footing.js](footing.js) boards it as one more way to move, and [encounters.js](encounters.js) turns the eye.
 
 ## Thirteenth walk · Bare hands
 
