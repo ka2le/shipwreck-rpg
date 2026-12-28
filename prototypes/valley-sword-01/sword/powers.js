@@ -63,7 +63,7 @@ function fire() {
 // A blade of ice round the outer half of the steel. grown is how far it reaches beyond the point.
 function ice() {
   const uniforms = {grown: {value: 0}, k: {value: 0}, time: {value: 0}, bright: {value: 0}};
-  const mesh = new THREE.Mesh(bladeGeometry(), new THREE.ShaderMaterial({uniforms, ...additive, side: THREE.DoubleSide,
+  const mesh = new THREE.Mesh(bladeGeometry(true), new THREE.ShaderMaterial({uniforms, ...additive, side: THREE.DoubleSide,
     vertexShader: `
       uniform float grown;
       varying vec3 vN, vP, vEye;
@@ -103,7 +103,7 @@ function ice() {
 
 function echoes() {
   // Light runs along the edges only, so that eight of them read as one sweep of gold.
-  const mesh = new THREE.InstancedMesh(bladeGeometry(), new THREE.ShaderMaterial({...additive, side: THREE.DoubleSide,
+  const mesh = new THREE.InstancedMesh(bladeGeometry(true), new THREE.ShaderMaterial({...additive, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 v; varying vec3 c; void main() { v = uv; c = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
     fragmentShader: 'varying vec2 v; varying vec3 c; void main() { float edge = smoothstep(.12, .4, abs(v.x - .5)), up = smoothstep(.0, .75, v.y); gl_FragColor = vec4(c * (.12 + edge) * (.2 + .8 * up), 1.); }'
   }), ECHOES);
