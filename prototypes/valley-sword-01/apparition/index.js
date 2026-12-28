@@ -9,7 +9,7 @@ import { rabbit } from './rabbit.js';
 import { SIZE, stag } from './stag.js';
 import { form } from './form.js';
 import { lights } from './light.js';
-import { HOME } from './place.js';
+import { HOME, openingAt } from './place.js';
 import { hush, voices } from './sound.js';
 import { LEAP, story } from './story.js';
 
@@ -79,8 +79,8 @@ export function createApparition(ctx) {
 
   const heard={
     listen(){ hush(forest,7); }, drum(e){ voice('drum',e); },
-    turn(e){ voice('hop',e); }, crouch(e){ hush(forest,16); voice('crouch',e); },
-    leap(e,now,many){ voice('leap',e); if(!reduced) world.shock?.(e.x,e.z,.75); burst(now,90*many,{ out:3.6,up:3.4 }); },
+    turn(e){ voice(a.initial==='stag' ? 'hoof' : 'hop',e); }, crouch(e){ hush(forest,16); voice('crouch',e); },
+    leap(e,now,many){ voice(a.initial==='stag' ? 'bound' : 'leap',e); if(!reduced) world.shock?.(e.x,e.z,.75); burst(now,90*many,{ out:3.6,up:3.4 }); },
     gallop(e,now,many){ voice('land',e); if(!reduced) world.shock?.(e.x,e.z,1); burst(now,80*many,{ r:1.4,out:5,up:3.2,cool:.55 }); },
     bound(e,now,many){ voice('bound',e); burst(now,34*many,{ r:1,out:3,up:3,cool:.8 }); },
     stand(e,now,many){ voice('rock',e); if(!reduced) world.shock?.(e.x,e.z,.7); burst(now,50*many,{ r:1.2,out:4,up:2.2,cool:.8 }); },
@@ -181,7 +181,7 @@ export function createApparition(ctx) {
 
   // The day dims a little while it happens, so that the light has something to shine against.
   function dim(dt) {
-    const want=reduced || !show ? 0 : a.phase==='crouch' ? .4 : a.phase==='leap' ? .56*smooth(LEAP,1.05,a.t) : 0, near=smooth(75,40,a.gap ?? 99);
+    const want=reduced || !show || a.initial==='stag' ? 0 : a.phase==='crouch' ? .4 : a.phase==='leap' ? .56*smooth(LEAP,1.05,a.t) : 0, near=smooth(75,40,a.gap ?? 99);
     eclipse+=(want*near-eclipse)*(1-exp(-(want*near>eclipse ? 5 : 2.2)*dt));
     // A storm sets the brightness of its own accord, every time. Then this goes by what the storm has just said.
     const { renderer }=ctx, now=renderer.toneMappingExposure;
@@ -205,11 +205,12 @@ export function createApparition(ctx) {
     },
     reset() {
       tale.reset(); down=[]; fresh=true; bare=cold=0;
+      if(openingAt(player)) ctx.sky?.defer(35);
       if(lean) world.avoidDebris?.([],'stag'); lean=false;
       undim();
       if(show) { show.glow.clear(); show.both.release(); paint(0); }
     },
-    state:()=>({ ready:!!show,phase:a.phase,x:a.x,y:a.y,z:a.z,yaw:a.yaw,speed:a.speed,form:a.form,gone:a.gone,t:a.t }),
+    state:()=>({ ready:!!show,initial:a.initial,phase:a.phase,x:a.x,y:a.y,z:a.z,yaw:a.yaw,speed:a.speed,form:a.form,gone:a.gone,t:a.t }),
     tale,
     dispose() { show?.deer.dispose(); release(group); }
   };

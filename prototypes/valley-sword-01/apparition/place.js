@@ -15,8 +15,15 @@ export const RIDES=[
 export const LANDING={ x:-239.4,z:-599 }, LEDGE={ x:-241.6,z:-600 };
 // Whoever comes along the shore trail looks in between the trunks from here.
 const windows=[[-119,-533],[-128.5,-501]];
-// ?start=white-rabbit
-export const VIEW={ id:'white-rabbit',x:-126.4,z:-536.2,yaw:1.167,pitch:-.03 };
+// Two views through the same gap in the willows. Leave room above the ears for the leap.
+export const VIEW={ id:'white-rabbit',x:-126.4,z:-536.2,yaw:1.12,pitch:.115 };
+export const STAG_VIEW={ id:'white-stag',x:-130.6,z:-538,yaw:1.11,pitch:.105 };
+
+// Only the two repeatable starts choose a form. A walk in from the shore can meet either one.
+export function openingAt(p) {
+  if(p.x===VIEW.x && p.z===VIEW.z) return 'rabbit';
+  if(p.x===STAG_VIEW.x && p.z===STAG_VIEW.z) return 'stag';
+}
 
 const between=(a,b,step,r)=>{
   const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/step);

@@ -1,7 +1,7 @@
 import {habitat} from '../../game/wildlife/sites.js';
 import {realmAt} from './realms.js';
 import {VIEWS} from './environment/valley/geography.js';
-import {VIEW} from './apparition/place.js';
+import {STAG_VIEW,VIEW} from './apparition/place.js';
 
 // Give hunters room to close and casters a flight path. The compact
 // hostility study keeps its original approaches and one family per species.
@@ -148,6 +148,7 @@ export function trailStart(id) {
   // The reviewed lake view is already open. Reserving another clearing
   // here would move the very trees the walk starts under.
   if(id==='willow')return {x:22,z:-695,yaw:-2.88,pitch:.27};
+  if(id===STAG_VIEW.id) return STAG_VIEW;
   // On the bank of the pool above the great fall, for the same reason.
   if(id==='rim')return {x:-140.7,z:-147.8,yaw:-1.62,pitch:.16};
   // Links to a den that has moved lead to another one of its kind.

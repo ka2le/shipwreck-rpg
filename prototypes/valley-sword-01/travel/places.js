@@ -12,7 +12,8 @@ import { approach } from './approach.js';
 
 const names={
   falls:'Reverse waterfall · log bridge', rim:'Reverse waterfall · upper pool',
-  'white-rabbit':'White rabbit and stag', 'earth-wave':'Looped hill · walk upside down',
+  'white-rabbit':'White rabbit · the leap', 'white-stag':'White stag · the clearing',
+  'earth-wave':'Looped hill · walk upside down',
   bridge:'Log bridge · fern gorge', hollow:'Hollow tree', cave:'Boulder cave',
   'snow-pass':'Snow pass', shelves:'Headwaters · rock shelves',
   'rime-shelves':'Rimefold · rock shelves', 'shore-shelves':'Lake shore · rock shelves',
@@ -29,7 +30,7 @@ const regions={
 };
 const aliases={
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',
-  'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'earth-wave':'gravity',
+  'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'white-stag':'shapeshifter', 'earth-wave':'gravity',
   'seasonal-oak':'season tree winter spring summer autumn', 'night-rock':'night cave moon',
   'sky-jellies':'sky jellyfish', 'sleeping-hill':'breathing hillside', 'moving-mountain':'shifting snowy peaks',
   falls:'rising upstream', rim:'rising waterfall', 'lake-south':'mountains',
@@ -56,7 +57,7 @@ export function destinations(sites,world,terrain) {
       all.push(choice);
     }
   }
-  const special=['falls','rim','white-rabbit','earth-wave'];
+  const special=['falls','rim','white-rabbit','white-stag','earth-wave'];
   const wind=sites.filter(s=>s.id.startsWith('wind-'));
   const room=sites.find(s=>s.id==='spring-room');
   const features=sites.filter(s=>s!==room && !wind.includes(s));

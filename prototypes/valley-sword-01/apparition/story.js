@@ -2,10 +2,10 @@
 // The rabbit nibbles, washes and hops about. It hears somebody, sits up, turns and leaps. In the air it becomes the
 // stag, which gallops down the ride, leaps onto the rock, looks back, and goes into the light when it is followed.
 import { TAU, clamp, lerp, smooth, wrapPi } from '../../valley-01/util.js';
-import { HOME, LANDING, LEDGE, RIDES, SPOTS } from './place.js';
+import { HOME, LANDING, LEDGE, RIDES, SPOTS, openingAt } from './place.js';
 
 const { sin, cos, atan2, hypot, min, max, exp, abs, PI }=Math;
-export const HEARS=24, FLEES=9.5;           // metres
+export const HEARS=24, FLEES=14;           // metres
 export const LEAP=1.75, LEAPS=14.5, RISE=3.4;  // seconds, metres far, metres high
 export const BOUND=1.4, G=9.8;
 const FULL=15.5, AWAY=150, REST=100;
@@ -35,11 +35,11 @@ export function ride(points,step=.25) {
 }
 
 // What the rabbit does while nobody is there, [what, seconds or the spot it goes to].
-const DAY=[['nibble',5],['sit',2.6],['nibble',3.4],['hop',1],['nibble',4.5],['wash',3.6],['sit',2],['hop',2],['nibble',5],['rise',3],['hop',3],
+const DAY=[['sit',6],['nibble',3.4],['hop',1],['nibble',4.5],['wash',3.6],['sit',2],['hop',2],['nibble',5],['rise',3],['hop',3],
   ['nibble',4],['wash',3],['hop',0]];
 const WAYS=['crouch','rise','nibble','wash','stretch','tuck','lay','prick'];
 
-export function story({ height,player }) {
+export function story({ height,player,random=Math.random }) {
   const lines=RIDES.map(way=>ride(way)), a={ x:0,y:0,z:0 };  // a is the animal
   let line=lines[0];
   const events=[], aim={}, foot={}, from={}, to={};
@@ -49,7 +49,8 @@ export function story({ height,player }) {
 
   function enter(phase) { a.phase=phase; a.t=0; say(phase); }
   function reset() {
-    Object.assign(a,{ ...HOME,phase:'rest',t:0,time:0,yaw:.2,pitch:0,speed:0,s:0,form:0,wave:-1,grow:0,gone:0,light:0,lift:0,air:0,land:0,plane:0,rise:0,
+    const initial=openingAt(player) ?? (random()<.5 ? 'rabbit' : 'stag'), grown=+(initial==='stag');
+    Object.assign(a,{ ...HOME,initial,phase:'rest',t:0,time:0,rest:0,yaw:.14,pitch:0,speed:0,s:0,form:grown,wave:-1,grow:grown,gone:0,light:0,lift:0,air:0,land:0,plane:0,rise:0,
       look:0,nod:0,neck:-.7,head:.06,brace:0,drive:0,alarm:0,idle:0,aside:0,side:0,lean:0 });
     a.do=Object.fromEntries(WAYS.map(k=>[k,0]));
     a.y=height(a.x,a.z);
@@ -80,6 +81,13 @@ export function story({ height,player }) {
   }
 
   function idle(dt) {
+    if(a.initial==='stag') {
+      // The breeze catches the nose. Only the neck and ears turn until it hears footsteps.
+      a.look=lerp(a.look,.46*sin(a.time*.68),min(1,2*dt));
+      a.neck=-.71+.065*sin(a.time*1.6);
+      a.head=.08+.054*cos(a.time*1.8);
+      return;
+    }
     const [what,how]=DAY[act];
     if(what==='hop') { Object.assign(to,SPOTS[how]); if(!hops(dt)) return; next=0; }
     else ease({ nibble:+(what==='nibble'),rise:+(what==='rise'),wash:+(what==='wash'),prick:what==='sit' ? .7 : what==='rise' ? 1 : 0 },6,dt);
@@ -93,7 +101,7 @@ export function story({ height,player }) {
   function update(dt,noise=0) {
     events.length=0;
     a.time+=dt; a.t+=dt;
-    const gap=a.gap=far(a,player), t=a.t;
+    const gap=a.gap=far(a,player), t=a.t, stag=a.initial==='stag';
     switch(a.phase) {
       case 'rest':
         idle(dt); a.y=height(a.x,a.z)+a.lift;
@@ -103,18 +111,24 @@ export function story({ height,player }) {
         // Up on its haunches, both ears to the noise. Now and then it drums on the ground.
         a.alarm=min(1,a.alarm+dt);
         const beat=t%2.7, drum=beat>1.1 && beat<1.5 ? sin((beat-1.1)/.2*PI)**2 : 0;
-        ease({ rise:.86-.5*drum,prick:1,crouch:.25*drum },7,dt);
-        a.look+=(toward(1.25)-a.look)*min(1,6*dt);
-        if((t-dt)%2.7<1.2 && beat>=1.2 || (t-dt)%2.7<1.4 && beat>=1.4) say('drum');
+        if(stag) {
+          a.neck=lerp(a.neck,-.87,min(1,4*dt));
+          a.head=.07+.03*sin(t*2.7);
+        } else {
+          ease({ rise:.86-.5*drum,prick:1,crouch:.25*drum },7,dt);
+          if((t-dt)%2.7<1.2 && beat>=1.2 || (t-dt)%2.7<1.4 && beat>=1.4) say('drum');
+        }
+        a.look+=(toward(stag ? .88 : 1.25)-a.look)*min(1,6*dt);
         a.y=height(a.x,a.z);
-        if(gap<FLEES+.6*noise && t>.55) { choose(); a.from=a.yaw; enter('turn'); }
+        if(gap<FLEES+.2*noise && (t>.55 || gap<11)) { choose(); a.from=a.yaw; enter('turn'); }
         else if(gap>HEARS+9 && t>4) { a.alarm=0; enter('rest'); }
         break;
       }
       case 'turn': {
-        // It throws itself around, with all four feet off the ground.
-        const u=clamp(t/.36,0,1), d=wrapPi(line.yaw(1)-a.from);
-        a.yaw=a.from+d*smooth(.05,.95,u); a.lift=1.3*u*(1-u); a.y=height(a.x,a.z)+a.lift;
+        // The rabbit hops around. The heavy crown swings over planted feet.
+        const u=clamp(t/(stag ? .54 : .36),0,1), d=wrapPi(line.yaw(1)-a.from);
+        a.yaw=a.from+d*smooth(.05,.95,u); a.lift=stag ? 0 : 1.3*u*(1-u); a.y=height(a.x,a.z)+a.lift;
+        if(stag) { a.neck=lerp(-.87,-.54,u); a.brace=.42*u; }
         a.look*=1-min(1,9*dt);
         ease({ crouch:.7*smooth(.6,1,u),tuck:.5*sin(PI*u),stretch:.3*sin(PI*u),lay:.4 },16,dt);
         if(u===1) { a.lift=0; enter('crouch'); }
@@ -122,9 +136,10 @@ export function story({ height,player }) {
       }
       case 'crouch':
         ease({ crouch:1,lay:.9 },12,dt);
-        a.light=smooth(0,.5,t);
+        a.light=stag ? 0 : smooth(0,.5,t);
+        if(stag) a.brace=lerp(.42,1,smooth(0,.2,t));
         a.y=height(a.x,a.z);
-        if(t>.52) {
+        if(t>(stag ? .2 : .52)) {
           Object.assign(from,{ x:a.x,y:a.y,z:a.z }); line.point(LEAPS,to); to.y=height(to.x,to.z);
           // Aside for somebody who stands in the way, if only by a stride.
           a.aside=sidestep();
@@ -132,17 +147,24 @@ export function story({ height,player }) {
         }
         break;
       case 'leap': {
-        const u=clamp(t/LEAP,0,1), join=smooth(0,.35,u), p=line.point(LEAPS*u,foot);
+        const duration=stag ? 1.25 : LEAP, rise=stag ? 1.92 : RISE;
+        const u=clamp(t/duration,0,1), join=smooth(0,.35,u), p=line.point(LEAPS*u,foot);
         // The leap starts from wherever the rabbit sat and has come over the ride by a third of the way.
         const yaw=line.yaw(LEAPS*u);
         a.x=lerp(from.x+(p.x-HOME.x),p.x,join)+a.aside*sin(PI*u)*cos(yaw); a.z=lerp(from.z+(p.z-HOME.z),p.z,join)-a.aside*sin(PI*u)*sin(yaw);
-        a.y=lerp(from.y,to.y,u)+4*RISE*u*(1-u);
+        a.y=lerp(from.y,to.y,u)+4*rise*u*(1-u);
         a.lift=a.y-height(a.x,a.z);
-        a.speed=LEAPS/LEAP; a.s=LEAPS*u;
+        a.speed=LEAPS/duration; a.s=LEAPS*u;
         a.yaw+=wrapPi(yaw-a.yaw)*min(1,8*dt);
-        a.pitch=atan2((to.y-from.y)/LEAP+4*RISE*(1-2*u)/LEAP,a.speed);
-        a.form=smooth(.12,.82,u); a.wave=u<.16 || u>.86 ? -1 : lerp(-.14,1.16,smooth(.12,.9,u)); a.grow=smooth(.2,.84,u);
-        a.light=smooth(-.3,.2,u)*smooth(1.02,.72,u);
+        a.pitch=atan2((to.y-from.y+4*rise*(1-2*u))/duration,a.speed);
+        if(stag) {
+          a.brace=smooth(.25,0,u);
+        } else {
+          a.form=smooth(.12,.82,u);
+          a.wave=a.form>0 && a.form<1 ? lerp(-.14,1.16,a.form) : -1;
+          a.grow=smooth(.2,.84,u);
+          a.light=smooth(-.3,.2,u)*smooth(1.02,.72,u);
+        }
         a.air=1; a.land=smooth(.66,1,u); a.plane=1;
         Object.assign(a.do,{ crouch:smooth(.08,0,u),lay:lerp(.9,.05,smooth(.05,.45,u)),stretch:smooth(0,.1,u),tuck:.5*smooth(.7,1,u),rise:0,nibble:0,wash:0,prick:0 });
         a.neck=lerp(-.62,-.4,u); a.head=lerp(-.1,.08,u); a.look=0;

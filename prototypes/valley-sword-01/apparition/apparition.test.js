@@ -16,7 +16,7 @@ const far = (a, b) => hypot(a.x - b.x, a.z - b.z), dt = 1 / 60;
 
 // Somebody at x,z, and a clock that runs until something is the case.
 function glade(x = HOME.x + 60, z = HOME.z + 40) {
-  const player = {x, z}, tale = story({height: terrain.height, player}), a = tale.animal, seen = ['rest'], heard = [];
+  const player = {x, z}, tale = story({height: terrain.height, player, random: () => 0}), a = tale.animal, seen = ['rest'], heard = [];
   let was = {...a};
   const step = (h = dt) => {
     for (const e of tale.update(h)) heard.push(e.name);
@@ -119,8 +119,15 @@ test('it goes on without anybody following, and copes with slow pictures', () =>
   step(0);
 });
 
-test('its link leads to a place from where it can be seen, but not yet heard', () => {
-  const start = trailStart('white-rabbit');
-  assert.ok(far(start, HOME) > HEARS && far(start, HOME) < 34);
-  assert.ok(abs(wrapPi(start.yaw - atan2(start.x - HOME.x, start.z - HOME.z))) < .06);
+test('both starts frame their animal outside earshot, and R repeats the same opening', () => {
+  for (const form of ['rabbit', 'stag']) {
+    const start = trailStart('white-' + form);
+    assert.ok(far(start, HOME) > HEARS && far(start, HOME) < 34);
+    assert.ok(abs(wrapPi(start.yaw - atan2(start.x - HOME.x, start.z - HOME.z))) < .06);
+    const {a, tale, step} = glade(start.x, start.z);
+    step();
+    assert.equal(a.initial, form);
+    tale.reset();
+    assert.equal(a.form, +(form === 'stag'));
+  }
 });
