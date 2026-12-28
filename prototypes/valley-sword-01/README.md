@@ -48,11 +48,11 @@ Which one will you see first? [Enter the grove](https://ka2le.github.io/shipwrec
 
 ## A wave of earth
 
-How does it feel to walk up a wave that has set, and around to the top of it? [Start on the shore path](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=earth-wave) and hold **W**. Stop between the golden birches to look up at the shore. Compare it with [the second study](https://ka2le.github.io/shipwreck-rpg/prototypes/looped-hill-02/).
+Can you see the sky below the forest? [Face the 34-metre wave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=earth-wave) and hold **W**. Your steps shorten near the edge. Let go as the sky opens beneath the snowy peaks, about 21 seconds into the walk. Compare [the earlier hill](https://github.com/ka2le/shipwreck-rpg/tree/69f72e3/prototypes/valley-sword-01/environment/breaker) or [the second study](https://ka2le.github.io/shipwreck-rpg/prototypes/looped-hill-02/).
 
 - **Gravity.** The forest turns overhead as you climb. You can stop, jump or walk back at any point before the lip. Step past it and the last turn carries you onto the summit even if you let go. Walk down the back or step backwards off the edge to float back to the meadow.
 - **Growth.** Oaks and birches stand on the crest and hang from the ceiling. The leaves fall both ways. Gravel, dry leaves and white anemones trace the path up the face and around the edge.
-- **Water.** Bare furrows run the way the water was drawn up, roots drip from the lip and clods of earth hang where the spray was. Rain stays outside.
+- **Water.** Bare furrows run the way the water was drawn up. Rocks bob gently in the air where the spray was, carrying their roots with them. Rain stays outside.
 
 [shape.js](environment/breaker/shape.js) is the surface and [earth.js](environment/breaker/earth.js) its place in the valley and the steps on it. [footing.js](footing.js) boards it as one more way to move, and [encounters.js](encounters.js) turns the eye.
 

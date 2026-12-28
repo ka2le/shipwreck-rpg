@@ -81,7 +81,9 @@ export function layBreaker(noise) {
     let n=wave.step(q.x,q.v,along,-s*front,c*front); wave.at(n.x,n.v,b);
     // The same pace on every slope, unless the world would turn too fast.
     const way=hypot(b.x-a.x,b.y-a.y,b.z-a.z), turn=abs(b.g-a.g), k=min(way>1e-7 ? min(1.5,want/way) : 0,turn>1e-7 ? TURN*h/turn : 9);
-    let x=q.x+(n.x-q.x)*k, v=q.v+(n.v-q.v)*k;
+    // Shorten the last steps towards the edge so there's time to stop at the view.
+    const stride=k*(front<0 && q.v<LIP[0] ? 1-.56*smooth(.43,.47,q.v)*smooth(.8,.96,curl(q.x)) : 1);
+    let x=q.x+(n.x-q.x)*stride, v=q.v+(n.v-q.v)*stride;
     wave.at(x,v,b);
     for (const t of trunks) {
       const dx=b.x-t.x, dy=b.y-t.y, dz=b.z-t.z, r=t.r+BODY, d2=dx*dx+dy*dy+dz*dz; if (d2>=r*r) continue;

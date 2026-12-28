@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Group, MeshLambertMaterial } from 'three';
 import { Noise } from '../../../valley-01/util.js';
 import { makeTerrain } from '../../../valley-01/terrain.js';
 import { lowerTerrain } from '../terrain.js';
@@ -10,6 +11,7 @@ import { createFooting, EYE } from '../../footing.js';
 import { BREAKER } from './earth.js';
 import { aisle, plantBreaker } from './grove.js';
 import { sowBreaker } from './meadow.js';
+import { throwSpray } from './spray.js';
 
 const SEED=17653, { abs, hypot }=Math, deg=180/Math.PI;
 const build=breaker=>{ const noise=Noise(SEED), old=lowerTerrain(makeTerrain(noise)); return { noise, ...finish(openValley(noise,old,{ beds:{ clearings },breaker })) }; };
@@ -24,7 +26,7 @@ function walk([x,z],[tx,tz],{ seconds=45,fps=60,until=()=>false,yaw }={}) {
   const feet=createFooting({ world,targets:[],obstacles:[],bruise({ damage }) { p.hp-=damage; } },{}), trail=[];
   for (let t=0;t<seconds;t+=1/fps) {
     feet.move(p,0,1,1/fps,false,false);
-    const s=feet.state(), l=wave.local(p.x,p.z,{}), step={ t,mode:s.mode,x:l.x,z:l.z,y:p.y,turn:feet.lean(p)*deg,flight:s.wave?.flight };
+    const s=feet.state(), l=wave.local(p.x,p.z,{}), step={ t,mode:s.mode,x:l.x,z:l.z,y:p.y,turn:feet.lean(p)*deg,flight:s.wave?.flight,v:s.wave?.v };
     trail.push(step); if (until(step)) break;
   }
   return { trail,p,feet };
@@ -68,12 +70,12 @@ test('let go over the edge and land upright, step back off the top to fall safel
   assert.equal(p.walked,walked);
   assert.ok(!feet.state().wave.flight && feet.lean(p)<.001);
   const top=p.y;
-  for(let i=0;i<180;i++) {
+  for(let i=0;i<360;i++) {
     feet.move(p,0,feet.state().mode==='wave' ? -1 : 0,1/60,false,false);
     assert.ok(feet.lean(p)<.001,'no second rotation while dropping');
   }
   assert.equal(feet.state().mode,'walk');
-  assert.ok(p.y<top-12 && wave.within(p.x,p.z)<0);
+  assert.ok(p.y<top-26 && wave.within(p.x,p.z)<0);
   assert.equal(p.hp,100);
   const roost=worldSites.find(site=>site.id==='singlewing-jaw');
   assert.ok(hypot(p.x-roost.x,p.z-roost.z)>21,'outside the Singlewings’ patrol on landing');
@@ -112,6 +114,38 @@ test('whoever stands still stays where they are, whichever way is down',()=>{
   assert.ok(hypot(p.x-at[0],p.y-at[1],p.z-at[2])<.05);
 });
 
+test('the shore approach has room to stop upside down with clear sky and ground ahead',()=>{
+  const {p,feet,trail}=fromShore(s=>s.v>.47);
+  assert.ok(trail.at(-1).v>.47);
+  for(let i=0;i<240;i++) feet.move(p,0,0,1/60,false,false);
+  assert.ok(abs(feet.lean(p)-Math.PI)<.001 && !feet.state().wave.flight);
+  assert.ok(p.y>land.height(p.x,p.z)+24);
+  const eye=wave.local(p.x,p.z), a=-p.yaw-Math.PI/4;
+  for(const slope of [.66,-.5]) for(let d=.1;d<12;d+=.1) {
+    assert.ok(!wave.wave.solid(eye.x+Math.sin(a)*d,p.y+d*slope,eye.z+Math.cos(a)*d));
+  }
+  const {trail:through}=fromShore(s=>s.flight);
+  assert.ok(through.at(-1).t-through.find(s=>s.v>.465).t>1,'time to let go before the turn');
+});
+
+test('the floating stones bob independently while roots fixed to the hill stay put',()=>{
+  const group=new Group(), mat=new MeshLambertMaterial();
+  const {drops,bob}=throwSpray({Q:{name:'low'},seed:SEED,noise,root:new Group(),mats:{bark:mat,rock:mat}},wave,group,mat);
+  const rock=drops.geometry.attributes.position, roots=group.getObjectByName('breaker-roots').geometry.attributes.position;
+  const original=rock.array.slice(), attached=roots.getY(0), tips=roots.getY(roots.count-1);
+  bob(1);
+  const offsets=Array.from({length:rock.count},(_,i)=>rock.getY(i)-original[3*i+1]);
+  assert.ok(Math.max(...offsets)>.1 && Math.min(...offsets)<-.1);
+  assert.ok(offsets.every(d=>abs(d)<.31));
+  assert.equal(roots.getY(0),attached);
+  assert.notEqual(roots.getY(roots.count-1),tips);
+  const first=rock.array.slice();
+  bob(3);
+  assert.notEqual(rock.getY(0),first[1]);
+  bob(1);
+  assert.deepEqual(rock.array,first);
+});
+
 test('trees grow up from the crest and down from the ceiling, clear of the way over',()=>{
   const up=list.filter(t=>t.uy>.9), down=list.filter(t=>t.uy<-.8), side=list.filter(t=>abs(t.uy)<.5);
   assert.ok(up.length>=12 && down.length>=6 && side.length>=3,`${up.length} up, ${down.length} down, ${side.length} sideways`);
@@ -134,5 +168,5 @@ test('plants stand on the surface and follow it round',()=>{
 test('it is dry under the curl and wet on top and in front',()=>{
   const at=(x,y,z)=>{ const w=wave.world(x,z,{}); return wave.dry(w.x,land.height(w.x,w.z)+y,w.z); };
   assert.ok(at(0,1.7,18)); assert.ok(at(-6,6,20));
-  assert.ok(!at(0,1.7,38)); assert.ok(!at(0,1.7,-26)); assert.ok(!at(0,30,20)); assert.ok(!wave.dry(BREAKER.x+90,-90,BREAKER.z));
+  assert.ok(!at(0,1.7,38)); assert.ok(!at(0,1.7,-26)); assert.ok(!at(0,36,20)); assert.ok(!wave.dry(BREAKER.x+90,-90,BREAKER.z));
 });

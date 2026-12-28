@@ -44,14 +44,16 @@ export function throwSpray(env,breaker,group,earth) {
     if (spots.some(s=>hypot(s.x-x,s.y-y,s.z-z)<(s.size+size)*1.5+.25)) continue;
     spots.push({ x,y,z,size });
   }
-  const g=[], split=tier(Q,[13,18],[10,14],[7,10]);
+  const g=[], floating=[], split=tier(Q,[13,18],[10,14],[7,10]);
   for (const { x,y,z,size } of spots) {
-    const c=at(x,y,z), before=lumps.count, small=size<.3 ? .6 : 1;
+    const c=at(x,y,z), before=lumps.count, rootStart=bark.count, small=size<.3 ? .6 : 1;
     boulder(lumps,noise,Math.floor(R()*1e6),max(5,Math.round(split[0]*small)),max(7,Math.round(split[1]*small)),{ x:c.x,y:c.y,z:c.z,rx:size*R.range(.85,1.2),ry:size*R.range(.7,1),rz:size*R.range(.85,1.2),yaw:R()*TAU });
     for (let i=before;i<lumps.count;i++) g.push([c,size]);
     // Whatever grew there still holds on to it.
     if (size>.3) for (let i=0;i<tier(Q,5,4,2);i++) { const a=R()*TAU; drip(new V(c.x+cos(a)*size*.35,c.y-size*.55,c.z+sin(a)*size*.35),size*R.range(.7,1.9),.012+.012*size,new V(cos(a)*size*.3,0,sin(a)*size*.3)); }
     if (size>.42) strands.push(place(c.x,c.y-size*.45,c.z,R()*TAU,1,null,0,size*1.3));
+    floating.push({ before,end:lumps.count,rootStart,rootEnd:bark.count,strand:size>.42 ? strands.length-1 : -1,
+      phase:x*2.7+z,rate:1.55-.48*size,lift:.30-.11*size });
   }
   const geometry=round(lumps.build()), P=geometry.attributes.position, N=geometry.attributes.normal, n=P.count, bytes=()=>new Uint8Array(n*4), ground=bytes(), land=bytes(), crest=bytes(), pull=new Int8Array(n*4), flow=new Float32Array(n*4), byte=v=>Math.round(255*clamp(v,0,1));
   for (let i=0;i<n;i++) {
@@ -64,8 +66,23 @@ export function throwSpray(env,breaker,group,earth) {
   const set=(name,array,size,normal)=>geometry.setAttribute(name,new THREE.BufferAttribute(array,size,normal));
   set('aGround',ground,4,true); set('aLand',land,4,true); set('aCrest',crest,4,true); set('aPull',pull,4,true); set('aFlow',flow,4,false); set('aMorph',new Float32Array(n),1,false);
   const drops=still(group,geometry,earth,'breaker-spray',{ order:2 }), roots=still(group,bark.build(),mats.bark,'breaker-roots');
-  const stones=outcrops(env,group,wave,at);
-  return { drops, near:[[[roots,stones],Q.name==='high' ? 130 : Q.name==='phone' ? 65 : 95],[[copies(root,group,'hanging',strands)].filter(Boolean),46]] };
+  const stones=outcrops(env,group,wave,at), hanging=copies(root,group,'hanging',strands);
+  // Keep the stones in one draw. Each takes its own roots and trailing leaves with it.
+  const wood=roots.geometry.attributes.position, base=P.array.slice(), barkBase=wood.array.slice();
+  for(const attr of [P,wood,hanging?.instanceMatrix]) attr?.setUsage(THREE.DynamicDrawUsage);
+  for(const mesh of [drops,roots]) mesh.geometry.boundingSphere.radius+=.3;
+  if(hanging) hanging.boundingSphere.radius+=.3;
+  function bob(time) {
+    for (const { before,end,rootStart,rootEnd,strand,phase,rate,lift } of floating) {
+      const dy=lift*sin(time*rate+phase);
+      for(let i=before;i<end;i++) P.setY(i,base[3*i+1]+dy);
+      for(let i=rootStart;i<rootEnd;i++) wood.setY(i,barkBase[3*i+1]+dy);
+      if(hanging && strand>=0) hanging.instanceMatrix.array[strand*16+13]=strands[strand].elements[13]+dy;
+    }
+    P.needsUpdate=wood.needsUpdate=true;
+    if(hanging) hanging.instanceMatrix.needsUpdate=true;
+  }
+  return { drops, bob, near:[[[roots,stones],Q.name==='high' ? 130 : Q.name==='phone' ? 65 : 95],[[hanging].filter(Boolean),46]] };
 }
 
 // Each line of stone bends with the rock below the soil. Larger shelves

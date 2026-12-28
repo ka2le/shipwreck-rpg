@@ -134,7 +134,7 @@ export const overlooks=[
   {id:'rime-shelves',x:442.4,z:-744.91,yaw:4.084,pitch:.008},
   {id:'shore-shelves',x:229.14,z:-526.61,yaw:4.084,pitch:-.214},
   VIEW,
-  {id:'earth-wave',x:-136.8,z:-451.9,yaw:-1.37,pitch:.17}
+  {id:'earth-wave',x:-168.64,z:-437.02,yaw:-1.234,pitch:-.035}
 ];
 
 export const clearings=[

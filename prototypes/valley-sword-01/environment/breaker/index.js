@@ -18,7 +18,7 @@ export function* raiseBreaker(env) {
   const { source, list }=plantBreaker(breaker,env.seed); breaker.trees=source; yield;
   breaker.open=(x,v)=>Math.abs(x-aisle(v))<1.3;
   breaker.meadow=yield* sowBreaker(breaker,noise,env.seed); yield;
-  const { near }=throwSpray(env,breaker,group,earth); near.push([[shedLeaves(env,breaker,list,group)],95]); yield;
+  const { near,bob }=throwSpray(env,breaker,group,earth); near.push([[shedLeaves(env,breaker,list,group)],95]); yield;
   env.parent.add(group);
-  return { group,x:BREAKER.x,z:BREAKER.z,near,reach:1500 };
+  return { group,x:BREAKER.x,z:BREAKER.z,near,reach:1500,bob };
 }

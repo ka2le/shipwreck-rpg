@@ -5,14 +5,17 @@
 import { clamp, lerp, smooth } from '../../../valley-01/util.js';
 
 const { PI, abs, cos, floor, hypot, max, min, sin }=Math, RAD=PI/180;
-export const HALF=34, TALL=19;
+export const HALF=34, TALL=34;
 // Per stretch: the angle at its end and its length, for a low swell and for the full curl. The back's straight
-// slope is as long as it takes to be on the ground again.
+// slope is as long as it takes to be on the ground again. A long vertical face lifts
+// the ceiling clear of the forest. The last few metres curl away to open the view.
+const CEILING=.40;
 const PARTS=[ // swell a, curl a, swell m, curl m
-  [0,0,3,3], [20,90,8,14.5], [29,180,5,10], [29,202,1.5,11], [19,34,4,6.6], [0,0,7,17], [-25,-34,8,9],
+  [0,0,3,3], [28,90,8,14.5], [35,90,3,15], [40,193,5,10],
+  [40,180,.5,4], [40,180,.6,5], [40,122,.4,3.6], [24,20,4,3.8], [0,0,7,14], [-38,-49,8,9],
 ];
 const TOE=[6,8], ROWS=181, STEP=.1;
-const SHARE=[0,.03,.20,.35,.50,.62,.71,.79,.92,1]; // rows given to each stretch
+const SHARE=[0,.03,.15,.25,.35,CEILING,.46,.50,.62,.71,.79,.92,1]; // rows given to each stretch
 export const LIP=[.50,.62];                         // where a walker goes round the edge
 export const curl=x=>smooth(27,7,x)*smooth(-29,-15,x);
 // Every cut is drawn to the height of the crest above it, whatever its curl.
@@ -69,7 +72,7 @@ export function shape(noise,columns=171) {
   // How far the walker turns with the ground. A low swell is an ordinary hill, and so are the crest and the back.
   // Around the lip the ground turns within a few steps. The eyes begin sooner and end later.
   for (let i=0;i<n;i++) {
-    const k=smooth(.08,.42,curl(X(i))), raw=j=>{ const a=A[i*R+j], v=j/(R-1); return a<=0 ? 0 : a*k*(v>LIP[1] ? smooth(.74,LIP[1],v) : 1); };
+    const bend=curl(X(i)), over=smooth(.56,.76,bend), k=smooth(.08,.42,bend), raw=j=>{ const a=A[i*R+j], v=j/(R-1); return a<=0 ? 0 : a*k*(v>LIP[1] ? smooth(.74,LIP[1],v) : 1); };
     for (let j=0;j<R;j++) {
       const s=S[i*R+j], reach=2.9*k*smooth(.36,.46,j/(R-1))*smooth(.80,.70,j/(R-1))+.02;
       let sum=0, all=0;
@@ -80,9 +83,10 @@ export function shape(noise,columns=171) {
     // At a true overhang the walker leaves the ground for the last turn.
     // Round off the rotation and put the horizon level at touchdown. At
     // either wing the earth is still an ordinary, two-way hillside.
-    const over=smooth(.56,.76,curl(X(i))), lip=i*R+LIP[0]*(R-1);
-    for (let j=LIP[0]*(R-1)+1;j<R;j++) {
-      const arc=G[lip]*smooth(LIP[1],LIP[0],j/(R-1));
+    // Keep gravity straight up across the shelf until the last step off it.
+    const level=CEILING*(R-1), inverted=raw(level);
+    for (let j=level;j<R;j++) {
+      const arc=inverted*smooth(LIP[1],LIP[0],j/(R-1));
       G[i*R+j]=lerp(G[i*R+j],arc,over);
     }
   }

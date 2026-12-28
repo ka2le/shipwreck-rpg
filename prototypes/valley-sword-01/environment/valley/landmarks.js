@@ -31,6 +31,7 @@ function beckon({ parent, land, solids, root, seed, Q }) {
 
 export function* createLandmarks(env) {
   const sites=[];
+  let wave;
   sites.push(yield* growElder(env)); yield;
   sites.push(yield* layHull(env)); yield;
   sites.push(yield* layBones(env)); yield;
@@ -43,7 +44,7 @@ export function* createLandmarks(env) {
       sites.push({group,x,z,near,reach:Math.min(reach,275)});
     };
     sites.push(escarpment(env));
-    if (env.land.breaker) { sites.push(yield* raiseBreaker(env)); yield; }
+    if (env.land.breaker) { wave=yield* raiseBreaker(env); sites.push(wave); yield; }
     set(fallenTree(env),BRIDGE); yield;
     set(hollow(env),HOLLOW,Math.PI/2);
     env.bare.push({...HOLLOW,r:3.85,shade:.71});
@@ -64,6 +65,7 @@ export function* createLandmarks(env) {
   return {
     sites,
     update(time,dt,eye) {
+      if (wave && hypot(eye.x-wave.x,eye.z-wave.z)<160) wave.bob(time);
       if (hypot(eye.x-lx,eye.z-lz)<1.5) return;
       lx=eye.x; lz=eye.z;
       for (const s of sites) {
