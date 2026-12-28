@@ -38,9 +38,9 @@ function sparks(count) {
   let n=0, until=-1, first=count, last=-1;
   return {
     points,uniforms,
-    // x,y,z and the way it goes, how long it lives, how cool its colour is and how fast it falls.
-    add(now,x,y,z,vx,vy,vz,life,cool=0,fall=.5) {
-      born.set([x,y,z,now],n*4); way.set([vx,vy,vz,life],n*4); kind.set([cool,fall,random()],n*3);
+    // x,y,z and the way it goes, how long it lives, how cool its colour is, how fast it falls and how much larger than the others it is.
+    add(now,x,y,z,vx,vy,vz,life,cool=0,fall=.5,big=0) {
+      born.set([x,y,z,now],n*4); way.set([vx,vy,vz,life],n*4); kind.set([cool,fall,random()+big],n*3);
       first=min(first,n); last=max(last,n); until=max(until,now+life); n=(n+1)%count;
     },
     update(now,px) {
@@ -164,12 +164,12 @@ function prints(height,count,lasting) {
 }
 
 export function lights({ height,quality,reduced }) {
-  const group=new T.Group(), n={ high:900,low:560,phone:240 }[quality] ?? 560;
+  const group=new T.Group(), n={ high:1700,low:1050,phone:380 }[quality] ?? 1050;
   group.name='apparition-light';
-  const spark=sparks(reduced ? 90 : n), band=silk(4,quality==='phone' ? 18 : 30), shade=patch(height,false), pool=patch(height,true), steps=prints(height,72,46);
+  const spark=sparks(reduced ? 160 : n), band=silk(4,quality==='phone' ? 18 : 30), shade=patch(height,false), pool=patch(height,true), steps=prints(height,72,46);
   const halo=new T.Sprite(new T.SpriteMaterial({ map:glowMap(),color:0xffb265,depthWrite:false,transparent:true,blending:T.AdditiveBlending,opacity:0 }));
   halo.renderOrder=22; halo.visible=false; halo.name='halo';
   group.add(spark.points,band.mesh,shade.mesh,pool.mesh,steps.mesh,halo);
-  return { group,spark,band,shade,pool,steps,halo,density:reduced ? .16 : n/900,
+  return { group,spark,band,shade,pool,steps,halo,density:reduced ? .16 : n/1700,
     clear() { spark.clear(); band.clear(); steps.clear(); halo.visible=false; shade.mesh.visible=pool.mesh.visible=false; } };
 }

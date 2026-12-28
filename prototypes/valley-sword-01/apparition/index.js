@@ -62,11 +62,11 @@ export function createApparition(ctx) {
   }
 
   // Sparks from somewhere on its body.
-  function shed(now,n,{ out=1.2,up=.8,life=1.4,cool=0,fall=.7,from=-1,to=1 }={}) {
+  function shed(now,n,{ out=1.2,up=.8,life=1.4,cool=0,fall=.7,from=-1,to=1,large=0 }={}) {
     const { glow }=show, big=lerp(.42,1,a.form), s=sin(a.yaw), c=cos(a.yaw), vx=s*a.speed*.35, vz=c*a.speed*.35;
     for(let i=0;i<n;i++) {
       const u=lerp(from,to,random()), r=random()*TAU, w=(.34+.2*random())*big, l=u*2.1*big, h=(a.form>.5 ? 2.55 : lerp(.6,2.55,a.form))+.75*big*sin(r);
-      glow.spark.add(now,a.x+s*l+c*w*cos(r),a.y+h,a.z+c*l-s*w*cos(r),vx+out*(random()-.5)*2+c*cos(r)*out,up*(random()*1.6-.3),vz+out*(random()-.5)*2-s*cos(r)*out,life*(.5+random()),cool+(random()-.5)*.5,fall);
+      glow.spark.add(now,a.x+s*l+c*w*cos(r),a.y+h,a.z+c*l-s*w*cos(r),vx+out*(random()-.5)*2+c*cos(r)*out,up*(random()*1.6-.3),vz+out*(random()-.5)*2-s*cos(r)*out,life*(.5+random()),cool+(random()-.5)*.5,fall,large*random());
     }
   }
   // Sparks out of the ground, in a ring.
@@ -150,7 +150,7 @@ export function createApparition(ctx) {
         shed(now,often(a.wave>-.5 ? 210 : 60),{ out:1.6,up:1.1,life:1.5,cool:a.form*.8,from:at-.25,to:at+.25 });
       } else if(a.phase==='gallop') shed(now,often(34*smooth(3.4,0,a.t)+7),{ out:.8,up:.7,life:1.6,cool:.9,fall:.25 });
       else if(a.phase==='stand') shed(now,often(5+44*a.light),{ out:.5,up:.9,life:2.4,cool:1,fall:-.25,from:.6,to:1.1 });
-      else if(a.phase==='leave' && a.gone<.97) shed(now,often(50+520*smooth(0,.15,a.gone)*smooth(1,.8,a.gone)),{ out:.55,up:1.3,life:3.8,cool:.8,fall:-.85,from:lerp(-1,.7,a.gone),to:lerp(-.6,1.15,a.gone) });
+      else if(a.phase==='leave' && a.gone<.97) shed(now,often(40+430*smooth(0,.12,a.gone)*smooth(1,.85,a.gone)),{ out:.5,up:1.1,life:4,cool:.8,fall:-.9,large:1.1,from:lerp(-1,.7,a.gone),to:lerp(-.6,1.15,a.gone) });
       const flying=a.phase==='leap' || a.phase==='bound', trailing=flying ? smooth(0,.2,a.t) : a.phase==='gallop' ? .32*smooth(1.6,0,a.t) : 0;
       glow.band.update(now,heads(),lerp(.14,.4,a.form),reduced ? 0 : trailing*(a.phase==='bound' ? .5 : .85),a.form);
     } else if(dt>0) glow.band.update(now,tips,0,0,1);

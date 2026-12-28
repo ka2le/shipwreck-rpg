@@ -199,8 +199,8 @@ export function story({ height,player }) {
         a.look+=(toward(1.1)*smooth(2.2,1.2,t)-a.look)*min(1,2*dt);
         a.neck=lerp(a.neck,-.86,min(1,1.4*dt)); a.head=lerp(a.head,-.12,min(1,1.4*dt));
         settle(dt);
-        a.light=smooth(0,1.4,t)*.8; a.gone=smooth(.9,4.2,t);
-        if(t>4.4) enter('away');
+        a.light=smooth(0,1.4,t)*.8; a.gone=smooth(.9,5.3,t);
+        if(t>5.5) enter('away');
         break;
       case 'away':
         // The rabbit is back when somebody has been far off for a while.
