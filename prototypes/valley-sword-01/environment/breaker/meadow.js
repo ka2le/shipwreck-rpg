@@ -3,6 +3,7 @@
 // they arrive, thin out and move the same way. Here it is only settled where they stand and which way is up.
 import { Rand, clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { HALF, curl } from './shape.js';
+import { aisle } from './grove.js';
 
 const { PI, abs, cos, floor, hypot, max, min, round, sin, sqrt }=Math;
 export const CELL=8, cellKey=(i,j)=>(i+2048)*8192+j+4096; // as in cover.js
@@ -46,7 +47,7 @@ export function* sowBreaker(breaker,noise,seed=1) {
   // Grass everywhere but in the bare furrows, short and thin under the curl.
   for (let k=0,all=round(area*3.4);k<all;k++) {
     const [x,v]=spot(), roofed=curl(x)*smooth(.10,.17,v)*smooth(.64,.58,v), drawn=curl(x)*smooth(.07,.15,v)*smooth(.62,.5,v);
-    if (R0()<.38*roofed || drawn>.2 && combAt(x,v)<-.08 || R0()<.3*smooth(.1,-.35,combAt(x,v))) continue;
+    if (R0()<.38*roofed || drawn>.2 && combAt(x,v)<-.08 || R0()<.3*smooth(.1,-.35,combAt(x,v)) || v<.75 && abs(x-aisle(v))<1.1) continue;
     const tall=lerp(.75,1.5,clamp(.5+.9*n2(x*.13+5,v*19),0,1))*R0.range(.75,1.2)*lerp(1.2,.72,roofed);
     set('grass',x,v,tall,.7,R0());
     if (k%900===899) yield;
@@ -64,6 +65,20 @@ export function* sowBreaker(breaker,noise,seed=1) {
       set(name,x1,v1,lerp(hi,lo,min(1,hypot(a,b)/(spread*2)))*R0.range(.9,1.08),follow,luck);
     }
     if (k%200===199) yield;
+  }
+  // The white trail enters the bend beside the shore, then turns gold
+  // under the birches. Keep some flowers even at the lightest detail.
+  for(let i=0;i<126;i++) {
+    const v=R0.range(.035,.735), side=R0.sign(), distance=R0.range(1.45,3.8);
+    for(let j=0;j<7;j++) {
+      const s=v+.005*R0.gauss(), d=max(1.16,distance+.37*R0.gauss());
+      const flower=j<5;
+      set(flower ? 'anemone' : 'kingcup',aisle(s)+side*d,s,R0.range(1.05,flower ? 2.15 : 1.72),.7,R0()*.72);
+    }
+    for(let j=0;j<4;j++) {
+      const s=v+.008*R0.gauss(), d=R0.range(.53,1.75);
+      set('raked-leaves',aisle(s)+side*d,s,R0.range(.66,1.55),1,R0()*.75);
+    }
   }
   return cells;
 }

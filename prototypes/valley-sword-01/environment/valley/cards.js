@@ -286,7 +286,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
         const sy=(top-low)*tall, tone=trees.tone ? trees.tone[i] : 1;
         const { broad }=kinds[k];
         E[0]=2*half*s; E[1]=trees.a[i]; E[2]=loaded?(trees.h?.[i]??.5):1; E[3]=season[0]*(broad ? .85 : 1);
-        E[4]=trees.leanX[i]*sy; E[5]=sy; E[6]=trees.leanZ[i]*sy; E[7]=season[1]*(broad || !painted ? 1 : .19);
+        E[4]=trees.leanX[i]*sy; E[5]=sy; E[6]=trees.leanZ[i]*sy; E[7]=(trees.autumn?.[i] ?? season[1])*(broad || !painted ? 1 : .19);
         E[8]=tone; E[9]=grade(s)*(kinds[k].range??1); E[10]=k; E[11]=season[2];
         E[12]=x; E[13]=trees.y[i]+low*tall; E[14]=z; E[15]=1;
         const tilt=trees.tilt?.[i]; if (tilt) { const [ax,az]=trees.axis, off=low*tall*Math.sin(tilt); E[12]-=az*off; E[13]=trees.y[i]+low*tall*Math.cos(tilt); E[14]+=ax*off; E[15]=1+tilt; }

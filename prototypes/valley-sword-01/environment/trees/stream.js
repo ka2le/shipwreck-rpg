@@ -134,7 +134,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
       return cache[i]={x,y,z,k,s,centre,spread,radius:hypot(spread,centre+.6),
         mx:x+e[4]*up,my:y+(tilt?e[5]*up:centre),mz:z+e[6]*up,...(tilt && {dx:0,dz:0,turned:true}),
         matrix:circle.clone(),tone:source.h[i],snow:snow*(kinds[k].broad?.85:1),
-        autumn:autumn*(kinds[k].broad?1:.19)};
+        autumn:(source.autumn?.[i] ?? autumn)*(kinds[k].broad?1:.19)};
     }
     rows.push({host,mode,lookup,at});
   }

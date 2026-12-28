@@ -5,7 +5,7 @@ import { makeTerrain } from '../../../valley-01/terrain.js';
 import { lowerTerrain } from '../terrain.js';
 import { finish } from '../valley/land.js';
 import { openValley } from '../valley/roam.js';
-import { clearings, trailStart } from '../../routes.js';
+import { clearings, trailStart, worldSites } from '../../routes.js';
 import { createFooting, EYE } from '../../footing.js';
 import { BREAKER } from './earth.js';
 import { aisle, plantBreaker } from './grove.js';
@@ -14,7 +14,7 @@ import { sowBreaker } from './meadow.js';
 const SEED=17653, { abs, hypot }=Math, deg=180/Math.PI;
 const build=breaker=>{ const noise=Noise(SEED), old=lowerTerrain(makeTerrain(noise)); return { noise, ...finish(openValley(noise,old,{ beds:{ clearings },breaker })) }; };
 const plain=build(false), valley=build(true), { land, terrain, loose, noise }=valley, wave=land.breaker, world={ ...terrain,land,loose };
-const { list }=plantBreaker(wave,SEED);
+const { list,source }=plantBreaker(wave,SEED);
 
 // Hold one key from a point on the ground in the wave's own axes and note where the walker has been.
 function walk([x,z],[tx,tz],{ seconds=45,fps=60,until=()=>false,yaw }={}) {
@@ -75,6 +75,8 @@ test('let go over the edge and land upright, step back off the top to fall safel
   assert.equal(feet.state().mode,'walk');
   assert.ok(p.y<top-12 && wave.within(p.x,p.z)<0);
   assert.equal(p.hp,100);
+  const roost=worldSites.find(site=>site.id==='singlewing-jaw');
+  assert.ok(hypot(p.x-roost.x,p.z-roost.z)>21,'outside the Singlewings’ patrol on landing');
   // The same edge approached from the far side.
   const back=walk([0,-32],[0,60],{until:s=>s.z>42 && s.mode==='walk'});
   assert.ok(back.trail.some(s=>s.mode==='air'));
@@ -114,6 +116,9 @@ test('trees grow up from the crest and down from the ceiling, clear of the way o
   const up=list.filter(t=>t.uy>.9), down=list.filter(t=>t.uy<-.8), side=list.filter(t=>abs(t.uy)<.5);
   assert.ok(up.length>=12 && down.length>=6 && side.length>=3,`${up.length} up, ${down.length} down, ${side.length} sideways`);
   for (const t of list) assert.ok(abs(t.x-aisle(t.v))>1.6,`${t.x}, ${t.v}`);
+  const gold=list.filter((t,i)=>source.autumn[i]>.7);
+  assert.ok(gold.some(t=>t.uy>.9 && t.v<.67) && gold.some(t=>t.uy<-.8 && t.v>.44));
+  assert.ok(gold.length<list.length/2,'other trees keep the colour of the valley');
 });
 
 test('plants stand on the surface and follow it round',()=>{
@@ -121,6 +126,9 @@ test('plants stand on the surface and follow it round',()=>{
   assert.ok(all.length>9000);
   assert.ok(all.every(p=>p.matrix.every(Number.isFinite) && p.card.every(Number.isFinite)));
   assert.ok(all.filter(p=>p.matrix[5]<-.5*hypot(p.matrix[4],p.matrix[5],p.matrix[6])).length>600,'some hang');
+  for(const name of ['anemone','raked-leaves']) {
+    assert.ok(all.some(p=>p.name===name && p.matrix[5]<0 && p.luck<.38),name+' under the curl in Light mode');
+  }
 });
 
 test('it is dry under the curl and wet on top and in front',()=>{

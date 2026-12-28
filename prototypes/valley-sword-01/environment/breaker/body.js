@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { floorMaterial, swap } from '../valley/ground.js';
 import { BREAKER } from './earth.js';
+import { aisle } from './grove.js';
 import { HALF, LIP, curl } from './shape.js';
 
 const { abs, hypot, max, min }=Math;
@@ -48,6 +49,18 @@ export function earthMaterial({ tex, shared, Q }) {
     float white = foam*clamp(net*(.30 + .95*l2.b) + web*.62*smoothstep(.25, .8, foam), 0., 1.)*smoothstep(.34, .66, rk.r*.55 + c.r*.5 + foam*.24);
     cG = mix(cG, mix(vec3(.24,.215,.165), vec3(.60,.575,.49), rk.r*.8 + .25*c.r), white*.85);
     cM *= 1. - bare; nh.z = mix(nh.z, .4 + .5*c.g, bare); nh.xy += (c.ba - .5)*.5*drawn;
+    // Fine gravel and leaf litter interrupt the long furrows on the
+    // trodden route. Use the same coordinates on the wall and ceiling.
+    float track = smoothstep(.19,.75,vG.x + .46*(gMac.r-.5) + .25*(rk.a-.5));
+    if(track>0.) {
+      vec2 dirt = vec2(u,w)*.76 + .16*gMac.gb;
+      vec4 clay = texture2D(uEarth,dirt), grit = texture2D(uEarth,2.4*dirt.yx);
+      vec4 drift = texture2D(uLitter,dirt*.56);
+      float leaves = smoothstep(.51,.73,drift.a + .22*(1.-vG.x) + .14*(gMac.b-.5));
+      vec3 soil = mix(vec3(.053,.028,.012),vec3(.31,.17,.077),clay.r*.86 + grit.r*.44);
+      cG = mix(cG,mix(soil*(.72+.65*grit.a),drift.rgb*vec3(1.35,1.1,.78),leaves),.94*track);
+      nh.xy = mix(nh.xy,1.6*(clay.gb-.5)+.87*(grit.gb-.5),track*(1.-leaves));
+    }
   }
   diffuseColor.rgb = cG;`);
     swap(shader,'fragmentShader','normalize(gN + vec3(nh.x, 0., nh.y)*1.1 + wall)',`normalize(gN + ((vec3(uWay.x,0.,uWay.y)*uWay.x - vPull*uWay.y)*nh.x + (vec3(uWay.x,0.,uWay.y)*uWay.y + vPull*uWay.x)*nh.y)*1.1 + wall)`);
@@ -80,8 +93,9 @@ export function buildBody(breaker,{ every=1,noise,light }) {
       T[q*4]=-127*az*tz/tl; T[q*4+1]=127*ty/tl; T[q*4+2]=127*ax*tz/tl;
       const edge=min(run[j],len-run[j],(HALF-.5-abs(x))*1.4), in3=smooth(.4,4.5,edge), wild=n2(x*.09+2,v*7), roofed=smooth(1.9,2.7,A[o])*k;
       const face=smooth(.06,.17,v)*smooth(.66,.56,v)*k, lip=smooth(.46,.55,v)*smooth(.675,.60,v)*k, crest=smooth(.58,.68,v)*smooth(.99,.82,v);
-      G[q*4]=0; G[q*4+1]=byte(.24+.16*n2(x*.42,v*31)+.22*face*smooth(.3,.1,v));
-      G[q*4+2]=byte(.50+.42*n2(x*.14+2,v*11)+.18*in3); G[q*4+3]=byte(light.sky(x,v));
+      const path=smooth(1.83,.48,abs(x-aisle(v))+.42*n2(x*.93,v*73))*smooth(.78,.70,v)*smooth(0,.012,v);
+      G[q*4]=byte(path); G[q*4+1]=byte(.24+.16*n2(x*.42,v*31)+.22*face*smooth(.3,.1,v));
+      G[q*4+2]=byte(.50+.42*n2(x*.14+2,v*11)+.18*in3-.5*path); G[q*4+3]=byte(light.sky(x,v));
       L[q*4]=L[q*4+1]=0; L[q*4+2]=128; L[q*4+3]=byte(.30*roofed);
       W[q*4]=byte(in3*max(face*(1-.25*roofed),.42*crest*smooth(.99,.86,v))*smooth(.42,-.30,comb[o])); W[q*4+1]=byte(in3*clamp(.95*lip+.24*face*smooth(.16,.42,v)+.03*crest+.3*wild*lip,0,1)); W[q*4+2]=byte(in3*(.55+.45*crest)); W[q*4+3]=byte(light.glow(x,v)*1.6);
     });

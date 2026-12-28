@@ -44,10 +44,10 @@ Would you follow it? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/pro
 
 ## A wave of earth
 
-How does it feel to walk up a wave that has set, and around to the top of it? [Start on the shore path](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=earth-wave), go in under the curl and keep holding **W**. Compare it with [the first study](https://ka2le.github.io/shipwreck-rpg/prototypes/looped-hill-01/).
+How does it feel to walk up a wave that has set, and around to the top of it? [Start on the shore path](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=earth-wave) and hold **W**. Stop between the golden birches to look up at the shore. Compare it with [the second study](https://ka2le.github.io/shipwreck-rpg/prototypes/looped-hill-02/).
 
-- **Gravity.** Down is where the ground is. It turns with every step up the face, so that the forest hangs overhead when you stand in the ceiling, and swings back round the lip. From ground to ground takes about 25 seconds. The world never turns faster than 85 degrees a second. Jumps come back to the side they left from.
-- **Growth.** Oaks and birches stand on the crest and hang from the ceiling, away from each other. Ferns, grass and flowers follow the ground, and white anemones grow where there was foam. Everything sways in the same storm.
+- **Gravity.** The forest turns overhead as you climb. You can stop, jump or walk back at any point before the lip. Step past it and the last turn carries you onto the summit even if you let go. Walk down the back or step backwards off the edge to float back to the meadow.
+- **Growth.** Oaks and birches stand on the crest and hang from the ceiling. The leaves fall both ways. Gravel, dry leaves and white anemones trace the path up the face and around the edge.
 - **Water.** Bare furrows run the way the water was drawn up, roots drip from the lip and clods of earth hang where the spray was. Rain stays outside.
 
 [shape.js](environment/breaker/shape.js) is the surface and [earth.js](environment/breaker/earth.js) its place in the valley and the steps on it. [footing.js](footing.js) boards it as one more way to move, and [encounters.js](encounters.js) turns the eye.

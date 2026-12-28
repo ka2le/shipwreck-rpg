@@ -6,7 +6,7 @@ import { cellUV } from '../../../valley-01/textures.js';
 import { VALLEY_AIR } from '../valley/ground.js';
 import { limb, tier } from '../valley/deadwood.js';
 import { copies, still } from '../valley/relics.js';
-import { boulder } from '../valley/mineral.js';
+import { boulder, mineral, stoneShape } from '../valley/mineral.js';
 import { BREAKER } from './earth.js';
 import { aisle } from './grove.js';
 import { curl } from './shape.js';
@@ -38,6 +38,7 @@ export function throwSpray(env,breaker,group,earth) {
   const lumps=new Geo({ aFault:4 }), spots=[];
   for (let tries=0;spots.length<tier(Q,30,24,15) && tries<500;tries++) {
     const x=R.range(-19,21), far=R()**1.3, size=lerp(.92,.13,far**.6)*R.range(.7,1.25); if (R()>curl(x)) continue;
+    if(abs(x-aisle(.565))<3.2+size) continue;
     wave.at(x,.565,p);
     const y=p.y+R.range(-1.8,1.6)+3.4*far*R.range(-.2,1), z=p.z+size+.7+far*7.5;
     if (spots.some(s=>hypot(s.x-x,s.y-y,s.z-z)<(s.size+size)*1.5+.25)) continue;
@@ -63,7 +64,47 @@ export function throwSpray(env,breaker,group,earth) {
   const set=(name,array,size,normal)=>geometry.setAttribute(name,new THREE.BufferAttribute(array,size,normal));
   set('aGround',ground,4,true); set('aLand',land,4,true); set('aCrest',crest,4,true); set('aPull',pull,4,true); set('aFlow',flow,4,false); set('aMorph',new Float32Array(n),1,false);
   const drops=still(group,geometry,earth,'breaker-spray',{ order:2 }), roots=still(group,bark.build(),mats.bark,'breaker-roots');
-  return { drops, near:[[[roots],Q.name==='high' ? 130 : Q.name==='phone' ? 60 : 95],[[copies(root,group,'hanging',strands)].filter(Boolean),46]] };
+  const stones=outcrops(env,group,wave,at);
+  return { drops, near:[[[roots,stones],Q.name==='high' ? 130 : Q.name==='phone' ? 65 : 95],[[copies(root,group,'hanging',strands)].filter(Boolean),46]] };
+}
+
+// Each line of stone bends with the rock below the soil. Larger shelves
+// show through the shoulders and their broken flakes run down the track.
+function outcrops({Q,mats,noise,seed},group,wave,at) {
+  const R=Rand(seed+721), placements=[], p={}, scale=new V();
+  const normal=new V(), up=new V(0,1,0), turn=new THREE.Quaternion(), spin=new THREE.Quaternion();
+  function put(x,v,width,depth,length,yaw,cut) {
+    wave.at(x,v,p);
+    const column=Math.round((x-wave.X(0))/wave.wide);
+    const o=3*(column*wave.rows+Math.round(v*(wave.rows-1)));
+    const [nx,ny,nz]=wave.N.subarray(o,o+3);
+    normal.set(nx*BREAKER.ax-nz*BREAKER.az,ny,nx*BREAKER.az+nz*BREAKER.ax);
+    const foot=at(x,p.y,p.z).addScaledVector(normal,-cut);
+    turn.setFromUnitVectors(up,normal).multiply(spin.setFromAxisAngle(up,yaw-Math.PI/4));
+    placements.push(new THREE.Matrix4().compose(foot,turn,scale.set(width,depth,length)));
+  }
+  for(const [x0,side] of [[-21,-1],[16,1]]) {
+    for(let i=0;i<4;i++) {
+      const base=x0+i*side*1.24;
+      for(let v=.115;v<.65;v+=R.range(.013,.029)) {
+        const x=base+.58*sin(11*v+i*.51)+R.gauss()*.21;
+        if(abs(x-aisle(v))<2.8 || R()<.18) continue;
+        const k=R.range(.55,1.23);
+        put(x,v,k*.87,k*.45,k*1.28,R.range(-.28,.28),.24*k);
+      }
+    }
+  }
+  for(let i=0,n=tier(Q,200,138,80);i<n;i++) {
+    const v=R.range(.012,.746), side=R.sign(), d=R.range(.79,2.4);
+    for(let j=0;j<5;j++) {
+      const s=v+R.gauss()*.005, x=aisle(s)+side*d+R.gauss()*.24, k=R.range(.034,.12)*(d>1.65 ? 1.65 : 1);
+      put(x,s,k,k*.51,k*.84,R()*TAU,.18*k);
+    }
+  }
+  const mesh=new THREE.InstancedMesh(stoneShape(noise,567,4,5),mineral(mats.rock),placements.length);
+  placements.forEach((m,i)=>mesh.setMatrixAt(i,m));
+  mesh.name='breaker-stone'; mesh.receiveShadow=true; group.add(mesh);
+  return mesh;
 }
 
 // A clod is round to its very tips, where a whole row of its points meets in one.
