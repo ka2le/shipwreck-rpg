@@ -25,7 +25,8 @@ const byId=id=>document.getElementById(id);
 const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=byId('quality');
 const settings=byId('settings'), options=byId('options'), meter=byId('meter'), speed=byId('speed');
 const args=new URLSearchParams(location.search);
-const clearings=trails.concat(sites.filter(site=>site.r>0));
+// A crossing can reserve both banks without clearing the whole valley between them.
+const clearings=trails.concat(sites.flatMap(site=>site.clearings ?? (site.r>0 ? [site] : [])));
 let entry=featureStart(args.get('start')) ?? trailStart(args.get('start'));
 const travel=args.has('travel');
 const editing=!travel && args.has('paint'),preview=editing && args.get('walk')==='1';
