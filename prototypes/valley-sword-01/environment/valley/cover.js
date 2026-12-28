@@ -136,13 +136,13 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     const own=(i*73856093)^(j*19349663)^(seed*83492791), R=Rand(own>>>0), sets=[], x0=i*C, z0=j*C;
     let G=R; // whose luck a plant depends on: its cell's, or that of its family alone
     if (abs(x0+4)<40 && z0>-66 && z0<34) return sets;
-    const roofs=bare.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<b.r+6.5), lawns=grazed.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<GRAZED+12);
+    const roofs=bare.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<b.r+6.5), lawns=grazed.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<(b.reach ?? GRAZED)+12);
     function set(name,x,z,s,facts,ledge) {
       const stem=stock[name] ? name : stand[name], id=stock[stem]; if (!id) return false;
       for (const b of roofs) if ((x-b.x)**2+(z-b.z)**2<b.r*b.r) return false;
       // Round a big animal everything is kept short, so that it can be made out from the trail.
       for (const b of lawns) {
-        const most=(.42+.03*hypot(x-b.x,z-b.z))/tall[stem];
+        const most=((b.low ?? .42)+(b.slope ?? .03)*hypot(x-b.x,z-b.z))/tall[stem];
         if (s>most) { if (most<.36*s) return false; s=most; }
       }
       const kind=KINDS[name], p=land.probe(x,z), d=p.trail-p.half;

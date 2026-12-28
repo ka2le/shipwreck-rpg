@@ -330,6 +330,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     air.moteMat.uniforms.uPx.value = size.y * 0.5 * camera.projectionMatrix.elements[5];
   }
 
+  const coming={};
   const amongAnimals=(p,ox,oz)=>p.z<-19 && p.z>-90 ? wildlife.constrain(p.x,p.z,ox,oz) : p;
   return {
     spawn: { ...SPAWN },
@@ -355,7 +356,12 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     shock(x,z,force) { shared.uShock.value.set(x,z,0,force); },
     // What is about to come down, nearest first: [{x,z,eta,radius}] in metres and seconds, [] for nothing.
     // Plants and crowns around each landing lean out of the way and swing back afterwards. Only looks at it.
-    avoidDebris(points) { dodge.predict(points); },
+    // Whoever else has something to say about it keeps a list of its own.
+    avoidDebris(points,who='sky') {
+      if(who!=='sky' && !points.length) delete coming[who]; else coming[who]=points;
+      const lists=Object.values(coming);
+      dodge.predict(lists.length>1 ? lists.flat() : lists[0] ?? []);
+    },
     contact: () => eye.z<-75 ? Math.min(1,valley.cover.field.rustle) : Math.min(1, Math.max(eye.z<-17?brush.rustle:flex.rustle, boughs.contact,
       trails.contact,woods.visible?pendants.contact:0)),
     // ---- optional ----

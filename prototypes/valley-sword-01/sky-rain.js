@@ -266,7 +266,7 @@ export function downpour(ctx,root) {
     rainfall.visible=impacts.lines.visible=rain.value>0;
     if(rainfall.visible) impacts.move();
     if(ctx.renderer && (bank.visible || exposure!==undefined)) {
-      exposure??=ctx.renderer.toneMappingExposure;
+      exposure??=ctx.daylight?.() ?? ctx.renderer.toneMappingExposure;
       ctx.renderer.toneMappingExposure=exposure*(1-.36*darkness.value)*(1+.5*light);
       if(!bank.visible) exposure=undefined;
     }
