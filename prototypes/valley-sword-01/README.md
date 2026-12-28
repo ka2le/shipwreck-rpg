@@ -1,6 +1,10 @@
 # Full world
 
-Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
+[Enter Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) to follow the trails on foot. [Full world – Teleport](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel) adds a [destination menu](travel/README.md) to the same walk and keeps finds in this tab, separate from your regular save. Press **T** or tap **Teleport** to choose a place. **R** repeats the approach.
+
+Try **Sword · hollow tree** first. Walk straight ahead to draw the blade, then choose **The shrinking garden**. Keep the door in sight as the grass closes over your head. The beetles bite, and the sword you brought will fit your hand.
+
+For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
 ## Paths between the trees
 
@@ -8,34 +12,34 @@ Walk between the trees on the [first ridge](https://ka2le.github.io/shipwreck-rp
 
 ## Away from the trail
 
-- Look north across the lake for the [moving mountain](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=moving-mountain). Watch for the first flock. Far above the clouds, [jellyfish](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=sky-jellies) drift over the water.
-- Circle the [oak](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=seasonal-oak) on the west shore. Compare the ground in winter after a walk through spring with what you see after autumn. Farther west, [climb the hillside](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=sleeping-hill) and wait beside the ponds.
-- On the river side, [enter a rock](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=night-rock) and look up. Return through the same opening. Elsewhere, watch for petals suspended between banks. Follow their bends to walk on the wind.
-- Behind the standing stones of Whiteback, a [garden](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=root-door) grows in the snow. Circle it at full height or walk into the grass. Watch the beetles before approaching the door.
+- **Snow peaks.** When the sky clears, look north across the lake for the [moving mountain](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=moving-mountain). Watch where its waterfalls meet the mist. The peak takes 36 seconds to slide between its neighbours, once per walk. From the eastern shore, look up for the [jellyfish](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=sky-jellies) drifting over the water.
+- **Wind crossings.** Follow the petals over the [fern gorge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=wind-gorge), [west lake](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=wind-lake) or [hot springs](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=wind-springs). If the air catches you at a bend, release the movement key, then walk along the [curve of the leaves](wonders/wind/README.md).
+- **Far shore.** Walk right around the [oak](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=seasonal-oak) through summer and autumn. Look under the branches in winter. Try again, going left from spring straight into winter, and compare the ground. Farther west, [climb the hillside](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=sleeping-hill) and stand still beside the two ponds.
+- **Night inside a rock.** Near the river, [walk through the opening](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=night-rock) and look up. Turn around or back out through the same gap to return to daylight.
+- **The root door.** Behind the standing stones of Whiteback, a [garden](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=root-door) grows in the snow. Circle it at full height or step into the flowers. Sidestep the [root beetles](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=beetles) or attack with a click or **E**. Walk out to the broad trail to grow again.
 
 ## The river that climbs
 
 Do you dare to let go when the river takes you? [Stand by the log bridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls), step off the log on the side of the falls and drift. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/304a3ad/prototypes/valley-sword-01), where the water fell like any other.
 
 - **The great fall runs upwards.** The river slides in under the cliff, stands up as smooth as glass, is torn to threads on the way and leaps the edge into a pool on the rim. Rain rises from the pool. Fish, planks and a barrel come along.
-- **The ride.** From the bridge on, the current draws a swimmer in. It takes about eight seconds to the top and costs no health. Step sideways to move across the stream. **Space** leaps out of it. The view turns out over the valley by itself, unless you look around.
+- **The ride.** Hold **W** until the current catches you, then let go. The plunge costs no health. Watch the foam climb the wet banks. The view turns back to the bridge, then towards a shore you can walk onto with **W**. Look around at any time to take over the view. Step sideways to steer across the stream or press **Space** to leap out.
 - **The way down.** The air beside the river rises too. Whoever walks off the rim there comes down slowly, all the way to the water. Going through the middle of the edge only sends you back up. The wood behind the pool also leads down to the trail on foot.
 - **The pool.** Something has been [washed ashore](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rim) up there.
 
 [rise.js](environment/valley/rise.js) is the path of the water, shared by the picture, the ride and everything that is carried. [rising.js](environment/valley/rising.js) draws it and [upriver.js](upriver.js) adds the sounds, the cargo and the chest. With `rising:false` in [main.js](main.js) the old fall is back. The first sketch is [the study](../rising-falls-01/README.md).
 
-## The white rabbit
+## The white rabbit and the stag
 
-Would you follow it? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and keep an eye on the wood while you walk along the shore. It grew out of [the study of the rabbit and the stag](https://ka2le.github.io/shipwreck-rpg/prototypes/white-stag-01/?start=rabbit).
+Which one will you see first? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and keep an eye on the wood while you walk along the shore. Compare the [earlier clearing](https://ka2le.github.io/shipwreck-rpg/prototypes/white-stag-01/?start=rabbit).
 
-- **The rabbit.** Somewhere a white rabbit sits in a clearing, nibbles, washes its ears and hops about. It hears you coming and sits up. Come closer and it leaps.
-- **The stag.** While it is in the air it turns into something else. It always leaps across your view, by one of three ways out of the clearing.
-- **Following it.** It does not wait, but it leaves something behind that shows the way. No text and no marker says so. Whoever comes much later finds the rabbit back in its place.
-- **Harmless.** Nobody can fight it and it hurts nobody. For now there is nothing to win.
+- **The rabbit.** A white rabbit as tall as a deer sits, nibbles, washes its ears and hops about. When it hears you it sits up. Come closer and it leaps, turning into a stag in midair.
+- **The stag.** Sometimes the clearing already holds a stag twice the usual size. Look for its branching crown above the bushes. It bounds away along one of three paths through the wood.
+- **Following it.** You cannot fight it or outrun it, but it leaves a trail. Come back much later to see who is waiting.
 
 <details><summary>Where it lives</summary>
 
-- The clearing lies west of the shore trail, a little way past the turtle-like Mantleback. [Start within sight of it](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=white-rabbit) and walk straight ahead.
+- The clearing lies west of the shore trail, a little way past the turtle-like Mantleback. Start facing the [rabbit](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=white-rabbit) or the [stag](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=white-stag) and walk straight ahead.
 - The stag gallops west to a rock before the cliff, leaps up and waits there. Glowing hoofprints lead to it for three quarters of a minute. Come close to the rock and it goes into the light.
 
 </details>
@@ -69,7 +73,7 @@ How far do you dare to go before you have found something to fight with? [Enter 
 - The blue Winter emerald is frozen into a thorn of ice on the pond of the [winter hollow](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell). Only a burning blade opens it.
 - The violet Storm emerald hangs in the tip of the broken bow, across the grass from the [great ship](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Walk in where the bow has broken off and climb the planks.
 - The golden Autumn emerald has been caught by a whirlwind where the trail enters the [autumn wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). It flees three times.
-- A green star hangs over the garden behind the standing stones. The Spring emerald waits inside the room beneath the roots.
+- A green star hangs over the garden behind the standing stones. The Spring emerald waits in the [library beneath the roots](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=spring-room).
 
 </details>
 
@@ -237,7 +241,7 @@ Can you spot the moment each animal commits to a strike? From a linked start, wa
 
 Move with WASD. Look with the mouse or arrow keys. Click or press E to strike. Hold to chain two crossing blows and a heavy third. Space jumps. Walk at anything up to your own height to climb it. Sidestep with A or D. Esc pauses. R starts a fresh walk. M toggles sound. On touch screens drag on the left to move and the right to look. Hold the big round button to strike and drag it to aim. **Q** drinks a potion and **I** opens the satchel, or tap them.
 
-Try again returns you to the approach with three potions, keeping cleared encounters. The display settings are separate from [Forest sword fights](../grove-sword-01/README.md) at `995bd8c`. Changing detail reloads the scene at your current position and resets the encounters. Treasure, the sword and its emeralds stay in this browser. Nothing else lasts from one walk to the next.
+Try again returns you to the approach with three potions, keeping cleared encounters. The display settings are separate from [Forest sword fights](../grove-sword-01/README.md) at `995bd8c`. Changing detail reloads the scene and resets encounters. You usually resume in place. On a wind crossing you return to a bank, and inside the night rock you return to the entrance. Full world remembers treasure, the sword, emeralds and discovered crossings in this browser. Teleport keeps a separate inventory for the tab.
 
 ## Painting a route
 

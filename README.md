@@ -1,6 +1,6 @@
 # Shipwreck RPG
 
-[Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) · [All creatures – Hostility test](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) · [Pelican plant eats player – Test 1](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/) · [All studies](https://ka2le.github.io/shipwreck-rpg/#studies)
+[Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) · [Full world – Teleport](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel) · [All creatures – Hostility test](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) · [Pelican plant eats player – Test 1](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/) · [All studies](https://ka2le.github.io/shipwreck-rpg/#studies)
 
 An ordinary fisherman disappears into a whirlpool. When he wakes, a whale lies in the grass beneath a spiral in the clouds. Something inside it is still moving.
 
@@ -9,6 +9,8 @@ These are the first playable studies for a PC-first melee RPG in The Hollow. Eac
 ## Try it
 
 **[Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/)** brings the trails, sword fights, wildlife and storms together. Look up at the first gust and dodge the wreckage that follows. Open the satchel to see what you have found. Skirt the nest, walk through a hollow tree and follow the lake shore to a broken ship. [Controls and routes](prototypes/valley-sword-01/README.md) · [First valley walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v1/)
+
+**[Full world – Teleport](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel)** opens the same game with a destination menu. Press **T** or tap **Teleport** to find the sword, the five emeralds and the hidden paths between trees. Your discoveries stay in this tab, separate from your regular save. [Try the shrinking garden](prototypes/valley-sword-01/travel/README.md)
 
 **[All creatures – Hostility test](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/)** starts peacefully. Approach the feeding rats, press H or tap Hostility and switch it off again during a leap. [Where to find each creature](prototypes/all-creatures-01/README.md)
 
