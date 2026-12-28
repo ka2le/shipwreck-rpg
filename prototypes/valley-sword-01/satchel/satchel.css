@@ -1,141 +1,221 @@
-/* The belt, beside the health. */
-#belt button { pointer-events: auto; position: relative; width: 62px; height: 62px; flex: none }
-#belt { --low: max(2.6vh, 14px, env(safe-area-inset-bottom)); position: absolute; display: flex; gap: 14px; align-items: center;
-  left: calc(var(--side) + var(--wide) + 14px); bottom: var(--low); height: calc(var(--wide) * .268) }
-#belt b {
-  position: absolute; right: -5px; bottom: -5px; min-width: 22px; height: 22px; padding: 0 5px;
-  display: grid; place-items: center;
-  font: 700 17px/1 'Cormorant Garamond', Georgia, serif; font-variant-numeric: lining-nums tabular-nums;
-  color: #ffe2a6; background: linear-gradient(#2b2324, #0c0909); border: 1.5px solid #b98a45; border-radius: 4px; box-shadow: 0 1px 4px #000a;
+/* The belt and the health gauge share a baseline on a keyboard.
+   Touch leaves the lower left free for movement. */
+#belt {
+  position: absolute;
+  display: flex;
+  gap: 16px;
+  left: calc(var(--side) + var(--wide) + 22px);
+  bottom: var(--foot);
 }
-#belt b:empty { display: none }
+#belt button { position: relative; pointer-events: auto; width: 48px; height: 48px }
+#belt b, #belt kbd {
+  position: absolute;
+  bottom: -5px;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+  color: #fff3d4;
+}
+#belt b { right: -3px; font: 700 20px/1 'Cormorant Garamond', Georgia, serif; font-variant-numeric: lining-nums }
 #belt kbd {
-  position: absolute; left: 50%; top: -13px; transform: translateX(-50%);
-  min-width: 20px; height: 20px; display: grid; place-items: center;
-  font: 700 15px/1 'Cormorant Garamond', Georgia, serif; color: #f3d596;
-  background: #0e0a0ae8; border: 1px solid #8e662f; border-radius: 3px;
+  left: -5px;
+  min-width: 20px;
+  padding: 1px 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font: 600 12px/1.35 system-ui, sans-serif;
+  background: #0c1716f2;
 }
-#quaff.none .medal { filter: grayscale(.85) brightness(.6) }
+#belt button::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + 10px); right: 0;
+  width: max-content;
+  max-width: min(250px, calc(100vw - 108px));
+  padding: 5px 10px;
+  opacity: 0;
+  pointer-events: none;
+}
+#belt button:focus-visible::after { opacity: 1 }
+@media (hover: hover) { #belt button:hover::after { opacity: 1; transition-delay: .35s } }
+#quaff.none .medal { filter: grayscale(1) brightness(.7) }
+#open-satchel.fresh .pane { border-color: var(--gold); box-shadow: 0 0 9px #f4c66d8a }
 #open-satchel.fresh .pane::after { animation: glimmer 1.7s ease-in-out infinite alternate }
 @keyframes glimmer { from { opacity: .1 } to { opacity: .8 } }
+@media (pointer: coarse) {
+  #belt { display: contents }
+  #belt button { position: absolute }
+  #open-satchel { right: calc(var(--side) + 58px); top: var(--top) }
+  #belt #quaff {
+    width: 62px; height: 62px;
+    right: calc(max(5vw, var(--side)) + 88px);
+    bottom: calc(max(7vh, 20px, env(safe-area-inset-bottom)) + 66px);
+  }
+  #belt b { right: 0; font-size: 23px }
+}
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .caught { position: absolute; left: 0; top: 0; aspect-ratio: 1; will-change: transform; filter: drop-shadow(0 3px 5px #000a) }
 
-/* The satchel: an iron frame round a dark tray. */
+/* One tray. The more valuable finds catch the light even before lifting. */
 #satchel {
-  --s: clamp(62px, min(10.6vw, 22vh), 128px);
+  --s: clamp(48px, min(9.4vw, 17dvh), 112px);
   --gap: calc(var(--s) * .1);
-  width: fit-content; height: fit-content; max-width: calc(100vw - 16px); max-height: calc(100dvh - 12px);
-  margin: auto; border: 0; border-radius: 0; background: none; overflow: visible; color: var(--mist);
+  --pad: clamp(14px, 3.5vmin, 32px);
+  width: fit-content; height: fit-content;
+  max-width: calc(100vw - var(--side) * 2);
+  max-height: calc(100dvh - var(--top) - max(var(--top), env(safe-area-inset-bottom)));
+  margin: auto;
+  border: 1px solid var(--line);
+  border-top-color: var(--gold);
+  border-radius: 4px;
+  background: radial-gradient(ellipse at 24% 0, #24312af5, var(--panel) 70%);
+  box-shadow: 0 12px 48px #0006;
   backdrop-filter: none;
+  overflow: visible;
 }
-#satchel[open] { animation: unfold .26s cubic-bezier(.2,.9,.3,1) }
-#satchel::backdrop { background: radial-gradient(ellipse at center, #0a060690, #030202ee); backdrop-filter: blur(4px) }
-@keyframes unfold { from { opacity: 0; transform: translateY(26px) scale(.96) } }
-#satchel :focus { outline: none }
-#satchel.keys :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
-.case { --edge: clamp(74px, 15vmin, 124px); position: relative; padding: calc(var(--edge) * .2); filter: drop-shadow(0 20px 40px #000) }
-.case::after {
-  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-  border: var(--edge) solid transparent; border-image: url('../sword/fittings/frame.webp') 200 / 1 stretch;
-}
+#satchel[open] { animation: unfold .21s ease-out }
+#satchel::backdrop { background: #04090687; backdrop-filter: blur(7px) }
+body:has(#satchel[open]) :is(#sword-hud,#pause,#flight-hud,#teleport) { visibility: hidden }
+@keyframes unfold { from { opacity: 0; transform: translateY(10px) } }
+#satchel .stage:focus { outline: none }
+.case { position: relative; max-height: inherit }
 .lining {
-  position: relative; overflow: hidden;
-  padding: calc(var(--s) * .2) calc(var(--s) * .3) calc(var(--s) * .3);
-  display: grid; grid-template: auto auto / auto 1fr; align-items: end; gap: calc(var(--s) * .13) calc(var(--s) * .3);
-  background: radial-gradient(ellipse 80% 90% at 50% 0, #34231d, #1a1110 55%, #0a0707);
-  box-shadow: inset 0 0 60px #000a;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gap) var(--pad);
+  padding: 10px var(--pad) var(--pad);
+  max-height: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-.gauge-here { --wide: clamp(250px, 27vw, 350px); align-self: center }
-.rack { display: flex; align-items: end; min-width: 0; padding: 0 calc(var(--s) * .1); height: calc(var(--s) * 1.06); position: relative }
-.rack::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--s) * .13); border-radius: 4px;
-  background: linear-gradient(#4a4346, #1d191b 45%, #0b090a); box-shadow: 0 5px 9px #0008, inset 0 1.5px 0 #c9974e;
+.gauge-here { --wide: clamp(164px, 20vw, 274px) }
+.rack {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  margin-right: 36px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
-.flask { flex: 0 1 calc(var(--s) * .94); min-width: calc(var(--s) * .34); min-height: 0; aspect-ratio: .94; position: relative; display: block; overflow: visible; margin-bottom: calc(var(--s) * .06) }
-.flask img { position: absolute; bottom: 0; left: 0; width: calc(var(--s) * .97); max-width: none; display: block; filter: drop-shadow(0 5px 4px #0009); transition: transform .16s cubic-bezier(.2,.9,.3,1.4); transform-origin: 50% 95% }
-.flask:disabled img { filter: brightness(0) drop-shadow(0 1px 0 #d8ab70a0); opacity: .3 }
-.flask.leaving { position: absolute; margin: 0; pointer-events: none; z-index: 3 }
-/* The sword has a long recess of its own with the stones beside it. */
-.arms { grid-column: 1 / -1; display: flex; gap: var(--gap); min-width: 0; width: 100% }
-.arms[hidden] { display: none }
-.recess.blade { width: 100%; height: calc(var(--s) * 1.02); display: flex; align-items: center; justify-content: space-between; padding: 0 2.2% 0 0; background: radial-gradient(ellipse 60% 130% at 30% 42%, #64291a, #1c0b0a 78%) }
-.blade .steel { position: relative; height: 100%; aspect-ratio: 5; flex: none; transition: transform .18s cubic-bezier(.2,.9,.3,1.4) }
-.recess.blade img { transform: none; filter: none; transition: none }
-.blade .steel img { position: absolute; inset: 0; width: 100%; height: 100% }
-.blade .steel img:first-child { filter: drop-shadow(0 6px 4px #000b) }
+.flask {
+  flex: none;
+  width: clamp(44px, var(--s) * .66, 72px);
+  aspect-ratio: 1;
+  min-width: 0; min-height: 0;
+}
+.flask img { width: 100%; filter: drop-shadow(0 3px 4px #0006); transition: transform .16s ease }
+.flask:disabled img { filter: grayscale(1); opacity: .4 }
+.flask.leaving { position: absolute; pointer-events: none; z-index: 3 }
+.arms { grid-column: 1 / -1; display: flex; gap: var(--gap); width: 100%; min-width: 0 }
+.recess.blade {
+  width: 100%; height: var(--s);
+  display: flex; align-items: center; justify-content: space-around;
+  overflow: hidden;
+  background: linear-gradient(110deg, #edc68013, #edc68005);
+}
+.blade .steel { position: relative; width: 54%; aspect-ratio: 5; transition: transform .18s ease }
+.blade .steel img { position: absolute; inset: 0; width: 100%; height: 100%; filter: none; transition: none }
+.blade .steel img:first-child { filter: drop-shadow(0 5px 3px #0008) }
 .recess.blade.lifted .steel { visibility: hidden }
-@media (hover: hover) { button.blade:hover .steel { transform: translateY(-3%) scale(1.02) } }
-.powers { list-style: none; margin: 0; padding: 0; text-align: left; font: 700 clamp(17px, calc(var(--s) * .165), 22px)/1.15 'Cormorant Garamond', Georgia, serif; color: #ddcfb8 }
-.powers b, .recess .powers b { position: static; font: inherit; color: #f2cf8c; text-shadow: none }
-.powers li { display: flex; align-items: center; gap: .5em; min-height: 1.55em }
-.recess.blade .powers img, .powers img { width: 1.5em; height: 1.5em; flex: none; filter: drop-shadow(0 2px 2px #000a) }
-.powers i { flex: none; width: .86em; height: 1.12em; margin: 0 .32em; background: #0b0706; clip-path: polygon(28% 0, 72% 0, 100% 24%, 100% 76%, 72% 100%, 28% 100%, 0 76%, 0 24%); box-shadow: inset 0 0 0 1px #7a5a30 }
-.blade .powers { margin: 0 auto; font-size: clamp(16px, calc(var(--s) * .148), 19px) }
-.blade .powers li { min-height: 1.26em; line-height: 1 }
-.recess.blade .powers img { width: 1.3em; height: 1.3em }
-.blade .powers i { width: .74em; height: .98em; margin: 0 .28em }
-.stage .powers { margin-top: .7em }
-.stage .powers .none { display: none }
+.blade .powers { display: flex; gap: calc(var(--s) * .12) }
+.blade .powers span { display: none }
+.blade .powers :is(img,i) { width: calc(var(--s) * .42); height: calc(var(--s) * .42) }
+.powers { list-style: none; margin: 0; padding: 0 }
+.powers i {
+  background: #091010;
+  margin: auto;
+  clip-path: polygon(37% 9%, 63% 9%, 80% 29%, 80% 71%, 63% 91%, 37% 91%, 20% 71%, 20% 29%);
+}
 .tray { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, var(--s)); gap: var(--gap) }
 .recess {
-  position: relative; display: block; width: var(--s); height: var(--s); min-width: 0; min-height: 0; border-radius: 3px;
-  background: radial-gradient(circle at 50% 40%, #2c2220, #100b0b 75%);
-  box-shadow: inset 0 0 0 1px #6b4e28, inset 0 0 0 3px #0a0707, inset 0 5px 14px #000d;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--s); height: var(--s);
+  min-width: 0; min-height: 0;
+  background: #ffffff08;
+  border-radius: 2px;
 }
-.recess.rare { background: radial-gradient(circle at 50% 45%, #5a2417, #1c0b0a 78%); box-shadow: inset 0 0 0 1.5px #d9a657, inset 0 0 0 4px #0a0707, inset 0 5px 14px #000b }
-.recess img { display: block; width: 100%; transform: scale(.98); filter: drop-shadow(0 5px 4px #000b); transition: transform .18s cubic-bezier(.2,.9,.3,1.5) }
-.recess.empty img { filter: brightness(0) drop-shadow(0 1px 0 #d8ab70a0); opacity: .34; transform: scale(.86) }
+.recess.rare { background-color: #e0b05a12; box-shadow: inset 0 -1px #e0b05a59 }
+.recess img { display: block; width: 92%; filter: drop-shadow(0 4px 4px #0009); transition: transform .16s ease }
+.recess.empty { background-color: #03090831 }
+.recess.empty img { filter: brightness(0) invert(1); width: 77%; opacity: .095 }
 .recess.lifted img { visibility: hidden }
-.recess b { position: absolute; right: 7%; bottom: 5%; font: 700 clamp(16px, calc(var(--s) * .2), 23px)/1 'Cormorant Garamond', Georgia, serif; font-variant-numeric: lining-nums; color: #ffe3a8; text-shadow: 0 1px 2px #000, 0 0 4px #000 }
-@media (hover: hover) { :is(button.recess, .flask:enabled):hover img { transform: translateY(-5%) scale(1.08) } }
-:is(button.recess, .flask:enabled):active img { transform: scale(.94) }
+.recess b { position: absolute; right: 7%; bottom: 5%; font: 700 clamp(17px, calc(var(--s) * .2), 23px)/1 'Cormorant Garamond', Georgia, serif; font-variant-numeric: lining-nums; color: #ffe3a8; text-shadow: 0 1px 2px #000, 0 0 4px #000 }
+button.recess:focus-visible { background-color: #f0d7a222 }
+@media (hover: hover) {
+  button.recess:hover { background-color: #f0d7a222 }
+  button.blade:hover .steel { transform: translateY(-2%) scale(1.02) }
+  :is(button.recess:not(.blade), .flask:enabled):hover img { transform: translateY(-4%) scale(1.06) }
+}
+:is(button.recess:not(.blade), .flask:enabled):active img { transform: scale(.94) }
 .recess.fresh::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(closest-side, #fff, #fff0 60%) 70% 24% / 34% 3% no-repeat, radial-gradient(closest-side, #fff, #fff0 60%) 82% 10% / 3% 40% no-repeat;
   animation: glint 1.9s ease-in-out infinite;
 }
 @keyframes glint { 0%, 55%, 100% { opacity: 0 } 72% { opacity: 1 } }
-.stage {
-  position: absolute; inset: 0; margin: 0; z-index: 2; cursor: grab; touch-action: none;
-  display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center;
-  animation: veil .3s ease-out;
-  background: radial-gradient(ellipse 60% 75% at 32% 46%, #6b3420, #28140f 55%, #0c0707);
-}
-.stage.closing { background: none; transition: background .2s }
-.stage.closing figcaption { opacity: 0 }
-@keyframes veil { from { background-color: transparent } }
-.stage:active { cursor: grabbing }
-.stage canvas { position: static; width: min(100%, calc(var(--s) * 3.3)); height: auto; aspect-ratio: 1 }
-.stage figcaption { justify-self: start; padding-right: 9%; transition: opacity .15s }
-.stage h2 { font-size: clamp(30px, calc(var(--s) * .48), 60px); font-weight: 700; letter-spacing: -.01em; line-height: 1; color: #f2cf8c; text-shadow: 0 2px 10px #000; margin: 0 0 .22em; text-wrap: balance }
-.stage p { margin: 0; font: 700 clamp(18px, calc(var(--s) * .19), 24px)/1.3 'Cormorant Garamond', Georgia, serif; color: #ddcfb8; text-wrap: balance; max-width: 22em }
-.shut { position: absolute; right: calc(var(--edge) * .206 - 28px); top: calc(var(--edge) * .206 - 28px); width: 56px; height: 56px; z-index: 3 }
 
-@media (pointer: coarse) {
-  #belt { display: contents }
-  #belt kbd { display: none }
-  #belt button { position: absolute }
-  #open-satchel { right: calc(var(--side) + 67px); top: var(--top); width: 54px !important; height: 54px !important }
-  #quaff { right: calc(max(5vw, var(--side)) + 88px); bottom: calc(max(7vh, 20px, env(safe-area-inset-bottom)) + 66px); width: 64px !important; height: 64px !important }
+.stage {
+  position: absolute; inset: 0; margin: 0; z-index: 2;
+  cursor: grab; touch-action: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  background: radial-gradient(ellipse at 30% 42%, #354437, #0d1917 65%);
 }
-@media (max-height: 560px) {
-  /* A phone on its side: smaller recesses, and what the stones do is told when the sword is lifted out. */
-  #satchel:has(.arms:not([hidden])) { --s: clamp(54px, min(10.6vw, 17.6vh), 128px) }
-  .blade .powers { display: none }
-  .recess.blade { justify-content: center; padding: 0 }
+.stage.closing { background: none }
+.stage.closing figcaption { opacity: 0 }
+.stage:active { cursor: grabbing }
+.stage canvas {
+  position: static;
+  width: min(94%, calc(var(--s) * 3.2));
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
 }
-@media (max-width: 620px) {
-  #satchel { --s: min(calc((100vw - 76px) / 4.6), 12.2vh) }
-  .lining { grid-template: auto auto auto / 1fr; justify-items: center; padding: calc(var(--s) * .2) calc(var(--s) * .14) calc(var(--s) * .4) }
-  .rack { width: 100% }
+.stage figcaption { justify-self: start; padding-right: 12%; transition: opacity .15s }
+.stage h2 {
+  font-size: clamp(29px, calc(var(--s) * .49), 56px);
+  letter-spacing: -.025em;
+  line-height: 1;
+  color: var(--gold);
+  margin: 0 0 .22em;
+  text-wrap: balance;
+}
+.stage p { margin: 0; font-size: clamp(15px, calc(var(--s) * .16), 18px); text-wrap: balance; max-width: 25em }
+.stage .powers { margin-top: .75em; text-align: left; font-size: clamp(14px, calc(var(--s) * .15), 17px) }
+.stage .powers b { color: var(--gold); font-weight: 600 }
+.stage .powers li { display: flex; align-items: center; gap: .5em; line-height: 1.65 }
+.stage .powers img { width: 1.45em; height: 1.45em; flex: none }
+.stage .powers .none { display: none }
+.shut { position: absolute; right: 7px; top: 7px; width: 46px; height: 46px; z-index: 3 }
+.shut .medal .pane { background: none; border: 0 }
+.shut .medal .glyph { filter: brightness(1.45) }
+
+/* Keep the tray in view on a short screen. On a tall screen, a find
+   sits above its description and each row of treasure folds in half. */
+@media (max-height: 440px) {
+  #satchel { --pad: 12px; --s: min(9.4vw, max(44px, 16dvh)) }
+  .lining { padding-top: 5px }
+}
+@media (max-width: 560px) {
+  #satchel { --s: min(calc((100vw - 2 * var(--side) - 2 * var(--pad) - 6px) / 4.3), 98px) }
+  .lining { grid-template-columns: minmax(0, 1fr); justify-items: center; padding-top: 17px }
   .tray { grid-template-columns: repeat(4, var(--s)) }
-  .recess.blade { height: calc(var(--s) * .9); padding: 0; justify-content: center }
-  .blade .steel { height: auto; width: 98% }
+  .gauge-here { --wide: min(236px, calc(100% - 44px)); justify-self: start }
+  .rack { width: 100%; margin: 0 }
+  .recess.blade { height: calc(var(--s) * .9) }
+  .blade .steel { width: 96% }
   .blade .powers { display: none }
-  .gauge-here { --wide: min(236px, 58vw); justify-self: start; margin-left: 6px }
-  .stage { grid-template: minmax(0, 1.55fr) minmax(0, 1fr) / 1fr; background: radial-gradient(ellipse 90% 55% at 50% 34%, #6b3420, #28140f 55%, #0c0707) }
-  .stage canvas { width: min(94%, 47vh) }
-  .stage figcaption { justify-self: center; align-self: start; padding: 0 8%; text-align: center }
+}
+@media (max-width: 560px) and (min-height: 496px) {
+  #satchel { --s: min(calc((100vw - 2 * var(--side) - 2 * var(--pad) - 6px) / 4.3), 11.6dvh, 98px) }
+  .stage { grid-template: minmax(0, 1fr) auto / 1fr; background: radial-gradient(ellipse at 45% 26%, #354437, #0d1917 70%) }
+  .stage canvas { width: min(84%, 38dvh); max-height: 100%; object-fit: contain }
+  .stage figcaption { justify-self: center; text-align: center; padding: 8px 8% var(--pad) }
   .stage p { margin-inline: auto }
 }

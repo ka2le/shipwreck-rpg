@@ -1,11 +1,11 @@
 import { MathUtils } from 'three';
 import { strength } from '../../../game/wildlife/might.js';
+import { onSwordTrail } from '../realms.js';
 
 const { clamp, damp } = MathUtils;
 const { sin, cos, atan2, hypot, min, max } = Math;
 const notice = 10.2, chase = 7.85, windup = .46;
-// Three of them are the first and easiest fight there is. Farther out they commit later, aim ahead of whoever runs
-// and give the next one its turn sooner.
+// Farther out they commit later, aim ahead of whoever runs and give the next one its turn sooner.
 const young = { still:.16, ahead:.21, reach:5.25, wide:.57 }, seasoned = { still:.11, ahead:.36, reach:5.9, wide:.7 };
 // Whoever has fresh fish minds little else. How near one may come, how far a rat runs for it and the seconds it
 // needs to pick it clean.
@@ -30,10 +30,12 @@ export function createHunt(ctx, home) {
   }
   // What the sky dropped goes before old bones, one fish to each of them.
   function freshFish(from) {
+    if (ctx.fullWorld && onSwordTrail(home)) return null;
     let best = Infinity, choice = null;
     for (const fish of carrion) {
       if (!fish.fallen || distance(fish,home)>(home.errand ?? errand) || distance(fish,player)<wary+1 || spurned.has(fish) ||
           fish.eater?.hp && fish.eater!==target && fish.eater.meal===fish) continue;
+      if (ctx.fullWorld && onSwordTrail(fish)) continue;
       const score = distance(fish,from);
       if (score<best) {
         choice = fish;

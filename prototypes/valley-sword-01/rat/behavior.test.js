@@ -4,6 +4,8 @@ import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { Noise } from '../../valley-01/util.js';
 import { makeTerrain } from '../../valley-01/terrain.js';
 import { lowerTerrain } from '../../living-grove-01/landscape/terrain.js';
+import {openValley} from '../environment/valley/roam.js';
+import {finish} from '../environment/valley/land.js';
 import { createHunt } from './behavior.js';
 import { createRat } from './index.js';
 import { createGleaners } from './gleaners.js';
@@ -47,21 +49,21 @@ test('a fight on the west ridge prevents new chases but leaves existing ones int
   assert.equal(rat.target.engaged,true);
 });
 
-test('a new walker can pass the first meal or stop on the trail and defend it',()=>{
+test('a new walker can pass the first meal or stop and defend it with bare hands',()=>{
   const terrain=lowerTerrain(makeTerrain(Noise(17653)));
   const carrion=remains.map(site=>groundPoint(terrain,site));
   for(const defend of [false,true]) {
     const player={x:.15,z:15.6,y:1.62,maxHp:100,vx:0,vz:0,yaw:-.03,pitch:.045,walked:0,bob:0};
-    const targets=[],ctx={...terrain,carrion,targets,player,fullWorld:true,
+    const targets=[],ctx={...terrain,carrion,targets,player,fullWorld:true,gear:createGear(),
       clearPath:(...p)=>clearPath(terrain,...p)};
     const sword=combat(ctx),move=walker(terrain,targets);
     ctx.hurt=sword.hurt;
-    const rats=nests.slice(0,3).map((home,i)=>{
+    const rats=nests.map((home,i)=>{
       const rat=createHunt(ctx,{...groundPoint(terrain,home),id:'first-'+i});
       targets.push(rat.target);
       return rat;
     });
-    for(let i=0;i<420 && player.hp>0 && player.z>-19 && sword.state().kills<3;i++) {
+    for(let i=0;i<420 && player.hp>0 && player.z>-19 && !sword.state().kills;i++) {
       const dt=sword.timeStep(1/30);
       const stop=defend && player.walked>=12;
       move(player,0,stop?0:1,dt,!!sword.swing,false);
@@ -70,12 +72,12 @@ test('a new walker can pass the first meal or stop on the trail and defend it',(
       if(player.walked<7) assert.ok(!targets.some(t=>t.engaged));
     }
     assert.ok(player.hp>0);
-    if(defend) assert.equal(sword.state().kills,3);
+    if(defend) assert.equal(sword.state().kills,1);
     else assert.ok(player.z<=-19);
   }
 });
 
-test('three packs of three share a meal each, take turns springing and let a retreating player heal',()=>{
+test('each grove meal draws just one rat and lets a retreating player heal',()=>{
   const terrain=lowerTerrain(makeTerrain(Noise(17653)));
   const carrion=remains.map(site=>groundPoint(terrain,site));
   assert.equal(carrion.length,3);
@@ -101,7 +103,7 @@ test('three packs of three share a meal each, take turns springing and let a ret
   assert.ok(targets.every(t=>t.state==='feed' && !t.engaged));
   for(const meal of carrion) {
     const pack=targets.filter(t=>t.meal===meal);
-    assert.equal(pack.length,3);
+    assert.equal(pack.length,1);
     Object.assign(player,{x:meal.x,z:meal.z+4.5});
     const warnings=[];
     for(let i=0;i<245;i++) {
@@ -109,10 +111,9 @@ test('three packs of three share a meal each, take turns springing and let a ret
       assert.deepEqual(targets.filter(t=>t.engaged),pack);
       if(hunts.some(h=>h.target.state==='windup' && h.age===0)) warnings.push(i);
     }
-    assert.ok(warnings.length>=3);
+    assert.ok(warnings.length>=2);
     for(let i=1;i<warnings.length;i++) assert.ok(warnings[i]-warnings[i-1]>=63);
-    assert.ok(warnings[1]-warnings[0]<75);
-    assert.ok(player.hp<=56 && player.hp>0);
+    assert.ok(player.hp<=78 && player.hp>0);
     Object.assign(player,{x:meal.x,z:meal.z+12});
     for(let i=0;i<360;i++) tick();
     assert.ok(targets.every(t=>!t.engaged));
@@ -295,17 +296,17 @@ function table(carrion) {
 }
 
 test('fresh fish draws every rat to one of its own, and they pick it clean before they go back',()=>{
-  const player={x:0,y:1.62,z:60,yaw:0,vx:0,vz:0,hp:100}, den={x:0,z:-2}, targets=[], carrion=[den];
+  const player={x:0,y:1.62,z:-160,yaw:0,vx:0,vz:0,hp:100}, den={x:0,z:-222}, targets=[], carrion=[den];
   const ctx={player,targets,carrion,fullWorld:true,height:()=>0,constrain:(x,z)=>({x,z}),clearPath:()=>true,hurt(){}};
   const rats=[-1.4,1.4].map((x,i)=>{
-    const rat=createHunt(ctx,{id:'r'+i,x,z:0});
+    const rat=createHunt(ctx,{id:'r'+i,x,z:-220});
     targets.push(rat.target);
     return rat;
   });
   const run=seconds=>{ for(let i=0;i<60*seconds;i++) { for(const rat of rats) rat.update(1/60); table(carrion); } };
   run(2);
   assert.ok(targets.every(t=>t.meal===den));
-  const fish=[[14,-6],[-12,9],[0,48]].map(([x,z])=>({x,z,fallen:true,left:1}));
+  const fish=[[14,-226],[-12,-211],[0,-172]].map(([x,z])=>({x,z,fallen:true,left:1}));
   carrion.push(...fish);
   run(1.2);
   assert.deepEqual(new Set(targets.map(t=>t.meal)),new Set(fish.slice(0,2))); // the last lies too far off
@@ -317,23 +318,24 @@ test('fresh fish draws every rat to one of its own, and they pick it clean befor
 });
 
 test('a rat with fresh fish lets a walker pass but not come close',()=>{
-  const player={x:0,y:1.62,z:14,yaw:0,vx:0,vz:0,hp:100}, fish={x:0,z:0,fallen:true,left:1}, targets=[];
+  const player={x:0,y:1.62,z:-206,yaw:0,vx:0,vz:0,hp:100}, fish={x:0,z:-220,fallen:true,left:1}, targets=[];
   const ctx={player,targets,carrion:[fish],fullWorld:true,height:()=>0,constrain:(x,z)=>({x,z}),clearPath:()=>true,hurt(){}};
-  const rat=createHunt(ctx,{id:'busy',x:0,z:-3});
+  const rat=createHunt(ctx,{id:'busy',x:0,z:-223});
   targets.push(rat.target);
   const run=seconds=>{ for(let i=0;i<60*seconds;i++) rat.update(1/60); };
   run(1.5);
   assert.equal(rat.target.meal,fish);
-  player.z=6.6;
+  player.z=-213.4;
   run(2);
   assert.ok(!rat.target.engaged && fish.left<.95);
-  player.z=3;
+  player.z=-217;
   run(.1);
   assert.ok(rat.target.engaged);
 });
 
-test('where nobody lives, a few rats come out of the undergrowth for the fish and are gone again afterwards',()=>{
-  const terrain=lowerTerrain(makeTerrain(Noise(17653)));
+test('storm scavengers leave the sword trail clear and still come and go beyond it',()=>{
+  const noise=Noise(17653);
+  const {terrain}=finish(openValley(noise,lowerTerrain(makeTerrain(noise))));
   const player={x:1,z:-12,y:1.62,yaw:0,vx:0,vz:0,hp:100}, targets=[], carrion=[], geometry=new BoxGeometry();
   const ctx={...terrain,terrain,player,targets,carrion,fullWorld:true,quality:'low',clearPath:(...p)=>clearPath(terrain,...p),hurt(){}};
   const pack=createGleaners(ctx,id=>{
@@ -347,8 +349,13 @@ test('where nobody lives, a few rats come out of the undergrowth for the fish an
   assert.equal(targets.length,0);
   const fish=[[5,-19],[-3,-21],[7,-8],[-5,-5],[1,-27]].map(([x,z])=>({...groundPoint(terrain,[x,z]),fallen:true,left:1}));
   carrion.push(...fish);
+  run(10);
+  assert.equal(targets.length,0);
+  player.z-=190;
+  player.y=terrain.height(player.x,player.z)+1.62;
+  for(const f of fish) Object.assign(f,groundPoint(terrain,[f.x,f.z-190]));
   let came=0;
-  for(let i=0;i<20 && !targets.length;i++) run(.5);
+  for(let i=0;i<300 && !targets.length;i++) run(1/30);
   for(const t of targets) {
     const dx=t.x-player.x, dz=t.z-player.z, d=Math.hypot(dx,dz);
     assert.ok(d>11 && -(dx*Math.sin(player.yaw)+dz*Math.cos(player.yaw))/d<.45); // nobody saw them arrive

@@ -36,14 +36,14 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
       <div class="rack" role="group" aria-label="Healing potions"></div>
       <div class="arms" role="group" aria-label="Sword and emeralds" hidden></div>
       <div class="tray" role="group" aria-label="Treasure"></div>
-      <figure class="stage" tabindex="-1" hidden><canvas></canvas><figcaption><h2></h2><p></p><ul class="powers"></ul></figcaption></figure>
     </div>
+    <figure class="stage" tabindex="-1" hidden aria-labelledby="item-name"><canvas></canvas><figcaption><h2 id="item-name"></h2><p></p><ul class="powers"></ul></figcaption></figure>
     <button class="fitting shut" aria-label="Close satchel">${medal('close')}</button>
   </div>`;
   document.body.append(dialog);
   const el=query=>dialog.querySelector(query);
   const rack=el('.rack'), armsRow=el('.arms'), tray=el('.tray'), stage=el('.stage'), view=stage.querySelector('canvas'), shut=el('.shut'), caseEl=el('.case');
-  const health=healthGauge(el('.gauge-here'));
+  const lining=el('.lining'), health=healthGauge(el('.gauge-here'));
   let resume, table, shown, drag, last, homing;
 
   function fill() {
@@ -114,6 +114,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     stage.querySelector('p').textContent=story;
     stage.querySelector('ul').innerHTML=powers;
     stage.hidden=false;
+    lining.inert=true;
     shut.setAttribute('aria-label','Put back the '+name.toLowerCase());
     fit();
     table.show(id);
@@ -141,6 +142,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     const place=shown;
     const done=()=>{
       stage.hidden=true;
+      lining.inert=false;
       stage.classList.remove('closing');
       place.classList.remove('lifted');
       shown=null; homing=false;
@@ -198,8 +200,6 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     lay(); fill();
     health.update(0,player);
     (dialog.querySelector('.arms button,.tray button') ?? shut).focus({preventScroll:true});
-    // The first focus is for the keyboard. Nobody needs a ring around it who came by touch.
-    dialog.classList.remove('keys');
     sounds.open();
     last=0;
     requestAnimationFrame(run);
@@ -214,6 +214,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     dialog.close();
   }
   dialog.addEventListener('close',()=>{
+    lining.inert=false;
     if(shown) { shown.classList.remove('lifted'); stage.hidden=true; stage.classList.remove('closing'); shown=null; homing=false; shut.setAttribute('aria-label','Close satchel'); }
     drag=null;
     bag.fresh.clear();
@@ -225,7 +226,6 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   });
   dialog.addEventListener('cancel',e=>{ if(shown) { e.preventDefault(); putBack(); } });
   dialog.addEventListener('keydown',e=>{
-    dialog.classList.add('keys');
     if(e.code==='KeyI' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); close(); }
     if(e.code==='KeyQ' && !e.repeat && bag.potions && !shown) rack.firstChild.click();
     const step={ArrowLeft:-1,ArrowRight:1}[e.code];

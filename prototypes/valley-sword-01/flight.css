@@ -1,7 +1,7 @@
 #settings kbd, #flight-hud kbd {
   padding: 0 5px;
-  border: 1px solid #fff4d477;
-  border-radius: 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
   font: 13px/1.4 system-ui, sans-serif;
 }
 #settings #flight-help { margin-top: 0 }
@@ -16,10 +16,12 @@
   pointer-events: none;
 }
 body:not(.walking) #flight-hud { display: none }
+/* Flight remaps Q to descend and the flask cannot be used until landing. */
+body:has(#flight-hud:not([hidden])) #quaff { display: none }
 #land {
   color: var(--gold);
   font-weight: 600;
-  border-radius: 28px;
+  border-radius: 3px;
   padding: 0 16px;
   pointer-events: auto;
 }
@@ -28,6 +30,9 @@ body:has(#return-map) #flight-hud { top: calc(var(--top) + 56px) }
 @media(max-width: 610px) {
   #flight-hud span.keyboard { display: none }
 }
-@media(any-pointer: coarse) and (max-width: 460px) {
-  #flight-hud { top: calc(var(--top) + 56px); right: var(--side) }
+@media(pointer: coarse) {
+  #flight-hud { right: calc(var(--side) + 116px) }
+  @media (max-width: 640px) {
+    #flight-hud { top: calc(var(--top) + 56px); right: var(--side) }
+  }
 }

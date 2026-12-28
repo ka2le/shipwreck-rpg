@@ -9,11 +9,11 @@ import { drift, glow, halo, motes, shaft } from './light.js';
 const { hypot, sin, cos, max, min, exp }=Math;
 const V=(x,y,z)=>new T.Vector3(x,y,z), STRENGTH=.42;
 
-// Fireflies cross the ridge trail just before it parts and drift along the narrower way to the hilt. Without them many
-// a walker would pass by a hero's whole journey.
+// Pick up the trail of fireflies just past the pair on the bend. They
+// follow the ridge downhill, then take the branch into the hollow tree.
 function lure(height,count) {
-  const fork=EXCURSIONS.find(t=>t.id==='crossing').pts, ways=[[3.5,-137.5],[-3,-143.5],[-10.5,-148],...fork.slice(1,3),[HOLLOW.x+2.2,HOLLOW.z],[HOLLOW.x,HOLLOW.z]];
-  const line=new T.CatmullRomCurve3(ways.map(([x,z],i)=>V(x,height(x,z)+(i===ways.length-1 ? 1.35 : 1.15),z))), path=line.getSpacedPoints(18);
+  const fork=EXCURSIONS.find(t=>t.id==='crossing').pts, ways=[[9,-121],[5,-135],[-3,-143.5],[-10.5,-148],...fork.slice(1,3),[HOLLOW.x+2.2,HOLLOW.z],[HOLLOW.x,HOLLOW.z]];
+  const line=new T.CatmullRomCurve3(ways.map(([x,z],i)=>V(x,height(x,z)+(i===ways.length-1 ? 1.35 : 1.15),z))), path=line.getSpacedPoints(24);
   for(const p of path) p.y=max(p.y,height(p.x,p.z)+.9);
   return drift({ path,count });
 }
@@ -33,7 +33,7 @@ export function heartwood({ scene, gear, sword, height, quality }) {
   // the trail it can be seen coming down through the leaves.
   const slant=.2/hypot(SUN.x,SUN.z), way=V(SUN.x*slant,1,SUN.z*slant).normalize();
   const beam=shaft({from:V(HOLLOW.x,floor+.15,HOLLOW.z),to:V(HOLLOW.x,floor,HOLLOW.z).addScaledVector(way,23),narrow:1.5,wide:4,strength:STRENGTH});
-  const dust=motes({count:44,radius:1.15,height:4.2,rise:-.09}), flies=lure(height,quality==='phone' ? 46 : 70);
+  const dust=motes({count:44,radius:1.15,height:4.2,rise:-.09}), flies=lure(height,quality==='phone' ? 64 : 96);
   const pool=glow(0xffd99a,1.9,{strength:3.4,fit:(x,z)=>height(HOLLOW.x+x,HOLLOW.z+z)-floor+max(0,SEAT.height*1.02*(1-hypot(x,z)/SEAT.reach))+.03});
   const gleam=halo(0xffe9bd,.5,.0);
   gleam.position.copy(rest).addScaledVector(out,-.1);

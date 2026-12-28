@@ -7,9 +7,10 @@ import { den, worldSites } from '../routes.js';
 // open. A pack of scavengers marked with a fish feeds there between showers.
 // The others quarter their patch of ground and follow the scent of fresh falls.
 const camps = {
-  // Moonbell descent. Nobody but octo-rats, three at a time, down to the Elder.
+  // Both grove trails pass the same pair on the bend. The trios live
+  // farther down the ridge, beyond the turn for the hollow tree.
   spur: {
-    rats:[[10,-118,3], [-17,-166,3], [-18,-222,3]],
+    rats:[[10,-118,2,true], [-17,-166,3], [-18,-222,3]],
     bloom:[[-11,-92], [-26,-241], [-26,-327]],
     snails:[[38,-143], [55,-211], [41,-293], [2,-146], [-23,-213], [-104,-337]]
   },

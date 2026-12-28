@@ -2,9 +2,23 @@
 
 [Enter Full world](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) to follow the trails on foot. [Full world – Teleport](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel) adds a [destination menu](travel/README.md) to the same walk and keeps finds in this tab, separate from your regular save. Press **T** or tap **Teleport** to choose a place. **R** repeats the approach.
 
-Try **Sword · hollow tree** first. Walk straight ahead to draw the blade, then choose **The shrinking garden**. Keep the door in sight as the grass closes over your head. The beetles bite, and the sword you brought will fit your hand.
+For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead to draw the blade, then choose **The shrinking garden**. Keep the door in sight as the grass closes over your head. The beetles bite, and the sword you brought will fit your hand.
 
 For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
+
+## Finding the sword
+
+Does fighting two octo-rats together feel manageable after facing them one at a time? [Start with bare hands](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?arms=bare) for this visit, or compare the [previous opening](https://github.com/ka2le/shipwreck-rpg/tree/80420b7/prototypes/valley-sword-01).
+
+1. Follow the trail to the first fish. One octo-rat guards it. Click or press **E** as it springs.
+2. Take either fork. A second lone rat feeds on the hill trail or beside the pond. Stay on the path past the eggs.
+3. Down on Moonbell ridge, two rats share a fish. Fight them or slip past. Follow the golden fireflies into the hollow tree and walk up to the hilt to draw the sword. Try it on a trio farther down the ridge.
+
+To repeat just one encounter, use [Teleport](travel/README.md) and search for **first fish**, **hill trail**, **pond trail** or **pair**. **R** repeats the approach.
+
+Look at the [fisherman’s gloves](sword/hands.js) as the guard comes up. The thumb locks across the curled fingers. Watch the same leather and sailcloth wraps when you climb or grip the sword.
+
+After a bite, check the ruby and the health bar beside it. Press **Q** or tap the flask to drink. Once you have the sword, press **I** or tap the satchel and select the blade. Drag or use the arrow keys to turn it. **Esc** puts it back, then **Esc** again returns to the trail.
 
 ## Catching a leap
 
@@ -70,7 +84,7 @@ Can you see the sky below the forest? [Face the 34-metre wave](https://ka2le.git
 
 How far do you dare to go before you have found something to fight with? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/50ca676/prototypes/valley-sword-01), where the sword was in your hand from the start.
 
-- **Fists.** You begin with bare hands, and three octo-rats are really difficult. A punch deals 5 and every third one 10, against 48 health each. It only lands at arm's length and stops in the first body. It is also quieter than a blade, and slipping past is often the better idea.
+- **Fists.** You begin with bare hands against one octo-rat. A punch deals 5 and every third one 10, against 48 health each. It only lands at arm's length and stops in the first body. It is also quieter than a blade, and slipping past is often the better idea.
 - **Discovery.** Something better waits in the valley, and five stones that belong to it. No text and no marker says where. Each of them shows from afar that something is there, and calls softly to somebody who has come close without seeing it.
 - **Stones.** They go into the guard of the sword one by one, and each wakes a part of the dark vine along the blade. Red burns what it cuts. Blue reaches a metre further and goes on through a whole pack. Violet halves every blow. Gold makes the cuts 1.3 times as fast. Green adds half as much health again. Whoever finds a stone before the sword keeps it in the satchel until then.
 - **Keeping.** The sword and its stones stay in this browser like the treasure. **Start over** asks whether to take them along or to begin with bare hands again.
@@ -93,7 +107,7 @@ How far do you dare to go before you have found something to fight with? [Enter 
 
 Can you tell from the animals where in the valley you are? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail down to the giant tree. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/7421bef/prototypes/valley-sword-01).
 
-- **Regions.** Between the start and the giant Elder tree there are only octo-rats, three at a time. Beyond it every region has its own animals, and the red Cinder Rootknives keep to the [autumn wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). The farther from the grove, the more health they have and the harder they hit. The high country is too much for the sword alone. [The plan for later](../../docs/vision/progression.md) says what will change that.
+- **Regions.** The octo-rats feed alone in the grove, in a pair on Moonbell ridge and in threes beyond the sword trail. Beyond the giant Elder tree every region has its own animals, and the red Cinder Rootknives keep to the [autumn wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). The farther from the grove, the more health they have and the harder they hit. The high country is too much for the sword alone. [The plan for later](../../docs/vision/progression.md) says what will change that.
 - **Packs.** Many animals live in families now. Whoever notices you calls the others. They spread out, circle just outside the sword and take turns. The white [Tapping Hunters](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=tappinghunter) come five at a time.
 - **Loners.** What walks alone is far stronger. Try the [stag](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rimeantler-lip), the [horned bull](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cuphorn-ridge) or the [Snowkeel](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snowkeel) with a full rack of potions.
 - **Dodging.** Backing away from a blow no longer helps. An animal follows you until it commits, so step to the side right after that. Too early and it comes along.
@@ -121,7 +135,7 @@ When the whirlpool opens, do you look for cover or run for the treasure? [Enter 
 - **Satchel.** Press **I** or tap it to see the potions and the treasure. There are sixteen trinkets and artefacts to find. Pick one up to turn it around. They come from storms, wreckage and the slain, though often nothing drops. A wreck-mole races you for the small ones. None of them does anything yet.
 - **Ledges.** Walk off any edge. Three metres are free, ten cost about half your health and about seventeen kill. Steep ground turns a fall into a slide. Step off the [log bridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge) and the river catches you. Swim ashore and climb the scree below the bridge to get back up.
 
-[footing.js](footing.js) holds the rules for falling, sliding, swimming and climbing. The [wind](environment/dodge.js) moves the plants and the trees together. The satchel shows the same [models](satchel/models.js) that lie on the ground. Its still pictures come from `node scripts/treasure-pictures.mjs`, which needs another run after a model changes. The iron and gold round the health, the buttons and the satchel are cast from the outlines in [hud-art](../../scripts/hud-art/pieces.js) by `node scripts/hud-art.mjs`.
+[footing.js](footing.js) holds the rules for falling, sliding, swimming and climbing. The [wind](environment/dodge.js) moves the plants and the trees together. The satchel shows the same [models](satchel/models.js) that lie on the ground. Its still pictures come from `node scripts/treasure-pictures.mjs`, which needs another run after a model changes. [Full world’s controls](hud.css) keep the ruby and the painted symbols from [hud-art](../../scripts/hud-art/pieces.js). [The satchel](satchel/satchel.css) uses the same ruby and bar as the walk.
 
 ## Ninth walk · Under the willows
 
@@ -157,7 +171,7 @@ One sculpted formation repeats 4,000 times across the valley. The builder rotate
 
 Can you travel from the grove to the high country on three potions? Moving quickly or swinging gives several hunters a longer warning. Lose them by leaving their territory or breaking sight around a trunk and waiting for your trail to go cold. Duskcoil follows motion across territories. Hold still and let the sword rest when you hear it hiss.
 
-- **First meal.** [Start in the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/). Walk straight for about two and a half seconds. Stop when the first rat charges and hold the **mouse button** facing down the trail. Keep the others in front. You can also keep running past the meal.
+- **First meal.** [Start in the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/). Walk straight for about two and a half seconds. Stop when the first rat charges and hold the **mouse button** facing down the trail. You can also keep running past the meal.
 - **Shore.** [Walk toward the wreck](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Five or six rats share a catch. Keep circling with **A** or **D** so that they stand in each other's way, and cut as one lands. On the [west strand](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=glassbrood-strand), let the Glassbrood aim and then step across the spit.
 - **Woodland.** [Follow the amber trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). A Mantleback lives beyond the first bend. Deeper among the [oaks](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-oak) and [cedars](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=thornprowler-cedars), four prowlers close from different sides. Circle as the nearest wolf crouches and turn to cut across its shoulder.
 - **High country.** Cross the [snow pass](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=snow-pass) toward the [thermal pools](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell-pools). Sidestep when a bell lights up. Farther up the [cedar cut](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=tappinghunter-cut), six hunters take turns. Wait until one shows its hands, step right and turn left to answer.
@@ -188,35 +202,35 @@ The [third walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v3/) prese
 
 ## Starting in the grove
 
-[Enter the valley](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail downhill past the first pack. Take the right fork toward the waterfall. Turn right again to face the giant golden bloom and walk up to its outer petals. Stay there for a second and the bill will scoop you up. The bloom swallows you, deals 25 damage once and spits you back onto the ground. On the next approach, back out as the bill turns toward you.
+[Enter the valley](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail downhill past the first rat. Take the right fork toward the waterfall. Turn right again to face the giant golden bloom and walk up to its outer petals. Stay there for a second and the bill will scoop you up. The bloom swallows you, deals 25 damage once and spits you back onto the ground. On the next approach, back out as the bill turns toward you.
 
 ## Fir trees, shade and falling debris
 
-Take a few steps under the low branches and stop before the first pack. Watch the ferns at the edge of the trail during the first shower. Nearby plants lean away just before a fish or plank lands, then spring back. Walk on and turn around to check whether the shade stays in place.
+Take a few steps under the low branches and stop before the first rat. Watch the ferns at the edge of the trail during the first shower. Nearby plants lean away just before a fish or plank lands, then spring back. Walk on and turn around to check whether the shade stays in place.
 
 Take the path to the right of the nest and follow it down to the hollow tree. Look up through the firs as you approach. On the winter trail, look for individual sprays of needles and patches of snow caught on the boughs. Back away slowly to compare the shape of the nearest fir with the trees behind it. Distant trees use still views of the same models. Only nearby foliage bends.
 
 ## Along the trail
 
-Look for reef snails on the mossy stones to your right before the first feeding pack. Three octo-rats share a fish. Each bite costs 26 health. When one coils, step sideways and swing as it lands. The next rat closes quickly. Run on past the meal to get clear.
+Look for reef snails on the mossy stones to your right before the first fish. One octo-rat feeds there. Each bite costs 26 health. When it coils, step sideways and swing as it lands. Run on past the meal to get clear.
 
-Follow the path downhill to the fork. The right trail passes the waterfall and the reef snails before reaching another fish shared by three rats. The left trail climbs. Both paths lead to a warm shelf. Watch the Ventback patrol the eggs. It lets you pass on the trail. If you go closer and it raises its shoulders and opens its jaw, sidestep or leave the shelf. One tusk hit costs 90 of your 100 health.
+Follow the path downhill to the fork. The right trail passes the waterfall and the reef snails. The left trail climbs. Each has another lone rat. Both paths lead to a warm shelf. Watch the Ventback patrol the eggs. It lets you pass on the trail. If you go closer and it raises its shoulders and opens its jaw, sidestep or leave the shelf. One tusk hit costs 90 of your 100 health.
 
-Stand still at the start for the first gust, about four seconds in. Look up between the branches as the sky darkens, then back down the trail. Follow the moving spiral by ear as rain, fish and wreckage come down around you. The fish stop moving on impact. Octo-rats leave their meal for them.
+Stand still at the start for the first gust, about four seconds in. Look up between the branches as the sky darkens, then back down the trail. Follow the moving spiral by ear as rain, fish and wreckage come down around you. On the way to the sword, the rats stay by their meals. Farther down the valley they race for fresh fish.
 
 The open lip before the fork gives a clearer view of later showers. Listen for the whistle and ring of a falling trinket. Walk within a metre of the prize to collect it. Wait too long and a wreck-mole can take it. If you both arrive together, retreat from the claws.
 
 ## Beyond the grove
 
-From the second fish, keep the Ventback and its eggs on your left. Take the narrow path on the right, then follow the moonbells downhill to the giant tree. Walk through its trunk. The winding descent leads to a crossroads above the lake.
+Past the Ventback, follow the moonbells down to the pair of octo-rats. The fireflies beyond them lead to the sword in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow).
 
-For the gorge detour, turn left before the giant tree. Walk through the [hollow trunk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow) and follow the path to the fallen tree. Across the gorge the trail bends past the cave and rejoins the fern path.
+Walk through the hollow trunk to reach the fallen tree across the gorge. On the far side the trail bends past the cave and rejoins the fern path. Or turn back to the ridge trail and follow it downhill through the giant Elder tree. The winding descent leads to a crossroads above the lake.
 
 - Aim for the broken ship by the water and walk between its timbers. Keep the lake on your left to reach the mineral pools and the eastern ridge. Follow the high path around to the waterfall at the head of the river.
 - Turn left at the crossroads for the whale bones. Walk under the jaw and follow the path into the autumn wood. Beyond the stone arch, the trail climbs to a ring of standing stones in the snow.
 - Take the far right trail at the crossroads to walk from meadow into snow. Beyond the first drift, the right fork crosses the pass towards the mineral pools. The other trail rejoins the shore beyond the wreck.
 
-The valley has about 6.8 km of connected trails. Octo-rats roam in threes along the ridge and in fives and sixes by the lake and the river. Trios of Cinder Rootknives hold the autumn wood. Watch for blooms along the shore and Ventbacks at the hot springs, the summit and on the eastern ridge. Snails graze on boulders as far up as the snowline. If you backtrack on the same walk, wounded enemies keep their injuries and defeated enemies stay down.
+The valley has about 6.8 km of connected trails. Octo-rats roam in threes below the turn for the hollow tree and in fives and sixes by the lake and the river. Trios of Cinder Rootknives hold the autumn wood. Watch for blooms along the shore and Ventbacks at the hot springs, the summit and on the eastern ridge. Snails graze on boulders as far up as the snowline. If you backtrack on the same walk, wounded enemies keep their injuries and defeated enemies stay down.
 
 Walk off the paths to explore the woods, shallows and hillsides. High rock faces, the shores of deep water and the outer mountains limit travel.
 
@@ -266,7 +280,7 @@ This walk follows the storm and wildlife study at [`d71bb8c`](https://github.com
 
 Compare the storm and the routes beyond the nest with the [first valley walk](https://ka2le.github.io/shipwreck-rpg/reviews/valley-v1/) at `0788f9a`. The two walks keep separate display settings.
 
-The grove’s two feeding sites are 49 metres apart. One animal at a time commits to a spring. The others circle, giving a short opening to counter. In that walk the first chance of treasure came after 18–34 seconds. After a race or a glimpse of a mole there were at least 45 seconds of quiet.
+In that first walk the grove’s two feeding sites were 49 metres apart. One animal at a time committed to a spring. The others circled, giving a short opening to counter. The first chance of treasure came after 18–34 seconds. After a race or a glimpse of a mole there were at least 45 seconds of quiet.
 
 The Ventback has 3,900 health. The repeatable test in [vent/vent.test.js](vent/vent.test.js) holds its rig in reach and runs the normal sword, including impact pauses and the 20, 20, 34 damage sequence. At 60 Hz the first minute lands 122 cuts including 40 heavy blows for 3,000 damage. The 159th cut ends the test at 78.18 seconds. A moving fight will take longer.
 

@@ -5,6 +5,7 @@ import { BOW } from '../environment/valley/hull.js';
 import { CAVE, HOLLOW } from '../environment/valley/gorge.js';
 import { WHIRL } from '../environment/valley/keeps.js';
 import { habitats } from '../environment/terrain.js';
+import { remains } from '../trail.js';
 import { emerald } from '../sword/gear.js';
 import { realmAt } from '../realms.js';
 import { ranges, settle } from '../wildlife/ranges.js';
@@ -31,7 +32,11 @@ const regions={
 // Make new Full world features searchable here, including changes visible
 // from an existing approach. See README.md for registration and play checks.
 const aliases={
-  rats:'fists punches bare hands combat',
+  rats:'octo-rats octorat single fists punches bare hands combat',
+  'rats-hill':'octorat single second left fork',
+  'rats-pond':'octorat single second right fork waterfall',
+  'spur-rats-0':'octo-rats octorats two 2 bare hands before sword fireflies',
+  sword:'fireflies blade',
   'singlewing-fern':'bats swoop sword combat',
   'silkslug-fern':'silk slug snap dodge',
   'mantleback-shore':'spores shove dodge',
@@ -99,8 +104,14 @@ export function destinations(sites,world,terrain) {
     place('deepwood','Deep wood',{x:-108,z:-802,yaw:-.36,pitch:.04}),
     place('river-road','River road',{x:125,z:-869,yaw:-1.55,pitch:.05}),
   ]);
+  function loneRat(id,label,[x,z],u,v) {
+    const pitch=Math.atan2(terrain.height(x,z)-terrain.height(u,v)-1.3,Math.hypot(u-x,v-z));
+    return place(id,'Octo-rat · '+label,face({x,z},u-x,v-z,pitch));
+  }
   group('Grove wildlife',[
-    place('rats','Octo-rats · first fish',{x:0,z:8.5,yaw:.08,pitch:-.14}),
+    loneRat('rats','first fish',remains[0],0,6.7),
+    loneRat('rats-hill','hill trail',remains[1],-3.76,-31.45),
+    loneRat('rats-pond','pond trail',remains[2],5.4,-34.9),
     place('bloom','Pelican plant · waterfall',{x:2.6,z:-29.4,yaw:-1.24,pitch:-.1},'bloom'),
     place('snails','Reef snails',face(habitats.snails,-3.6,2.7,-.24)),
     place('vent','Ventback · first nest',face(habitats.ventback,2,-6.5,-.05)),
@@ -130,7 +141,9 @@ export function destinations(sites,world,terrain) {
     const bearing=Math.atan2(closest.x-site.x,closest.z-site.z);
     const side=['north','north-west','west','south-west','south','south-east','east','north-east'][Math.round(4*bearing/Math.PI+8)%8];
     const metres=Math.round(Math.hypot(site.x-closest.x,site.z-closest.z));
-    encounters.push({...site,yaw:bearing,label:wildlife[site.kind]+' · '+metres+' m '+side+' of '+names[closest.id].split(' · ')[0]});
+    const label=site.id==='spur-rats-0' ? 'Octo-rat pair · Moonbell ridge' :
+      wildlife[site.kind]+' · '+metres+' m '+side+' of '+names[closest.id].split(' · ')[0];
+    encounters.push({...site,yaw:bearing,label});
   }
   for(const [key,region] of Object.entries(regions)) {
     const local=encounters.filter(site=>realmAt(site.x,site.z).id===key);

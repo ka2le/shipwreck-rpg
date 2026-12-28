@@ -1,13 +1,13 @@
 # From bare hands to five emeralds
 
-The valley can be seen long before it can be crossed. Each region has a fixed strength, and the hero is the one who grows. This page says by how much, in which order and where. All of it is in [the thirteenth walk](../../prototypes/valley-sword-01/README.md). It gives away where everything lies.
+The valley can be seen long before it can be crossed. Each region has a fixed strength, and the hero is the one who grows. This page gives away the order of the encounters and the locations of the finds in [Full world](../../prototypes/valley-sword-01/README.md#finding-the-sword).
 
 ![The valley coloured by danger, with the places of the sword and the five emeralds](regions.jpg)
 
 ## Chosen
 
-- The walk begins with bare hands. Three octo-rats are really difficult then.
-- The hero finds the sword. With it, three octo-rats are the easiest fight there is.
+- The walk begins with bare hands. Face one octo-rat, then another, then a pair.
+- Follow the fireflies to the sword. Try it on a trio farther down the ridge.
 - Five emeralds of different colours fit into the sword. One gives reach, one burning blows, one faster cuts and one an aura that halves every blow the hero takes.
 - Each of them lies in a place made for it, so that finding it feels like a true discovery.
 - Regions that are too hard for now stay too hard until the hero has grown.
@@ -18,7 +18,7 @@ The power of the fifth emerald is open. It gives more health until that is decid
 
 | Level | Region | Who lives there | Health | Blows |
 | --- | --- | --- | --- | --- |
-| 1 | The grove and the ridge down to the Elder tree | Octo-rats, always three | × 1 | × 1 |
+| 1 | The grove and the ridge down to the Elder tree | Two lone octo-rats in turn, one pair, then trios beyond the sword trail | × 1 | × 1 |
 | 2 | Fern gorge, beck meadows | Thorn Prowlers and Boundary Scavengers in threes, Briar Seedlings in sixes, Singlewings, the first Cuphorn | × 1.25 | × 1.2 |
 | 3 | Winter hollow, lake shore | Tapping Hunters in fives, Stormbells, Rime Antlers, Snowkeels, Duskcoils, Glassbroods, octo-rats in fives and sixes | × 1.6 | × 1.45 |
 | 4 | Autumn wood, river road, Rimstone, deep wood | Cinder Rootknives (only in the autumn wood), Spindlers, Thorn Prowlers in fours, Lantern Wyrms | × 2.05 | × 1.75 |
@@ -30,7 +30,7 @@ The power of the fifth emerald is open. It gives more health until that is decid
 
 | Step | Numbers | What it opens |
 | --- | --- | --- |
-| Bare hands | A punch deals 5, every third 10. It lands within 1.5 m, takes 0.4 seconds and stops in the first body. | The way to the sword, past the rats more often than through them |
+| Bare hands | A punch deals 5, every third 10. It lands within 1.5 m, takes 0.4 seconds and stops in the first body. | The way to the sword, fighting or slipping past the rats |
 | The sword | 20, 20 and 34, within 2.75 to 3 m, a cut every half second | Level 1 with ease, level 2 with care |
 | 1 · Ember, red | Every cut deals a fifth more, and three tenths of it burn on for 2.4 seconds | Level 2 with ease, level 3 with great care |
 | 2 · Winter, blue | One metre more. A cut keeps 80 % of its force for the second and later bodies instead of 32 %. | Swarms |
@@ -46,7 +46,7 @@ A longer blade alone hardly wins a fight, because the animals come close anyway.
 
 ## What the numbers rest on
 
-Simulated heroes of four habits fought each kind of den at the strength of its region, with full health and no potions. The table shows the share of fights they won. A player lies somewhere between the columns.
+Simulated heroes of four habits fought each kind of den at the strength of its region, with full health and no potions. The table shows the share of fights they won. The level 1 rows measure the original trios, which now live beyond the turn for the sword.
 
 | Level | Hero | Steps aside in time | Steps aside too early | Keeps circling | Only swings |
 | --- | --- | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ These heroes never panic, look the wrong way or get stuck on a root. One who onl
 
 Each find is within reach of a hero who has the ones before it. Nothing on the screen points to it. From afar a light, fireflies, a small storm or a green star shows that something is there, and close by it can be heard.
 
-1. **The sword** stands in a knot of roots in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow), a short way off the ridge trail. Fireflies cross the trail just before it parts and all drift that way, because a hero who walks past the sword has no journey. They are gone once somebody has it. Light falls through the broken crown onto the hilt. Whoever reaches for it pulls it out by hand. Two or three groups of rats lie on the way, and somebody who watches them can slip past. No other den is closer than 38 m.
+1. **The sword** stands in a knot of roots in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow). One octo-rat guards the first fish. A second guards a meal on whichever fork you take. Both routes meet before a pair on Moonbell ridge. From just beyond that pair, golden fireflies drift all the way to the hilt. Walk up to draw the sword and the lights fade. You can slip past every fight.
 2. **Ember** glows in a split stone at the back of the [boulder cave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave), the only warm light in the dark. The log bridge right after the hollow tree leads there. Three Thorn Prowlers live in the cave.
 3. **Winter** is frozen into a thorn of ice on the pond of the winter hollow. Fists and a cold blade only chip it. Three cuts of the burning sword open it, so the first emerald leads to the second. Three Stormbells drift above.
 4. **Storm** hangs in the tip of the bow that broke off the [great ship](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Violet light runs along the ribs and out between the planks. The way in is over the side that lies lowest, and then up the planks. Singlewings sleep nearby.

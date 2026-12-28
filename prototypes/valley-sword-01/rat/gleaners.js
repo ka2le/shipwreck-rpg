@@ -1,6 +1,6 @@
 import { Rand, TAU } from '../../valley-01/util.js';
 import { SIGHT } from '../wildlife/sight.js';
-import { realmAt } from '../realms.js';
+import { onSwordTrail, realmAt } from '../realms.js';
 import { createRat } from './index.js';
 
 const {sin,cos,hypot,max}=Math;
@@ -32,6 +32,7 @@ export function createGleaners(ctx,ratAt,seed=83) {
     for(let i=0;i<40;i++) {
       const a=random()*TAU, r=random.range(14,25), x=player.x+r*sin(a), z=player.z+r*cos(a), place={x,z};
       if(seen(place,12) || terrain.pond(x,z)<1.15 || terrain.pathDist(x,z)<1.6 || terrain.normal(x,z).y<.8 || gap(constrain(x,z),place)>.05) continue;
+      if(ctx.fullWorld && onSwordTrail(place)) continue;
       const near=fish.filter(f=>gap(f,place)<34).sort((p,q)=>gap(p,place)-gap(q,place));
       if(!near.slice(0,3).some(f=>clearPath(x,z,f.x,f.z))) continue;
       const camp={x,z}, {level}=realmAt(x,z);
@@ -64,7 +65,8 @@ export function createGleaners(ctx,ratAt,seed=83) {
     if((wait-=dt)>0) return;
     wait=.8;
     if(!pack.length || pack.some(m=>m.out) || targets.some(t=>t.engaged && t.hp)) return;
-    const fish=carrion.filter(f=>f.fallen && f.left>.5 && !taken(f) && gap(f,player)>6 && gap(f,player)<27);
+    if(ctx.fullWorld && onSwordTrail(player)) return;
+    const fish=carrion.filter(f=>f.fallen && f.left>.5 && !taken(f) && gap(f,player)>6 && gap(f,player)<27 && !(ctx.fullWorld && onSwordTrail(f)));
     if(fish.length<2 || targets.some(t=>t.kind==='rat' && t.hp && fish.some(f=>gap(f,t)<20))) return;
     if(!call(fish)) wait=2;
   }

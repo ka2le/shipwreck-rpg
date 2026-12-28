@@ -1,6 +1,5 @@
 // The regions of the valley, who is at home in them and how strong they are there. A spot belongs to the region with
-// the nearest mark, so a region can have any outline. Level 1 is made for the first sword and three octo-rats at a
-// time. What a hero needs for the others is written down in docs/vision/progression.md.
+// the nearest mark, so a region can have any outline. See docs/vision/progression.md.
 export const REALMS=[
   {id:'moonbell',level:1,at:[[0,-20],[50,-60],[-50,-70],[5,-100],[60,-120],[4,-140],[-41,-140],[-16,-180],[40,-185],[-17,-220]]},
   {id:'fern',level:2,at:[[-62,-150],[-58,-212],[-95,-195],[-94,-260],[-108,-330],[-116,-385],[-150,-120],[-190,-200],[-210,-300],[-215,-390]]},
@@ -23,3 +22,7 @@ export function realmAt(x,z) {
   }
   return home;
 }
+
+// Up to the gorge, keep the grove's lone rats and the ridge pair at their
+// meals. A storm here must neither split the pair nor call in another pack.
+export const onSwordTrail=({x,z})=>z>-155 && realmAt(x,z).id==='moonbell';

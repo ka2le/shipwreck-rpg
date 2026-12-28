@@ -9,6 +9,10 @@ Can you follow a discovery across the valley without losing your bearings? [Open
 
 This link uses the [same game](../README.md) with one extra control. It reads the shared approaches for the wonders, crossings, finds, trails and wildlife. Compare the walk from the same place with a journey there on foot.
 
+## Before the sword
+
+Try a single octo-rat at the [first fish](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rats). The next one waits on the [hill trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rats-hill) or the [pond trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rats-pond). Both routes lead to the [pair on Moonbell ridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=spur-rats-0). Follow the fireflies from the pair to the [sword](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=sword).
+
 ## Keeping Teleport current
 
 1. Give each new Full world feature a useful approach. Reuse an existing view when it already shows the change. For a new wonder, export a `sites` entry with a stable `id`, a short `label` and a `start` facing the action in `wonders/<name>/place.js`. [The insects](../wonders/crawlers/place.js) are one example. [The survey](../wonders/places.js) picks these up automatically.

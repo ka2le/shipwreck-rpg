@@ -4,11 +4,16 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {Noise} from '../../valley-01/util.js';
 import {makeTerrain} from '../../valley-01/terrain.js';
-import {lowerTerrain} from '../environment/terrain.js';
+import {SPAWN} from '../../valley-01/layout.js';
+import {lowerTerrain,routes} from '../environment/terrain.js';
 import {openValley} from '../environment/valley/roam.js';
 import {finish} from '../environment/valley/land.js';
 import {TRAILS} from '../environment/valley/geography.js';
 import {worldSites} from '../routes.js';
+import {clearPath,groundPoint,nests,remains} from '../trail.js';
+import {ranges,settle} from '../wildlife/ranges.js';
+import {createHunt} from '../rat/behavior.js';
+import {tracks} from '../../../game/wildlife/pursuit.js';
 import {createGear} from '../sword/gear.js';
 import {door, gem, scaleAt, sites} from '../wonders/tiny/place.js';
 
@@ -175,6 +180,51 @@ test('what has been found stays found until somebody starts over with bare hands
   assert.equal(scene.getObjectByName('heartwood').children.some(o => o.isGroup && o.visible), true);
 });
 
+test('either fork meets two lone rats, then the same pair and the sword without requiring a kill', () => {
+  const [pond,hill] = routes, trail = id => TRAILS.find(t => t.id === id).pts, ridge = trail('elder-walk');
+  const forks = [
+    [...pond.slice(0,13), ...trail('quiet-side')],
+    [...pond.slice(0,2), ...hill, ...pond.slice(15), ...ridge.slice(1,3)]
+  ];
+  for (const [i,fork] of forks.entries()) {
+    const {scene,player,finds,gear} = valley(), targets = [], carrion = remains.map(p => groundPoint(terrain,p));
+    const ctx = {...terrain,player,targets,carrion,fullWorld:true,clearPath:(...p) => clearPath(terrain,...p),hurt() {}};
+    ctx.tracks = tracks(ctx);
+    const rats = nests.map((p,j) => createHunt(ctx,{...groundPoint(terrain,p),id:'rat-'+(j+1)}));
+    for (const s of ranges().filter(s => s.region === 'spur' && s.kind === 'rats')) {
+      const camp = settle(terrain,s);
+      if (camp.fish) carrion.push(camp.meal = {x:camp.x,z:camp.z});
+      camp.homes.forEach((home,j) => rats.push(createHunt(ctx,{...home,camp,id:camp.id+'-'+(j+1),level:s.level})));
+    }
+    targets.push(...rats.map(r => r.target));
+    // Fish from a shower would otherwise split the pair or lure a trio up to the fork.
+    for (const [x,z] of [[6,-12],[-4,-33],[4,-34],[2,-110],[8,-117],[-14,-149]]) carrion.push({x,z,fallen:true,left:1});
+    const flies = scene.getObjectByName('fireflies').material.uniforms.uPath.value;
+    const way = [...fork,...ridge.slice(3,5),...flies.map(p => [p.x,p.z])], fights = [];
+    Object.assign(player,SPAWN,{scale:1});
+    let active;
+    for (const [x,z] of way) {
+      const dx=x-player.x, dz=z-player.z, steps=Math.ceil(hypot(dx,dz)*30/5.1);
+      player.yaw=atan2(-dx,-dz);
+      player.vx=30*dx/steps; player.vz=30*dz/steps;
+      for (let frame=0;frame<steps;frame++) {
+        player.x+=dx/steps; player.z+=dz/steps; player.y=terrain.height(player.x,player.z)+1.62;
+        ctx.tracks.update(1/30,false);
+        for (const rat of rats) rat.update(1/30);
+        const engaged=targets.filter(t => t.engaged);
+        if (!engaged.length) active=null;
+        else {
+          if (!active) fights.push(active=new Set());
+          for (const t of engaged) active.add(t.id);
+        }
+        finds.update(1/30);
+      }
+    }
+    assert.deepEqual(fights.map(s => [...s]),[['rat-1'],[i===0 ? 'rat-3' : 'rat-2'],['spur-rats-0-1','spur-rats-0-2']]);
+    assert.ok(gear.sword && !active && targets.every(t => t.hp>0));
+  }
+});
+
 test('fireflies lead from the ridge trail to the sword until somebody has it', () => {
   const {scene, gear, live, stand, place} = valley(), tree = place('sword'), flies = scene.getObjectByName('fireflies'), {uPath, uK} = flies.material.uniforms, path = uPath.value;
   const ridge = TRAILS.find(t => t.id === 'elder-walk').pts, off = p => Math.min(...ridge.slice(1).map(([x, z], i) => {
@@ -182,6 +232,8 @@ test('fireflies lead from the ridge trail to the sword until somebody has it', (
     return hypot(p.x - u - k * (x - u), p.z - v - k * (z - v));
   }));
   assert.ok(off(path[0]) < 1.5 && off(path[2]) < 1.5, 'nobody on the trail meets them');
+  const pair=settle(terrain,ranges().find(s => s.id==='spur-rats-0'));
+  assert.ok(path[0].z < pair.z && hypot(path[0].x-pair.x,path[0].z-pair.z)<6, 'the fireflies start just past the pair');
   stand('sword', 1.1, Math.PI / 2);
   assert.ok(hypot(path.at(-1).x - tree.x, path.at(-1).z - tree.z) < .1);
   for (const p of path) assert.ok(p.y - terrain.height(p.x, p.z) > .8 && p.y - terrain.height(p.x, p.z) < 2.2, 'they fly at the height of the eyes');

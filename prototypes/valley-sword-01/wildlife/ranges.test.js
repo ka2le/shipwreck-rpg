@@ -13,12 +13,13 @@ import { REALMS, realmAt } from '../realms.js';
 
 const hunts=s=>s.kind!=='snails' && s.kind!=='bloom';
 
-test('octo-rats in threes are all there is above the Elder, and the red ones never leave the autumn wood',()=>{
+test('one pair on Moonbell ridge, then trios to the Elder, with red Cinders only in the autumn wood',()=>{
   const everybody=[...worldSites,...roamers(),...ranges()].filter(hunts), at=new Map(REALMS.map(r=>[r.id,new Map()]));
+  assert.deepEqual(everybody.filter(s=>s.kind==='rats' && s.size===2).map(s=>s.id),['spur-rats-0']);
   for(const s of everybody) {
     const {id,level}=realmAt(s.x,s.z), many=s.many ?? s.size ?? 1;
     assert.equal(s.level,level,s.id);
-    if(id==='moonbell') assert.deepEqual([s.kind,many],['rats',3],s.id);
+    if(id==='moonbell') assert.deepEqual([s.kind,many],['rats',s.id==='spur-rats-0' ? 2 : 3],s.id);
     else if(s.kind==='rats') assert.ok(many>=5,s.id);
     if(s.kind==='cinder') assert.equal(id,'amber',s.id);
     at.get(id).set(s.kind,Math.max(many,at.get(id).get(s.kind) ?? 0));
@@ -57,7 +58,7 @@ test('the branches, lake, woods and snow routes all have separated dry encounter
   for(const name of ['spur','lake','winter','amber','high','river','rime','wild']) {
     assert.ok(predators.some(s=>s.region===name),name);
   }
-  assert.equal(spots.filter(s=>s.fish).length,3);
+  assert.equal(spots.filter(s=>s.fish).length,4);
   assert.ok([...worldSites,...predators].filter(s=>terrain.pathDist(s.x,s.z)<14).length>=160);
   assert.ok(spots.filter(s=>s.kind==='snails').length>=25);
   assert.ok(spots.some(s=>s.kind==='bloom'));

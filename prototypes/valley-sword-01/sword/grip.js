@@ -1,33 +1,16 @@
 // Both hands on the edge of a ledge while the walker gets up on it. They hold on to one place in the world, so
 // they sink out of sight as the body rises past them. The open left glove is worked out as a right hand and
 // then mirrored, like the one that holds the flask. The right one opens as well while there is no sword in it.
-import { Group, MathUtils, Matrix4, Mesh, Vector3 } from 'three';
-import { Sculpt } from './sculpt.js';
+import { Group, MathUtils, Matrix4, Vector3 } from 'three';
+import { makeOpenHand } from './hands.js';
 
 const V=(x,y,z)=>new Vector3(x,y,z), { smoothstep, clamp, lerp, degToRad }=MathUtils;
 const AWAY=V(.45,-.72,-.42), DOWN=V(0,-1,0);
 
-// Palm down, fingers along -Z and bent over the stone, thumb to the left, wrist towards +Z.
-function openHand(fist) {
-  const s=new Sculpt(), hide='#71442a', pad='#835739', wrist=V(.002,.014,.083);
-  s.ball([0,.004,.004],[.046,.0195,.05],hide,.014);
-  s.chain([[0,.006,.03,.025],[.001,.011,.058,.026],[...wrist.toArray(),.029]],hide,.016);
-  for (const [x,l,r] of [[-.0315,.94,.0122],[-.0105,1.04,.0126],[.0115,1,.0122],[.032,.8,.0108]]) {
-    s.chain([[x,.007,-.026,r*1.22],[x*1.1,.012,-.026-.036*l,r*1.06],[x*1.17,.004,-.026-.07*l,r],[x*1.18,-.017,-.026-.089*l,r*.93]],hide,.005);
-    s.ball([x*1.06,.0165,-.036],[r*.95,.0062,.0125],pad,.007); // sewn guard over each knuckle
-  }
-  s.chain([[-.024,-.003,.032,.019],[-.052,-.002,.006,.0155],[-.066,-.006,-.022,.0135],[-.068,-.014,-.04,.0118]],pad,.009);
-  s.limb([-.043,.013,.044],[.043,.014,.044],.0062,.0062,'#54341f',.006);
-  const mesh=new Mesh(s.mesh({ cell:.003,margin:.006,occlusion:.018,paint(color,p,n,ao) {
-    color.multiplyScalar((.9+.1*Math.sin(p.x*1390+p.z*465)*Math.cos(p.y*1125-p.z*318)+.24*Math.max(0,n.y))*ao);
-  } }),fist.material);
-  return { mesh,wrist };
-}
-
 export class Grip {
   constructor(arm) {
     this.arm=arm;
-    const { mesh,wrist }=openHand(arm.hand);
+    const { mesh,wrist }=makeOpenHand(arm.hand.material);
     mesh.scale.setScalar(1.1);
     this.wrist=wrist.multiplyScalar(1.1);
     this.hands=[-1,1].map(side=>{

@@ -154,8 +154,8 @@ function resize(){
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(resolution(innerWidth,innerHeight,devicePixelRatio,quality.value));
   renderer.setSize(innerWidth,innerHeight,false);
-  // Resizing the drawing buffer clears the paused view behind the dropdown.
-  if(ready && byId('travel')?.open) {
+  // Resizing the drawing buffer clears the paused view behind an open dialog.
+  if(ready && document.querySelector('dialog[open]')) {
     last=0;
     draw(performance.now(),true);
   }
@@ -244,6 +244,9 @@ pauseButton.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch') tap={id:e.pointerId,x:e.clientX,y:e.clientY};
 });
 pauseButton.addEventListener('pointercancel',()=>{tap=null;});
+// Pause on release. Suppress the synthetic click that some browsers then
+// deliver to the menu button newly under the same finger.
+pauseButton.addEventListener('touchend',e=>{ if(e.cancelable) e.preventDefault(); },{passive:false});
 pauseButton.addEventListener('pointerup',e=>{
   if(tap?.id!==e.pointerId) return;
   const moved=Math.hypot(e.clientX-tap.x,e.clientY-tap.y);

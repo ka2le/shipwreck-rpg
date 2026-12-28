@@ -12,6 +12,8 @@ import {makeTerrain} from '../../valley-01/terrain.js';
 import {lowerTerrain} from '../environment/terrain.js';
 import {openValley} from '../environment/valley/roam.js';
 import {finish} from '../environment/valley/land.js';
+import {remains} from '../trail.js';
+import {ranges,settle} from '../wildlife/ranges.js';
 
 const root=new URL('../wonders/',import.meta.url), sites=[];
 for(const dir of await readdir(root,{withFileTypes:true})) {
@@ -47,5 +49,18 @@ test('each destination has a complete bearing and each family can be approached 
     assert.ok(dx*Math.sin(yaw)+dz*Math.cos(yaw)>0,place.id);
     const floor=terrain.constrain(x,z);
     assert.ok(Math.hypot(x-floor.x,z-floor.z)<.06 && terrain.pond(x,z)>.96,place.id);
+  }
+});
+
+test('the first fish, both forks and the ridge pair start facing their own meal before the chase',()=>{
+  const pair=settle(terrain,ranges().find(s=>s.id==='spur-rats-0'));
+  const meals=remains.map(([x,z])=>({x,z})).concat(pair);
+  for(const [i,id] of ['rats','rats-hill','rats-pond',pair.id].entries()) {
+    const {label,start:{x,z,yaw}}=destination(guide,id);
+    assert.match(label,i===3 ? /Octo-rat pair/ : /Octo-rat ·/);
+    const dx=x-meals[i].x,dz=z-meals[i].z;
+    assert.ok(Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.01,id);
+    assert.ok(dx*Math.sin(yaw)+dz*Math.cos(yaw)>9,id);
+    assert.ok(meals.every(m=>Math.hypot(x-m.x,z-m.z)>9),id);
   }
 });

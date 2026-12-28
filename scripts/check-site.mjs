@@ -245,9 +245,9 @@ try{
   const valley=await open();
   const valleyStart=await grove(valley,'low',valleyUrl,true);
   assert.equal(await valley.locator('#teleport').count(),0);
-  // Three octo-rats at each of three meals. Nobody else hunts on the first trail.
+  // One at the first fish, another on each branch. The ridge pair streams in later.
   assert.equal(valleyStart.combat.carrion.length,3);
-  assert.equal(valleyStart.combat.rats.length,9);
+  assert.equal(valleyStart.combat.rats.length,3);
   assert.equal(valleyStart.position.hp,100);
   assert.equal(valleyStart.combat.sword.armed,false);
   // Keyboard activation must also work without focusing the button first.
@@ -260,9 +260,9 @@ try{
     {timeout:process.env.CI?240000:90000});
   await valley.keyboard.up('w');
   await valley.waitForFunction(()=>window.groveReport().combat.rats.some(t=>t.state==='windup'));
-  const firstPack=await report(valley);
-  assert.equal(firstPack.combat.rats.filter(t=>t.engaged).length,3);
-  assert.equal(firstPack.combat.rats.filter(t=>['windup','leap'].includes(t.state)).length,1);
+  const firstFight=await report(valley);
+  assert.deepEqual(firstFight.combat.targets.filter(t=>t.engaged).map(t=>t.id),['rat-1']);
+  assert.equal(firstFight.combat.rats.filter(t=>['windup','leap'].includes(t.state)).length,1);
   await shot(valley,'valley-sword');
   await valley.keyboard.press('r');
   await valley.waitForFunction(()=>window.groveReport().position.walked===0);
@@ -287,7 +287,7 @@ try{
   assert.equal(landed.position.debugFlight,false);
   assert.equal(landed.position.y,valleyStart.position.y);
   assert.equal(landed.position.hp,100);
-  console.log('Full world first pack, restart, satchel, debug flight and landing passed');
+  console.log('Full world lone rat, restart, satchel, debug flight and landing passed');
   // The sword waits in the hollow tree, comes to whoever walks up to it and is still there after a reload.
   const hollow=async()=>{
     await valley.goto(valleyUrl+'?debug&quality=phone&start=hollow',{waitUntil:'domcontentloaded'});
