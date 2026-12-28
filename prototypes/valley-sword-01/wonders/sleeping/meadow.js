@@ -2,7 +2,7 @@ import * as T from 'three';
 import { Rand, place, TAU } from '../../../valley-01/util.js';
 import { path, pools } from '../../../sleeping-hill-02/land.js';
 import { plantView } from '../../environment/vegetation.js';
-import { hill } from './place.js';
+import { hill, trees } from './place.js';
 
 // Borrow the valley's planted models. Their wind, footprints, sunlight
 // and distance fades use world coordinates, even here on the moving soil.
@@ -40,12 +40,9 @@ export function meadow({scene,quality,seed,noise},terrain) {
     if(terrain.shore(x,z)<1.24 && noise.n2(x*.49,z*.39)>-.18)
       grow(r.pick(['kingcup','sedge','butterbur']),x,z,r.range(.65,1.12));
   }
-  // Open the shoulders in different directions so the next ridge, the
-  // long flank and the break in the rocks all give views of the ponds.
-  for(const [x,z] of [[-5,21],[7,26],[14,12],[-12,8],[17,-4],[-14,-9],
-    [-7,-17],[13,-20],[-23,13],[25,8],[-18,-23],[5,-26],[-25,-9]]) {
-    grow(r.pick(['beech','spruce']),x,z,r.range(1.38,2.34),.09);
-    terrain.shade(x,z,1.4);
+  for(const [x,z,,size] of trees) {
+    terrain.shade(x,z,2.1*size);
+    if(r()<.45) grow(r.pick(['beech','spruce']),x+r.range(-3,3),z+2.7,r.range(.88,1.6),.09);
     for(let i=0;i<8;i++) grow(r.pick(['hazel','fern','bracken']),x+r.gauss()*2,z+r.gauss()*2,r.range(.71,1.34),.22);
   }
   for(const [name,list] of groups) {

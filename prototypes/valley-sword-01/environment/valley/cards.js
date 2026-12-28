@@ -252,7 +252,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const spare=[], group=new THREE.Group(); group.name=name; group.userData.materials=mats.flat(); parent.add(group);
   // Where a whole block can use the small sheet or one side view.
   const FAR=gone ? -1 : high ? 420 : phone ? 170 : 260;
-  const blocks=[], season=[0,0,0,0];
+  const blocks=[], moving=[], season=[0,0,0,0];
 
   // One block. Rows of 16 numbers stay in planting order and are dealt out anew as the eye goes round.
   function block(rows, away=null, host=group) {
@@ -297,11 +297,26 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
         E[8]=tone; E[9]=grade(s)*(kinds[k].range??1); E[10]=k; E[11]=season[2];
         E[12]=x; E[13]=trees.y[i]+low*tall; E[14]=z; E[15]=1;
         const tilt=trees.tilt?.[i]; if (tilt) { const [ax,az]=trees.axis, off=low*tall*Math.sin(tilt); E[12]-=az*off; E[13]=trees.y[i]+low*tall*Math.cos(tilt); E[14]+=ax*off; E[15]=1+tilt; }
-        const wide=trees.snow ? 420 : BLOCK, a=away ? 0 : floor(x/wide), b=away ? 0 : floor(z/wide), key=a*4096+b;
+        const wide=trees.snow ? 420 : BLOCK, single=away || trees.root;
+        const a=single ? 0 : floor(x/wide), b=single ? 0 : floor(z/wide), key=a*4096+b;
         if (!cells.has(key)) cells.set(key,{ rows:[], of:floor(a/2)*4096+floor(b/2) });
         cells.get(key).rows.push(...E);
       }
       const made=[...cells.values()].map(c=>({ of:c.of, b:block(c.rows,away,host) }));
+      // One small stand on moving ground. Keep the low edge of each
+      // portrait attached to its own trunk even after sorting by distance.
+      if (trees.root && made.length) {
+        const {b}=made[0], low=trees.y.map((y,i)=>b.from[i*16+13]-y);
+        b.mesh.boundingSphere.radius+=4;
+        moving.push(()=>{
+          const matrix=b.mesh.instanceMatrix;
+          for(let i=0;i<b.n;i++) {
+            const j=b.order?.[i] ?? i;
+            matrix.array[i*16+13]=b.from[j*16+13]=trees.y[j]+low[j];
+          }
+          matrix.needsUpdate=true;
+        });
+      }
       // In the distance four neighbours are drawn as one.
       if (!away && !trees.snow) for (const of of new Set(made.map(m=>m.of))) {
         const parts=made.filter(m=>m.of===of).map(m=>m.b); if (parts.length<2) continue;
@@ -317,7 +332,8 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     put(rows) { const b=block(rows); blocks.push(b); return b; },
     drop(b) { blocks.splice(blocks.indexOf(b),1); group.remove(b.mesh); b.mesh.dispose(); },
     // Ground and woods are drawn together from the nearest on, so that each hides what the other need not draw.
-    update(x, z) {
+    update(x, z, lifted=false) {
+      if(lifted) for(const follow of moving) follow();
       let turns=gone ? 0 : phone ? 1 : 3;
       for (const b of blocks) {
         const { mesh, box }=b, cx=(box[0]+box[1])/2, cz=(box[2]+box[3])/2;

@@ -53,7 +53,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   const beds=land.beds && drawBeds(env); yield;
   // Landmarks settle first. Trees and plants then keep clear of them.
   const marks=yield* createLandmarks(env); yield;
-  const plan=yield* plantForest(env,mountains), forest=yield* plant({ ...env, plan }); yield;
+  const plan=yield* plantForest(env,mountains), forest=yield* plant({ ...env, plan, clearings }); yield;
   if (land.paint) env.eachTrunk=forest.eachTrunk;
   // Keep the grazing grounds and snow beds clear of knee-high plants.
   env.bare.push(...clearings);

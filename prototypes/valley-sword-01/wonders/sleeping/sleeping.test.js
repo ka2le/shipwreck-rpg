@@ -8,6 +8,7 @@ import { poolRise, pools } from '../../../sleeping-hill-02/land.js';
 import { createFooting, EYE } from '../../footing.js';
 import { lowerTerrain } from '../../environment/terrain.js';
 import { finish } from '../../environment/valley/land.js';
+import { BROAD, createCards } from '../../environment/valley/cards.js';
 import { openValley } from '../../environment/valley/roam.js';
 import { hill, sites } from './place.js';
 import { create } from './index.js';
@@ -26,7 +27,27 @@ test('the meadow feathers into the survey without a lip',()=>{
   }
 });
 
-test('one moving floor carries the walker, pond beds, plants and vent through a breath',()=>{
+test('distant trunks follow their own roots when a turn reorders them',()=>{
+  const stand=site.plantTrees({height:()=>-75},seed), zero=stand.x.map(()=>0);
+  const kinds=Array.from({length:11},()=>({traits:BROAD,broad:true}));
+  const cards=finish(createCards({parent:new T.Group(),Q:{name:'low'},shared:{},show:[20,26],kinds,
+    plates:{frames:kinds.map(()=>({half:7,low:-.35,high:15})),colour:new T.Texture(),relief:new T.Texture()}}));
+  const [grove]=cards.sow({...stand,kind:stand.form,snow:zero,autumn:zero,wood:zero},k=>k,(t,i)=>[t.s[i],t.s[i]]);
+  assert.equal(grove.count,stand.x.length);
+  cards.update(hill.x-16,hill.z);
+  for(const side of [-1,1,1]) {
+    for(let i=0;i<stand.y.length;i++) stand.y[i]+=.02*i;
+    cards.update(hill.x+side*16,hill.z,true);
+    const m=grove.instanceMatrix.array;
+    for(let k=12;k<m.length;k+=16) {
+      const i=stand.x.findIndex((x,j)=>Math.hypot(x-m[k],stand.z[j]-m[k+2])<.001);
+      close(m[k+1],stand.y[i]-.35*stand.s[i]);
+    }
+  }
+  cards.dispose();
+});
+
+test('one moving floor carries the walker, pond beds, trees and vent through a breath',()=>{
   const world=finish(openValley(noise,lowerTerrain(makeTerrain(noise)),{beds:{clearings:sites,shapeGround}}));
   world.height=world.terrain.height;
   const player=startPose(world,site.start), scene=new T.Scene(), camera=new T.PerspectiveCamera();
@@ -47,6 +68,14 @@ test('one moving floor carries the walker, pond beds, plants and vent through a 
   }
   meadow.reset();
   walk(0);
+  const stand=site.plantTrees(world.land,seed);
+  const roots=stand.x.map((x,i)=>{
+    const z=stand.z[i];
+    assert.ok(world.terrain.blocked(x,z));
+    assert.ok(Math.abs(x-hill.x)>4 && world.loose.level(x,z)<world.height(x,z));
+    return world.height(x,z);
+  });
+  assert.ok(stand.s.filter(s=>s>=.9).length>=10);
   const water=scene.getObjectByName('Tarns'), pads=scene.getObjectByName('Rushes and floating pads');
   const tuft=scene.getObjectByName('Hillside valley-grass');
   const field=tuft.instanceMatrix.array;
@@ -58,14 +87,20 @@ test('one moving floor carries the walker, pond beds, plants and vent through a 
   const {x,z,y}=player, tile=world.land.probe(x,z).y;
   assert.equal(meadow.state().vapour,false);
   walk(117);
-  assert.ok(player.y>y+2.9);
+  assert.ok(player.y-y>2 && player.y-y<2.5);
+  for(const [i,base] of roots.entries()) {
+    const dy=world.height(stand.x[i],stand.z[i])-base;
+    close(stand.root(i)-stand.y[i],dy);
+    assert.ok(dy>0);
+  }
   close(player.y-EYE,world.height(x,z));
   close(feet.state().feet,world.height(x,z));
   close(world.land.probe(x,z).y,tile);
   close(field[i+1]-plantY,under()-soilY);
-  close(pads.position.y,poolRise);
+  const rise=poolRise*meadow.state().breath;
+  close(pads.position.y,rise);
   for(const [k,p] of spots.entries()) {
-    close(world.height(p.x,p.z)-beds[k],poolRise);
+    close(world.height(p.x,p.z)-beds[k],rise);
     close(world.loose.level(p.x,p.z),water.position.y+hill.y);
     assert.ok(world.loose.level(p.x,p.z)-world.height(p.x,p.z)>.5);
   }

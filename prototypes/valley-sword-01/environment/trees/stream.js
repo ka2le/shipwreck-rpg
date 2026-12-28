@@ -96,7 +96,7 @@ function shadow(group,plates,k) {
 
 // The terrain survey remains the sole authority for solids, undergrowth,
 // wildlife and rock shelves. The render list has its own species column.
-export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
+export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearings=[]}) {
   const step=.45, {trees,slopes,rocks}=plan, group=new THREE.Group(), view=plantView(step,.025);
   group.name='treegen-woods';
   const near=index(trees);
@@ -114,7 +114,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
   const cards=yield* createCards({parent:group,kinds,Q,shared,seasons,painted:true,plates,loaded,show:[reach*.56,reach*.84]});
   const height=(source,i)=>source.own?.get(i)?.tall ?? source.tall?.[i] ?? source.s[i]*(.81+.38*source.h[i]);
   const size=(source,i)=>[source.s[i],height(source,i)];
-  const rows=[], circle=new THREE.Matrix4(), over=new THREE.Matrix4(), way=new THREE.Vector3();
+  const rows=[], moving=[], circle=new THREE.Matrix4(), over=new THREE.Matrix4(), way=new THREE.Vector3();
   function add(source,mode,portraitOnly=false) {
     const host=new THREE.Group(), form=source.form ?? source.kind.map((_,i)=>source.own?.get(i)?.form ?? variety(source,i,land));
     cards.group.add(host);
@@ -137,17 +137,34 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
         autumn:(source.autumn?.[i] ?? autumn)*(kinds[k].broad?1:.19)};
     }
     rows.push({host,mode,lookup,at});
+    if(source.root) moving.push(()=>{
+      let moved=false;
+      for(let i=0;i<source.y.length;i++){
+        const y=source.root(i);
+        if(source.y[i]===y)continue;
+        source.y[i]=y;
+        const p=cache[i];
+        if(p){
+          p.my=y+p.centre;
+          p.matrix.elements[13]=p.y=y;
+          p.dx=undefined; // resample the slope beneath the root flare
+        }
+        moved=true;
+      }
+      return moved;
+    });
   }
   add(trees,'valley');yield;
   if(slopes){ add(slopes,'valley',true); yield; }
   if(land.breaker?.trees){ add(land.breaker.trees,'valley'); yield; }
+  for(const site of clearings)if(site.plantTrees)add(site.plantTrees(land,seed),'valley');
   for(const [mode,source] of Object.entries(art.rows))add(source,mode,mode==='stand');
   const slots=species.map((id,k)=>({id,k,proxy:shadow(group,plates,k),visible:[],cast:[],flat:[],d:Infinity}));
   const query=(x,z,r,visit)=>{
     for(const row of rows)if(row.host.visible && row.lookup)row.lookup(x,z,r,i=>visit(row.at(i)));
   };
   const maxResident=high?9:phone?4:7, ahead=high?12:7;
-  let changed=true, disposed=false, lx=0,lz=0, wasRevealed, pending=0, sway=0;
+  let changed=true, disposed=false, lx=0,lz=0, wasRevealed, pending=0, sway=0, wasMoving=false;
   function show(x,z,revealed) {
     const distance=hypot(x,z+30);
     for(const {mode,host} of rows)host.visible=mode==='valley'?revealed:
@@ -252,15 +269,22 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
       boulders.strike();
     },
     update(x,z,camera,gate,through=false){
+      // One last update returns the distant stand to the resting survey.
+      let lifted=false;
+      if(land.moving || wasMoving)for(const follow of moving) lifted=follow() || lifted;
+      wasMoving=!!land.moving;
       // The first pass has no camera. Select all four distance and season
       // shaders before compile() so crossing the grove lip just reveals them.
-      cards.update(x,z);
+      cards.update(x,z,lifted);
       if(!camera)return;
       show(x,z,parent.visible);
       // In a storm a crown can lean into the picture from just outside it.
       const lean=shared.uGale?.value.z>.05?1.5:0;
       if(lean!==sway){ sway=lean;changed=true; }
-      if(!view.update(camera.position,camera,changed || wasRevealed!==parent.visible))return;
+      if(!view.update(camera.position,camera,changed || wasRevealed!==parent.visible)){
+        if(lifted)gather(x,z);
+        return;
+      }
       changed=false;wasRevealed=parent.visible;lx=x;lz=z;
       if(!through)queue(x,z,false,gate);
       gather(x,z);

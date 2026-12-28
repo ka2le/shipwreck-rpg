@@ -6,7 +6,8 @@ import { outcrop } from '../../../sleeping-hill-03/stone.js';
 import { waterside } from '../../../sleeping-hill-03/waterside.js';
 import { kin } from '../../environment/leaf.js';
 import { swap } from '../../environment/valley/ground.js';
-import { hill, sites } from './place.js';
+import { GIRTH } from '../../environment/valley/timber.js';
+import { hill, sites, trees } from './place.js';
 import { hillside } from './soil.js';
 import { meadow } from './meadow.js';
 import { ripples } from './ripples.js';
@@ -78,6 +79,8 @@ export function create(ctx) {
   // Leave the arms of the split accessible right down to the wet gravel.
   for(const [x,z,r] of [[-.49,-2,.69],[.19,-3.39,1.04],[.56,-4.59,.66]])
     ctx.terrain.solid(hill.x+x,hill.z+z,r,true);
+  for(const [x,z,form,size] of trees)
+    ctx.terrain.solid(hill.x+x,hill.z+z,(GIRTH[form] ?? .42)*size,true);
   function prepare() {
     patch ??=makeHill(ctx,clock);
     world.land.moving=patch.terrain.surface;
@@ -105,7 +108,7 @@ export function create(ctx) {
       if(d>=130) return;
       patch.rings.update(dt,d);
       clock.value=(clock.value+dt)%9.7;
-      const next=breathing(clock.value)*(reduced?.45:1);
+      const next=breathing(clock.value)*.72*(reduced?.45:1);
       const {terrain}=patch;
       // Take the rise out of the walking lag. A jump leaves the soil
       // behind and uses the ordinary gravity and the live landing height.
