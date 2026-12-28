@@ -217,6 +217,10 @@ async function boot(){
   starting=true;started=performance.now();
   try{
     const walks={
+      'wind-walk-02':()=>import('../prototypes/wind-walk-02/trail.js'),
+      'walking-mountain-02':()=>import('../prototypes/walking-mountain-02/trail.js'),
+      'night-cave-02':()=>import('../prototypes/night-cave-02/trail.js'),
+      'sky-jellies-02':()=>import('../prototypes/sky-jellies-02/trail.js'),
       'wind-walk-01':()=>import('../prototypes/wind-walk-01/trail.js'),
       'walking-mountain-01':()=>import('../prototypes/walking-mountain-01/trail.js'),
       'night-cave-01':()=>import('../prototypes/night-cave-01/trail.js'),
@@ -238,7 +242,8 @@ async function boot(){
     const {createGrove}=await walks[study]();
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
-    const edgePass=['wind-walk-01','walking-mountain-01','night-cave-01','sky-jellies-01',
+    const edgePass=['wind-walk-02','walking-mountain-02','night-cave-02','sky-jellies-02',
+      'wind-walk-01','walking-mountain-01','night-cave-01','sky-jellies-01',
       'root-door-02','season-tree-02','sleeping-hill-02',
       'root-door-01','season-tree-01','rising-falls-01','treegen-02','treegen-03'].includes(study)
       || (study==='treegen-01' && qualities.includes(requested));

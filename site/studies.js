@@ -3,6 +3,10 @@ import './studies.css';
 
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
+  ['wind-walk-02', 'Walk on the wind – Test 2', 'Follow the sunlit leaves around both bends above the river.'],
+  ['night-cave-02', 'Enter the night inside a rock – Test 2', 'Walk downhill through the stone to a pool under the stars.'],
+  ['walking-mountain-02', 'Watch a mountain shift – Test 2', 'Watch the summit slide as birds rise from the cliffs and lake.'],
+  ['sky-jellies-02', 'Watch giant jellyfish swim overhead – Test 2', 'Look above the clouds for the blue jellyfish and its glowing threads.'],
   ['wind-walk-01', 'Walk on the wind – Test 1', 'Follow the leaves out over the gorge. Stop above the river.'],
   ['night-cave-01', 'Enter the night inside a rock – Test 1', 'Step through the boulder and wade into the moonlit lake.'],
   ['walking-mountain-01', 'Watch a mountain walk – Test 1', 'Watch the double summit just to the right of the sun.'],
