@@ -69,11 +69,13 @@ export function createView(renderer) {
     uniforms,
     // How many pixels something one metre wide covers one metre before the eye.
     scale(camera) { renderer.getDrawingBufferSize(size); return size.y*.5*camera.projectionMatrix.elements[5]; },
-    // A picture nobody looks at, only so that everything in it is ready when somebody does.
-    touch(scene,camera) {
+    // A picture nobody looks at, only so that everything in it is ready when somebody does. reach is how far it goes.
+    touch(scene,camera,reach=camera.far) {
       fit();
       target.viewport.set(0,0,8,8); target.scissor.set(0,0,8,8); target.scissorTest=true;
-      render(scene,camera);
+      const { far }=camera;
+      camera.far=reach; camera.updateProjectionMatrix();
+      try { render(scene,camera); } finally { camera.far=far; camera.updateProjectionMatrix(); }
     },
     // Draws scene for camera, as far as it can be seen through a gap at { x, y, z, turn }. side is where the land that is
     // shown lies: 1 on the open side of the gap, -1 on the other. part comes from cover().

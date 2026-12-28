@@ -117,6 +117,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   const noise = Noise(seed), root = new THREE.Group();
   root.name = 'awakening-grove';
   const art=await trees?.nursery(Q), opening=trees?.opening(art);
+  if (art) art.send=texture=>renderer.initTexture(texture);
   const tex = await run(makeTextures(Q, seed, noise, renderer.capabilities.getMaxAnisotropy(), {worn: !flightStart, art}));
   tex.wild = paintWild(Q.wild, seed, Math.min(Q.aniso, 4)); await breathe();
   if (!art) tex.needles = await run(paintNeedles(Q.needles, seed, Math.min(Q.aniso, 4), !flightStart));

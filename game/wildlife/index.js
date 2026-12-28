@@ -153,6 +153,7 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
   return {
     prepare, update,
     get pace() { return snare > 0 ? .24 : 1; },
+    get count() { return families.length; },
     reset(retry) {
       snare = 0;
       if (!retry) memory.clear();

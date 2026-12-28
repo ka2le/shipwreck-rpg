@@ -18,15 +18,17 @@ const { cos, exp, hypot, max, min, sin }=Math;
 const NEAR=150;            // metres from which the hollow is prepared
 const FAR=[25,33];         // where the snow in a gap can no longer be told from the wood
 const SHUT=.18;            // how far the ice of an open gate has melted while nothing stands behind it yet
+// The unseen pictures of a place that has just been gathered: how many metres they reach, and how far round they look.
+const REACH=[[9,0],[26,0],[60,0],[140,0],[400,0],[4200,0],[90,1.6],[90,3.1],[90,-1.6]];
 const paintings=import.meta.glob('./views/*.webp',{ eager:true,query:'?url',import:'default' });
 
 export function createPortals({ scene,world,renderer,quality,shared,sound,pose,seed,open=[] }) {
-  const view=createView(renderer), eye=new T.PerspectiveCamera(), beyond=new T.PerspectiveCamera(), marks=waymarks(open), say=voice(sound);
+  const view=createView(renderer), eye=new T.PerspectiveCamera(), beyond=new T.PerspectiveCamera(), aside=new T.PerspectiveCamera(), marks=waymarks(open), say=voice(sound);
   const valley={ height:world.height,constrain:world.constrain,loose:world.loose }, L={}, P={}, ghost={ x:0,y:0,z:0 };
   const group=new T.Group(); group.name='gates'; scene.add(group);
   let hollow=null, building=null, disposed=false, ways=[], inside=false;
   let here=null, came=null;                         // the gate the valley is gathered around, and the one last walked through
-  let arrived=false, leaving=false, calm=0, idle=0, carry=()=>{}, turned=()=>{}, moved=()=>{};
+  let arrived=false, leaving=false, calm=0, idle=0, stirred=0, carry=()=>{}, turned=()=>{}, moved=()=>{};
   const chill={ value:0 };                          // 1 for somebody who stands in the moonlight
   const y0=g=>g.y ??= valley.height(g.x,g.z);
   const outside=(g,u,v)=>{ const { x,z }=place(g,u,v,P); return valley.height(x,z)-y0(g); };
@@ -196,19 +198,24 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
       beyond.position.set(P.x,y0(here)+1.62,P.z); beyond.rotation.set(0,here.turn+Math.PI,0); beyond.updateMatrixWorld();
       world.update(time,dt,beyond);
       calm=world.settled?.() ? calm+1 : 0;
-      // Once it stands, a small picture sends all of it to the graphics card.
-      if (calm===2 || calm===5) hide(()=>view.touch(scene,beyond));
-      if (calm>6) { arrived=true; idle=0; world.behind?.(false); }
+      // Once it stands, small pictures send all of it to the graphics card, a little further each time.
+      if (calm>1 && calm<=REACH.length+1) glance(...REACH[calm-2]);
+      if (calm>REACH.length+1) { arrived=true; idle=stirred=0; world.behind?.(false); }
     } else if (part || (idle+=dt)>.25) {
       world.update(time,part ? dt : idle,beyond);
       idle=0;
     } else shared.uTime.value=time;
     ghost.x=beyond.position.x; ghost.y=beyond.position.y; ghost.z=beyond.position.z;
     for (const o of ways) { settle(o,dt); look(o,eye); o.back.mesh.visible=true; }
+    if (arrived && stirred) glance(60,--stirred*T.MathUtils.degToRad(80));
     if (arrived && part) hide(()=>view.draw(scene,beyond,spot(here,y0(here)),1,part));
     hollow.scene.getObjectByName('snowfall').material.uniforms.uPx.value=view.scale(eye);
     say.within(dt,ways,eye);
     moonlit(()=>renderer.render(hollow.scene,eye));
+  }
+  function glance(reach,round) {
+    aside.copy(beyond,false); aside.rotateOnWorldAxis(T.Object3D.DEFAULT_UP,round); aside.updateMatrixWorld();
+    hide(()=>view.touch(scene,aside,reach));
   }
   // Nobody sees the hollow through a window through a window.
   function hide(render) {
@@ -222,6 +229,8 @@ export function createPortals({ scene,world,renderer,quality,shared,sound,pose,s
     // Where the walker would be out in the valley. Its animals keep to that.
     get ghost() { return inside ? ghost : null; },
     get ready() { return !!hollow; },
+    // An animal has come to the place behind the gap. It is made ready before anybody meets it.
+    stir() { stirred=5; },
     // Who has to know: carry(pose,dy) and turned(angle) for what follows the body, moved({ into,gate,elsewhere }) for the rest.
     tell(on) { ({ carry=carry,turned=turned,moved=moved }=on); },
     // A place in the valley for somebody who comes back after a change of detail.

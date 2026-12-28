@@ -166,7 +166,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
       if(slot.model || slot.loading || slot.retry>performance.now())continue;
       if(first ? slot.d>0 : pending>=2)break;
       slot.loading=true;pending++;
-      const job=loadTree(slot.id).then(file=>{
+      const job=loadTree(slot.id).then(file=>first?file:send(file)).then(file=>{
         if(disposed || !slot.wanted){ releaseTree(file);return; }
         slot.model=detail(group,slot.id,file,shared,reach*kinds[slot.k].range);
         loaded[slot.k]=1;
@@ -177,6 +177,15 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
       jobs.push(job);
     }
     if(first)return Promise.all(jobs);
+  }
+  // Its pictures go to the graphics card one frame at a time, before the first tree of its kind is seen up close.
+  async function send(file) {
+    for(const {material} of [file.wood,file.leaves].filter(Boolean))for(const t of [material.map,material.normalMap]){
+      if(!t || !art.send || disposed)continue;
+      art.send(t);
+      await new Promise(requestAnimationFrame);
+    }
+    return file;
   }
   function gather(x,z) {
     for(const s of slots)s.visible.length=0;

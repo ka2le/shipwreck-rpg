@@ -168,11 +168,13 @@ export async function encounters(options) {
 
   // Somebody in the snow behind a gate is out of reach. Meanwhile the animals around that gate go on with their lives,
   // so that nobody appears out of nothing when the walker comes out.
+  let about=0;
   function apart(dt,{x,y,z}) {
     const was={x:player.x,y:player.y,z:player.z};
     Object.assign(player,{x,y,z});
     ctx.apart=true;
     try { hollow.update(dt); } finally { ctx.apart=false; Object.assign(player,was); }
+    if(hollow.count!==about) { if(hollow.count>about) portals.stir(); about=hollow.count; }
   }
   portals?.tell({
     carry(p,dy) { footing.carry(p,dy); },
