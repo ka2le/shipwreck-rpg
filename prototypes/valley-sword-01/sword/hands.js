@@ -100,6 +100,36 @@ function seam(color, distance, along) {
   if (Math.cos(along * .98) > -.3) color.lerp(thread, .72 * (1 - smoothstep(Math.abs(distance - 3.9), .3, 1.25)));
 }
 
+// Palm down. The index and middle knuckles lead, the last two curl inwards
+// and the thumb crosses the fingertips, leaving the striking surface free.
+export function makeFist(material) {
+  const s = new Sculpt(), wrist = V(.001, .004, .064), studs = [];
+  s.ball([0, 0, 0], [44, 21, 46], hide, 12);
+  s.chain([[1, 0, 24, 24], [0, 3, 43, 26], [1, 4, 67, 28]], hide, 15);
+  s.ball([13, -16, 8], [28, 16, 34], lining, 10);
+  for (const [x, r, length, height] of [[-33, 12.1, 45, 37], [-10, 12.4, 48, 40], [12, 11.6, 44, 37], [32, 10.3, 37, 31]]) {
+    const z = -length;
+    s.chain([[x * .78, 4, 5, r * 1.13], [x, 7, z + 10, r * 1.31], [x, 5, z, r * 1.18]], hide, 7);
+    s.chain([[x, 5, z, r * 1.18], [x * 1.03, -height + 8, z - 5, r * 1.05],
+      [x, -height, z + 5, r], [x * .97, -height + 1, z + 23, r * .93],
+      [x * .89, -height + 10, z + 33, r * .88]], hide, 1.8);
+    s.ball([x, 13, z + 3], [r * .94, 10, 14], pad, 3, [-.42, 0, 0]);
+    studs.push([[x, -height, z + 3], [0, -.97, -.27], r * .6]);
+  }
+  s.chain([[-18, -6, 30, 20], [-38, -16, 12, 18], [-46, -33, -10, 15]], hide, 9);
+  s.chain([[-46, -33, -10, 15], [-35, -49, -19, 14.5], [-19, -56, -17, 13.6], [1, -56, -11, 12]], pad, 2.4);
+  studs.push([[0, -56, -12], [0, -1, .06], 7, 12]);
+  const mesh = glove(s, material, studs, (c, p, n) => {
+    const {x, y, z} = p;
+    if (y > 8) seam(c, z + 19 - .005 * x * x, x);
+    if (y < -47 && z > -26) seam(c, -z + .27 * x - 5, x);
+    if (z > 20) seam(c, 44 - z + .08 * x, x + y);
+    if (z < -27) c.multiplyScalar(.79 + .45 * smoothstep(Math.abs(y + 17), 3, 17));
+    c.multiplyScalar(1 + .26 * Math.abs(n.y));
+  });
+  return {mesh, wrist};
+}
+
 // The fingers wrap a 32 mm shaft. The lowest two curl more tightly than the
 // index and middle fingers. The thumb closes firmly onto the far side of the wrap.
 export function makeHand() {
@@ -154,8 +184,8 @@ function turned(profile, material, shape) {
 
 export function makeForearm(material) {
   const rings = [];
-  for (let y = -650; y <= -150; y += y < -350 ? 20 : 8) {
-    rings.push([55 + 30 * smoothstep(-y, 150, 500), y, '#215758']);
+  for (let y = -850; y <= -150; y += y < -350 ? 20 : 8) {
+    rings.push([48 + 7 * smoothstep(-y, 150, 177) + 30 * smoothstep(-y, 150, 500), y, '#215758']);
   }
   rings.push([51, -147, '#102522'], [48, -146, lining]);
   rings.push([51, -145, hide], [51, -136, lining], [50, -134, pad], [50, -132, lining]);
