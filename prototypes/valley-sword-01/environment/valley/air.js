@@ -6,6 +6,8 @@ import { TAU, Rand, lerp, smooth } from '../../../valley-01/util.js';
 import { cellUV } from '../../../valley-01/textures.js';
 import { LAKE, PLACES } from './geography.js';
 import { FALLS } from './gorge.js';
+import { TOUCH } from './rise.js';
+import { sweptLeaves } from './rising.js';
 import { VALLEY_AIR } from './ground.js';
 import { LAND } from './habitat.js';
 import { VENTS } from './stones.js';
@@ -78,13 +80,20 @@ export function createAir({ parent, land, Q, seed, tex, shared, seasons, px }) {
       }`,
   })),'falling-leaves',1);
 
+  const swept=land.rising && sweptLeaves(leaves);
+  if (swept) { group.add(swept); mats.push(swept.material); }
+
   // ---- steam, spray and mist: soft upright sheets that turn to the eye ----
   const spot=[], plane=[], look=[], order=[];
   const sheet=(x,y,z,w,h,k,rise,near)=>{ const s=R(), b=spot.length/3; for (const [u,v] of [[-1,0],[1,0],[-1,1],[1,1]]) { spot.push(x,y,z); plane.push(u,v,w,h); look.push(s,k,rise,near); } order.push(b,b+1,b+2,b+1,b+3,b+2); };
   const some=(h,l,p)=>high ? h : phone ? p : l;
   for (const [x,z,s] of VENTS) for (let i=0; i<some(6,4,2); i++) { const X=x+R.gauss()*.4*s, Z=z+R.gauss()*.4*s; sheet(X,land.height(X,Z)-.2,Z,R.range(2.2,4.4)*s,R.range(5,13)*s,R.range(.42,.62)*some(1,1.15,1.5),1,1.2); }
   { const f=PLACES.fall; for (let i=0; i<some(12,7,3); i++) sheet(f.x+1+R.gauss()*4.5,3.1,-1385+R.range(-1.5,7),R.range(7,15),R.range(5,14),R.range(.34,.55),.55,3); }
-  if (land.paint) for (let i=0;i<some(23,16,8);i++) {
+  if (land.rising) for (let i=0;i<some(16,11,5);i++) { // where the rising river comes down again, and a little along the wall behind it
+    if (i%4===3) sheet(FALLS.x+3+R.range(-1,1),FALLS.pool+R.range(2,16),FALLS.z+R.gauss()*4,R.range(8,13),R.range(16,30),R.range(.16,.30),1.3,2);
+    else sheet(TOUCH.x+R.range(-3,2),TOUCH.y-.6,TOUCH.z+R.gauss()*4,R.range(7,12),R.range(4,9),R.range(.24,.46),.42,2);
+  }
+  else if (land.paint) for (let i=0;i<some(23,16,8);i++) {
     sheet(FALLS.x+12+R.range(-1,7),FALLS.pool-1,FALLS.z+R.gauss()*6,R.range(9,17),R.range(9,18),R.range(.24,.57),.48,1.5);
   }
   for (let i=0; i<some(10,6,3); i++) { // on the lake, thickest under the far shore
@@ -121,6 +130,7 @@ export function createAir({ parent, land, Q, seed, tex, shared, seasons, px }) {
   return {
     update(time,dt,eye) {
       uOn.value=smooth(-58,-76,eye.z); drift.visible=uOn.value>0;
+      if (swept) swept.visible=hypot(eye.x-FALLS.x,eye.z-FALLS.z)<190;
       leaves.visible=land.paint ? land.season(eye.x,eye.z,0).autumn>.04 : hypot(eye.x-wood.x,eye.z-wood.z)<wood.r+30;
     },
     day(v) { uDay.value=v; },

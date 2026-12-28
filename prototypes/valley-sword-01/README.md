@@ -26,6 +26,17 @@ These links start nine metres before the gate, on the side where it shows nothin
 
 [places.js](portals/places.js) holds the six places and the trees that grow there. [hollow.js](portals/hollow.js) is the land in between, [view.js](portals/view.js) draws one land into the gap of the other and [index.js](portals/index.js) looks after the step through and gathers the valley around the next gate. The glimpses through the ice in `portals/views` are pictures of the real places and need another shot after a change there.
 
+## The river that climbs
+
+Do you dare to let go when the river takes you? [Stand by the log bridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=falls), step off the log on the side of the falls and drift. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/304a3ad/prototypes/valley-sword-01), where the water fell like any other.
+
+- **The great fall runs upwards.** The river slides in under the cliff, stands up as smooth as glass, is torn to threads on the way and leaps the edge into a pool on the rim. Rain rises from the pool. Fish, planks and a barrel come along.
+- **The ride.** From the bridge on, the current draws a swimmer in. It takes about eight seconds to the top and costs no health. Step sideways to move across the stream. **Space** leaps out of it. The view turns out over the valley by itself, unless you look around.
+- **The way down.** The air beside the river rises too. Whoever walks off the rim there comes down slowly, all the way to the water. Going through the middle of the edge only sends you back up. The wood behind the pool also leads down to the trail on foot.
+- **The pool.** Something has been [washed ashore](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=rim) up there.
+
+[rise.js](environment/valley/rise.js) is the path of the water, shared by the picture, the ride and everything that is carried. [rising.js](environment/valley/rising.js) draws it and [upriver.js](upriver.js) adds the sounds, the cargo and the chest. With `rising:false` in [main.js](main.js) the old fall is back. The first sketch is [the study](../rising-falls-01/README.md).
+
 ## The white rabbit
 
 Would you follow it? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and keep an eye on the wood while you walk along the shore. It grew out of [the study of the rabbit and the stag](https://ka2le.github.io/shipwreck-rpg/prototypes/white-stag-01/?start=rabbit).

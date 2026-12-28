@@ -23,6 +23,7 @@ import { createLoot } from './loot/index.js';
 import { createDrops } from './loot/drops.js';
 import { createVent } from './vent/index.js';
 import { createSkyEvent } from './sky-event.js';
+import { createUpriver } from './upriver.js';
 import { createApparition } from './apparition/index.js';
 import { population } from './wildlife/population.js';
 import { burrow, roamers } from './wildlife/ranges.js';
@@ -114,6 +115,7 @@ export async function encounters(options) {
   const drops=ctx.drops=register(createDrops(ctx));
   const sky=ctx.sky=register(createSkyEvent(ctx));
   const finds=register(createFinds(ctx));
+  const river=world.land.rising && register(createUpriver(ctx,footing));
   const apparition=register(createApparition(ctx));
   const model=await ratModel.catch(error=>{throw Object.assign(error,{model:'octo-rat'});});
   function ratAt(id,site) {
@@ -235,7 +237,7 @@ export async function encounters(options) {
       for(const actor of actors) {
         // Retry keeps cleared fights and collected trinkets. The remaining
         // hunters return to their dens before the player moves.
-        if(retry && (actor===loot || actor===sky || actor===drops || actor.target?.hp===0)) continue;
+        if(retry && (actor===loot || actor===sky || actor===drops || actor===river || actor.target?.hp===0)) continue;
         actor.reset();
       }
     },
@@ -244,7 +246,7 @@ export async function encounters(options) {
       return {
         sword:sword.state(), footing:footing.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
         loot:loot?.state(),drops:drops.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
-        snails:valley.snails(),hollow:hollow.state(),finds:finds.state(),apparition:apparition.state(),
+        snails:valley.snails(),hollow:hollow.state(),finds:finds.state(),apparition:apparition.state(),river:river && river.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };
     },

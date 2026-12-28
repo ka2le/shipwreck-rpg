@@ -1,3 +1,4 @@
+import { BROW, FALLS } from './gorge.js';
 import { CLEARED, LAWN, SEAT, TRODDEN } from '../../apparition/place.js';
 import { GAPS, LAWNS as GATEWAYS } from '../../portals/places.js';
 
@@ -9,6 +10,9 @@ export const KEEPS=[...WHIRL,{ ...SEAT,shade:.2 },...GAPS];
 // Low growth stays low around these.
 export const LAWNS=[LAWN,...TRODDEN];
 export const GLADES=[...WHIRL.map(({ x,z },i)=>({ x,z,r:i<3 ? 2.4 : 5.2 })),...CLEARED,...GATEWAYS];
+
+// Open sky over the pool above the great fall, where the river comes down and goes on up. Only while it climbs.
+export const BRIM=[{ x:BROW.x,z:BROW.z,r:12.2 },{ x:FALLS.x-3,z:FALLS.z,r:9.5 }];
 
 // Behind the standing stones on the highest summit lies a garden that never freezes. land.js takes the snow away
 // there and cover.js plants it. thawed is 1 in the middle of it and 0 where the snow begins.

@@ -15,7 +15,7 @@ import { GIRTH, timber, dice } from './timber.js';
 import { districtTrees } from './crowns.js';
 import { createBoulders } from './boulders.js';
 import { inStone } from './rock-garden.js';
-import { GLADES } from './keeps.js';
+import { BRIM, GLADES } from './keeps.js';
 import { gateTrees } from '../../portals/places.js';
 
 const { abs, floor, hypot, max, min }=Math;
@@ -51,7 +51,7 @@ function nearby(circles, S=32) {
 
 // Set trees and stones by looking at the ground they would stand on. Returns plain typed lists.
 export function* plantForest({ land, woodland, patch, solids, seed, reserved, bare=[], camps=[], dense=false }) {
-  if (dense) bare=[...bare,...GLADES];
+  if (dense) bare=[...bare,...GLADES,...(land.rising ? BRIM : [])];
   const PITCH=land.paint ? 6.35 : 8.2;
   const occupied=(x,z,r)=>reserved?.(x,z,r) || land.paint && bare.some(b=>abs(x-b.x)<r+b.r && (x-b.x)**2+(z-b.z)**2<(r+b.r)**2);
   const list=()=>({ x:[], y:[], z:[], s:[], a:[], kind:[], h:[], leanX:[], leanZ:[] }), wild=list(), stand=list(), rocks={ x:[], y:[], z:[], r:[], h:[], a:[], v:[] };
