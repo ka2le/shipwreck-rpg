@@ -13,7 +13,7 @@ Would you follow it? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/pro
 
 <details><summary>Where it lives</summary>
 
-- The clearing lies west of the shore trail, between the giant Elder and the scavengers. [Start within sight of it](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=white-rabbit) and walk straight ahead.
+- The clearing lies west of the shore trail, a little way past the turtle-like Mantleback. [Start within sight of it](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=white-rabbit) and walk straight ahead.
 - The stag gallops west to a rock before the cliff, leaps up and waits there. Glowing hoofprints lead to it for three quarters of a minute. Come close to the rock and it goes into the light.
 
 </details>
