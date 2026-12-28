@@ -88,6 +88,8 @@ export function* openValley(noise, lower, options) {
   const land=yield* surveyLand(noise,lower,options), room=yield* chart(land), solids=circles();
   if (land.paint && options?.beds) land.beds=yield* layBeds(land,options.beds.clearings);
   land.holds=createHolds();
+  // Nothing else grows, roams or lands on the wave that turned to earth. The walker's own feet pass (see scramble.js).
+  if (land.breaker) for (const { x,z,r } of land.breaker.closed()) solids.add(x,z,r).pass=true;
   const push=solidsPush(solids), terrain={ ...lower, height:land.height, normal:land.normal, pathDist:land.pathDist, pond:land.pond,
     solid(x,z,r,tree) { lower.solid(x,z,r,tree); solids.add(x,z,r,tree); },
     blocked:(x,z,pad=0)=>lower.blocked(x,z,pad) || solids.hits(x,z,pad),

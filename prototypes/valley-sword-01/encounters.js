@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { inGrove, limitMaps, release } from '../living-grove-01/wildlife/index.js';
@@ -191,7 +191,15 @@ export async function encounters(options) {
       if(!player.debugFlight) ctx.bites?.step(dt,ctx,sword);
       return dt;
     },
-    before(dt){ sword.camera(dt); },
+    before(dt){
+      sword.camera(dt);
+      const lean=player.debugFlight ? 0 : footing.lean(player);
+      if(!lean) return;
+      // The whole view turns over with the ground under the feet.
+      const {ax,az}=world.land.breaker.way, turn=new Quaternion().setFromAxisAngle(new Vector3(ax,0,az),lean), eye=new Vector3(player.x,player.y,player.z);
+      camera.position.sub(eye).applyQuaternion(turn).add(eye);
+      camera.quaternion.premultiply(turn);
+    },
     after(dt){ sword.render(dt); satchel.update(); },
     satchel,gear,
     reset(retry) {

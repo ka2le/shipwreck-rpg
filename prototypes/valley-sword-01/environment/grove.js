@@ -157,7 +157,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   // One field covers the lower walk and the whole valley past it. The first wood still plants itself by
   // the lower walk's own trails and gives way only where a newer trail leaves them.
   // The flying course is authored against the original slopes and treetops.
-  const lower=lowerTerrain(terrain), ways=await run(openValley(noise,lower,{strokes:flightStart ? null : strokes,beds})), wide=ways.terrain;
+  const lower=lowerTerrain(terrain), ways=await run(openValley(noise,lower,{strokes:flightStart ? null : strokes,beds,breaker:dense})), wide=ways.terrain;
   if(!flightStart) shared.uSoil.value=soilMap(wide.height); // nothing blows over the flying course
   const open=(x,z,pad)=>{ if(z>-54) return false; const t=ways.land.trail(x,z); return t.d<t.w+pad; };
   const joined={...lower,height:wide.height,normal:wide.normal,solid:wide.solid};
