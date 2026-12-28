@@ -136,13 +136,13 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     const own=(i*73856093)^(j*19349663)^(seed*83492791), R=Rand(own>>>0), sets=[], x0=i*C, z0=j*C;
     let G=R; // whose luck a plant depends on: its cell's, or that of its family alone
     if (abs(x0+4)<40 && z0>-66 && z0<34) return sets;
-    const roofs=bare.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<b.r+6.5), lawns=grazed.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<GRAZED+12);
+    const roofs=bare.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<b.r+6.5), lawns=grazed.filter(b=>hypot(x0+4-b.x,z0+4-b.z)<(b.reach ?? GRAZED)+12);
     function set(name,x,z,s,facts,ledge) {
       const stem=stock[name] ? name : stand[name], id=stock[stem]; if (!id) return false;
       for (const b of roofs) if ((x-b.x)**2+(z-b.z)**2<b.r*b.r) return false;
       // Round a big animal everything is kept short, so that it can be made out from the trail.
       for (const b of lawns) {
-        const most=(.42+.03*hypot(x-b.x,z-b.z))/tall[stem];
+        const most=((b.low ?? .42)+(b.slope ?? .03)*hypot(x-b.x,z-b.z))/tall[stem];
         if (s>most) { if (most<.36*s) return false; s=most; }
       }
       const kind=KINDS[name], p=land.probe(x,z), d=p.trail-p.half;
@@ -251,6 +251,16 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     return sets.map(a=>a && new Float32Array(a));
   }
 
+  // Ground that turns over brings plants of its own, each with its own way up (see breaker/meadow.js).
+  function turned(i,j,distant=false) {
+    const list=land.breaker?.meadow?.get(key(i,j)), sets=[]; if (!list) return sets;
+    for (const { name,roll,luck,matrix,card } of list) {
+      const stem=stock[name] ? name : stand[name], id=stock[stem]; if (!id || luck>thick/1.3 || distant && !AFAR.has(stem)) continue;
+      (sets[id[floor(roll*id.length)]] ||= []).push(...(distant ? card : matrix));
+    }
+    return sets.map(a=>a && new Float32Array(a));
+  }
+
   // Keep the entire walking circle ready, independently of yaw. In flight
   // add the next bend to it. An extra ring absorbs motion between plans,
   // and a second ring on the way out prevents churn along a cell boundary.
@@ -281,9 +291,9 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
   }
   function growNext(pinned=false) {
     const c=queue.pop();
-    c.sets=grow(c.i,c.j); c.pinned=pinned;
+    c.sets=grow(c.i,c.j); c.over=turned(c.i,c.j); c.pinned=pinned;
     cells.set(c.k,c);
-    return c.sets.length && c.d<=ready+C/2;
+    return (c.sets.length || c.over.length) && c.d<=ready+C/2;
   }
   // One fixed patch for Fly again. It grows during the existing loading
   // steps so a first frame or a restart needs no synchronous planting.
@@ -291,11 +301,16 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
     plan(flightStart.x,flightStart.z,flightStart);
     while (queue.length) { growNext(true); yield; }
   }
-  function pack(s,a,x,z) {
+  function pack(s,a,x,z,eye) {
     const target=s.mesh.instanceMatrix.array;
     for (let i=0;i<a.length && s.n+s.hidden<s.cap;i+=16) {
       const px=a[i+12], pz=a[i+14];
       if ((px-x)**2+(pz-z)**2>s.limit) continue;
+      if (eye) {
+        // On the far side of the earth it grows on.
+        const dx=eye.x-px, dy=eye.y-a[i+13], dz=eye.z-pz, up=dx*a[i+4]+dy*a[i+5]+dz*a[i+6];
+        if (up<0 && up*up>.05*(dx*dx+dy*dy+dz*dz)*(a[i+4]**2+a[i+5]**2+a[i+6]**2)) continue;
+      }
       // A fern behind the eye may still throw a shadow in front of it. Pack
       // those casters from the other end, then expose them only to the sun.
       const seen=!art && s.mesh.castShadow || view.includes(px,a[i+13],pz,s.radius);
@@ -304,7 +319,8 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
       for (let j=0;j<16;j++) target[at+j]=a[i+j];
     }
   }
-  function compose(x,z) {
+  function compose(eye) {
+    const {x,z}=eye;
     for (const s of slots) s.n=s.hidden=0;
     near.length=0;
     for (const c of cells.values()) {
@@ -319,6 +335,12 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
         if (c.d<=s.reach+fringe) pack(s,a,x,z);
         if (s.short && c.d<=s.short.reach+fringe) pack(s.short,a,x,z);
       }
+      for (let k=0;k<c.over.length;k++) {
+        const a=c.over[k]; if (!a) continue;
+        const s=slots[k];
+        if (c.d<=s.reach+fringe) pack(s,a,x,z,eye);
+        if (s.short && c.d<=s.short.reach+fringe) pack(s.short,a,x,z,eye);
+      }
     }
     for (const s of slots) {
       s.mesh.count=s.n; s.mesh.visible=s.n>0;
@@ -329,7 +351,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
       }
     }
   }
-  const underwood=carries ? yield* createUnderwood({ parent:group, Q, shared, seasons, slots:models, grow:(i,j)=>grow(i,j,true), cell:C }) : null;
+  const underwood=carries ? yield* createUnderwood({ parent:group, Q, shared, seasons, slots:models, grow:(i,j)=>grow(i,j,true), turned:(i,j)=>turned(i,j,true), cell:C }) : null;
   if (underwood) yield* underwood.prepare(0,-40);
   const field=new Meadow((x,z)=>{ const p=land.probe(x,z); return snowAt(p)>.5 || p.y<LAKE ? .12 : .62*smooth(.1,.9,p.trail-p.half); });
   return {
@@ -353,7 +375,7 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
         if (growNext()) dirty=true;
         if (performance.now()>=until) break;
       }
-      if (view.update(eye,camera,dirty)) compose(x,z);
+      if (view.update(eye,camera,dirty)) compose(eye);
       underwood?.update(x,z,queue.length ? 0 : until);
     },
     dispose() {

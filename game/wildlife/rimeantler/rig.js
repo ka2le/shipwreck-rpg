@@ -148,7 +148,7 @@ function feet(body,bones,shade,height) {
       }
     }
   }
-  return {step:going.step,plant};
+  return {step:going.step,plant,list:going.feet};
 }
 
 export function stag(ctx,height) {
@@ -208,5 +208,5 @@ export function stag(ctx,height) {
     }
     hooves.plant(a);
   }
-  return {body,head,pose,ready,dispose,get grain(){return skins.Mineral.material.map;}};
+  return {body,head,pose,ready,dispose,feet:hooves.list,get grain(){return skins.Mineral.material.map;}};
 }

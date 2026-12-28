@@ -2,11 +2,11 @@
 
 Explore the connected trails with combat, wildlife and storms. For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
-## Fourteenth walk · Snow between the trees
+## Snow between the trees
 
 Would you notice? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and look back now and then when you have walked between two trees. It grew out of [the study of the tree portal](../tree-portal-01/README.md).
 
-- **The gates.** In a few places two old trees have grown together overhead. From the trail there is nothing but wood behind them. Whoever walks through and turns round sees a moonlit hollow full of snow in the gap.
+- **The gates.** In a few places two old trees have grown together overhead. From the trail there is little to see but wood behind them. Whoever walks through and turns round sees a moonlit hollow full of snow in the gap.
 - **The hollow.** All the gates lead into the same one, with a frozen pond, northern lights and a row of trees. So each of them also leads out to another part of the valley.
 - **What stands open.** Two of them do from the start. The others are closed with ice until somebody has come through them from outside. The browser remembers which.
 - **Walking up to one.** The valley gathers behind the ice meanwhile, and then the ice melts. Animals and storms stay outside. A storm does not follow to another gate.
@@ -25,6 +25,34 @@ These links start nine metres before the gate, on the side where it shows nothin
 </details>
 
 [places.js](portals/places.js) holds the six places and the trees that grow there. [hollow.js](portals/hollow.js) is the land in between, [view.js](portals/view.js) draws one land into the gap of the other and [index.js](portals/index.js) looks after the step through and gathers the valley around the next gate. The glimpses through the ice in `portals/views` are pictures of the real places and need another shot after a change there.
+
+## The white rabbit
+
+Would you follow it? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and keep an eye on the wood while you walk along the shore. It grew out of [the study of the rabbit and the stag](https://ka2le.github.io/shipwreck-rpg/prototypes/white-stag-01/?start=rabbit).
+
+- **The rabbit.** Somewhere a white rabbit sits in a clearing, nibbles, washes its ears and hops about. It hears you coming and sits up. Come closer and it leaps.
+- **The stag.** While it is in the air it turns into something else. It always leaps across your view, by one of three ways out of the clearing.
+- **Following it.** It does not wait, but it leaves something behind that shows the way. No text and no marker says so. Whoever comes much later finds the rabbit back in its place.
+- **Harmless.** Nobody can fight it and it hurts nobody. For now there is nothing to win.
+
+<details><summary>Where it lives</summary>
+
+- The clearing lies west of the shore trail, a little way past the turtle-like Mantleback. [Start within sight of it](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=white-rabbit) and walk straight ahead.
+- The stag gallops west to a rock before the cliff, leaps up and waits there. Glowing hoofprints lead to it for three quarters of a minute. Come close to the rock and it goes into the light.
+
+</details>
+
+[story.js](apparition/story.js) says what happens and when, without anything to look at. [place.js](apparition/place.js) holds the clearing and the ways, and keeps the trees off them. The rabbit is sculpted on the joints of the Rime Antler by [sculpt.py](apparition/sculpt.py), so that [form.js](apparition/form.js) can hang both skins on one skeleton while a wave of light runs from the nose to the tail.
+
+## A wave of earth
+
+How does it feel to walk up a wave that has set, and around to the top of it? [Start on the shore path](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=earth-wave), go in under the curl and keep holding **W**. Compare it with [the first study](https://ka2le.github.io/shipwreck-rpg/prototypes/looped-hill-01/).
+
+- **Gravity.** Down is where the ground is. It turns with every step up the face, so that the forest hangs overhead when you stand in the ceiling, and swings back round the lip. From ground to ground takes about 25 seconds. The world never turns faster than 85 degrees a second. Jumps come back to the side they left from.
+- **Growth.** Oaks and birches stand on the crest and hang from the ceiling, away from each other. Ferns, grass and flowers follow the ground, and white anemones grow where there was foam. Everything sways in the same storm.
+- **Water.** Bare furrows run the way the water was drawn up, roots drip from the lip and clods of earth hang where the spray was. Rain stays outside.
+
+[shape.js](environment/breaker/shape.js) is the surface and [earth.js](environment/breaker/earth.js) its place in the valley and the steps on it. [footing.js](footing.js) boards it as one more way to move, and [encounters.js](encounters.js) turns the eye.
 
 ## Thirteenth walk · Bare hands
 

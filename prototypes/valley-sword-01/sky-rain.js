@@ -2,6 +2,20 @@ import * as T from 'three';
 import { Rand, smooth, TAU } from '../valley-01/util.js';
 import { CAVE, caveShelter } from './environment/valley/gorge.js';
 
+// Nothing falls through the wave of earth. Where a drop is now, the way it comes: has it met the curl? eaves holds
+// how deep the hollow goes, how far out its lip hangs and how high that is, every four metres (breaker/earth.js).
+const DRY=`
+  uniform vec4 breaks;
+  uniform vec3 eaves[13];
+  bool dry(vec3 p,vec3 v){
+    vec2 d=p.xz-breaks.xy, out2=vec2(-breaks.w,breaks.z);
+    float u=(dot(d,breaks.zw)+24.)*.25, z=dot(d,out2);
+    if(u<=0. || u>=12.) return false;
+    int i=int(u);
+    vec3 e=mix(eaves[i],eaves[i+1],fract(u));
+    return z>e.x && p.y<e.z+2.5 && z-dot(v.xz,out2)*max(0.,e.z-p.y)/max(1.,-v.y)<e.y;
+  }`;
+
 // Keep this view of the storm independent of the current terrain tile.
 // The far bank dulls the horizon, with the much closer whirlpool in front.
 function cloudBank(shared, uniforms) {
@@ -57,6 +71,7 @@ function sheets(uniforms,phone) {
       uniform float age,rain;
       uniform vec4 shelter,wind;
       varying float wet;
+      ${DRY}
       void main(){
         // wind is how far the air has carried it and how fast it does now.
         float k=fract(position.x*.69+position.z*2.85);
@@ -70,7 +85,7 @@ function sheets(uniforms,phone) {
         wet=rain*smoothstep(.55,1.8,d)*(1.-smoothstep(8.,13.,d))*
           (.19+.35*k)*(.53+.47*end);
         vec3 world=p+cameraPosition;
-        if(all(greaterThan(world.xz,shelter.xy)) && all(lessThan(world.xz,shelter.zw))) wet=0.;
+        if(all(greaterThan(world.xz,shelter.xy)) && all(lessThan(world.xz,shelter.zw)) || dry(world,speed)) wet=0.;
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader:`
@@ -88,7 +103,7 @@ function sheets(uniforms,phone) {
 // Short crowns of water rebound from the soil. Relocate a handful per step
 // while walking, rather than querying the full terrain for every drop.
 function patter(ctx,uniforms,phone) {
-  const random=Rand(149),count=phone?95:210;
+  const breaker=ctx.world?.land?.breaker, random=Rand(149),count=phone?95:210;
   const points=new T.Float32BufferAttribute(new Float32Array(count*6*3),3);
   const geometry=new T.BufferGeometry().setAttribute('position',points);
   const lines=new T.LineSegments(geometry,new T.ShaderMaterial({
@@ -120,7 +135,12 @@ function patter(ctx,uniforms,phone) {
       const base=next*6;
       const a=random()*TAU,r=random.range(1.2,9);
       const u=x+r*Math.cos(a),v=z+r*Math.sin(a);
-      const y=ctx.height(u,v)+(caveShelter(u,v) ? -1 : .025);
+      let y=ctx.height(u,v)+(caveShelter(u,v) ? -1 : .025);
+      if(breaker?.within(u,v)>.3) {
+        // On the wave itself, as long as it lies open to the sky.
+        const s=breaker.at(breaker.board(u,v,ctx.player.y-1.7));
+        y=s.a>.6 || breaker.dry(u,s.y,v) ? s.y-2 : s.y+.03;
+      }
       for(let j=0;j<6;j++) points.setXYZ(base+j,u,y,v);
       next=(next+1)%count;
       if(next===0) break;
@@ -180,6 +200,7 @@ function tatters(uniforms,phone) {
       uniform vec4 shelter,wind;
       varying vec2 q;
       varying vec3 tint;
+      ${DRY}
       vec3 turn(vec3 v,vec3 k,float a){ return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.-cos(a)); }
       void main(){
         float k=iLeaf.w, m=fract(k*37.3), s=fract(k*91.7), box=34.;
@@ -190,7 +211,7 @@ function tatters(uniforms,phone) {
         p=mod(p-cameraPosition+.5*b,b)-.5*b;
         float d=length(p), size=(.045+.075*s)*smoothstep(k-.08,k,torn)*smoothstep(.5,1.3,d)*(1.-smoothstep(13.,16.5,d));
         vec3 world=p+cameraPosition;
-        if(all(greaterThan(world.xz,shelter.xy)) && all(lessThan(world.xz,shelter.zw))) size=0.;
+        if(all(greaterThan(world.xz,shelter.xy)) && all(lessThan(world.xz,shelter.zw)) || dry(world,vec3(wind.z,-16.,wind.w))) size=0.;
         vec3 v=position*vec3(1.9,.95,1.); v.z=.35*v.x*v.x;
         vec3 axis=normalize(vec3(m-.5,k-.5,s-.5)+.001);
         world+=turn(v,axis,k*50.+age*(5.+9.*m))*size;
@@ -221,7 +242,10 @@ export function downpour(ctx,root) {
   // Clip each drop in world space. A player under the roof should still
   // see sheets of rain through the entrance.
   const shelter={value:new T.Vector4(CAVE.x-CAVE.half,CAVE.z-CAVE.back,CAVE.x+CAVE.half,CAVE.z+CAVE.front)};
-  const uniforms={age,darkness,rain,shelter,flash,torn,wind};
+  const breaker=ctx.world?.land?.breaker;
+  const breaks={value:breaker ? new T.Vector4(breaker.way.x,breaker.way.z,breaker.way.ax,breaker.way.az) : new T.Vector4(1e6,1e6,1,0)};
+  const eaves={value:Array.from({length:13},(_,i)=>new T.Vector3(...(breaker?.eaves[i] ?? [0,0,0])))};
+  const uniforms={age,darkness,rain,shelter,flash,torn,wind,breaks,eaves};
   const phone=ctx.quality==='phone';
   const bank=cloudBank(ctx.shared,uniforms),rainfall=sheets(uniforms,phone);
   const impacts=patter(ctx,uniforms,phone),audio=rainSound(ctx.forest),leaves=tatters(uniforms,phone);
@@ -242,11 +266,11 @@ export function downpour(ctx,root) {
     rainfall.visible=impacts.lines.visible=rain.value>0;
     if(rainfall.visible) impacts.move();
     if(ctx.renderer && (bank.visible || exposure!==undefined)) {
-      exposure??=ctx.renderer.toneMappingExposure;
+      exposure??=ctx.daylight?.() ?? ctx.renderer.toneMappingExposure;
       ctx.renderer.toneMappingExposure=exposure*(1-.36*darkness.value)*(1+.5*light);
       if(!bank.visible) exposure=undefined;
     }
-    const inside=caveShelter(ctx.player.x,ctx.player.z) ? .34 : 1;
+    const {x,y,z}=ctx.player, inside=caveShelter(x,z) ? .34 : breaker?.dry(x,y,z) ? .55 : 1;
     audio(rain.value*inside,gale*inside);
   }
   return {update,rain,darkness};

@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { inGrove, limitMaps, release } from '../living-grove-01/wildlife/index.js';
@@ -23,6 +23,7 @@ import { createLoot } from './loot/index.js';
 import { createDrops } from './loot/drops.js';
 import { createVent } from './vent/index.js';
 import { createSkyEvent } from './sky-event.js';
+import { createApparition } from './apparition/index.js';
 import { population } from './wildlife/population.js';
 import { burrow, roamers } from './wildlife/ranges.js';
 import { hollowWildlife } from '../../game/wildlife/index.js';
@@ -113,6 +114,7 @@ export async function encounters(options) {
   const drops=ctx.drops=register(createDrops(ctx));
   const sky=ctx.sky=register(createSkyEvent(ctx));
   const finds=register(createFinds(ctx));
+  const apparition=register(createApparition(ctx));
   const model=await ratModel.catch(error=>{throw Object.assign(error,{model:'octo-rat'});});
   function ratAt(id,site) {
     const body=clone(model.scene);
@@ -164,7 +166,7 @@ export async function encounters(options) {
   // Dens in the woods look for their own ground when somebody comes near.
   const woods=roamers().map(site=>({...site,settle:()=>burrow(ctx.terrain,site)}));
   const hollow=hollowWildlife(ctx,[...worldSites,...woods],load,SIGHT[quality]);
-  await hollow.prepare();
+  await Promise.all([hollow.prepare(),apparition.prepare()]);
 
   // Somebody in the snow behind a gate is out of reach. Meanwhile the animals around that gate go on with their lives,
   // so that nobody appears out of nothing when the walker comes out.
@@ -213,7 +215,15 @@ export async function encounters(options) {
       if(!player.debugFlight) ctx.bites?.step(dt,ctx,sword);
       return dt;
     },
-    before(dt){ sword.camera(dt); },
+    before(dt){
+      sword.camera(dt);
+      const lean=player.debugFlight ? 0 : footing.lean(player);
+      if(!lean) return;
+      // The whole view turns over with the ground under the feet.
+      const {ax,az}=world.land.breaker.way, turn=new Quaternion().setFromAxisAngle(new Vector3(ax,0,az),lean), eye=new Vector3(player.x,player.y,player.z);
+      camera.position.sub(eye).applyQuaternion(turn).add(eye);
+      camera.quaternion.premultiply(turn);
+    },
     after(dt){ sword.render(dt); satchel.update(); },
     satchel,gear,
     reset(retry) {
@@ -234,7 +244,7 @@ export async function encounters(options) {
       return {
         sword:sword.state(), footing:footing.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
         loot:loot?.state(),drops:drops.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
-        snails:valley.snails(),hollow:hollow.state(),finds:finds.state(),
+        snails:valley.snails(),hollow:hollow.state(),finds:finds.state(),apparition:apparition.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };
     },

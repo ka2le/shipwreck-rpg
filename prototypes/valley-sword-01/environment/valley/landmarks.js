@@ -10,6 +10,7 @@ import { copies } from './relics.js';
 import { escarpment } from './banks.js';
 import { BRIDGE, CAVE, HOLLOW } from './gorge.js';
 import { fallenTree, cave, hollow } from './crossings.js';
+import { raiseBreaker } from '../breaker/index.js';
 
 const { hypot }=Math;
 
@@ -42,6 +43,7 @@ export function* createLandmarks(env) {
       sites.push({group,x,z,near,reach:Math.min(reach,275)});
     };
     sites.push(escarpment(env));
+    if (env.land.breaker) { sites.push(yield* raiseBreaker(env)); yield; }
     set(fallenTree(env),BRIDGE); yield;
     set(hollow(env),HOLLOW,Math.PI/2);
     env.bare.push({...HOLLOW,r:3.85,shade:.71});

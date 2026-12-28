@@ -1,6 +1,7 @@
 import {habitat} from '../../game/wildlife/sites.js';
 import {realmAt} from './realms.js';
 import {VIEWS} from './environment/valley/geography.js';
+import {VIEW} from './apparition/place.js';
 
 // Give hunters room to close and casters a flight path. The compact
 // hostility study keeps its original approaches and one family per species.
@@ -131,7 +132,9 @@ const overlooks=[
   {id:'snow-pass',x:231,z:-374,yaw:-.89,pitch:-.12},
   {id:'shelves',x:174.69,z:-1196.54,yaw:Math.PI/6,pitch:-.14},
   {id:'rime-shelves',x:442.4,z:-744.91,yaw:4.084,pitch:.008},
-  {id:'shore-shelves',x:229.14,z:-526.61,yaw:4.084,pitch:-.214}
+  {id:'shore-shelves',x:229.14,z:-526.61,yaw:4.084,pitch:-.214},
+  VIEW,
+  {id:'earth-wave',x:-136.8,z:-451.9,yaw:-1.665,pitch:.16}
 ];
 
 export const clearings=[

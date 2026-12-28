@@ -113,7 +113,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
   const cards=yield* createCards({parent:group,kinds,Q,shared,seasons,painted:true,plates,loaded,show:[reach*.56,reach*.84]});
   const height=(source,i)=>source.own?.get(i)?.tall ?? source.tall?.[i] ?? source.s[i]*(.81+.38*source.h[i]);
   const size=(source,i)=>[source.s[i],height(source,i)];
-  const rows=[], circle=new THREE.Matrix4();
+  const rows=[], circle=new THREE.Matrix4(), over=new THREE.Matrix4(), way=new THREE.Vector3();
   function add(source,mode,portraitOnly=false) {
     const host=new THREE.Group(), form=source.form ?? source.kind.map((_,i)=>source.own?.get(i)?.form ?? variety(source,i,land));
     cards.group.add(host);
@@ -122,12 +122,16 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
     function at(i) {
       if(cache[i])return cache[i];
       const x=source.x[i],y=source.y[i],z=source.z[i],s=source.s[i],k=form[i],t=height(source,i);
-      const c=cos(source.a[i])*s, a=sin(source.a[i])*s;
+      const c=cos(source.a[i])*s, a=sin(source.a[i])*s, tilt=source.tilt?.[i] ?? 0;
       circle.set(c,source.leanX[i]*t,a,x,0,t,0,y,-a,source.leanZ[i]*t,c,z,0,0,0,1);
+      // On ground that turns over a tree grows away from it (see breaker/grove.js).
+      if(tilt)circle.setPosition(0,0,0).premultiply(over.makeRotationAxis(way.set(source.axis[0],0,source.axis[1]),tilt)).setPosition(x,y,z);
       const [snow,autumn]=seasonAt(seasons,x,z,[]);
       const {half,high:top}=plates.frames[k], centre=top*t*.5;
       const spread=half*s+.55+centre*2*hypot(source.leanX[i],source.leanZ[i]);
+      const {elements:e}=circle, up=tilt?centre/t:0;
       return cache[i]={x,y,z,k,s,centre,spread,radius:hypot(spread,centre+.6),
+        mx:x+e[4]*up,my:y+(tilt?e[5]*up:centre),mz:z+e[6]*up,...(tilt && {dx:0,dz:0,turned:true}),
         matrix:circle.clone(),tone:source.h[i],snow:snow*(kinds[k].broad?.85:1),
         autumn:autumn*(kinds[k].broad?1:.19)};
     }
@@ -135,6 +139,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
   }
   add(trees,'valley');yield;
   if(slopes){ add(slopes,'valley',true); yield; }
+  if(land.breaker?.trees){ add(land.breaker.trees,'valley'); yield; }
   for(const [mode,source] of Object.entries(art.rows))add(source,mode,mode==='stand');
   const slots=species.map((id,k)=>({id,k,proxy:shadow(group,plates,k),visible:[],cast:[],flat:[],d:Infinity}));
   const query=(x,z,r,visit)=>{
@@ -196,7 +201,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
       const slot=slots[p.k];
       if(!slot.model)return;
       p.d=(p.x-x)**2+(p.z-z)**2;
-      if(p.d>(grade(p.s)*reach*kinds[p.k].range+step)**2 || !view.includes(p.x,p.y+p.centre,p.z,p.spread+sway,p.centre+.7))return;
+      if(p.d>(grade(p.s)*reach*kinds[p.k].range+step)**2 || !view.includes(p.mx,p.my,p.mz,(p.turned?p.radius:p.spread)+sway,p.centre+.7))return;
       if(p.dx===undefined){
         const d=p.s*1.12, dx=land.height(p.x+d,p.z)-land.height(p.x-d,p.z);
         const dz=land.height(p.x,p.z+d)-land.height(p.x,p.z-d), div=max(d*2,hypot(dx,dz));
@@ -212,7 +217,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats}) {
     if(parent.visible)boulders.stage(lx,lz,inside);
     for(const slot of slots)slot.cast.length=slot.flat.length=0;
     query(lx,lz,104,p=>{
-      if(!inside(p.x,p.y+p.centre,p.z,p.radius))return;
+      if(!inside(p.mx,p.my,p.mz,p.radius))return;
       const slot=slots[p.k];
       if(slot.model && (p.x-lx)**2+(p.z-lz)**2<(reach*.5*kinds[p.k].range*grade(p.s))**2)slot.cast.push(p);
       else slot.flat.push(p);

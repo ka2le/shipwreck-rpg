@@ -24,9 +24,10 @@ export function toll(height,depth=0) {
 // felt is told what happens: land({speed,height,damage,depth,steep}), plunge({speed,…}), rush(dt,speed),
 // scrape(dt,speed), stroke(dt,speed), climb(metres,low) and jump().
 export function createFooting(ctx,felt={}) {
-  const {world,targets,obstacles}=ctx, ground=world.loose, groups=[targets,obstacles];
-  const slope={x:0,z:0};
+  const {world,targets,obstacles}=ctx, ground=world.loose, groups=[targets,obstacles], wave=ground.breaker;
+  const slope={x:0,z:0}, spot={x:0,y:0,z:0,g:0};
   let mode, feet, vy, lag, dip, dipping, stagger, stuck, grip, air, battered, astray, pushing, pull, toil, camp, last={};
+  let q, hop=0; // on the wave: where, and how high above it
   let held, look, bold, leap, leapt, ahead=true, busy=false, wedged=false; // held back for, next look for an edge, walk up to it, a jump that is wanted, one that was taken
 
   // Somebody else may have moved the walker: a reset, a landing after flight or the plant.
@@ -35,6 +36,33 @@ export function createFooting(ctx,felt={}) {
     mode='walk'; vy=dip=dipping=stagger=stuck=grip=air=battered=pushing=toil=held=look=bold=leap=0; astray=leapt=false; pull=null; camp={x:p.x,z:p.z};
     feet=ground.floor(p.x,p.z,p.y-EYE);
     lag=p.y-EYE-feet;
+    if(wave?.within(p.x,p.z)>0) { lag=0; board(p); }
+  }
+  // Onto the earth that curls over. Down is where its ground is, all the way round (see environment/breaker).
+  function board(p) {
+    q=wave.board(p.x,p.z,feet);
+    const y=wave.at(q,spot).y;
+    hop=max(0,feet-y); if(hop<.3) { lag+=feet-y; hop=0; vy=0; }
+    enter('wave');
+  }
+  function surf(p,h) {
+    const {ax,az}=wave.way, along=p.vx*ax+p.vz*az, front=p.vz*ax-p.vx*az;
+    p.walked+=wave.move(q,along*h,front*h,h);
+    felt.surf?.(h,wave.at(q,spot).g);
+    if(hop>0 || vy>0) {
+      vy-=G*h; hop+=vy*h;
+      if(hop<=0) { if(vy<-2.2) felt.land?.(hurt(p,-vy,0,{})); dipping=max(dipping,min(-vy,10)*1.25); hop=vy=0; }
+    }
+    const {x,y,z}=wave.at(q,spot);
+    p.x=x; p.z=z; feet=y+hop;
+    if(!wave.left(q)) return;
+    // Back on the valley's own ground, a hand's breadth beyond the seam.
+    const l=hypot(p.vx,p.vz) || 1, x1=x+.06*p.vx/l, z1=z+.06*p.vz/l;
+    if(wave.within(x1,z1)>0) return;
+    p.x=x1; p.z=z1;
+    if(hop>0) { enter('air'); air=1; return; }
+    const y1=ground.floor(x1,z1,feet); lag+=feet-y1; feet=y1;
+    enter('walk'); grip=.3;
   }
   function enter(name) {
     mode=name; air=pushing=held=0;
@@ -174,6 +202,8 @@ export function createFooting(ctx,felt={}) {
   }
 
   function step(p,tx,tz,k,h) {
+    if(mode==='wave') { p.vx+=(tx-p.vx)*k; p.vz+=(tz-p.vz)*k; surf(p,h); return; }
+    if(wave && mode!=='climb' && wave.within(p.x+p.vx*h,p.z+p.vz*h)>0) { board(p); surf(p,h); return; }
     if(mode==='walk') {
       p.vx+=(tx-p.vx)*k; p.vz+=(tz-p.vz)*k;
       const to=aside(p.x+p.vx*h,p.z+p.vz*h), q=ground.walk(to.x,to.z,p.x,p.z,feet,bold>0), way=hypot(q.x-p.x,q.z-p.z);
@@ -329,9 +359,10 @@ export function createFooting(ctx,felt={}) {
   // The key was pressed a moment ago. With an edge in front it means that one, otherwise it is a jump.
   function jump(p,tx,tz,dt) {
     leap-=dt;
-    const steady=mode==='walk' || mode==='air' && !leapt && air<GRACE;
+    const steady=mode==='walk' || mode==='wave' && !hop || mode==='air' && !leapt && air<GRACE;
     if(!steady) return;
     leap=0;
+    if(mode==='wave') { vy=LEAP; felt.jump?.(); return; }
     const l=hypot(tx,tz), facing=ahead && l>0, u=facing ? tx/l : -sin(p.yaw), v=facing ? tz/l : -cos(p.yaw);
     if((!l || facing) && scale(p,u,v,l ? 1.25 : .95)) return;
     enter('air'); vy=LEAP; leapt=true; look=.12;
@@ -355,6 +386,11 @@ export function createFooting(ctx,felt={}) {
       stagger=max(0,stagger-h*.95);
     }
     p.y=feet+EYE+lag-clamp(dip,-.1,.62);
+    if(mode==='wave') {
+      // The head is above the boots, whichever way that is.
+      const {x,y,z,g}=wave.at(q,spot), up=EYE+hop+lag-clamp(dip,-.1,.62), out=sin(g)*up;
+      p.x=x-wave.way.az*out; p.z=z+wave.way.ax*out; p.y=y+cos(g)*up;
+    }
     const moving=p.walked-before, stride=sin(p.walked*Math.PI*2/.88);
     p.bob+=((bob ? .022*stride*clamp(moving/(dt||1)/2.5,0,1) : 0)-p.bob)*(1-exp(-14*dt));
     p.steady=mode==='walk' && ground.beaten(p.x,p.z);
@@ -365,6 +401,8 @@ export function createFooting(ctx,felt={}) {
   return {move,
     // Wants to jump as soon as the feet allow it.
     jump() { leap=EARLY; },
+    // How far the walker has turned over with the ground, about the way (ax,az), while they stand on the wave.
+    lean(p) { return mode==='wave' && p.x===last.x && p.z===last.z && p.y===last.y ? wave.at(q,spot).g : 0; },
     // While the walker gets up on something: how far (0..1), how high, where the edge is.
     get hoist() { return mode==='climb' ? pull : null; },
     // 0 on the ground to 1 in a long fall.
@@ -376,5 +414,5 @@ export function createFooting(ctx,felt={}) {
     },
     // For tools and tests: as after a fall.
     stray() { astray=true; },
-    state:()=>({mode,feet,vy,dip,stagger,astray})};
+    state:()=>({mode,feet,vy,dip,stagger,astray,...(mode==='wave' && {wave:{...q,hop,turn:wave.at(q,spot).g}})})};
 }

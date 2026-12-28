@@ -61,7 +61,7 @@ export function shoots({geometry,material:{map}},shared,reach,attached=false) {
           float sky=clamp(.17+.039*position.y+.09*length(position.xz)+.17*aWind.x,.22,1.);
           float distanceToTree=distance(root.xz,cameraPosition.xz)/${GRADE};
           float fade=smoothstep(.76*uReach,uReach,distanceToTree);
-          p.xz+=(dodgeAway(root.xz)+blown)*bendAt(p.y-root.y);
+          p.xz+=(dodgeAway(root.xz)+blown)*bendAt(position.y*length(instanceMatrix[1].xyz));
           p.y-=instanceColor.r*aWind.x*.31;
         #endif
         float sun=.7;
@@ -117,7 +117,7 @@ export function timber(wood,shared,reach) {
         vKeepSnow=vec2(1.-smoothstep(.91*uRange,uRange,range),aFoot.z*smoothstep(-.05,.62,normal.y));
         vWP=(instanceMatrix*vec4(transformed,1.)).xyz;
         vWP.y+=dot(vWP.xz-root.xz,aFoot.xy)*(1.-smoothstep(.17,1.3,position.y));
-        vWP.xz+=bendAway(root.xz,vWP.y-root.y);
+        vWP.xz+=bendAway(root.xz,position.y*length(instanceMatrix[1].xyz));
         vec4 mvPosition=viewMatrix*vec4(vWP,1.);
         gl_Position=projectionMatrix*mvPosition;`);
     shader.fragmentShader=vary+AIR+shader.fragmentShader

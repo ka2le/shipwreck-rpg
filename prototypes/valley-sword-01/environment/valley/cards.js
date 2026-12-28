@@ -6,6 +6,7 @@ import { GALE, surroundings } from '../leaf.js';
 import { AIR_AT, VALLEY_AIR } from './ground.js';
 import { SNOW, TURN, seasonAt } from './habitat.js';
 import { VIEWS_OF_TREE, portraits } from './plates.js';
+import { BREAKER } from '../breaker/earth.js';
 
 const { abs, atan2, floor, hypot, max, min, round, PI }=Math;
 
@@ -33,13 +34,15 @@ export const grade=s=>min(1.2,max(.55,s));
 export const GRADE='clamp(length(instanceMatrix[0].xyz), .55, 1.2)';
 
 // An instance keeps its own numbers where a matrix has its axes:
-//   width, turn, where it ends, snow | lean x, height, lean z, autumn | tone, grade, kind, woodland | place
+//   width, turn, where it ends, snow | lean x, height, lean z, autumn | tone, grade, kind, woodland | place, 1 + tilt
+// The tilt is how far it has turned over with its ground, about uAxis (see breaker/). All that a card reckons about
+// itself is reckoned as if it stood upright, with the eye, the sun and the sky turned the other way.
 // A kind of foliage has two tints, the light that passes through it, how much sky it sees (tint a, w) and how much
 // sun reaches it in a deep wood (tint b, w).
 const VERTEX=/* glsl */`
 #define VIEWS ${VIEWS_OF_TREE}.
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
-uniform vec2 uShow, uGone; uniform vec4 uTintA[KINDS], uTintB[KINDS], uTrans[KINDS];
+uniform vec2 uShow, uGone, uAxis; uniform vec4 uTintA[KINDS], uTintB[KINDS], uTrans[KINDS];
 #ifdef STREAMED
   uniform float uLoaded[KINDS]; uniform vec3 uFrame[KINDS];
   varying vec4 vSpot, vSunAt; varying vec3 vSunIn;
@@ -60,7 +63,9 @@ void main(){
     // far woods keep together and end at a line.
     size -= (1. - smoothstep(.22, .46, wood))*smoothstep(220., 380., far); sy *= size;
   #endif
-  vec3 f = normalize(cameraPosition - o - vec3(0., .5*sy, 0.) + vec3(1e-4, 0., 1e-4)), side = normalize(cross(vec3(0.,1.,0.), f));
+  float tilt = instanceMatrix[3].w - 1., ct = cos(tilt), st = sin(tilt);
+  mat3 T = mat3(1.); if (tilt != 0.) T = mat3(ct + uAxis.x*uAxis.x*(1. - ct), uAxis.y*st, uAxis.x*uAxis.y*(1. - ct), -uAxis.y*st, ct, uAxis.x*st, uAxis.x*uAxis.y*(1. - ct), -uAxis.x*st, ct + uAxis.y*uAxis.y*(1. - ct));
+  vec3 f = normalize((cameraPosition - o)*T - vec3(0., .5*sy, 0.) + vec3(1e-4, 0., 1e-4)), side = normalize(cross(vec3(0.,1.,0.), f));
   // Seen from above a card leans back, enough to keep its crown.
   vec3 up = normalize(mix(vec3(0.,1.,0.), cross(f, side), .5));
   #ifdef STREAMED
@@ -68,8 +73,9 @@ void main(){
     // as its model. Only lay the branches back for an aerial view.
     if(f.y<0.)up=vec3(0.,1.,0.);
   #endif
-  vec3 p = o + side*position.x*instanceMatrix[0].x*size + up*position.y*sy;
+  vec3 p = side*position.x*instanceMatrix[0].x*size + up*position.y*sy;
   p.xz += instanceMatrix[1].xz*position.y;
+  p = o + T*p;
   #ifndef LOWLY
     p.xz += galeAt(o.xz)*bendAt(position.y*sy);
   #endif
@@ -95,8 +101,8 @@ void main(){
 
   // The light of three's Lambert model and of the leaves (valley-01/materials.js). The card's own axes are
   // enough to say how the sun and the sky stand to every spray on it.
-  vec3 toward = vec3(to.x, 0., to.y), sky = vec3(.2104,.8417,.5050);
-  vL = vec3(dot(side, uSunDir), uSunDir.y, dot(toward, uSunDir)); vH = vec3(dot(side, sky), sky.y, dot(toward, sky));
+  vec3 toward = vec3(to.x, 0., to.y), sky = vec3(.2104,.8417,.5050)*T, sunny = uSunDir*T;
+  vL = vec3(dot(side, sunny), sunny.y, dot(toward, sunny)); vH = vec3(dot(side, sky), sky.y, dot(toward, sky));
   float tone = instanceMatrix[2].x, VL = max(dot(normalize(p - cameraPosition), uSunDir), 0.);
   vT0 = (a.rgb + (b.rgb - a.rgb)*.6*rnd)*tone; vT1 = (b.rgb - a.rgb)*.4*tone;
   vThrough = vec4(tr.rgb*tr.a, .10 + .80*VL*VL*VL);
@@ -108,6 +114,7 @@ void main(){
   #else
     // Beyond the shadow map a wood is dark between its stems and light on top.
     float low = mix(1., .12 + .88*position.y, .72*wood*smoothstep(46., 120., far));
+    if (tilt != 0.) low *= tone; // under the curl
     vLight = vec2(mix(1., b.w, wood)*low, 2.9*a.w*(.42 + .58*low))*.3183099;
   #endif
   // Across a valley a snowy wood shows the dark beneath its boughs more than the white on top of them.
@@ -121,7 +128,7 @@ void main(){
     vSunAt = vec4(9., 9., 0., low); vSunIn = vec3(0.);
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       vSunAt.xyz = (directionalShadowMatrix[0]*vec4(p, 1.)).xyz;
-      vSunIn = (directionalShadowMatrix[0]*vec4(toward*(.5*instanceMatrix[0].x*size), 0.)).xyz;
+      vSunIn = (directionalShadowMatrix[0]*vec4(T*toward*(.5*instanceMatrix[0].x*size), 0.)).xyz;
     #endif
   #endif
   vAir = airAt(p);
@@ -226,7 +233,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const each=f=>({ value:kinds.map(k=>new THREE.Vector4(...f(k.traits))) }), uSunC=shared.uSunC ?? { value:new THREE.Color(7,5.95,4.48) };
   const { uGale, uShock }={ ...surroundings(), ...shared };
   const uniforms={ ...Object.fromEntries(['uSunDir','uFogCool','uFogWarm','uFogP','uTime'].map(n=>[n,shared[n]])), uGale, uShock, uSunC, uPlate:{value:colour}, uRelief:{value:relief},
-    uTintA:each(t=>[...t.tintA,t.amb]), uTintB:each(t=>[...t.tintB,t.under]), uTrans:each(t=>t.trans), uGone:{ value:new THREE.Vector2(...(gone ?? [1e5,2e5])) } };
+    uTintA:each(t=>[...t.tintA,t.amb]), uTintB:each(t=>[...t.tintB,t.under]), uTrans:each(t=>t.trans), uGone:{ value:new THREE.Vector2(...(gone ?? [1e5,2e5])) }, uAxis:{ value:new THREE.Vector2(BREAKER.ax,BREAKER.az) } };
   const soft=high && Q.a2c;
   if(loaded) Object.assign(uniforms,THREE.UniformsUtils.clone(THREE.UniformsLib.lights),{ uLoaded:{value:loaded}, uFrame:{ value:frames.map(f=>new THREE.Vector3(f.half,f.low,f.high)) } });
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({
@@ -247,6 +254,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     for (let i=0; i<n; i++) {
       const o=i*16, r=from[o]*.5;
       x0=min(x0,from[o+12]-r); x1=max(x1,from[o+12]+r); z0=min(z0,from[o+14]-r); z1=max(z1,from[o+14]+r); y0=min(y0,from[o+13]); y1=max(y1,from[o+13]+from[o+5]*1.1);
+      if (from[o+15]!==1) { const h=from[o+5]*1.1; x0=min(x0,from[o+12]-h); x1=max(x1,from[o+12]+h); z0=min(z0,from[o+14]-h); z1=max(z1,from[o+14]+h); y0=min(y0,from[o+13]-h); }
       turning ||= from[o+3]>.004 || from[o+7]>.004;
     }
     b.name=name+'-block'; b.renderOrder=3; b.matrixAutoUpdate=false; b.instanceMatrix.setUsage(gone ? THREE.StaticDrawUsage : THREE.DynamicDrawUsage); b.instanceMatrix.array.set(from);
@@ -281,6 +289,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
         E[4]=trees.leanX[i]*sy; E[5]=sy; E[6]=trees.leanZ[i]*sy; E[7]=season[1]*(broad || !painted ? 1 : .19);
         E[8]=tone; E[9]=grade(s)*(kinds[k].range??1); E[10]=k; E[11]=season[2];
         E[12]=x; E[13]=trees.y[i]+low*tall; E[14]=z; E[15]=1;
+        const tilt=trees.tilt?.[i]; if (tilt) { const [ax,az]=trees.axis, off=low*tall*Math.sin(tilt); E[12]-=az*off; E[13]=trees.y[i]+low*tall*Math.cos(tilt); E[14]+=ax*off; E[15]=1+tilt; }
         const wide=trees.snow ? 420 : BLOCK, a=away ? 0 : floor(x/wide), b=away ? 0 : floor(z/wide), key=a*4096+b;
         if (!cells.has(key)) cells.set(key,{ rows:[], of:floor(a/2)*4096+floor(b/2) });
         cells.get(key).rows.push(...E);
