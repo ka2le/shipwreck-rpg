@@ -151,14 +151,17 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
     return { x, z, rx, rz, y, depth:.42+rx*.045, rim:.1 };
   });
 
-  const height=(x,z)=>paint && onBridge(x,z) ? BRIDGE.y : homeWeight(x,z)===1 ? home.height(x,z) : probe(x,z).y;
+  // Cached tiles are surveyed at rest. Paws, feet and the waterline can
+  // follow a moving patch of soil without baking a breath into a tile.
+  const surface=(x,z)=>land.moving?.(x,z) ?? probe(x,z);
+  const height=(x,z)=>paint && onBridge(x,z) ? BRIDGE.y : homeWeight(x,z)===1 ? home.height(x,z) : surface(x,z).y;
   const normal=(x,z,out=new THREE.Vector3(),e=.17)=>
     out.set(height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)).normalize();
   const pathDist=(x,z)=>{ const a=z>-82 ? home.pathDist(x,z) : 20, b=trail(x,z).d; return min(a,b,20); };
   // Shared scale with the grove's pool: 1 at the waterline and drier above it.
   const pond=(x,z)=>{
     if (paint && onBridge(x,z)) return 9;
-    const a=z>-120 && z<30 && abs(x)<90 ? home.pond(x,z) : 99, p=probe(x,z);
+    const a=z>-120 && z<30 && abs(x)<90 ? home.pond(x,z) : 99, p=surface(x,z);
     return min(a,1+.9*(p.y-LAKE),p.level>-900 ? 1+.9*(p.y-p.level) : 99);
   };
 
@@ -181,7 +184,8 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
     return S;
   }
   wave?.settle((x,z)=>probe(x,z).y+wave.sunk(x,z));
-  return { LAKE, garden:beds?.garden, breaker:wave, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, rising:!!paint && rising, lakeQ:relief.lakeQ };
+  const land={ LAKE, garden:beds?.garden, breaker:wave, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, rising:!!paint && rising, lakeQ:relief.lakeQ };
+  return land;
 }
 
 // For tests and tools that can wait.

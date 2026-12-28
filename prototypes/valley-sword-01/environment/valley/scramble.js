@@ -40,6 +40,8 @@ export function scramble({ land, room, lower, push, CLEAR, GATE }) {
 
   // The ground as it is drawn, with the shelves that stand out of its steep faces.
   function soil(x,z) {
+    const patch=land.moving?.(x,z);
+    if (patch) return patch.y;
     const p=land.probe(x,z), y=p.y;
     return land.paint ? y+ledge(x,z,p,room,n2,land.base) : y;
   }
@@ -54,7 +56,7 @@ export function scramble({ land, room, lower, push, CLEAR, GATE }) {
     const h=holds.under(x,z,top); if (h>y) { y=h; on='rock'; }
     return y;
   }
-  const level=(x,z)=>grove(x,z) ? none : max(LAKE,land.probe(x,z).level);
+  const level=(x,z)=>grove(x,z) ? none : max(LAKE,(land.moving?.(x,z) ?? land.probe(x,z)).level);
   // Where a walker could be just as well, and where one is back on a trail.
   const beaten=(x,z)=>grove(x,z) || neck(x,z) || room(x,z)>CLEAR-.05;
   const near=(x,z)=>grove(x,z) || neck(x,z) || land.trail(x,z).d<3;

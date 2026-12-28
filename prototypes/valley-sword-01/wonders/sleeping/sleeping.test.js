@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import { startPose } from '../../../../shared/walk.js';
+import { Noise } from '../../../valley-01/util.js';
+import { makeTerrain } from '../../../valley-01/terrain.js';
+import { poolRise, pools } from '../../../sleeping-hill-02/land.js';
+import { createFooting, EYE } from '../../footing.js';
+import { lowerTerrain } from '../../environment/terrain.js';
+import { finish } from '../../environment/valley/land.js';
+import { openValley } from '../../environment/valley/roam.js';
+import { hill, sites } from './place.js';
+import { create } from './index.js';
+
+const [site]=sites, seed=17653, noise=Noise(seed);
+const close=(a,b,tolerance=.0001)=>assert.ok(Math.abs(a-b)<tolerance,`${a} vs ${b}`);
+const shapeGround=(x,z,p,n)=>{
+  if((x-hill.x)**2+(z-hill.z)**2<site.shapeRadius**2) site.shape(x,z,p,n);
+};
+
+test('the meadow feathers into the survey without a lip',()=>{
+  for(let i=0;i<36;i++) {
+    const r=site.shapeRadius-.01, p={y:-84};
+    site.shape(hill.x+r*Math.sin(i),hill.z+r*Math.cos(i),p,noise);
+    close(p.y,-84);
+  }
+});
+
+test('one moving floor carries the walker, pond beds, plants and vent through a breath',()=>{
+  const world=finish(openValley(noise,lowerTerrain(makeTerrain(noise)),{beds:{clearings:sites,shapeGround}}));
+  world.height=world.terrain.height;
+  const player=startPose(world,site.start), scene=new T.Scene(), camera=new T.PerspectiveCamera();
+  const cover=new T.Group(), grass=new T.Mesh();
+  cover.name='valley-cover'; grass.name='valley-grass';
+  cover.add(grass); scene.add(cover);
+  const ctx={scene,world,noise,seed,player,terrain:world.terrain,targets:[],obstacles:[],quality:'phone',
+    shared:{},tex:{},mats:{rock:new T.MeshLambertMaterial(),ground:new T.MeshLambertMaterial()},
+    sky:{defer(){}},renderer:{shadowMap:{}},bruise:()=>assert.fail('unexpected fall')};
+  const feet=ctx.footing=createFooting(ctx), meadow=create(ctx);
+  function walk(steps,forward=0) {
+    for(let i=0;i<steps;i++) {
+      feet.move(player,0,forward,1/30,false,false);
+      meadow.update(1/30);
+    }
+    camera.position.copy(player);
+    meadow.view(0,1/30,camera);
+  }
+  meadow.reset();
+  walk(0);
+  const water=scene.getObjectByName('Tarns'), pads=scene.getObjectByName('Rushes and floating pads');
+  const tuft=scene.getObjectByName('Hillside valley-grass');
+  const field=tuft.instanceMatrix.array;
+  const i=field.findIndex((a,k)=>k%16===12 && Math.hypot(a-hill.x,field[k+2]-hill.z)<9);
+  assert.ok(i>=0);
+  const plantY=field[i+1], under=()=>world.height(field[i],field[i+2]), soilY=under();
+  const spots=pools.map(p=>({x:p.x+hill.x,z:p.z+hill.z}));
+  const beds=spots.map(p=>world.height(p.x,p.z));
+  const {x,z,y}=player, tile=world.land.probe(x,z).y;
+  assert.equal(meadow.state().vapour,false);
+  walk(117);
+  assert.ok(player.y>y+2.9);
+  close(player.y-EYE,world.height(x,z));
+  close(feet.state().feet,world.height(x,z));
+  close(world.land.probe(x,z).y,tile);
+  close(field[i+1]-plantY,under()-soilY);
+  close(pads.position.y,poolRise);
+  for(const [k,p] of spots.entries()) {
+    close(world.height(p.x,p.z)-beds[k],poolRise);
+    close(world.loose.level(p.x,p.z),water.position.y+hill.y);
+    assert.ok(world.loose.level(p.x,p.z)-world.height(p.x,p.z)>.5);
+  }
+  walk(48);
+  assert.equal(meadow.state().vapour,true);
+  feet.jump();
+  walk(6);
+  assert.equal(feet.state().mode,'air');
+  walk(52);
+  assert.equal(feet.state().mode,'walk');
+  close(feet.state().feet,world.height(player.x,player.z));
+
+  // Wading through the eastern bay leaves a ring. Waiting while the
+  // ground still moves does not count towards the next footfall.
+  Object.assign(player,startPose(world,spots[1]));
+  walk(8,1);
+  const steps=water.material.uniforms.uStep.value;
+  assert.ok(steps.some(p=>p.z<.3));
+  walk(60);
+  assert.ok(steps.every(p=>p.z>1.3));
+
+  // Arrive from the woods, crest the hill, then slide around solid stone.
+  Object.assign(player,startPose(world,{x:hill.x,z:hill.z+38}));
+  walk(210,1);
+  for(let i=0;i<60;i++) {
+    walk(1,1);
+    assert.ok(Math.hypot(player.x-hill.x-.19,player.z-hill.z+3.39)>1.33);
+  }
+  assert.ok(player.z<hill.z && Math.abs(player.x-hill.x)<3);
+  Object.assign(player,startPose(world,{x:hill.x+205,z:hill.z}));
+  meadow.reset();
+  walk(1);
+  assert.equal(meadow.state().visible,false);
+  meadow.dispose();
+  assert.equal(scene.children.length,1);
+  assert.equal(world.land.moving,undefined);
+  close(world.height(x,z),tile);
+});
