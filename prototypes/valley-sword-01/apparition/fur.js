@@ -41,7 +41,8 @@ export function changing(material,shine,{ old=false,grow=null,grown=true,key='' 
       `+shader.fragmentShader
       .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
         ${skin ? 'if (!gl_FrontFacing && uWave<-.5 && uGone<=0.) discard;' : ''}
-        float flake=cloud3(vBind*9.)*.6+cloud3(vBind*23.)*.4, rim=0.;
+        float flake=.5, rim=0.;
+        if (uWave>-.5 || uLight>0.) flake=cloud3(vBind*9.)*.6+cloud3(vBind*23.)*.4;
         if (uWave>-.5) {
           // The old skin stays a little longer than the new one needs, so that nothing opens between them.
           float front=vSeam+(flake-.5)*.2-uWave;
@@ -98,7 +99,7 @@ export function fur(skin,material,{ layers=12,cell=.018,comb=[0,-.62,-.78],lie=.
       .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
         vec3 strand; float far_=smoothstep(uFar.x,uFar.y,vViewPosition.z);
         { // Short hair is fine hair. The two sizes mingle where they meet.
-          float full=smoothstep(.012,.03,vLong+(cloud3(vRoot*uCell*.6)-.5)*.012);
+          float full=smoothstep(.012,.03,vLong+(hash13(floor(vRoot*uCell*.9))-.5)*.012);
           vec3 g=vRoot*uCell*(full>.5 ? 1. : 1.9), id=floor(g); strand=hash33(id)-.5;
           vec3 off=fract(g)-.5-strand*.5;
           float tuft=cloud3(vRoot*uCell*.17+7.), high=(.42+.58*hash13(id+11.))*(.55+.75*tuft)*(1.-min(1.,dot(off,off)*2.7));
@@ -108,8 +109,8 @@ export function fur(skin,material,{ layers=12,cell=.018,comb=[0,-.62,-.78],lie=.
         normal=normalize(normal+strand*.62*(1.-far_));`)
       .replace('#include <color_fragment>',`#include <color_fragment>
         // Locks that lie along the body, and are still there from afar.
-        float lock=cloud3(vRoot*vec3(31.,17.,6.5)/uFar.z+3.)*.65+cloud3(vRoot*vec3(74.,41.,15.)/uFar.z)*.35;
-        diffuseColor.rgb*=mix(${root.toFixed(2)},${tip.toFixed(2)},pow(vRing,.7))*(1.+strand.x*.12*(1.-far_))*mix(.79,1.1,smoothstep(.25,.75,lock));`);
+        float lock=cloud3(vRoot*vec3(38.,21.,8.)/uFar.z+3.);
+        diffuseColor.rgb*=mix(${root.toFixed(2)},${tip.toFixed(2)},pow(vRing,.7))*(1.+strand.x*.12*(1.-far_))*mix(.85,1.08,smoothstep(.25,.75,lock));`);
   };
   const mesh=new SkinnedMesh(coat,material);
   mesh.name='fur'; mesh.frustumCulled=false; mesh.receiveShadow=true;

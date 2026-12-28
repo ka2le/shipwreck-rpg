@@ -16,7 +16,7 @@ import { LEAP, story } from './story.js';
 const { sin, cos, hypot, min, max, exp, random, PI }=Math;
 const BEAM=.17, NEAR=230; // from here on it is worth getting ready
 // How far off they can be seen, how many layers their coats have, and from where to where the coats get thinner.
-const LOOKS={ high:{ view:170,rabbit:14,stag:13,thin:[17,54] },low:{ view:140,rabbit:10,stag:8,thin:[11,38] },phone:{ view:80,rabbit:5,stag:4,thin:[7,22] } };
+const LOOKS={ high:{ view:170,rabbit:14,stag:13,thin:[17,54] },low:{ view:140,rabbit:9,stag:7,thin:[9,30] },phone:{ view:80,rabbit:5,stag:4,thin:[7,22] } };
 
 export function createApparition(ctx) {
   const { player,scene,world,quality,reduced,shared,forest }=ctx, look=LOOKS[quality] ?? LOOKS.low, voice=voices(ctx);
