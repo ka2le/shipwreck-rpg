@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Geo, Rand, TAU, smooth } from '../../../valley-01/util.js';
 import { BROW, FALLS, browShore } from './gorge.js';
-import { OUT, WATER, channel, riverFragment, riverVertex, waterUniforms, wetStone } from './cataract.js';
+import { OUT, WATER, channel, riverVertex, waterUniforms, wetStone } from './cataract.js';
 import { mineral } from './mineral.js';
 import { crag, still } from './relics.js';
 import { ARC, RISE, TOUCH, WAY, WHOLE, course, girth } from './rise.js';
@@ -49,12 +49,12 @@ const columnVertex=/* glsl */`
   varying vec2 vRun; varying vec4 vFilm; varying vec3 vP, vN;
   void main() {
     vec2 k=vec2(uv.x+aFilm.x*22.,uv.y-uTime);
-    vec3 n=texture2D(uNoise,k*vec2(.13,.25)).rgb-.5;
+    vec3 n=texture2D(uNoise,k*vec2(.078,.22)).rgb-.5;
     float u=aFilm.w, loose=smoothstep(.12,1.,u);
     vP=position;
-    vP+=normal*n.r*(.16+1.1*loose);
-    vP.xz+=n.xz*(.05+loose*(.9+.7*abs(aFilm.y)))*step(.001,u);
-    vP.y+=n.y*.9*loose;
+    vP+=normal*n.r*(.16+.62*loose);
+    vP.xz+=n.xz*(.05+loose*(.72+.48*abs(aFilm.y)))*step(.001,u);
+    vP.y+=n.y*.45*loose;
     // No two parcels leave the brink equally fast, so the arc is ragged against the sky and never the same.
     float s=max(0.,uv.y-RISE);
     vec3 gust=texture2D(uNoise,vec2(position.z*.041+aFilm.x*3.,k.y*.21)).rgb-.5;
@@ -71,21 +71,24 @@ const columnFragment=/* glsl */`
     float t=vFilm.x, side=abs(vFilm.y), weight=vFilm.z, u=vFilm.w;
     vec3 V=normalize(cameraPosition-vP), N=normalize(vN);
     // Low down the stem is too thick to see its far side through. Only the torn water shows it.
-    float facing=dot(N,V), far=1.-(1.-smoothstep(.30,.50,u))*smoothstep(.02,-.10,facing);
+    float facing=dot(N,V), far=max(smoothstep(.30,.50,u),smoothstep(-.10,.02,facing));
     if(far<.004) discard;
     float torn=smoothstep(.16,.92,u), over=smoothstep(1.,1.55,u);
-    vec2 q=vRun;
-    vec3 swell=texture2D(uNoise,q*vec2(.135,.30)).rgb-.5;
-    q.x+=swell.r*(.18+.60*torn);
-    vec4 billow=texture2D(uNoise,q*vec2(.39,.89)+swell.gb*.12)-.5;
-    q.x+=billow.g*(.07+.34*torn);
-    float threads=texture2D(uNoise,q*vec2(2.12,.93)+billow.rb*.13).g-.5;
-    vec3 w=texture2D(uWater,q*vec2(.88,1.84)+billow.gb*.09).rgb;
-    float air=swell.g*.67+billow.r*.74+threads*.73+(w.r-.58)*.51;
-    float edge=(1.-smoothstep(.76,1.,side))*(1.-smoothstep(.46,1.,side+.74*swell.r+.56*billow.g));
-    // Hardly any air at the foot. It gets in along the edges first.
-    float foam=smoothstep(.10,.68,air+.86*torn-.17+.13*side);
-    float thickness=weight+.34*(1.-torn)-.40*torn-.42*over-.19*side*side+air*(.22+1.02*torn);
+    // Test 2's folds travel in seconds along the stem. They stretch as
+    // the water accelerates, then bunch together on the way over the rim.
+    vec2 p=vRun;
+    vec3 fold=texture2D(uNoise,p*vec2(.107,.21)).rgb-.5;
+    p.x+=fold.r*(.28+.57*torn);
+    vec3 curl=texture2D(uNoise,p*vec2(.46,.79)+fold.gb*.09).rgb-.5;
+    p.x+=curl.g*(.105+.25*torn);
+    vec3 flutes=texture2D(uNoise,p*vec2(1.48,1.04)+curl.gb*.084).rgb-.5;
+    vec2 q=p*vec2(.7,1.73)+curl.rg*.07+flutes.gb*.013;
+    vec4 wave=texture2D(uWater,q);
+    float billow=fold.g*.86+curl.r*.65+flutes.g*.45;
+    float ridge=billow+flutes.r*.32+.5*(wave.r-.57);
+    float fringe=side+.46*fold.r+.39*curl.b+.22*flutes.g;
+    float edge=(1.-smoothstep(.75,.99,side))*(1.-smoothstep(.56,1.07,fringe));
+    float thickness=weight+.34*(1.-torn)-.36*torn-.39*over-.17*side+ridge*(.28+.94*torn);
     float alpha=edge*smoothstep(.02,.72,thickness)*(.52+.48*weight);
     float high=vP.y-POOL.y;
     alpha*=smoothstep(.0,.2,high)*(1.-smoothstep(WHOLE-.22,WHOLE-.02,t));
@@ -93,21 +96,68 @@ const columnFragment=/* glsl */`
     // A band that is seen from its edge would be drawn as a white pipe.
     alpha*=far*mix(1.,smoothstep(.10,.55,abs(facing)),step(.001,side));
     if(alpha<.008) discard;
-    N*=sign(facing+1e-4);
-    // Long folds that run with the stream.
-    N=normalize(N+vec3(.0,.10,.0)+(vec3(w.g-.5,(w.b-.5)*.5,threads)*.62+vec3(swell.r,swell.g*.4,billow.g)*.75)*(.42+.62*torn));
+    // Warm sky along the edges, green light through the hollows. Fine
+    // turbulence lives in the normals so the bands stay distinct.
+    vec4 lace=texture2D(uWater,q*vec2(3.21,4.36)+wave.gb*.072);
+    float grain=texture2D(uNoise,q*vec2(4.21,8.4)).g;
+    N=normalize(N*sign(facing)+vec3(wave.g-.5,wave.b-.5,flutes.r)*.61
+      +vec3(lace.gb-.5,lace.g-.5)*.24);
     vec3 R=reflect(-V,N);
-    float graze=pow(1.-clamp(abs(dot(N,V)),0.,1.),3.);
-    float glint=pow(max(dot(R,uSunDir),0.),36.);
-    // Glass: the dark of the gorge in it, the slot of sky on it, and a green light where it is thin.
-    float sky=smoothstep(-.10,.72,R.y+.16*R.x);
-    vec3 body=mix(vec3(.010,.040,.043),vec3(.045,.185,.180),clamp(.30+1.1*swell.b+.9*(w.r-.5)+.35*u,0.,1.));
-    body=mix(vec3(.013,.066,.070),body,smoothstep(.2,2.6,high));
-    vec3 glass=mix(body,mix(vec3(.050,.085,.085),vec3(.66,.78,.86),sky),.10+.76*graze)+vec3(.95,.98,.92)*glint;
-    float lit=clamp(.60+air*.88+swell.b*.68+N.x*.16,.22,1.27);
-    vec3 white=mix(vec3(.27,.44,.53),vec3(.93,1.,1.04),lit)*lit;
-    vec3 c=mix(glass,white,foam)*(.40+.60*uDay)*(1.+.12*over);
-    gl_FragColor=vec4(valleyAir(c,vP),alpha*mix(.96,1.,foam));
+    float rim=1.-clamp(abs(dot(N,V)),0.,1.);
+    float sky=smoothstep(.33,.9,R.y-.52*abs(R.z));
+    float glint=pow(max(0.,dot(R,uSunDir)),95.);
+    float light=smoothstep(32.,53.,high-(vP.z-POOL.z)*.74+fold.b*4.);
+    float gathered=wave.a*.66+lace.a*.34;
+    float stream=smoothstep(-.23,.31,ridge+.17*weight);
+    vec3 glass=mix(vec3(.006,.037,.053),vec3(.023,.233,.248),stream);
+    glass+=vec3(.19,.37,.45)*(gathered*.48+sky*.5+rim*rim*.22);
+    float foam=smoothstep(.13,.56,ridge+.30*torn+.14*side+(lace.r-.56)*.49);
+    float bubbles=smoothstep(.52,.89,lace.r+.23*flutes.r+(grain-.5)*.65);
+    foam+=bubbles*(1.-foam)*(.18+.4*stream);
+    vec3 white=mix(vec3(.21,.42,.52),vec3(1.58,1.67,1.71),
+      clamp(.19+billow+N.z*.42+.68*(grain-.5)+.50*(lace.r-.56),0.,1.));
+    vec3 c=mix(glass,white,foam)*mix(vec3(.60,.74,.85),vec3(1.32,1.16,.99),light);
+    c+=vec3(1.,.91,.73)*(glint*3.1*light+.51*smoothstep(.41,.76,gathered)*rim);
+    gl_FragColor=vec4(valleyAir(c*(.40+.60*uDay),vP),alpha);
+    ${OUT}
+  }`;
+
+// Eddies follow the surveyed channel around each wet stone. A second,
+// shorter wave runs upstream too and breaks into threads in the shallows.
+const channelFragment=/* glsl */`
+  ${WATER}
+  varying vec4 vRun; varying vec2 vFlow; varying vec3 vP;
+  void main() {
+    vec2 p=vP.xz-foot.xz;
+    float edge=vRun.y, churn=vRun.z, depth=max(vRun.x,0.);
+    vec3 warp=texture2D(uNoise,p*.069).rgb-.5;
+    float phase=fract(uTime*.45+warp.g*.51);
+    vec2 q=p*.205+warp.rb*.28, push=vFlow*.54;
+    vec4 wave=mix(texture2D(uWater,q-phase*push),
+                  texture2D(uWater,q+.47-fract(phase+.5)*push),abs(2.*phase-1.));
+    vec2 drift=p+vec2(uTime*1.08,0.);
+    vec4 ripples=texture2D(uWater,drift*vec2(.34,.51)+wave.gb*.093);
+    vec4 froth=texture2D(uWater,drift*vec2(.87,1.42)+ripples.gb*.14);
+    vec3 V=normalize(cameraPosition-vP);
+    vec2 bend=(wave.gb-.5+.58*(ripples.gb-.5)+.32*(froth.gb-.5))*(.77+.84*churn+.34*edge);
+    vec3 N=normalize(vec3(bend.x,1.,bend.y)), R=reflect(-V,N);
+    float openSky=smoothstep(.25,.70,R.y-(2.56+warp.b)*abs(R.z)+.49*warp.g);
+    float face=(1.-smoothstep(.06,.26,abs(R.z+p.y/max(p.x,1.))))*max(-R.x,0.);
+    float fresnel=pow(1.-clamp(dot(N,V),0.,1.),4.);
+    vec3 reflected=mix(vec3(.013,.029,.035),vec3(.74,1.03,1.26),max(openSky,face));
+    reflected*=.69+.55*smoothstep(-.24,.19,warp.g+.12*warp.r);
+    float slot=1.-smoothstep(1.,6.,abs(p.y+.83+2.6*warp.g+.96*warp.r));
+    vec3 bed=mix(vec3(.016,.052,.054),vec3(.009,.139,.151),slot*.76+churn*.24);
+    bed*=.68+wave.a+.42*ripples.a+.57*warp.b;
+    vec3 c=mix(bed,reflected,.09+.73*fresnel);
+    c+=vec3(.023,.096,.105)*churn*churn;
+    float slick=sin(1.43*vRun.w-uTime*2.7+warp.g*4.)*.093*churn;
+    float shoal=.43*edge+.23*churn+.29*churn*churn+.17*warp.r+.30*warp.b+slick;
+    float foam=smoothstep(.88,1.12,wave.r*.65+ripples.r*.31+shoal+(froth.r-.42)*.52);
+    c=mix(c,vec3(.55,.78,.85)*(.27+.91*froth.r+.72*warp.g),foam);
+    c+=vec3(.47,.79,.92)*smoothstep(.60,.88,froth.a)*face;
+    float alpha=mix(.43,.98,smoothstep(.0,.78,depth));
+    gl_FragColor=vec4(valleyAir(c*(.37+.63*uDay),vP),max(foam,alpha));
     ${OUT}
   }`;
 
@@ -224,7 +274,13 @@ const sprayVertex=/* glsl */`
       // From the brink on they are only thrown.
       float t=ARC*1.25*(life=fract(uTime/(ARC*1.25)*(.9+.2*aLook.w)+aLook.z));
       vec3 from=way(RISE*.97), v=(way(RISE+.05)-way(RISE))*20.;
-      p=from+vec3(.7*a.x,0.,(4.6+cloud)*a.z*.72)+(v+vec3(2.6*a.x+.9,1.0+2.5*a.y,1.9*a.z))*t; p.y-=6.5*t*t;
+      // The crest tears into jets. Beads leave in short related pulses
+      // with the same gravity as the water and the swimmer underneath.
+      float jet=floor(13.*aLook.w), pulse=sin(jet*31.+(uTime-t)*5.);
+      float lane=(jet-6.)*.87+.28*sin(jet*2.)+.19*pulse;
+      vec3 spread=mix(vec3(1.3*a.x,1.5*pulse+.73*a.y,lane*.23+.28*a.z),
+        vec3(2.6*a.x+.9,1.+2.5*a.y,1.9*a.z),cloud);
+      p=from+vec3(.7*a.x,0.,mix(lane+.31*a.z,4.*a.z,cloud))+(v+spread)*t; p.y-=6.5*t*t;
       p=mix(p,p+vec3(2.6,.9,.4)*t*t*.35,cloud);
       fade=smoothstep(0.,.10,life)*(1.-smoothstep(.70,1.,life))*(1.-cloud*.45);
     } else {
@@ -243,13 +299,22 @@ const sprayFragment=/* glsl */`
   uniform sampler2D uNoise; uniform float uDay; varying vec4 vMist;
   void main() {
     vec2 p=gl_PointCoord*2.-1.;
-    float a=max(0.,1.-dot(p,p)), lit=.88;
+    float a=max(0.,1.-dot(p,p));
+    vec3 c;
     if(vMist.x>.5) {
       vec4 puff=texture2D(uNoise,p*.32+vMist.z+vec2(0.,vMist.w*.17));
       a*=a*smoothstep(.29,.70,puff.r*.88+puff.a*.21);
-      lit=.45+.79*puff.g;
+      c=vec3(.72,.86,.95)*(.45+.79*puff.g);
+    } else {
+      p.x*=1.34;
+      float r=dot(p,p), rim=smoothstep(.25,.79,r);
+      float glint=1.-smoothstep(.01,.18,length(p+vec2(.26,.39)));
+      float shine=smoothstep(.21,.89,p.y+.53*p.x);
+      c=mix(vec3(.06,.26,.34),vec3(.79,1.21,1.46),.28+rim*.68);
+      c+=vec3(1.72,1.53,1.13)*(glint+shine*.62)*(.52+vMist.z);
+      a=(1.-smoothstep(.61,1.,r))*(.38+.52*rim+glint+shine);
     }
-    gl_FragColor=vec4(vec3(.72,.86,.95)*lit*(.35+.65*uDay),vMist.y*a);
+    gl_FragColor=vec4(c*(.35+.65*uDay),vMist.y*a);
     ${OUT}
   }`;
 
@@ -338,11 +403,13 @@ export function risingWater(env,uDay) {
     group.add(mesh);
     return mesh;
   }
-  still(group,wetStone(env),crag(mineral(mats.rock),seasons),'wet-shoal',{ cast:false });
-  add('gorge-pool',6,channel(env),riverVertex,riverFragment);
+  const shoal=wetStone(env);
+  env.land.holds?.rock(shoal);
+  still(group,shoal,crag(mineral(mats.rock),seasons),'wet-shoal',{ cast:false });
+  add('gorge-pool',6,channel(env),riverVertex,channelFragment);
   add('brim-pool',6,brim(env),brimVertex,brimFragment);
   // Its far side first and then the near one, or the threads would cut each other along the edges of the mesh.
-  add('rising-column',7,column(env),columnVertex,columnFragment).material.forceSinglePass=false;
+  add('gorge-falls',7,column(env),columnVertex,columnFragment).material.forceSinglePass=false;
   add('rising-spray',8,spray(env),sprayVertex,sprayFragment,THREE.Points);
   add('uptake',9,uptake(env),uptakeVertex,uptakeFragment);
   return group;

@@ -1,8 +1,9 @@
 // What the river that climbs the cliff does besides being water: it is heard from far off, it turns the eyes of whoever
 // rides it out over the gorge, it brings fish and wreckage up with it, and it has left something on its upper shore.
 import * as T from 'three';
+import { dressBanks } from '../rising-falls-02/banks.js';
 import { Rand, lerp, smooth, TAU, wrapPi } from '../valley-01/util.js';
-import { BROW, FALLS } from './environment/valley/gorge.js';
+import { BRIDGE, BROW, FALLS } from './environment/valley/gorge.js';
 import { TOUCH, WHOLE, course, girth } from './environment/valley/rise.js';
 import { shoal, strake } from './sky-flotsam.js';
 import { seaworn, wreck } from './sky-wreckage.js';
@@ -19,6 +20,9 @@ const PLANKS=[[-8.4,-.6,.5,1.1],[-7.7,.7,1.9,1.35],[-7.9,-4.5,2.6,1.2],[-5.1,8.1
 
 export function createUpriver(ctx,footing) {
   const { player,scene,shared,height,targets,forest }=ctx, phone=ctx.quality==='phone';
+  // The ledges, wet joints and shingle use the same water texture and
+  // clock as the upward current. They leave with the valley's geometry.
+  dressBanks(scene,ctx.world.land,ctx.quality,ctx.seed);
   const root=new T.Group(), say=voices(ctx), worn=seaworn(shared), random=Rand(907);
   root.name='What the river carries';
   scene.add(root);
@@ -104,7 +108,6 @@ export function createUpriver(ctx,footing) {
       const s=t-WHOLE;
       if(!r.heard) {
         r.heard=true;
-        const d=hypot(player.x-at.x,player.z-at.z);
         if(hypot(player.x-TOUCH.x,player.z-TOUCH.z)<30 && player.y>FALLS.top-6 && before>=comes) {
           const spot={ x:TOUCH.x+.4,y:BROW.level,z:FALLS.z+r.side*5.6 };
           ctx.sky?.dust?.splash(spot,alive ? .5 : .8); say(alive ? 'fish' : 'plank',spot,.3);
@@ -152,19 +155,32 @@ export function createUpriver(ctx,footing) {
   function lead() {
     const { ride }=footing;
     if(!ride) { guide=null; return; }
-    if(!guide) {
+    if(guide?.ride!==ride) {
+      // Leave an existing storm alone, but don't start a new one overhead
+      // while the rider cannot sidestep falling debris.
+      ctx.sky.defer(12);
       const off=wrapPi(PI/2-player.yaw);
-      guide={ yaw:player.yaw,pitch:player.pitch,off,free:ctx.reduced || abs(off)>1.25 || ride.age>.6,way:off>=0 ? 1 : -1 };
+      guide={ ride,yaw:player.yaw,pitch:player.pitch,off,
+        free:ctx.reduced || ride.returning || abs(off)>.5 || abs(player.pitch-.1)>.5 || ride.age>.6 };
     }
     if(guide.free) return;
-    if(guide.aim && (abs(player.yaw-guide.aim.yaw)>.004 || abs(player.pitch-guide.aim.pitch)>.004)) { guide.free=true; return; }
+    if(guide.aim && (player.yaw!==guide.aim.yaw || player.pitch!==guide.aim.pitch)) { guide.free=true; return; }
     const { age,u }=ride, turn=smooth(.16,1.02,u);
-    player.yaw=guide.yaw+guide.off*smooth(0,1.5,age)-guide.way*2.95*turn;
-    player.pitch=lerp(guide.pitch,.80,smooth(.1,1.9,age))-1.0*smooth(.14,.8,u)-.16*smooth(.9,1.4,u)+.30*smooth(1.6,2,u);
+    // Let the bridge sink away, then face an open bank. Walking straight
+    // on after the splash takes you out of the water clear of the lip.
+    const bank=smooth(1.36,2,u);
+    player.yaw=guide.yaw+guide.off*smooth(0,1.5,age)-3.08*turn-1.10*bank;
+    player.pitch=lerp(guide.pitch,.92,smooth(.1,1.9,age))-1.23*smooth(.14,.8,u)-.19*smooth(.9,1.4,u)+.44*bank;
     guide.aim={ yaw:player.yaw,pitch:player.pitch };
   }
 
-  function reset() { for(const box of boxes) box.lay(); planks.instanceMatrix.needsUpdate=true; guide=null; }
+  function reset() {
+    for(const box of boxes) box.lay();
+    planks.instanceMatrix.needsUpdate=true;
+    guide=null;
+    if((player.x===BRIDGE.x && player.z===BRIDGE.z) || hypot(player.x-BROW.x,player.z-BROW.z)<12)
+      ctx.sky.defer(30);
+  }
   reset();
   return {
     update(dt) {

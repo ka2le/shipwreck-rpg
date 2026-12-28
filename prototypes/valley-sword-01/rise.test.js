@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {MeshLambertMaterial} from 'three';
 import {Noise} from '../valley-01/util.js';
 import {makeTerrain} from '../valley-01/terrain.js';
 import {lowerTerrain} from './environment/terrain.js';
@@ -7,12 +8,15 @@ import {finish} from './environment/valley/land.js';
 import {openValley} from './environment/valley/roam.js';
 import {BRIDGE,BROW,FALLS,SLIDE} from './environment/valley/gorge.js';
 import {RISE,TOUCH,WHOLE,course,drift,moment} from './environment/valley/rise.js';
+import {risingWater} from './environment/valley/rising.js';
 import {createFooting,EYE} from './footing.js';
-import {clearings} from './routes.js';
+import {clearings,trailStart} from './routes.js';
 
 // The great fall upside down: the way up it, the way back down beside it, and the ways out on foot.
 const noise=Noise(17653), {land,terrain,loose}=finish(openValley(noise,lowerTerrain(makeTerrain(noise)),{beds:{clearings},rising:true}));
 const world={...terrain,land,loose}, {abs,hypot,max,PI}=Math, WEST=PI/2, EAST=-PI/2, NORTH=0, SOUTH=PI;
+// This also registers the shoal stones the swimmer has to clear.
+risingWater({land,noise,seed:17653,Q:{name:'phone'},mats:{rock:new MeshLambertMaterial()},shared:{},tex:{}},{value:1});
 
 function stand(x,z,yaw=0,y=loose.floor(x,z,world.height(x,z))) {
   const p={x,z,yaw,pitch:0,y:y+EYE,vx:0,vz:0,walked:0,bob:0,hp:100,maxHp:100}, heard=[];
@@ -49,16 +53,37 @@ test('the river leaves the pool, clears the edge and comes down in the pool behi
 
 test('whoever steps off the log is taken to the foot, up the cliff and into the upper pool',()=>{
   for(const fps of [20,60]) for(const push of [0,1]) {
-    const w=stand(BRIDGE.x,BRIDGE.z,WEST,BRIDGE.y);
+    const {x,z,yaw}=trailStart('falls'), w=stand(x,z,yaw,BRIDGE.y);
     assert.ok(w.go(4,1,0,()=>w.mode()==='swim',fps)!==null);
     const hp=w.p.hp;
-    assert.ok(hp>60);
+    assert.equal(hp,100);
     const swim=w.go(30,push,0,()=>w.mode()==='ride',fps);
     assert.ok(swim!==null && swim<(push ? 9 : 17),'the river takes its time: '+swim);
     const up=w.go(14,0,0,()=>above(w),fps);
     assert.ok(up>5 && up<10,'the way up: '+up);
     assert.equal(w.p.hp,hp,'it does not hurt');
     assert.ok(hypot((w.p.x-BROW.x)/BROW.rx,(w.p.z-BROW.z)/BROW.rz)<.9);
+  }
+});
+
+test('a short step from either half of the log clears the solid shoals even after letting go',()=>{
+  assert.ok(land.holds.blocks(FALLS.x+44.3,FALLS.z-4.91,FALLS.pool-1.27));
+  for(const z of [BRIDGE.z-5,BRIDGE.z+5]) {
+    const w=stand(BRIDGE.x,z,WEST,BRIDGE.y);
+    assert.ok(w.go(1,1,0,()=>w.mode()==='air')!==null);
+    assert.ok(w.go(19,0,0,()=>w.mode()==='ride')!==null);
+    assert.equal(w.p.hp,100);
+    assert.equal(w.heard.filter(([name])=>name==='caught').length,1);
+    w.go(2,0);
+    // Teleport and flight both release the river before handing the
+    // walker to the new ground.
+    w.footing.release();
+    assert.equal(w.footing.ride,null);
+    const rim=trailStart('rim');
+    Object.assign(w.p,rim,{y:world.height(rim.x,rim.z)+EYE,vx:0,vz:0});
+    w.go(.5,0);
+    assert.equal(w.mode(),'walk');
+    assert.ok(w.feet()>BROW.level);
   }
 });
 
@@ -73,6 +98,19 @@ test('on the way up one can move across the stream, and leave it with a leap',()
     w.p.yaw=EAST; w.go(20,1,0,()=>w.mode()!=='air');
     assert.ok(w.p.hp>90,'lands softly: '+w.p.hp);
   }
+});
+
+test('a leap back into the current resumes the ascent without a second camera turn',()=>{
+  const w=stand(-100,-155,WEST,FALLS.pool-1.3);
+  w.go(20,0,0,()=>w.mode()==='ride');
+  assert.equal(w.footing.ride.returning,false);
+  w.go(2.85,0);
+  w.footing.jump();
+  w.go(.3,0);
+  assert.equal(w.mode(),'air');
+  assert.ok(w.go(12,0,0,()=>w.mode()==='ride')!==null);
+  assert.equal(w.footing.ride.returning,true);
+  assert.equal(w.p.hp,100);
 });
 
 test('beside the river the air carries, all the way down',()=>{

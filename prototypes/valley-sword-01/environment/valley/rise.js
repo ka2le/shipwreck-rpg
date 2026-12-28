@@ -1,7 +1,7 @@
 // The way of the river where it climbs the cliff, as plain numbers: whoever is carried up, what drifts along and
 // what is drawn all follow this one line. The pool lets go of it slowly, the pull grows all the way up, and past
 // the brink ordinary weight takes over: a high arc, and down into the pool behind the ledge.
-import { BROW, FALLS } from './gorge.js';
+import { BRIDGE, BROW, FALLS } from './gorge.js';
 
 const { exp, hypot, max, min, sqrt }=Math;
 const ease=(a,b,x)=>{ const t=min(1,max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
@@ -55,20 +55,32 @@ export const WAY=/* glsl */`
     return vec2(1.75-1.05*smoothstep(.05,.85,u)+3.6*foot,2.35+3.45*smoothstep(.05,1.,u)+.8*smoothstep(RISE,WHOLE,t)+3.9*foot);
   }`;
 
-// Close to the column the air goes up with it: 1 beside it, 0 at the walls' far end and well before the bridge.
+// The air goes up beside the column. A weaker draft just above the water
+// cushions the plunge from the log, on the upstream side only.
 export function updraft(x,y,z) {
   const X=FALLS.x, d=Math.abs(z-FALLS.z);
-  if (x<X-5 || x>X+52 || d>19 || y>FALLS.top+12) return 0;
-  return ease(X-5,X-1,x)*ease(X+52,X+29,x)*ease(19,9,d)*ease(FALLS.top+12,FALLS.top+6,y);
+  if (x<X-5 || x>BRIDGE.x || d>19 || y>FALLS.top+12) return 0;
+  const lower=.54*ease(BRIDGE.x,BRIDGE.x-2,x)*ease(BRIDGE.y-3,FALLS.pool+5,y);
+  return ease(X-5,X-1,x)*max(lower,ease(X+52,X+29,x))*ease(19,9,d)*ease(FALLS.top+12,FALLS.top+6,y);
+}
+// In the last few metres below the log the draft also bends towards
+// open water, between the first two boulders. It dies away upstream.
+export function drawIn(x,y,z) {
+  const d=BRIDGE.x-x;
+  if(d<0 || d>18 || y>BRIDGE.y || Math.abs(z-BRIDGE.z)>BRIDGE.half) return 0;
+  return ease(0,2,d)*ease(18,12,d)*ease(BRIDGE.y,BRIDGE.y-4,y);
 }
 // How the river pulls a swimmer. Nothing where the cleft leads out, a drift beside the bridge, and soon more
 // than anybody can swim against. The pool on the brink only turns slowly.
 export function drift(x,z,y,to={ x:0,z:0 }) {
   to.x=to.z=0;
   if (y>FALLS.pool+3 || x>FALLS.x+56 || x<FALLS.x-2) return to;
-  const dx=FOOT.x-x, dz=FOOT.z-z, r=hypot(dx,dz) || 1, near=ease(20,5,r), v=2.6*ease(54,38,x-FALLS.x)+1.9*near;
-  // From afar it leads along the walls, close by straight in.
-  const a=dx/r, b=dz/r*(.25+.75*near);
-  to.x=a*v; to.z=b*v;
+  const dx=FOOT.x-x, dz=FOOT.z-z, r=hypot(dx,dz) || 1, near=ease(20,5,r);
+  // A step off the log is enough to start drifting. The eddy leaves
+  // enough room to swim back until the first bend in the channel.
+  const tug=ease(BRIDGE.x,BRIDGE.x-2,x), v=tug*(1.15+1.45*ease(46,34,x-FALLS.x)+1.9*near);
+  to.x=dx/r*v;
+  // Draw swimmers into the open lane between the shoals.
+  to.z=dz/r*v+min(1.25,max(-1.25,dz*.82))*tug*(1-near);
   return to;
 }

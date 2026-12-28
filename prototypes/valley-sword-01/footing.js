@@ -5,7 +5,7 @@ import { clamp } from '../../shared/walk.js';
 import { smooth } from '../valley-01/util.js';
 import { STEP } from './environment/valley/scramble.js';
 import { FALLS } from './environment/valley/gorge.js';
-import { FOOT, WHOLE, course, drift, girth, moment, updraft } from './environment/valley/rise.js';
+import { FOOT, WHOLE, course, drawIn, drift, girth, moment, updraft } from './environment/valley/rise.js';
 
 const {abs, cos, exp, hypot, max, min, sin, sqrt}=Math;
 export const EYE=1.62;
@@ -28,7 +28,7 @@ export function toll(height,depth=0) {
 export function createFooting(ctx,felt={}) {
   const {world,targets,obstacles}=ctx, ground=world.loose, groups=[targets,obstacles], wave=ground.breaker;
   const slope={x:0,z:0}, spot={x:0,y:0,z:0,g:0}, river=world.land?.rising, flow={x:0,z:0}, stream={};
-  let ride=null, free=0; // on the way up with the river, and for how long it lets somebody be who has jumped off
+  let ride=null, jumpedOff=false;
   let mode, feet, vy, lag, dip, dipping, stagger, stuck, grip, air, battered, astray, pushing, pull, toil, camp, last={};
   let q, hop=0, glide=false; // on the wave: where, how high, or falling off the crest
   let held, look, bold, leap, leapt, ahead=true, busy=false, wedged=false; // held back for, next look for an edge, walk up to it, a jump that is wanted, one that was taken
@@ -36,7 +36,7 @@ export function createFooting(ctx,felt={}) {
   // Somebody else may have moved the walker: a reset, a landing after flight or the plant.
   function settle(p) {
     if(p.x===last.x && p.z===last.z && p.y===last.y) return;
-    mode='walk'; vy=dip=dipping=stagger=stuck=grip=air=battered=pushing=toil=held=look=bold=leap=0; astray=leapt=glide=false; pull=null; camp={x:p.x,z:p.z}; ride=null; free=0;
+    mode='walk'; vy=dip=dipping=stagger=stuck=grip=air=battered=pushing=toil=held=look=bold=leap=0; astray=leapt=glide=false; pull=null; camp={x:p.x,z:p.z}; ride=null; jumpedOff=false;
     feet=ground.floor(p.x,p.z,p.y-EYE);
     lag=p.y-EYE-feet;
     if(wave?.within(p.x,p.z)>0) { lag=0; board(p); }
@@ -84,6 +84,7 @@ export function createFooting(ctx,felt={}) {
     if(name!=='air' && name!=='slide') stuck=0;
     if(name!=='climb') pull=null;
     if(name!=='ride') ride=null;
+    if(name!=='air' && name!=='swim') jumpedOff=false;
     if(name!=='air') leapt=glide=false;
     if(name==='slide' || name==='swim' || name==='ride') astray=true;
     if(!astray) toil=0;
@@ -224,13 +225,15 @@ export function createFooting(ctx,felt={}) {
     if(mode==='swim') {
       if(feet>FALLS.pool+2 || hypot(p.x-FOOT.x,(p.z-FOOT.z)*.87)>5.2) return false;
     } else {
-      if(free>0 || feet<FALLS.pool+1 || feet>FALLS.top+1.5) return false;
+      if((jumpedOff && air<1.4) || feet<FALLS.pool+1 || feet>FALLS.top+1.5) return false;
       const y=feet+.9, {deep,wide}=girth(course(t=moment(y),stream).u,y-FALLS.pool);
       if(((p.x-stream.x)/(deep+.2))**2+((p.z-FALLS.z)/wide)**2>1) return false;
     }
-    const gentle=mode==='swim';
+    // A leap can end in the current again. Keep the rider's view on
+    // this second ascent, even if they land right at the foot.
+    const gentle=mode==='swim', returning=jumpedOff;
     enter('ride');
-    ride={t,lane:p.z-FALLS.z,age:gentle ? 0 : 1.1,u:0};
+    ride={t,lane:p.z-FALLS.z,age:gentle ? 0 : 1.1,u:0,returning};
     felt.caught?.(gentle);
     return true;
   }
@@ -340,10 +343,14 @@ export function createFooting(ctx,felt={}) {
       vy=max(glide ? -7 : -TERMINAL,vy-G*h);
       if(river) {
         // The rising river draws the air along. Beside it one comes down like a leaf.
-        free-=h;
         if(caught(p)) return;
         const lift=updraft(p.x,feet,p.z), most=TERMINAL+(5.5-TERMINAL)*sqrt(lift);
         if(vy<-most) vy+=(-most-vy)*(1-exp(-(1+5*lift)*h));
+        const pull=drawIn(p.x,feet,p.z);
+        if(pull) {
+          const across=clamp((FALLS.z-p.z)*1.3,-4,4);
+          p.vz+=(across+tz-p.vz)*(1-exp(-4*pull*h));
+        }
       }
       // The hands find an edge that the jump falls short of.
       if((look-=h)<=0 && vy<1.5 && vy>-4 && ahead && (tx || tz)) {
@@ -427,8 +434,8 @@ export function createFooting(ctx,felt={}) {
     leap-=dt;
     if(mode==='ride' && ride.age>1.2 && ride.u<.97) {
       // Off the stream, out into the open.
-      leap=0; free=1.4;
-      enter('air'); leapt=true;
+      leap=0;
+      enter('air'); jumpedOff=leapt=true;
       p.vx=max(p.vx,2.6)+max(0,tx)*.5; p.vz+=tz*.7; vy=min(vy*.6,5)+2;
       felt.jump?.();
       return;
@@ -477,7 +484,7 @@ export function createFooting(ctx,felt={}) {
     // ends the last step, even when it happens to be at the same spot.
     release() {
       last={}; q=undefined; hop=0; glide=false;
-      ride=pull=null; free=vy=leap=0; mode='walk';
+      ride=pull=null; jumpedOff=false; vy=leap=0; mode='walk';
       busy=wedged=false;
     },
     // Wants to jump as soon as the feet allow it.

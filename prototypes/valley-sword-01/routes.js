@@ -126,7 +126,7 @@ export const worldSites=Object.values(homes).flatMap(kinds=>Object.entries(kinds
 
 export const overlooks=[
   {id:'bridge',x:-68,z:-137,yaw:0,pitch:-.17},
-  {id:'falls',x:-68,z:-150,yaw:1.37,pitch:.04},
+  {id:'falls',x:-68,z:-155,yaw:Math.PI/2,pitch:.10},
   {id:'cave',x:-81,z:-186,yaw:0,pitch:-.22},
   {id:'hollow',x:-30,z:-140,yaw:1.57,pitch:-.05},
   {id:'snow-pass',x:231,z:-374,yaw:-.89,pitch:-.12},
@@ -150,7 +150,7 @@ export function trailStart(id) {
   if(id==='willow')return {x:22,z:-695,yaw:-2.88,pitch:.27};
   if(id===STAG_VIEW.id) return STAG_VIEW;
   // On the bank of the pool above the great fall, for the same reason.
-  if(id==='rim')return {x:-140.7,z:-147.8,yaw:-1.62,pitch:.16};
+  if(id==='rim')return {x:-141.8,z:-146.1,yaw:-1.10,pitch:.28};
   // Links to a den that has moved lead to another one of its kind.
   return (worldSites.find(site=>site.id===id) ?? worldSites.find(site=>site.kind===id?.split('-')[0]))?.start ??
     overlooks.find(place=>place.id===id) ?? VIEWS.find(place=>place.id===id);
