@@ -134,11 +134,11 @@ const COLOUR = (far, { soil, rock, stone, snow }) => /* glsl */`
   // What the light settles on where the one shadow map lets go of the woodland floor (see shade in leaf.js).
   float wooded = vL.w*(1. - cover*.45);`;
 
-export function floorMaterial({ tex, shared }, { far, morph, fine, kind='full' }) {
+export function floorMaterial({ tex, shared }, { far, morph, fine, kind='full', highSnow=false }) {
   const m=new THREE.MeshLambertMaterial(), uMorph={ value:new THREE.Vector2(...morph) };
   m.name=far ? 'valley-far' : 'valley-floor';
   const has=FLOORS[kind];
-  m.customProgramCacheKey=()=>`${m.name}-${kind}${fine ? '-fine' : ''}`;
+  m.customProgramCacheKey=()=>`${m.name}-${kind}${fine ? '-fine' : ''}${highSnow ? '-snowcaps' : ''}`;
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{ uMorph, uUnder:{value:.34}, uLitter:{value:tex.litter}, uLitterN:{value:tex.litterN}, uMoss:{value:tex.moss}, uEarth:{value:tex.earth}, uRock:{value:tex.rock} });
     swap(shader,'vertexShader','#include <common>',`#include <common>
@@ -184,6 +184,19 @@ export function floorMaterial({ tex, shared }, { far, morph, fine, kind='full' }
           float vy = (vWP.y + 3.)/3.; vec2 k = (a.gb - .5)*1.2 + (b.gb - .5)*.56;
           vec3 N = normalize(gN + vec3(k.x, 0., k.y)*smoothstep(-20., 24., vy));
           float ice = max(cover*.9, smoothstep(.02, .30, (vy - 58.)/120. + (gN.y - .56)*1.25 + (a.r - .5)*.6 + (b.r - .5)*.25));
+          ${highSnow ? `
+          // A few seams of the sliding ridge's slate show through the high
+          // snow. Use the existing valley light, haze and rock atlas.
+          if (vWP.y>165.) {
+            float cap = smoothstep(165.,295.,vWP.y);
+            vec3 face = normalize(cross(gX,gY));
+            vec2 bedding = vec2(vWP.x+.44*vWP.z,vWP.y+.25*vWP.x-.21*vWP.z);
+            vec4 slate = texture2D(uRock,bedding*.014+.08*b.gb);
+            float grade = gN.y+.18*(face.y-gN.y)+.65*(slate.r-.49)+.64*(a.r-.5)+.57*(b.r-.5);
+            float snow = smoothstep(.25,.43,grade+(vWP.y-312.)*.0007);
+            ice = mix(ice,snow,.73*cap);
+            N = normalize(mix(N,face,.27*cap)+vec3((slate.gb-.5)*.82,0.)*cap);
+          }` : ''}
           ice *= 1. - .30*vL.w;
           float wood = max(1. - smoothstep(16., 60., vy + (a.r - .5)*56.), vL.w)*(1. - ice);
           vec3 c = mix(mix(vec3(.062,.070,.088), vec3(.215,.212,.222), a.r*.45 + b.r*.55), vec3(.80,.855,.93), ice);

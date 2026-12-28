@@ -19,7 +19,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
   const W=N+1, verts=W*W+4*W, RANGE=Array.from({length:TOP+1},(_,l)=>near*2**l), noise=land.noise, n2=noise.n2, patch=homePatch(noise);
   const group=new THREE.Group(); group.name='valley-ground'; parent.add(group);
   const mats=RANGE.map((r,l)=>Object.fromEntries(Object.keys(FLOORS).map(kind=>[kind,
-    floorMaterial({tex,shared},{ far:l>2, fine:Q.name==='high', morph:l===TOP ? [1e6,2e6] : [r*.72,r*.98], kind })])));
+    floorMaterial({tex,shared},{ far:l>2, highSnow:l>2 && mountains?.highSnow, fine:Q.name==='high', morph:l===TOP ? [1e6,2e6] : [r*.72,r*.98], kind })])));
   group.userData.materials=mats.flatMap(Object.values);
 
   // One unseen scrap of every kind, so that all of them are compiled while the game loads.
