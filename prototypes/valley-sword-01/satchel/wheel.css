@@ -1,0 +1,135 @@
+#sword-wheel {
+  --d: min(460px, 88vw, 66dvh);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #060f0db3 0%, #05111066 44%, transparent 76%);
+  z-index: 4;
+}
+.orbit {
+  position: relative;
+  width: var(--d);
+  aspect-ratio: 1;
+  touch-action: none;
+  pointer-events: auto;
+  filter: drop-shadow(0 6px 12px #02090680);
+  container-type: inline-size;
+}
+.orbit > svg {
+  width: 100%; height: 100%;
+  fill: url(#tarnish);
+  stroke: #b19d72;
+  stroke-width: 1.1;
+  cursor: pointer;
+}
+.orbit g path + path { fill: #ad8c52; stroke: none; opacity: .46 }
+.orbit g.current path + path { fill: #fcdf94; opacity: 1 }
+.orbit g.aim path:first-child { fill: #524124; stroke: #ffe2a9; stroke-width: 2 }
+.orbit button {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  display: flex; flex-direction: column; gap: 0;
+  min-height: 0; min-width: 0;
+  text-shadow: 0 2px 4px #000b;
+  touch-action: none;
+  font: 700 clamp(15px,5.3cqw,26px)/1.08 'Cormorant Garamond', Georgia, serif;
+  font-variant-numeric: lining-nums;
+}
+.orbit button > * { pointer-events: none }
+.orbit .wedge { width: 31%; white-space: nowrap }
+.wedge i { display: flex; justify-content: center; margin-top: .8cqw }
+.wedge .jewel { width: 6.5cqw; margin-inline: -.32cqw }
+.wedge b {
+  font: 600 clamp(13px,3.8cqw,20px)/1.3 system-ui,sans-serif;
+  color: #e5c688;
+}
+.wedge[aria-pressed=true] b::before, .wedge[aria-pressed=true] b::after {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 1.3cqw; height: 1.3cqw; margin-inline: 1.7cqw;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.wedge.aim { color: #fff1ca }
+#inspect-sword {
+  left: 50%; top: 50%;
+  width: 28%; aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #e8cc8d;
+  background: radial-gradient(circle, #1c342d, #07110e);
+  font-size: clamp(14px,5cqw,23px);
+  color: var(--gold);
+}
+#inspect-sword svg { width: 51%; height: 40%; stroke-width: 2; margin-bottom: .6cqw }
+#inspect-sword.aim { box-shadow: inset 0 0 20px #dfaf594f, 0 0 7px #ecc6808a }
+#sword-wheel output {
+  position: absolute;
+  top: calc(50% + var(--d) / 2 + 5px);
+  max-width: min(700px,94vw);
+  background: radial-gradient(ellipse, #071512ed 40%, #071512b5 76%, transparent);
+  padding: .5em 1.75em;
+  text-align: center;
+  font-size: clamp(14px,1.9vmin,17px);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+#sword-wheel output b { color: var(--gold); font-weight: 600 }
+#sword-wheel output div span { color: #ffc9ad }
+#sword-wheel output div span + span::before { content: ' · ' }
+#sword-wheel output div span:last-child:not(:only-child) { color: #c4f6b2 }
+#guard-news {
+  position: absolute;
+  bottom: calc(var(--foot) + 77px);
+  left: var(--side);
+  max-width: min(420px, 90vw);
+  padding: 8px 18px 10px 12px;
+  background: linear-gradient(90deg, #081410db 78%, transparent);
+  font-size: 15px;
+  text-wrap: pretty;
+  animation: unfold .21s ease-out;
+}
+#guard-news b {
+  font: 700 24px/1.25 'Cormorant Garamond',Georgia,serif;
+  font-variant-numeric: lining-nums;
+  color: var(--gold);
+}
+#guard-news > b, .part { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle }
+#guard-news > b:has(+ span), #guard-news > b + b { display: flex }
+#guard-news > b:has(img) { margin-right: .4em }
+#guard-news .jewel, #guard-news .roots { width: 34px; height: 34px; vertical-align: middle }
+.jewel { filter: drop-shadow(0 2px 2px #000c) drop-shadow(0 0 6px color-mix(in srgb,var(--stone) 35%,transparent)) }
+.part { font-size: 14px; gap: 4px; white-space: nowrap }
+.part + .part { margin-left: .6em }
+.part img { width: 34px; height: 34px; filter: drop-shadow(0 2px 2px #000b) }
+#guard-news .part b, .part b { font: 600 15px/1.25 system-ui,sans-serif; font-variant-numeric: tabular-nums; color: var(--gold) }
+#guard-ready {
+  position: absolute;
+  left: calc(var(--side) + 40px);
+  bottom: calc(var(--foot) + 32px);
+  display: flex; gap: 10px;
+  color: #edccff;
+  font-size: 14px;
+  font-weight: 700;
+}
+#guard-ready span { display: inline-flex; align-items: center; gap: 2px }
+#guard-ready svg { width: 19px; height: 19px; stroke-width: 2; color: #adfffb; filter: drop-shadow(0 2px 3px #000d) }
+#guard-ready [aria-label^=Storm] svg { color: #dfb4ff; fill: #653891 }
+#sword-hud:has(#sword-wheel:not([hidden])) :is(#guard-news,.reticle) { display: none }
+@media not (pointer:coarse) {
+  body #sword-hud:has(#open-wheel:not([hidden])) { --wide: min(clamp(165px,21vw,320px),calc(100vw - 2 * var(--side) - 205px)) }
+}
+@media (pointer:coarse) {
+  #open-wheel { right: calc(var(--side) + 58px); top: calc(var(--top) + 58px) }
+  #guard-ready { top: calc(var(--top) + 34px); bottom: auto }
+  #guard-news { top: calc(var(--top) + 62px); bottom: auto; max-width: calc(100vw - 2 * var(--side) - 112px) }
+  body:has(#teleport) #guard-news { top: calc(var(--top) + 118px) }
+}
+@media (max-height: 515px) and (min-aspect-ratio: 3/2) {
+  #sword-wheel { --d: min(83dvh,50vw); grid-template-columns: 58% 36% }
+  #sword-wheel output { position: static; padding: 12px; background: #06120edb; font-size: 14px }
+  #sword-wheel output div span { display: block }
+  #sword-wheel output div span + span::before { content: '' }
+  body:has(#teleport) #guard-news { top: var(--top); left: calc(var(--side) + 256px); max-width: min(350px,calc(100vw - 2 * var(--side) - 378px)) }
+}

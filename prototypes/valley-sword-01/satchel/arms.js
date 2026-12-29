@@ -1,19 +1,18 @@
 // The sword in the satchel. It lies in a long recess over the treasures with the stones it has, or the stones lie
 // there alone when they were found before it. Nothing here gives away that there is a sword to find.
 import { Group, Mesh } from 'three';
-import { EMERALDS, emerald } from '../sword/gear.js';
+import { emerald } from '../sword/gear.js';
+import { gems, names } from './jewels.js';
 import { gemMaterial, stone } from '../sword/gems.js';
 import { picture } from './pictures.js';
 
-const LEFT=['Every setting is filled.','One setting is still empty.','Two settings are still empty.','Three settings are still empty.','Four settings are still empty.','Five settings in the guard, and all of them are empty.'];
-const layer=(name,style='')=>`<img alt="" draggable="false" src="${picture(name)}"${style && ` style="${style}"`}>`;
-const powers=set=>EMERALDS.map(e=>set.has(e.id) ? `<li>${layer(e.id)}<span><b>${e.short}</b> ${e.does}</span></li>` : '<li class="none"><i></i></li>').join('');
+const layer=name=>`<img alt="" draggable="false" src="${picture(name)}">`;
 
 // What the stage says about it: { name, story, powers }.
 export function about(id,gear) {
-  if(id==='sword') return { name:gear.set.size===EMERALDS.length ? 'Woken sword' : 'Old sword',story:LEFT[EMERALDS.length-gear.set.size],powers:gear.set.size ? powers(gear.set) : '' };
+  if(id==='sword') return { name:gear.edge ? 'Honed sword' : 'Old sword',story:names(gear.row) };
   const e=emerald(id);
-  return e && { name:e.name,story:'It has been cut to fit a setting.' };
+  return e && { name:e.name,story:e.short+' '+e.does+'.' };
 }
 
 export function layArms(row,gear,fresh,lift) {
@@ -29,9 +28,9 @@ export function layArms(row,gear,fresh,lift) {
     return button;
   };
   if(sword) {
-    const lights=[...set].map(id=>layer('sword-'+id)).join('');
-    place('sword',about('sword',gear).name+', '+set.size+' of '+EMERALDS.length+' emeralds',
-      `<span class="steel">${layer('sword')}${layer('sword-clean','opacity:'+set.size/EMERALDS.length)}${lights}</span><ul class="powers">${powers(set)}</ul>`)
+    const steel=gear.edge===8?'sword-clean':gear.edge?'sword-honed':'sword';
+    place('sword',about('sword',gear).name+', '+set.size+' of '+gear.slots.filter(Boolean).length+' emeralds',
+      `<span class="steel">${layer(steel)}</span><span class="powers">${gems(gear.row)}</span>`)
       .classList.toggle('fresh',fresh.size>0);
   } else for(const id of loose) place(id,emerald(id).name,layer(id)).classList.toggle('fresh',fresh.has(id));
   row.hidden=!places.length;
@@ -47,6 +46,7 @@ export function visitors(exhibit) {
     if(id==='sword') {
       // From corner to corner, turning about its own length.
       const { model,live }=exhibit();
+      model.visible=true;
       model.position.y=-.47;
       turn.add(model);
       root.scale.setScalar(1.12);

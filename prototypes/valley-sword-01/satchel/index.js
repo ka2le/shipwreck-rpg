@@ -8,6 +8,8 @@ import { satchelSounds } from './sounds.js';
 import { createTurntable } from './turntable.js';
 import { POTION, TREASURES, thing } from './treasures.js';
 import './satchel.css';
+import {createWheel} from './wheel.js';
+import {inspection} from './inspection.js';
 
 const {hypot,min,max}=Math;
 export function createSatchel({canvas,camera,forest,player,reduced,active,hold,captured,gear,read,save},{hud,heal,refuse,drinking,exhibit}) {
@@ -44,7 +46,14 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   const el=query=>dialog.querySelector(query);
   const rack=el('.rack'), armsRow=el('.arms'), tray=el('.tray'), stage=el('.stage'), view=stage.querySelector('canvas'), shut=el('.shut'), caseEl=el('.case');
   const lining=el('.lining'), health=healthGauge(el('.gauge-here'));
-  let resume, table, shown, drag, last, homing;
+  let resume, table, shown, drag, last, homing, direct, unlock;
+  const wheel=createWheel({hud,belt,gear,canvas,active,captured,player,sounds,inspect:()=>open(true)});
+  const guard=inspection(stage,gear,sounds,()=>{
+    table.show('sword');
+    layArms(armsRow,gear,news,lift);
+    shown=armsRow.querySelector('button');
+    shown.classList.add('lifted');
+  });
 
   function fill() {
     const n=bag.potions;
@@ -81,9 +90,9 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     }));
   }
   bag.watch(fill);
-  gear.watch(id=>{
-    if(id===null) news.clear();
-    else { news.add(id); said.textContent=about(id,gear).name; }
+  gear.watch((id,event)=>{
+    if(event.type==='restore' || event.type==='drop') news.clear();
+    else if(id) { news.add(id); said.textContent=about(id,gear).name; }
     fill();
   });
   const turntable=()=>table??=createTurntable(view,visitors(exhibit));
@@ -113,19 +122,22 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     stage.querySelector('h2').textContent=name;
     stage.querySelector('p').textContent=story;
     stage.querySelector('ul').innerHTML=powers;
+    stage.classList.toggle('guard',id==='sword');
+    if(id==='sword') guard.show();
     stage.hidden=false;
+    stage.scrollTop=0;
     lining.inert=true;
-    shut.setAttribute('aria-label','Put back the '+name.toLowerCase());
+    shut.setAttribute('aria-label',direct?'Close sword inspection':'Put back the '+name.toLowerCase());
     fit();
     table.show(id);
     table.draw(0,{held:true});
     place.classList.add('lifted');
-    travel(false);
+    if(!direct) travel(false);
     sounds.lift(id);
     stage.focus({preventScroll:true});
   }
   function travel(back) {
-    if(reduced) return;
+    if(reduced || shown.dataset.id==='sword') return;
     const from=shown.querySelector('img').getBoundingClientRect(), to=view.getBoundingClientRect();
     // The sword lies flat in its recess and stands from corner to corner on the stage.
     const long=shown.dataset.id==='sword', k=long ? .73*from.width/to.width : from.width/to.width;
@@ -138,6 +150,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   }
   function putBack() {
     if(!shown || homing) return;
+    if(direct) { close(); return; }
     homing=true;
     const place=shown;
     const done=()=>{
@@ -159,7 +172,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   }
   addEventListener('resize',fit);
   stage.addEventListener('pointerdown',e=>{
-    if(e.button!==0) return;
+    if(e.button!==0 || shown?.dataset.id==='sword' && e.target!==view) return;
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,far:0,at:performance.now()};
     stage.setPointerCapture(e.pointerId);
   });
@@ -178,6 +191,12 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   };
   for(const name of ['pointerup','pointercancel']) stage.addEventListener(name,letGo);
   stage.addEventListener('keydown',e=>{
+    if(shown?.dataset.id==='sword' && /^(Digit|Numpad)[1-5]$/.test(e.code) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      if(!e.repeat) guard.select(Number(e.code.at(-1))-1);
+      return;
+    }
+    if(e.target!==stage) return;
     const [x,y]={ArrowLeft:[-.3,0],ArrowRight:[.3,0],ArrowUp:[0,-.2],ArrowDown:[0,.2]}[e.code] ?? [];
     if(x!==undefined) { e.preventDefault(); table.turn(x,y); }
     else if(e.code==='Enter' || e.code==='Space') { e.preventDefault(); putBack(); }
@@ -191,15 +210,20 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     health.update(dt,player);
     if(shown) table.draw(dt,{held:!!drag,home:homing,idle:reduced ? 0 : .3});
   }
-  function open() {
+  function open(inspect=false) {
     if(!active() || dialog.open || player.hp<=0 || captured()) return;
+    wheel.close();
+    direct=inspect && gear.sword;
+    unlock=document.pointerLockElement
+      ? new Promise(done=>document.addEventListener('pointerlockchange',done,{once:true})) : null;
     resume=hold();
     health.reset();
     dialog.showModal();
     layArms(armsRow,gear,news,lift);
     lay(); fill();
     health.update(0,player);
-    (dialog.querySelector('.arms button,.tray button') ?? shut).focus({preventScroll:true});
+    if(direct) lift(armsRow.querySelector('button'));
+    else (dialog.querySelector('.arms button,.tray button') ?? shut).focus({preventScroll:true});
     sounds.open();
     last=0;
     requestAnimationFrame(run);
@@ -221,7 +245,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     news.clear();
     fill();
     sounds.shut();
-    resume?.();
+    if(unlock) unlock.then(resume); else resume?.();
     resume=null;
   });
   dialog.addEventListener('cancel',e=>{ if(shown) { e.preventDefault(); putBack(); } });
@@ -319,9 +343,9 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   fetchPictures();
   return {
     bag, gather, pocket, quaff, open,
-    update() { belt.hidden=captured(); },
+    update() { belt.hidden=captured(); wheel.update(); },
     // A new walk starts with full loops on the belt. Treasure is kept.
-    reset(potions) { bag.potions=potions; },
+    reset(potions) { wheel.close(); bag.potions=potions; },
     state() { return {potions:bag.potions,found:Object.fromEntries(bag.found),open:dialog.open}; }
   };
 }

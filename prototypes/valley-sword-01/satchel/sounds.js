@@ -6,7 +6,7 @@ const GLASS={pearl:[2700,.3],seaglass:[2500,.4],cup:[1850,.6],float:[1450,.5],bo
 export function satchelSounds(forest) {
   const s=new Sound(forest);
   function ring(o,id,gain,at=0) {
-    const [hz,time]=METAL[id] ?? GLASS[id];
+    const [hz,time]=METAL[id] ?? GLASS[id] ?? [2217,.7];
     s.tone(o,{at,time,from:hz*1.006,till:hz,gain});
     s.tone(o,{at:at+.004,time:time*.6,from:hz*2.41,till:hz*2.4,gain:gain*.45});
     if(METAL[id]) s.tone(o,{at:at+.007,time:time*.42,from:hz*3.9,till:hz*3.87,gain:gain*.22});
