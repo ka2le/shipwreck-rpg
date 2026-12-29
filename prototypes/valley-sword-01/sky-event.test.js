@@ -10,6 +10,10 @@ import {createSkyEvent} from './sky-event.js';
 import {createDebris} from './sky-debris.js';
 import {groundPoint,remains,clearPath} from './trail.js';
 import {CAVE} from './environment/valley/gorge.js';
+import {fairyRing} from './finds/fairy-ring.js';
+import {createGear} from './sword/gear.js';
+
+globalThis.document ??= {createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})};
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
@@ -50,6 +54,56 @@ function walk() {
   }
   return {...made,sky,race,run};
 }
+
+test('only the next storm offers a reachable circle and crossing spends its ready recipes once',()=>{
+  const {ctx,player,run,sky}=walk();
+  let saved=null;
+  const gear=ctx.gear=createGear({save:text=>{saved=text;}});
+  ctx.sword={call(){},sound(){},quake(){}};
+  const ring=ctx.ring=fairyRing(ctx);
+  ring.reset();
+  Object.assign(player,{scale:1,steady:true});
+  gear.take('sword');
+  for(let i=0;i<5;i++) {gear.gather('rat');gear.gather('barkjaw');}
+  run(18.9);
+  assert.equal(ring.state().spot,null);
+  run(.3);
+  const {spot,ready}=ring.state();
+  assert.deepEqual(ready,['fang']);
+  assert.ok(gap(spot,player)>3 && gap(spot,player)<10);
+  assert.ok(ctx.clearPath(player.x,player.z,spot.x,spot.z));
+  assert.equal(sky.clear(spot.x,spot.z),false,'wreckage cannot bury it');
+  for(let i=0;i<5;i++) gear.gather('thornprowler');
+  Object.assign(player,spot,{y:spot.y+1.62,debugFlight:true});
+  ring.update(.1);
+  assert.equal(gear.edge,0);
+  player.debugFlight=false;
+  for(let i=0;i<80;i++) ring.update(1/30);
+  assert.equal(gear.edge,4);
+  assert.equal(gear.stock.barkjaw,0);
+  assert.deepEqual(gear.ready(),['briar']);
+  ring.storm();
+  const missed=ring.state().spot;
+  assert.ok(missed);
+  ring.reset();
+  assert.deepEqual(createGear({read:()=>saved}).ready(),['briar']);
+  Object.assign(player,SPAWN,{y:ctx.height(SPAWN.x,SPAWN.z)+1.62,steady:false});
+  ring.storm();
+  assert.equal(ring.state().spot,null,'do not grow on a falling player');
+  player.steady=true;
+  ring.update(.05);
+  const later=ring.state().spot;
+  assert.ok(later);
+  Object.assign(player,later,{y:later.y+1.62});
+  ring.update(.05);
+  assert.equal(gear.slots.filter(Boolean).length,3);
+  assert.equal(gear.edge,4);
+  assert.deepEqual(gear.ready(),[]);
+  ring.storm();
+  assert.equal(ring.state().spot,null);
+  ring.dispose();
+  sky.dispose();
+});
 
 test('a passing sight delays the next shower and a fresh walk restores the opening',()=>{
   const {sky,run}=walk();

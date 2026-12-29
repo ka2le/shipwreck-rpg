@@ -107,14 +107,18 @@ export function thorn({ scene, gear, sword, height, shared, quality }) {
   let clock=0, taken=false, free=0, melt=0, vapour=0;
   // It stands among the living things that can be struck, but nobody lunges at it and it keeps no treasure.
   const target={ id:'winter-thorn',kind:'ice',prop:true,empty:true,hp:BLOWS,maxHp:BLOWS,radius:.6,bodyRadius:.66,engaged:false,state:'stands',x,y:y+1.1,z,chips:new T.Color(0xbfe6ff),
-    hit({ kind,heavy }) {
-      if(kind==='fist' || !gear.has('flame')) { uniforms.uChip.value=heavy ? 1.3 : 1; return 'hit'; }
-      target.hp--;
-      uniforms.uHeat.value=1.2;
-      vapour=target.hp ? .8 : 1.6;
+    hit({ kind,heavy,flame }) {
+      if(!target.hp) return 'miss';
+      const hot=kind!=='fist' && (flame ?? gear.has('flame'));
+      // One hot cut or two cold blows per layer. Fists can free it too.
+      target.hp=Math.max(0,target.hp-(hot ? 1 : .5));
+      if(hot) {
+        uniforms.uHeat.value=1.2;
+        vapour=target.hp ? .8 : 1.6;
+      } else uniforms.uChip.value=heavy ? 1.3 : 1;
       return 'hit';
     },
-    rings(pan,{ heavy,kind }) { sword.sound(kind==='fist' || !gear.has('flame') ? 'clink' : target.hp>0 ? 'sizzle' : 'shatter',pan,heavy); }
+    rings(pan,{ heavy,kind,flame }) { sword.sound(!target.hp ? 'shatter' : kind==='fist' || !(flame ?? gear.has('flame')) ? 'clink' : 'sizzle',pan,heavy); }
   };
   return {
     id:'reach', x,y,z, reach:150, group, call:.7, target,

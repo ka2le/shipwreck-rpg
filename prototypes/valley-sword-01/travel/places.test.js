@@ -6,7 +6,8 @@ import {GATES,gateApproach} from '../portals/places.js';
 import {clearings,worldSites,overlooks,trailStart} from '../routes.js';
 import {createFooting} from '../footing.js';
 import {startPose} from '../../../shared/walk.js';
-import {EMERALDS} from '../sword/gear.js';
+import {EMERALDS,createGear} from '../sword/gear.js';
+import {practice} from './trials.js';
 import {VIEWS} from '../environment/valley/geography.js';
 import {SPAWN} from '../../valley-01/layout.js';
 import {Noise} from '../../valley-01/util.js';
@@ -59,6 +60,11 @@ test('old firing-line links still visit their own clutch, with just one menu cho
 
 test('searches lead to the changed places by action or appearance',()=>{
   const searches={
+    'fourth stone':'fourth-stone','ghost hare':'fourth-stone','mushroom circle':'fairy-ring',
+    'sword guard':'sword','moonbell meadow':'moss','frostrose emerald':'frostrose','running jump':'hare',
+    'petals across':'tailwind','inverted roots':'aftershock','beads ribs':'hookthorn','rising seeds':'milkweed',
+    'thorn prowler spikes':'thornprowler-cave','slime':'rats','barkjaw tooth':'barkjaw-beck',
+    'singlewing wings':'singlewing-fern','tapping hunter claw':'tappinghunter-stair','ventback plate':'shed-scales',
     'bat roost':'singlewing-fern','spider tripwire':'spindler-jaw','spider net':'veilspinner-glade',
     'lone seedling':'seedling-elder','jump cache':'scavenger-bend','feeding fish':'bloom',
     'hearth':'flame','rimefold rocks':'rime-shelves','caster basalt':'lanternwyrm-steam',
@@ -79,6 +85,31 @@ test('searches lead to the changed places by action or appearance',()=>{
       [p.group,p.label,p.tags,p.id].join(' ').toLowerCase().includes(word)));
     assert.equal(first?.id,id,query);
   }
+});
+
+test('practice restarts with a real draw, preserving the travelling guard and regular save',()=>{
+  const gear=createGear();
+  gear.take('sword');
+  gear.take('haste');
+  gear.gather('vent');
+  const kept=gear.snapshot();
+  const trial=practice(true,gear);
+  trial.start('fourth-stone');
+  assert.ok(!gear.sword && gear.trial);
+  assert.equal(gear.slots.filter(Boolean).length,3);
+  for(const id of ['sword','tailwind','hare','moss','flame']) gear.take(id);
+  assert.ok(gear.has('moss'));
+  gear.choose(1);
+  assert.ok(gear.has('flame'));
+  trial.start('fourth-stone');
+  assert.ok(!gear.sword && !gear.found('flame'));
+  trial.start('fairy-ring');
+  assert.deepEqual(gear.ready(),['briar','fang']);
+  gear.forge();
+  trial.start('sword');
+  assert.equal(gear.snapshot(),kept);
+  practice(false,gear).start('fourth-stone');
+  assert.equal(gear.snapshot(),kept);
 });
 
 test('each destination has a complete bearing and each family can be approached from a safe distance',()=>{

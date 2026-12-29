@@ -6,25 +6,40 @@ import { thorn } from './thorn.js';
 import { bow } from './bow.js';
 import { whirl } from './whirl.js';
 import { spring } from './spring.js';
+import { fourthStone } from './fourth-stone.js';
+import { wildStones } from './wild-stones.js';
 
 const { hypot, abs }=Math;
 
 export function createFinds(ctx) {
   const { player, gear, sword }=ctx;
-  const places=[heartwood(ctx),hearth(ctx),thorn(ctx),bow(ctx),whirl(ctx),spring(ctx)], sun=ctx.scene.getObjectByProperty('isDirectionalLight',true), clear=sun?.intensity;
-  for(const p of places) if(p.group.parent!==ctx.scene) ctx.scene.add(p.group);
-  let holding=null;
-  const settle=()=>{ holding=null; for(const p of places) { p.set(gear.found(p.id)); p.voice=2; } };
-  gear.watch(id=>{ if(id===null) settle(); });
+  const places=[heartwood(ctx),hearth(ctx),thorn(ctx),bow(ctx),whirl(ctx),spring(ctx),...wildStones(ctx)];
+  const sun=ctx.scene.getObjectByProperty('isDirectionalLight',true), clear=sun?.intensity;
+  const practice=ctx.travel ? fourthStone(ctx) : [];
+  const all=places.concat(practice);
+  for(const p of all) if(p.group.parent!==ctx.scene) ctx.scene.add(p.group);
+  let holding=null,active;
+  function settle() {
+    holding=null;
+    active=gear.trial ? practice : places;
+    for(const p of all) {
+      p.set(gear.found(p.id));
+      p.voice=2;
+      if(!active.includes(p)) { p.group.visible=false; p.show?.(false); }
+    }
+  }
+  gear.watch((id,event)=>{ if(event.type==='drop' || event.type==='restore') settle(); });
   settle();
   return {
     places,
+    // Let each stone reach the guard before the next, even with W held.
+    get pace() { return gear.trial && gear.sword && holding && sword.busy ? .105 : 1; },
     // What can be struck, see encounters.js.
     targets:places.flatMap(p=>p.target ?? []),
     update(dt) {
       const eye=player, day=clear ? sun.intensity/clear : 1; // under a storm it gets darker
       const scale=eye.scale ?? 1, feet=eye.y-1.62*scale;
-      for(const p of places) {
+      for(const p of active) {
         const d=hypot(p.x-eye.x,p.z-eye.z), on=d<p.reach;
         if(p.group.visible!==on) { p.group.visible=on; p.show?.(on); }
         if(!on) continue;
@@ -33,7 +48,8 @@ export function createFinds(ctx) {
         if(holding===p) {
           const push=p.hold?.(player,dt);
           if(push) { player.x+=push.x; player.z+=push.z; }
-        } else if(!gone && dt>0 && player.hp>0 && !player.debugFlight && !sword.busy && !ctx.bites?.captured && abs(feet-(p.y ?? feet))<2.2*scale && p.near(player)) {
+        } else if(!gone && dt>0 && player.hp>0 && !player.debugFlight && !sword.busy && !ctx.bites?.captured &&
+          abs((p.inverted ? player.y+1.62*scale : feet)-(p.y ?? feet))<2.2*scale && p.near(player)) {
           holding=p;
           p.take();
         }
@@ -46,6 +62,6 @@ export function createFinds(ctx) {
       }
     },
     reset() { settle(); },
-    state:()=>Object.fromEntries(places.map(p=>[p.id,gear.found(p.id)]))
+    state:()=>Object.fromEntries(active.map(p=>[p.id,gear.found(p.id)]))
   };
 }

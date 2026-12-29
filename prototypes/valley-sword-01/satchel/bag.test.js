@@ -51,13 +51,13 @@ test('every treasure can turn up, the mole only races for small ones and new kin
   assert.ok(count(new Map([['coin',1],['pearl',1],['key',1]]))>count(new Map([['idol',1]]))*1.6);
 });
 
-test('storms and the slain often leave nothing, and an empty belt is looked after',()=>{
+test('storm supplies are potions, including a chance of two for an empty belt',()=>{
   const random=Rand(77), bag=createBag();
-  const storms=Array.from({length:3000},()=>haul(random,bag).filter(id=>id!==POTION.id).length);
-  const share=n=>storms.filter(k=>k===n).length/storms.length;
-  assert.ok(share(0)>.3 && share(0)<.42);
-  assert.ok(share(3)>.03 && share(3)<.11);
-  assert.ok(haul(random,bag,{first:true}).length>=1);
+  assert.deepEqual(haul(random,bag),[POTION.id]);
+  bag.potions=0;
+  const storms=Array.from({length:100},()=>haul(random,bag));
+  assert.ok(storms.flat().every(id=>id===POTION.id));
+  assert.deepEqual(new Set(storms.map(s=>s.length)),new Set([1,2]));
   const left=kind=>Array.from({length:3000},()=>remains(random,bag,{kind})).filter(Boolean).length/3000;
   assert.ok(left('rat')>.24 && left('rat')<.36);
   assert.equal(left('vent'),1);

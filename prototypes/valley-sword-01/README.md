@@ -4,6 +4,18 @@
 
 For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead to draw the blade, then choose **The shrinking garden**. Keep the door in sight as the grass closes over your head. The beetles bite, and the sword you brought will fit your hand.
 
+## Choosing the fourth stone
+
+Does swapping Moss for Ember change how you approach the same three Prowlers? [Start at the fourth stone](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fourth-stone) and hold **W** to draw the sword and gather four stones. Stop when the red one reaches you. Three settings are open on this walk.
+
+- **1 · Ghost Hare**. Skirt the right side, run in a straight line and jump past the sentry. Moss quiets your steps. The animals still see you head on.
+- **2 · Ember**. Take the middle. Sidestep the spring, then hold **E** or click to cut as it lands. Watch for the last flicker of fire.
+- **R** resets the pack and repeats the draw. **T** and **fairy ring** start the [other practice walk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fairy-ring). Wait for a gust and step inside the mushrooms to open one setting and hone the edge. Practice borrows a separate sword. Leave for any regular destination to get yours back.
+
+Hold **Tab** and point at a preset. Read the trade before releasing. The pack keeps moving. Tap **Tab** for the last preset or press **1–5** directly. Open the hilt at the centre to pause, change a stone, undo it or copy a build into an empty place. **I** opens the satchel.
+
+In the ordinary valley the sword begins with two open settings. Follow the petals over the bridge, the prints into the cave and the moonbells across the trail at the crossroads. A flower closes at a footstep. Wait in the ring until the last bud opens. The [places and powers](../../docs/vision/progression.md) give away the rest. Compare the [previous journey](https://github.com/ka2le/shipwreck-rpg/tree/a13e94a/prototypes/valley-sword-01).
+
 For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
 ## A quieter walk
@@ -139,6 +151,8 @@ Can you see the sky below the forest? [Face the 34-metre wave](https://ka2le.git
 
 ## Thirteenth walk · Bare hands
 
+This section records the [earlier five-stone walk](https://github.com/ka2le/shipwreck-rpg/tree/a13e94a/prototypes/valley-sword-01). The current guard, stones and upgrades are described in [Choosing the fourth stone](#choosing-the-fourth-stone).
+
 How far do you dare to go before you have found something to fight with? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/) and follow the trail. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/50ca676/prototypes/valley-sword-01), where the sword was in your hand from the start.
 
 - **Fists.** You begin with bare hands against one octo-rat. A punch deals 5 and every third one 10, against 48 health each. It only lands at arm's length and stops in the first body. It is also quieter than a blade, and slipping past is often the better idea.
@@ -151,7 +165,7 @@ How far do you dare to go before you have found something to fight with? [Enter 
 
 - The sword stands in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow), a short way off the ridge trail, where the light comes in through the broken crown. Fireflies drift there from the place where the trail parts.
 - The red Ember emerald glows in a split stone at the back of the [boulder cave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave). Three Thorn Prowlers live there.
-- The blue Winter emerald is frozen into a thorn of ice on the pond of the [winter hollow](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell). Only a burning blade opens it.
+- The blue Winter emerald is frozen into a thorn of ice on the pond of the [winter hollow](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=stormbell). A burning blade opens it in half as many hits now.
 - The violet Storm emerald hangs in the tip of the broken bow, across the grass from the [great ship](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Walk in where the bow has broken off and climb the planks.
 - The golden Autumn emerald has been caught by a whirlwind where the trail enters the [autumn wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). It flees three times.
 - A green star hangs over the garden behind the standing stones. The Spring emerald waits in the [library beneath the roots](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=spring-room).

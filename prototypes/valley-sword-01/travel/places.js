@@ -7,6 +7,7 @@ import { WHIRL } from '../environment/valley/keeps.js';
 import { habitats } from '../environment/terrain.js';
 import { remains } from '../trail.js';
 import { emerald } from '../sword/gear.js';
+import { discoveries } from '../finds/places.js';
 import { realmAt } from '../realms.js';
 import { ranges, settle } from '../wildlife/ranges.js';
 import { approach } from './approach.js';
@@ -32,22 +33,26 @@ const regions={
 // Make new Full world features searchable here, including changes visible
 // from an existing approach. See README.md for registration and play checks.
 const aliases={
-  rats:'octo-rats octorat single fists punches bare hands combat',
+  rats:'octo-rats octorat single fists punches bare hands combat rat slime drops briar',
+  'thornprowler-cave':'thorn prowler spikes wolf spines drops briar',
+  'tappinghunter-stair':'optional thaw stair drummers tapping hunter claw talon',
+  vent:'plate shell socket',
   'rats-hill':'octorat single second left fork slope terrain footing tentacles',
   'rats-pond':'octorat single second right fork waterfall',
   'spur-rats-0':'octo-rats octorats two 2 bare hands before sword fireflies',
-  sword:'fireflies blade pickup draw hilt grip glove hand fingers wrist arm',
-  'singlewing-fern':'bats roost wake swoop dive flare sword combat',
+  sword:'fireflies blade pickup draw hilt grip glove hand fingers wrist arm sockets sword guard',
+  'fourth-stone':'ghost hare 4 stones presets sword guard builds cave trial fire stealth wheel two three sockets',
+  'fairy-ring':'fairy circle mushroom circle sharpening sharpen hone edge socket upgrade materials drops',
+  'singlewing-fern':'bats roost wake swoop dive flare sword combat singlewing wings talon',
   'spindler-jaw':'spider web beaded silk tripwire ambush leap',
   'veilspinner-glade':'spider web silk net hanging garden spring',
   'seedling-elder':'lone pull single briar digging',
   'scavenger-bend':'lone pull low rush jump cache',
-  'barkjaw-beck':'lone pull willow lookout',
+  'barkjaw-beck':'lone pull willow lookout tooth teeth fang edge',
   'cuphorn-ridge':'charge horns sidestep animal trails wildlife bending grass',
-  'rimeantler-lip':'stag sweep charge horns',
+  'rimeantler-lip':'stag sweep charge horns rime antler tine edge',
   'stormbell-hollow':'caster frozen pool volley',
   'singlewing-ledge':'optional roost gorge ledge log bridge',
-  'tappinghunter-stair':'optional thaw stair drummers',
   'glassbrood-rim':'rimstone eggs spit mineral pools caster',
   'lanternwyrm-steam':'basalt hot springs fireball caster',
   'silkslug-fern':'silk slug snap dodge',
@@ -65,7 +70,10 @@ const aliases={
   'rime-shelves':'rocks shale stone outcrops',
   cave:'wolf den prowlers tracks rock',
   bloom:'feeding falling fish swallow meal safe passage',
-  flame:'red ember fire hearth wolf den paw prints', reach:'blue winter', ward:'violet storm', haste:'gold autumn'
+  flame:'red ember fire hearth wolf den paw prints', reach:'blue winter ice cuts cold fists', ward:'violet storm shield', haste:'gold autumn',
+  tailwind:'run speed wind bridge', moss:'quiet meadow silent footsteps', hare:'rabbit stag leap running jump climb',
+  milkweed:'waterfall fall damage float', aftershock:'earth wave upside down anemones knockback',
+  hookthorn:'tripwire tether pack', frostrose:'frost rose moths gate portal freeze wet',
 };
 const title=id=>id.charAt(0).toUpperCase()+id.slice(1).replaceAll('-',' ');
 const place=(id,label,start,tags='')=>({id,label,start,tags});
@@ -107,13 +115,18 @@ export function destinations(sites,world,terrain) {
     gem('reach','ice thorn',face(ice,15,1,-.12)),
     gem('ward','broken bow',face(BOW,-5,9.5,.15)),
     gem('haste','whirlwind',face(WHIRL[0],.5,-8,.02)),
-    ...(room?[gem('life',room.label.split('·').at(-1).trim(),room.start,room.id)]:[])
+    ...(room?[gem('life',room.label.split('·').at(-1).trim(),room.start,room.id)]:[]),
+    ...discoveries.map(({id,where,start})=>gem(id,where,start))
+  ]);
+  group('Sword practice',[
+    place('fourth-stone','Fourth stone · Prowlers’ cave',face(CAVE,0,18.7,-.43)),
+    place('fairy-ring','Fairy ring · storm in the grove',{...world.spawn,pitch:-.19}),
   ]);
   group('Tree portals',GATES.map(g=>place('gate-'+g.id,g.label+' → '+gate(g.partner).label,gateApproach(g.id),'portal trees')));
 
   group('Trails and landmarks',[
     place('grove','Awakening Grove · start',world.spawn),
-    place('storm','Storm · treasure and wreck-mole',{...world.spawn,pitch:.35},'fish falling wreckage trinkets showers weather rain'),
+    place('storm','Storm · potions and wreck-mole',{...world.spawn,pitch:.35},'fish falling wreckage trinkets treasure showers weather rain'),
     ...overlooks.filter(s=>!special.includes(s.id)).map(s=>view(s.id)),
     ...VIEWS.map(s=>view(s.id)),view('willow'),
     place('crossroads','Crossroads',face(PLACES.cross,0,3,-.15)),

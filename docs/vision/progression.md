@@ -1,18 +1,17 @@
-# From bare hands to five emeralds
+# Growing the sword
 
-The valley can be seen long before it can be crossed. Each region has a fixed strength, and the hero is the one who grows. This page gives away the order of the encounters and the locations of the finds in [Full world](../../prototypes/valley-sword-01/README.md#finding-the-sword).
+Find the old sword in the hollow tree. Discover what belongs in its guard. The valley’s strength stays fixed while the hero grows. This page gives away the places and powers in [Full world](../../prototypes/valley-sword-01/README.md#choosing-the-fourth-stone).
 
-![The valley coloured by danger, with the places of the sword and the five emeralds](regions.jpg)
+![The valley coloured by danger with the sword and original five stones](regions.jpg)
 
 ## Chosen
 
-- The walk begins with bare hands. Face one octo-rat, then another, then a pair.
-- Follow the fireflies to the sword. Try it on a trio farther down the ridge.
-- Five emeralds of different colours fit into the sword. One gives reach, one burning blows, one faster cuts and one an aura that halves every blow the hero takes.
-- Each of them lies in a place made for it, so that finding it feels like a true discovery.
-- Regions that are too hard for now stay too hard until the hero has grown.
-
-The power of the fifth emerald is open. It gives more health until that is decided. The order, the numbers and the places below wait for a verdict from play.
+- Begin with bare hands. Fight or slip past a lone octo-rat, then another, then a pair. Follow the fireflies to the hilt. Try a first cut on the trio farther down the ridge.
+- Two settings are open when the sword is drawn. The first finds take empty seats. Extra stones wait in the satchel. Find a stone before the sword and it waits there too.
+- Hold **Tab** to compare five presets and release to equip. Time keeps moving. Tap **Tab** to return to the last one or choose directly with **1–5**. Click the hilt in the centre to pause and inspect. Touch the sword on the belt for the same choices.
+- Every seat is equal. An edit changes the active preset at once. Use **Undo** beside a changed seat or copy the build into an empty preset first. Ghost Hare combines Tailwind, Hare and Moss through their usual effects.
+- A hunter can open three more seats and sharpen the edge twice. Every recipe has its own ingredients. Any may come first. Old swords keep all their fitted stones, including Autumn.
+- The [fourth stone](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fourth-stone) and [fairy ring](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fairy-ring) are short practice walks with borrowed equipment. **R** repeats them.
 
 ## How strong each region is
 
@@ -26,71 +25,40 @@ The power of the fifth emerald is open. It gives more health until that is decid
 
 [might.js](../../game/wildlife/might.js) holds these steps and what every kind has at level 1. [realms.js](../../prototypes/valley-sword-01/realms.js) draws the borders. A region never changes with the hero.
 
-## What the hero gains
+## What a storm brings
 
-| Step | Numbers | What it opens |
+Each creature has a chance to leave a part. Approach to keep it. Inspect the guard to see which seals are loosening. Once a recipe is complete and the hero carries the sword, the next gust raises a glowing ring of mushrooms nearby. Step inside to finish every upgrade that was ready at that gust. Miss it and the ingredients keep until another storm. Search the wreckage for potions.
+
+| Change | Hunt for |
+| --- | --- |
+| Briar socket | 5 Octo-rat slime and 5 Thorn Prowler spines |
+| Talon socket | 5 Singlewing wings and 5 Tapping Hunter claws |
+| Shell socket | 4 Ventback plates |
+| Fang edge | 5 Barkjaw teeth |
+| Rime edge | 4 Rime Antler tines |
+
+Fists deal 5 / 5 / 10. The sword starts at 20 / 20 / 34. Each honing clears more rust and adds 4 to each blow. The first takes the chain to 24 / 24 / 38 and the second to 28 / 28 / 42. Every preset shares the edge.
+
+## Where the stones lie
+
+Follow the trails in any order. [Teleport](../../prototypes/valley-sword-01/travel/README.md#growing-the-sword) has a search for each approach. The [six crossings](../../prototypes/valley-sword-01/portals/README.md) lead both ways. A skilled walker can reach a dangerous region early and keep the prize.
+
+| Stone | What to follow | What changes |
 | --- | --- | --- |
-| Bare hands | A punch deals 5, every third 10. It lands within 1.5 m, takes 0.4 seconds and stops in the first body. | The way to the sword, fighting or slipping past the rats |
-| The sword | 20, 20 and 34, within 2.75 to 3 m, a cut every half second | Level 1 with ease, level 2 with care |
-| 1 · Ember, red | Every cut deals a fifth more, and three tenths of it burn on for 2.4 seconds | Level 2 with ease, level 3 with great care |
-| 2 · Winter, blue | One metre more. A cut keeps 80 % of its force for the second and later bodies instead of 32 %. | Swarms |
-| 3 · Storm, violet | Every blow is halved. Falls and falling wreckage hurt as before. | Level 3 with ease, level 4 with care |
-| 4 · Autumn, gold | Cuts are 1.3 times as fast | Level 4 with ease |
-| 5 · Spring, green | 150 health instead of 100 | Level 5 with care, then the nests |
+| Tailwind | Petals across the log bridge | Run straight for two seconds to gain 20% speed. A turn or a hit breaks the gust. |
+| Ember | Warmth in a split stone behind the Prowlers in the boulder cave | Cuts burn for a few seconds. A hot blade splits magical ice faster. |
+| Hare | The white stag’s last tracks | Jump a third higher at a run and climb a 2.4 m ledge. |
+| Moss | Moonbells on the trail to the meadow. Stand still in the ring at the end. | Footsteps carry half as far and landings are silent. The flowers stay open. Animals can still see you. |
+| Autumn | A golden whirlwind at the edge of the autumn wood | Swing 30% faster. |
+| Winter | The ice thorn in the winter hollow. Use six blows with fists or cold steel, three with Ember. | Reach another metre. Carry 80% of a cut into the rest of the pack. |
+| Frostrose | Moths on the Lantern side of the meadow crossing | First hit slows each foe or briefly freezes a wet one. |
+| Milkweed | Rising seeds by the reverse river | Fall more slowly and land without injury. |
+| Storm | Violet light along the ribs of the broken bow | After six seconds unharmed, a shield can take 25 damage. |
+| Hookthorn | A strand of dew on the whale’s ribs | Cut two foes together to bind them. A lunge by one trips the other. |
+| Aftershock | Follow white anemones around the curling earth wave to the inverted roots. | Land during a cut or strike with the third blow to blast ground foes back and interrupt a charge. Fliers pass over the wave. |
+| Spring | A green star in the shrinking garden behind the root door | Gain 30 maximum health. Switching never heals. |
 
-They work in any order. [gear.js](../../prototypes/valley-sword-01/sword/gear.js) holds these numbers.
-
-More health is a suggestion for the open fifth one. In the farthest regions a hero with the other four cuts fast enough but falls to two or three blows, so that is what is missing. The other candidates are a little healing with every clean hit, which `mend` in gear.js already does when it is given a number, and the root snare from [the opening](opening.md).
-
-A longer blade alone hardly wins a fight, because the animals come close anyway. The cut that goes through a whole pack is what makes the blue one worth finding.
-
-## What the numbers rest on
-
-Simulated heroes of four habits fought each kind of den at the strength of its region, with full health and no potions. The table preserves their original win rates before the [changes to packs, warnings and recovery](../../prototypes/valley-sword-01/README.md#choosing-a-fight). The level 1 rows measure the original trios, which now live beyond the turn for the sword.
-
-| Level | Hero | Steps aside in time | Steps aside too early | Keeps circling | Only swings |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Bare hands | 100 % | 100 % | 40 % | 0 % |
-| 1 | Sword | 100 % | 100 % | 100 % | 100 % |
-| 2 | Sword | 74 % | 44 % | 88 % | 42 % |
-| 2 | + Ember | 96 % | 56 % | 96 % | 60 % |
-| 3 | Ember | 92 % | 35 % | 63 % | 42 % |
-| 3 | + Winter | 88 % | 60 % | 78 % | 45 % |
-| 3 | + Storm | 97 % | 82 % | 100 % | 65 % |
-| 4 | Ember, Winter | 75 % | 42 % | 75 % | 28 % |
-| 4 | + Storm | 100 % | 67 % | 92 % | 40 % |
-| 4 | + Autumn | 100 % | 75 % | 95 % | 58 % |
-| 5 | Ember, Winter, Storm | 67 % | 38 % | 84 % | 27 % |
-| 5 | + Autumn | 78 % | 40 % | 71 % | 40 % |
-| 5 | + Spring | 87 % | 62 % | 91 % | 49 % |
-
-These heroes never panic, look the wrong way or get stuck on a root. One who only steps aside from seven leaps out of ten wins about every third fight against three octo-rats with bare hands, and all of them with the sword.
-
-## Where they lie
-
-Each find is within reach of a hero who has the ones before it. Nothing on the screen points to it. From afar a light, fireflies, a small storm or a green star shows that something is there, and close by it can be heard.
-
-1. **The sword** stands in a knot of roots in the [hollow tree](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hollow). One octo-rat guards the first fish. A second guards a meal on whichever fork you take. Both routes meet before a pair on Moonbell ridge. From just beyond that pair, golden fireflies drift all the way to the hilt. Walk up to draw the sword and the lights fade. You can slip past every fight.
-2. **Ember** glows in a split stone at the back of the [boulder cave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=cave), the only warm light in the dark. The log bridge right after the hollow tree leads there. Three Thorn Prowlers live in the cave.
-3. **Winter** is frozen into a thorn of ice on the pond of the winter hollow. Fists and a cold blade only chip it. Three cuts of the burning sword open it, so the first emerald leads to the second. Three Stormbells drift above.
-4. **Storm** hangs in the tip of the bow that broke off the [great ship](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=hull). Violet light runs along the ribs and out between the planks. The way in is over the side that lies lowest, and then up the planks. Singlewings sleep nearby.
-5. **Autumn** has been caught by a small whirlwind that dances where the trail comes into the [autumn wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=amber). It darts away three times between the trunks. At the foot of the slope the wind lets go. This is Cinder Rootknife country.
-6. **Spring** waits inside the [root door](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=root-door) on the highest summit. A green star marks the garden behind the standing stones. Get past the Ventback, walk into the grass and watch for beetles. A hero who already collected Spring before the door opened still has it.
-
-The proposals were a stone under the ice, one high in the whole ship and one behind the great fall. The ship had no way up along its ribs, and behind the fall was no room to stand. The uppermost Rimstone pool and the whale's jaw are good spare places.
-
-## The short ways
-
-The [six crossings](../../prototypes/valley-sword-01/portals/README.md) join distant regions in pairs. Pass between the trunks and turn around to see the other side. Step back through the same gap to return. Gates offer a way into dangerous ground early, and the strength of the animals there stays the same.
-
-## How the finds behave
-
-- Pulling out the sword and setting a stone are the only two things the hands do by themselves. Nothing covers the view meanwhile, and a swing ends either at once.
-- Each emerald has its own setting in the guard, wakes a part of the vine along the blade and takes some of the rust away. Flames, ice, golden echoes and a violet aura show what the hero can do now, and each has a sound of its own.
-- A stone that is found before the sword waits in the satchel.
-- The sword and the emeralds are kept between visits like treasure. **Start over** asks whether to take them along or to begin with bare hands.
-- The animals notice a swing. Fists are quieter than a blade.
-- [encounters.test.js](../../game/wildlife/encounters.test.js) fights every kind with the plain sword at level 1. It stays the measure of the first step.
+See [stone effects](../../prototypes/valley-sword-01/sword/gear.js), [recipes and presets](../../prototypes/valley-sword-01/sword/progression.js) and the [earlier five-stone fights and simulations](https://github.com/ka2le/shipwreck-rpg/blob/a13e94a/docs/vision/progression.md).
 
 ## When something feels wrong
 

@@ -1,6 +1,6 @@
 # Shipwreck RPG
 
-Make a first-person melee game in which an ordinary fisherman learns what has been falling into this valley for centuries. Read [the opening](opening.md) before starting a story or encounter experiment. [From bare hands to five emeralds](progression.md) sets how strong each region is and how the hero grows into it.
+Make a first-person melee game in which an ordinary fisherman learns what has been falling into this valley for centuries. Read [the opening](opening.md) before starting a story or encounter experiment. [Growing the sword](progression.md) sets how strong each region is and how the hero grows into it.
 
 ## Decisions a player should feel
 

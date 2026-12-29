@@ -73,7 +73,11 @@ export function mountTravel({destinations,initial,touch,active,hold,choose}) {
     for(const [name,node] of sections) node.hidden=!groups.has(name);
     empty.hidden=visible.length>0;
     list.scrollTop=0;
-    point(visible[0],false);
+    // A name can also appear in a different landmark's description,
+    // e.g. Frostrose in the snow moth habitat. Prefer the named stop.
+    const term=words.join(' ');
+    const direct=visible.find(p=>p.id===term) ?? visible.find(p=>p.label.toLowerCase().startsWith(term+' '));
+    point(direct ?? visible[0],!!direct && direct!==visible[0]);
   }
   function open(keyboard) {
     if(document.querySelector('dialog[open]')) return;
@@ -108,7 +112,7 @@ export function mountTravel({destinations,initial,touch,active,hold,choose}) {
     const url=new URL(location.href);
     url.searchParams.set('start',place.id);
     history.replaceState(history.state,'',url);
-    dismiss(()=>choose(place.start,capture));
+    dismiss(()=>choose(place.start,capture,place.id));
   }
   if(selected) options.get(selected).setAttribute('aria-current','location');
   button.onclick=e=>open(e.detail===0);

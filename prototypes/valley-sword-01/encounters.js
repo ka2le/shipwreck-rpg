@@ -12,7 +12,9 @@ import { tumble } from './tumble.js';
 
 import { createSword } from './sword/index.js';
 import { createGear } from './sword/gear.js';
+import { practice } from './travel/trials.js';
 import { createFinds } from './finds/index.js';
+import { fairyRing } from './finds/fairy-ring.js';
 import { createSatchel } from './satchel/index.js';
 import { goods } from './satchel/models.js';
 import { CARRIED } from './satchel/treasures.js';
@@ -47,9 +49,11 @@ export async function encounters(options) {
   const gear=createGear(options.arms ? {
     read(){ return JSON.stringify({sword:options.arms.includes('sword'),emeralds:options.arms}); }
   } : {
-    read:()=>options.read('arms'), save:text=>options.save('arms',text)
+    read:()=>options.read('arms'), save:text=>{ if(!walk?.active) options.save('arms',text); }
   });
-  const ctx={...options,stock,gear,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
+  const walk=practice(options.travel,gear);
+  walk.start(options.destinationId);
+  const ctx={...options,practice:walk,stock,gear,fullWorld:true,targets,carrion,obstacles,height:world.height,constrain:world.constrain,
     blocked:options.terrain?.blocked,
     clearPath(x,z,tx,tz) {
       if(ctx.wonders?.inside) return false;
@@ -107,6 +111,7 @@ export async function encounters(options) {
   const ratModel=load(ratUrl);
   const piles=register(createCarrion(ctx,carrion));
   const drops=ctx.drops=register(createDrops(ctx));
+  const ring=ctx.ring=register(fairyRing(ctx));
   const sky=ctx.sky=register(createSkyEvent(ctx));
   const finds=register(createFinds(ctx));
   const river=world.land.rising && register(createUpriver(ctx,footing));
@@ -187,7 +192,7 @@ export async function encounters(options) {
           const boost=input.held('ShiftLeft') || input.held('ShiftRight');
           fly(world,player,side,forward,rise,boost,realDt);
         } else {
-          const pace=hollow.pace*sword.pace;
+          const pace=hollow.pace*sword.pace*finds.pace;
           wonders.move(player,side*pace,forward*pace,dt,sword.attacking,bob);
         }
       }
@@ -214,9 +219,10 @@ export async function encounters(options) {
       camera.quaternion.premultiply(turn);
     },
     after(dt){ sword.render(dt); satchel.update(); },
-    satchel,gear,wonders,
+    satchel,gear,wonders,practice:walk,
     flight() { footing.release(); wonders.flight(); },
-    reset(retry) {
+    reset(retry,destinationId) {
+      if(!retry) walk.start(destinationId);
       ctx.tracks.reset();
       world.contacts?.reset();
       footing.release();
@@ -229,7 +235,7 @@ export async function encounters(options) {
       for(const actor of actors) {
         // Retry keeps cleared fights and collected trinkets. The remaining
         // hunters return to their dens before the player moves.
-        if(retry && (actor===loot || actor===sky || actor===drops || actor===river || actor.target?.hp===0)) continue;
+        if(retry && (actor===loot || actor===sky || actor===ring || actor===drops || actor===river || actor.target?.hp===0)) continue;
         actor.reset();
       }
       wonders.reset(retry);
@@ -237,8 +243,9 @@ export async function encounters(options) {
     clear(){ sword.clear(); sky.clearForecast?.(); },
     state() {
       return {
-        sword:sword.state(), footing:footing.state(), wonders:wonders.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
-        loot:loot?.state(),drops:drops.state(),sky:sky.state(),carrion:piles.state(),population:valley.state(),
+        sword:sword.state(), progress:JSON.parse(gear.snapshot()), practice:walk.active,
+        footing:footing.state(), wonders:wonders.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
+        loot:loot?.state(),drops:drops.state(),sky:sky.state(),ring:ring.state(),carrion:piles.state(),population:valley.state(),
         snails:valley.snails(),hollow:hollow.state(),finds:finds.state(),apparition:apparition.state(),river:river && river.state(),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };

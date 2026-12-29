@@ -9,6 +9,25 @@ Can you follow a discovery across the valley without losing your bearings? [Open
 
 This link uses the [same game](../README.md) with one extra control. It reads the shared approaches for the wonders, crossings, finds, trails and wildlife. Compare the walk from the same place with a journey there on foot.
 
+## Growing the sword
+
+**T** finds each stop by name. Press **R** to repeat. The two practice stops reset their equipment on every repeat. Travel anywhere else and your previous finds and builds return.
+
+| Stop | What to try |
+| --- | --- |
+| [Fourth stone](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fourth-stone) | Hold **W** through the draw and all four finds. Try **1** to slip past the pack and **2** to fight with fire. |
+| [Fairy ring](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fairy-ring) | Wait for the storm and walk into the circle. Check the third socket and the bright edge. |
+| [Tailwind](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=tailwind) | Follow the petals across the log bridge. |
+| [Moss](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=moss) | Follow the moonbells, stop inside the ring and walk back with Moss in the guard. |
+| [Hare](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=hare) | Follow the last hoofprints left by the white stag. |
+| [Milkweed](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=milkweed) | Walk towards the rising seeds, then float back down from the high bank. |
+| [Hookthorn](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=hookthorn) | Look for a string of dew hanging from the whale's ribs. |
+| [Aftershock](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=aftershock) | Hold **W** as the ground curls over. Look for an amber light in the upside-down roots. |
+| [Frostrose](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=frostrose) | Follow the blue moths through the snow. The [meadow crossing](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=gate-meadow) leads here. |
+| [Winter](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=reach) | Six blows with fists or the plain sword, three with Ember. |
+
+Search for **slime**, **spines**, **tooth**, **wings**, **claw**, **tine** or **plate** to hunt for materials. The first regular shower starts about 19 seconds into a clear walk. If the circle never appears, check the [recipes](../../../docs/vision/progression.md) and wait for a storm after you have the sword and the last part.
+
 ## Reading the valley
 
 [Start at the wildflowers](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=butterflies). Use **T** and try one search at a time. At each insect stop, step closer with **W**, back away with **S** and wait for the wings to settle.

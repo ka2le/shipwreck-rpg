@@ -6,7 +6,7 @@ import { cellUV } from '../../valley-01/textures.js';
 import { WHIRL } from '../environment/valley/keeps.js';
 import { VALLEY_AIR } from '../environment/valley/ground.js';
 import { jewel } from './jewel.js';
-import { glow, halo, shaft } from './light.js';
+import { drift, glow, halo, shaft } from './light.js';
 
 const { cos, exp, floor, hypot, max, min, sin, PI }=Math;
 const V=(x,y,z)=>new T.Vector3(x,y,z), PAST=12, BEAT=.042, HOVER=1.22, SHY=5.4, ROOM=95;
@@ -105,7 +105,17 @@ export function whirl({ scene, sword, height, shared, tex, quality, player }) {
     return pool;
   });
   const pillar=shaft({ from:V(0,0,0),to:V(0,6,0),narrow:.7,wide:2.5,colour:0xffb03a,strength:.4 });
-  group.add(crowd,tail,gem.group,shine,pillar.mesh,...pools.map(p=>p.mesh));
+  // The whirlwind can outrun the walker. Keep threads of golden light from
+  // every visited stump to the next until it gives up the stone.
+  const threads=stops.slice(1).map((end,i)=>{
+    const path=Array.from({length:12},(_,j)=>{
+      const p=stops[i].clone().lerp(end,j/11);
+      p.y=height(p.x,p.z)+1.04;
+      return p;
+    });
+    return drift({path,count:44,size:.32,pace:2.1,spread:.52,colour:0xffa623});
+  });
+  group.add(crowd,tail,gem.group,shine,pillar.mesh,...pools.map(p=>p.mesh),...threads.map(t=>t.points));
   scene.add(group);
 
   const at=stops[0].clone(), from=V(0,0,0), way=V(0,0,0);
@@ -181,6 +191,10 @@ export function whirl({ scene, sword, height, shared, tex, quality, player }) {
         p.mesh.visible=p.uniforms.uK.value>.01;
       });
       tail.visible=wild>.03 && !taken;
+      threads.forEach(({points,uniforms},i)=>{
+        points.visible=i<stop && !taken;
+        uniforms.uTime.value=clock;
+      });
       const { uA,uB,uK,uTime }=pillar.uniforms, back=past[PAST>>1];
       uA.value.set(head.x,head.y-HOVER,head.z); uB.value.set(back.x,back.y+5.4,back.z);
       uTime.value=clock*3; uK.value=.42*uniforms.uLit.value*(1.35-.35*day);

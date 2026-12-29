@@ -14,7 +14,10 @@ import {clearPath,groundPoint,nests,remains} from '../trail.js';
 import {ranges,settle} from '../wildlife/ranges.js';
 import {createHunt} from '../rat/behavior.js';
 import {tracks} from '../../../game/wildlife/pursuit.js';
-import {createGear} from '../sword/gear.js';
+import {createGear,EMERALDS} from '../sword/gear.js';
+import {createFooting} from '../footing.js';
+import {startPose} from '../../../shared/walk.js';
+import {discoveries,findClearings} from './places.js';
 import {door, gem, scaleAt, sites} from '../wonders/tiny/place.js';
 
 // The soft lights are painted on a canvas, and the models of the animals are not needed here.
@@ -22,12 +25,13 @@ globalThis.document ??= {createElement: () => ({getContext: () => ({createRadial
 const hook = registerHooks({load: (url, context, next) => url.endsWith('.glb?url') ? {format: 'module', shortCircuit: true, source: 'export default ""'} : next(url, context)});
 const {createFinds} = await import('./index.js').finally(() => hook.deregister());
 
-const noise = Noise(17653), {terrain} = finish(openValley(noise, lowerTerrain(makeTerrain(noise))));
+const noise = Noise(17653), {terrain,land,loose} = finish(openValley(noise, lowerTerrain(makeTerrain(noise)),{rising:true,breaker:true,beds:{clearings:findClearings}}));
+const world={...terrain,land,loose};
 const shared = Object.fromEntries(['uNoise', 'uSunDir', 'uFogCool', 'uFogWarm', 'uFogP', 'uTime'].map(k => [k, {value: null}]));
 const {hypot, atan2} = Math;
 
 // The valley with everything that is hidden in it, and hands that do at once what sword/moments.js plays out.
-function valley(gear = createGear()) {
+function valley(gear = createGear(),travel=false) {
   const scene = new T.Scene(), player = {x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100}, heard = [];
   scene.add(new T.DirectionalLight());
   const sword = {
@@ -35,7 +39,8 @@ function valley(gear = createGear()) {
     draw(site) { assert.ok(site.hilt().at.distanceTo(new T.Vector3(player.x, player.y, player.z)) < 1.6); site.strain(1, 1); site.free(); gear.take('sword'); },
     set(id, from) { assert.ok(from.at.distanceTo(new T.Vector3(player.x, player.y, player.z)) < 4.5, id + ' comes from far away'); gear.take(id); }
   };
-  const ctx = {scene, player, gear, sword, shared, tex: {rock: null, plants: null}, height: terrain.height, constrain: terrain.constrain, quality: 'phone'};
+  const ctx = {scene, player, gear, sword, shared, travel, world, obstacles:[], targets:[], tex: {rock: null, plants: null}, height: terrain.height, constrain: terrain.constrain, quality: 'phone'};
+  ctx.footing=createFooting(ctx);
   const finds = createFinds(ctx), place = id => finds.places.find(p => p.id === id);
   const live = (seconds, dt = 1 / 30) => { for (let t = 0; t < seconds; t += dt) finds.update(dt); };
   // Stands so many metres from it, on the side it can be reached from, and looks at it.
@@ -47,7 +52,7 @@ function valley(gear = createGear()) {
     player.y = (lift ? p.y : terrain.height(player.x, player.z)) + 1.62 * player.scale;
     player.yaw = atan2(-(p.x - player.x), -(p.z - player.z));
   };
-  return {scene, player, gear, sword, finds, place, live, stand, heard};
+  return {scene, player, gear, sword, finds, place, live, stand, heard,footing:ctx.footing};
 }
 
 test('whoever walks past does not take anything, whoever reaches for it does', () => {
@@ -60,13 +65,13 @@ test('whoever walks past does not take anything, whoever reaches for it does', (
     live(.2);
     assert.equal(gear.found(id), true, id + ' stayed where it was');
   }
-  assert.deepEqual(finds.state(), {sword: true, flame: true, reach: false, ward: true, haste: false, life: true});
+  assert.deepEqual(Object.keys(finds.state()).filter(id=>gear.found(id)),['sword','flame','ward','life']);
 });
 
 test('Spring calls from the oak, but can only be taken at the stand inside', () => {
   const {gear, live, scene, stand, place, finds, player, heard} = valley();
   const spring = place('life'), room = sites.find(s => s.id === 'spring-room');
-  assert.deepEqual(finds.places.map(p => p.id), ['sword', 'flame', 'reach', 'ward', 'haste', 'life']);
+  assert.deepEqual(finds.places.map(p => p.id), ['sword', ...EMERALDS.map(e=>e.id)]);
   assert.deepEqual([spring.x, spring.z], [gem.x, gem.z]);
   const visible = name => {
     let n = 0;
@@ -118,7 +123,7 @@ test('old saves keep Spring loose or socketed and never award a second stone', (
     assert.equal(scene.getObjectByName('spring-star').visible, false);
     assert.equal(gear.has('life'), sword);
     assert.equal(gear.loose.has('life'), !sword);
-    assert.equal(gear.health, sword ? 150 : 100);
+    assert.equal(gear.health, sword ? 130 : 100);
     assert.equal(writes, 0);
     gear.drop();
     assert.equal(scene.getObjectByName('life-jewel').visible, true);
@@ -126,14 +131,21 @@ test('old saves keep Spring loose or socketed and never award a second stone', (
   }
 });
 
-test('only a burning blade opens the thorn of ice', () => {
+test('fists or a cold blade can free Winter first, Ember takes half as many hits', () => {
+  for(const kind of ['fist','sword']) {
+    const {gear,live,stand,place}=valley(), ice=place('reach').target;
+    if(kind==='sword') gear.take('sword');
+    stand('reach',2);
+    for(let i=0;i<6;i++) { assert.ok(ice.hp>0); ice.hit({kind}); live(.25); }
+    live(1);
+    assert.ok(gear.found('reach'));
+    assert.equal(gear.found('flame'),false);
+  }
   const {gear, live, stand, place, heard, finds} = valley();
   const ice = place('reach').target, blow = {kind: 'sword', damage: 20, heavy: false};
   assert.ok(finds.targets.includes(ice));
   stand('reach', 2);
-  for (const kind of ['fist', 'fist', 'fist', 'fist']) { ice.hit({...blow, kind}); live(.5); }
   gear.take('sword');
-  for (let i = 0; i < 4; i++) { ice.hit(blow); live(.5); }
   assert.equal(ice.hp, ice.maxHp);
   assert.equal(gear.found('reach'), false);
   gear.take('flame');
@@ -171,7 +183,7 @@ test('the whirlwind flees three times and then lets go', () => {
 test('what has been found stays found until somebody starts over with bare hands', () => {
   const kept = JSON.stringify({sword: true, emeralds: ['flame', 'haste']}), {gear, finds, place, live, scene} = valley(createGear({read: () => kept}));
   live(.1);
-  assert.deepEqual(finds.state(), {sword: true, flame: true, reach: false, ward: false, haste: true, life: false});
+  assert.deepEqual(Object.keys(finds.state()).filter(id=>gear.found(id)),['sword','flame','haste']);
   finds.reset();
   assert.equal(finds.state().flame, true);
   gear.drop();
@@ -252,7 +264,7 @@ test('every place has firm ground, no den on top of it and is seen or heard befo
   for (const p of finds.places) {
     assert.ok(p.reach >= 60 && p.call > 0, p.id + ' gives no sign of itself');
     // A dry way round it at arm's length on at least half of the sides. The bow has a floor of its own, see hull.js.
-    if (p.id !== 'ward') {
+    if (p.id !== 'ward' && !p.inverted) {
       let free = 0;
       for (let i = 0; i < 12; i++) {
         const x = p.x + Math.sin(i / 12 * 2 * Math.PI) * 1.4, z = p.z + Math.cos(i / 12 * 2 * Math.PI) * 1.4, q = terrain.constrain(x, z);
@@ -267,4 +279,50 @@ test('every place has firm ground, no den on top of it and is seen or heard befo
   assert.ok(away('reach') > 6);
   assert.ok(away('haste') > 40);
   assert.ok(away('life') > 25);
+});
+
+test('each new stone is reachable on foot from its own approach, even before the sword',()=>{
+  const {gear,finds,player,footing,live}=valley();
+  for(const {start,id} of discoveries) {
+    Object.assign(player,startPose(world,start),{hp:100,scale:1});
+    footing.release();
+    const moss=id==='moss';
+    const limit=id==='aftershock' ? 16 : moss ? 1.94 : 4;
+    for(let t=0;t<limit && !gear.found(id);t+=1/30) {
+      footing.move(player,0,1,1/30,false,true);
+      finds.update(1/30);
+    }
+    if(moss) {
+      assert.ok(!gear.found(id));
+      player.vx=player.vz=0;
+      live(1.25);
+    }
+    assert.ok(gear.loose.has(id),id);
+    if(id==='aftershock') assert.ok(Math.cos(footing.lean(player))<-.92);
+  }
+  assert.equal(gear.sword,false);
+});
+
+test('the moonbells close to a passing walker, reopen and ignore a quiet stride',()=>{
+  const {gear,player,scene,live,stand}=valley();
+  const flowers=scene.getObjectByName('Quiet meadow');
+  const cups=flowers.children[1];
+  const closed=()=>cups.instanceColor.array.some(value=>value<.4);
+  stand('moss',2,0);
+  player.vz=4;
+  live(.5);
+  assert.ok(closed());
+  stand('moss',7,Math.PI);
+  player.vz=0;
+  live(2);
+  assert.ok(!closed());
+  stand('moss',0);
+  player.vz=0;
+  live(1.2);
+  gear.take('sword');
+  assert.ok(gear.has('moss'));
+  stand('moss',2,0);
+  player.vz=4;
+  live(.5);
+  assert.ok(!closed());
 });

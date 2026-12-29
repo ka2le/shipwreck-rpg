@@ -16,6 +16,7 @@ import { STROKES } from './environment/valley/brushes.js';
 import { createEdges } from './edges.js';
 import { medal } from './sword/fittings.js';
 import { arms } from './sword/gear.js';
+import { findClearings } from './finds/places.js';
 import { createPortals } from './portals/index.js';
 import { GATES } from './portals/places.js';
 import { mountains } from './environment/valley/mountains.js';
@@ -26,9 +27,10 @@ const canvas=byId('world'), play=byId('play'), studies=byId('studies'), quality=
 const settings=byId('settings'), options=byId('options'), meter=byId('meter'), speed=byId('speed');
 const args=new URLSearchParams(location.search);
 // A crossing can reserve both banks without clearing the whole valley between them.
-const clearings=trails.concat(sites.flatMap(site=>site.clearings ?? (site.r>0 ? [site] : [])));
+const clearings=trails.concat(findClearings,sites.flatMap(site=>site.clearings ?? (site.r>0 ? [site] : [])));
 let entry=featureStart(args.get('start')) ?? trailStart(args.get('start'));
 const travel=args.has('travel');
+let destinationId=travel ? args.get('start') : null;
 const editing=!travel && args.has('paint'),preview=editing && args.get('walk')==='1';
 const namespace=travel ? 'shipwreck.valley-travel.' : 'shipwreck.valley-sword.';
 function read(key) { try{return (travel ? sessionStorage : localStorage).getItem(namespace+key);}catch{return null;} }
@@ -41,8 +43,19 @@ const pose={debugFlight:false,scale:1};
 const flight=byId('debug-flight'),flightHud=byId('flight-hud');
 const bites=createBites(forest,()=>input?.clear());
 const heading=document.querySelector('h1'),title=heading.textContent;
+function walkTitle() {
+  if(travel && destinationId==='fourth-stone') return 'Fourth stone';
+  if(travel && destinationId==='fairy-ring') return 'Fairy ring';
+  return title;
+}
 if(travel) {
   document.title='Full world – Teleport · Shipwreck RPG';
+  heading.textContent=walkTitle();
+  if(destinationId==='fourth-stone') {
+    byId('controls').innerHTML=touch ? 'Walk straight to draw the sword. Use the wheel to swap Moss for Ember.' :
+      '<span><kbd>W</kbd> Draw and gather</span><span><kbd>1</kbd> Ghost Hare</span><span><kbd>2</kbd> Ember</span><span><kbd>R</kbd> Repeat</span>';
+  }
+  if(destinationId==='fairy-ring') byId('controls').textContent='Wait for the gust, then walk into the glowing mushrooms.';
   byId('keeps').textContent='Teleport with T or the dropdown. Finds stay in this tab. Your regular save is separate.';
 }
 const frames=[];
@@ -132,7 +145,7 @@ setupStudies(studies,'valley-sword-01',closeStudies,travel);
 addEventListener('hashchange',showStudies);
 
 function detailChanged(next){
-  if(pose.hp>0 && ready) {
+  if(pose.hp>0 && ready && !combat.practice.active) {
     const {yaw,pitch}=pose;
     const {x,z}=pose.debugFlight ? landingPoint(world,pose) : pose;
     const carried={hp:pose.hp,potions:combat.satchel.bag.potions};
@@ -171,8 +184,8 @@ function reset(start=entry,retry=false){
   if(ready && !retry) flight.checked=false;
   portals?.reset();
   route.reset(pose,start);
-  input?.clear(); combat?.reset(retry); forest.nextStep=.5; elapsed=0;
-  heading.textContent=title;
+  input?.clear(); combat?.reset(retry,destinationId); forest.nextStep=.5; elapsed=0;
+  heading.textContent=walkTitle();
 }
 function updateFlight(){
   if(!ready || !pose.hp || pose.debugFlight===flight.checked) return;
@@ -218,7 +231,7 @@ function pause(){
   document.body.classList.remove('walking');
   byId('pause').hidden=true; byId('reset').hidden=false;
   const defeated=pose.hp<=0;
-  heading.textContent=defeated?'Defeated':title;
+  heading.textContent=defeated?'Defeated':walkTitle();
   play.querySelector('span').textContent=defeated?'Try again':'Continue';
   if(defeated) play.focus({preventScroll:true});
   byId('controls').hidden=true;
@@ -257,8 +270,8 @@ pauseButton.addEventListener('pointerup',e=>{
 function startOver(e){reset();begin(!touch&&e.detail>0);}
 again.onclick=e=>{
   const {sword,loose}=combat.gear;
-  if(!sword && !loose.size) {startOver(e);return;}
-  byId('keep').textContent=sword?'With the sword':'With the emeralds';
+  if(combat.practice.active || !sword && !loose.size && !Object.values(combat.gear.stock).some(Boolean)) {startOver(e);return;}
+  byId('keep').textContent=sword?'With the sword':loose.size?'With the emeralds':'Keep materials';
   askAgain(fresh.hidden);
   if(!fresh.hidden) byId('keep').focus({preventScroll:true});
 };
@@ -371,7 +384,7 @@ async function boot(){
     }catch{/* Start normally if preferences are unavailable. */}
     reset(start);
     await world.prepareTrees(pose);
-    combat=await encounters({arms:arms(args.get('arms')),read,save,scene,renderer,camera,canvas,...detail,forest,reduced,touch,
+    combat=await encounters({travel,destinationId,arms:arms(args.get('arms')),read,save,scene,renderer,camera,canvas,...detail,forest,reduced,touch,
       player:pose,world,shared,terrain,tex,mats,noise,seed,bites,portals,moved:()=>route.resume(pose),active:()=>active,hold,muted:()=>forest.muted,reset,fail});
     if(start) {
       pose.hp=Math.min(pose.maxHp,Math.max(1,start.hp || pose.maxHp));
@@ -396,7 +409,8 @@ async function boot(){
     }
     painter?.mountPainter({world,pose,camera,renderer,scene,terrain,active:()=>active,begin,pause,reset});
     guide?.mountTravel({destinations,initial:args.get('start'),touch,active:()=>active,hold,
-      choose(start,capture) {
+      choose(start,capture,id) {
+        destinationId=id;
         entry=start;
         reset();
         begin(capture);

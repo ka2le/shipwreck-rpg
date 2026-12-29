@@ -153,7 +153,8 @@ export function createDebris(ctx,root,say) {
   function forget(list,entry) { const i=list.indexOf(entry); if(i>=0) list.splice(i,1); }
 
   function clear(x,z,room=.61) {
-    return !caveShelter(x,z) && hypot(x-8.9,z+31.55)>4.4 && !pieces.some(p=>gap(p.site,x,z)<p.reach+room);
+    return !caveShelter(x,z) && hypot(x-8.9,z+31.55)>4.4 && !ctx.ring?.covers(x,z,room) &&
+      !pieces.some(p=>gap(p.site,x,z)<p.reach+room);
   }
   // Dry, reachable soil. Most of it where the walker looks and is going, the rest all around.
   // aim brings it down where the walker will be, a step ahead so that its shadow can be seen. A long piece is laid along the slope between its two ends.

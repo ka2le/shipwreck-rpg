@@ -58,7 +58,7 @@ export function createSkyEvent(ctx,seed=521) {
 
   function approach(intro=false) {
     if(elapsed<clearUntil || elapsed-start<stormCooldown) return false;
-    const {x,z,yaw}=player, fx=-sin(yaw), fz=-cos(yaw), first=!showers;
+    const {x,z,yaw}=player, fx=-sin(yaw), fz=-cos(yaw);
     const ahead=intro ? 126 : random.range(92,102), side=intro ? -5 : random.sign()*random.range(11,17), end=intro ? 9.6 : 14.6;
     const speed=intro ? 4.5 : 8; // the first one hangs in the gap between the trees that the walk sets out through
     course={intro,end,x:x+fx*ahead-fz*side,z:z+fz*ahead+fx*side,vx:-fx*speed,vz:-fz*speed};
@@ -70,12 +70,13 @@ export function createSkyEvent(ctx,seed=521) {
     });
     start=elapsed;
     showers++;
-    schedule(first);
+    ctx.ring?.storm();
+    schedule();
     afar.begin(new T.Vector3(course.x,altitude(end*.5),course.z),{x:course.vx,z:course.vz},end,random);
     say('gust');
     return true;
   }
-  function schedule(first) {
+  function schedule() {
     const {intro,end}=course;
     plan=[]; bolts=[];
     const add=(at,kind,how={},takes=4.2)=>plan.push({at,kind,how,go:max(0,at-takes)});
@@ -91,7 +92,7 @@ export function createSkyEvent(ctx,seed=521) {
       const large=[...HEAVY].sort(()=>random()-.5), n=1+(random()*(phone ? 2 : 3)|0);
       for(let i=0;i<n;i++) add(random.range(5,end-1.5),large[i],{ahead:!i,from:11,to:i ? 34 : 24},3.6);
     }
-    const things=ctx.drops && ctx.satchel ? haul(random,ctx.satchel.bag,{first}) : [];
+    const things=ctx.drops && ctx.satchel ? haul(random,ctx.satchel.bag) : [];
     if(things.length>1) add(random.range(6,8.5),'chest',{ahead:true,from:5,to:12,contents:things});
     else for(const id of things) add(intro ? 7.4 : random.range(5.5,10.5),'treasure',{id,ahead:true,from:4.4,to:9.5},3);
     plan.sort((a,b)=>a.go-b.go);
@@ -146,7 +147,8 @@ export function createSkyEvent(ctx,seed=521) {
     elapsed+=dt;
     // The storm that opens the walk lets a fight finish first.
     quiet=fighting() ? 0 : quiet+dt;
-    if(opening && elapsed>=openingDelay && quiet>=2.5 && approach(true)) opening=false;
+    const delay=ctx.practice?.active==='fairy-ring' ? 2.5 : openingDelay;
+    if(opening && elapsed>=delay && quiet>=2.5 && approach(true)) opening=false;
     if(course) squall(elapsed-start,dt);
     debris.update(dt,weather.darkness.value);
     world?.avoidDebris?.(debris.forecast(dt));
