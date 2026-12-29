@@ -16,7 +16,7 @@ try {
   const blank='http://127.0.0.1:'+server.httpServer.address().port+'/blank';
   await page.route(blank,route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
   await page.goto(blank);
-  const pictures=await page.evaluate(async()=>{
+  const pictures=await page.evaluate(async names=>{
     const from='/prototypes/valley-sword-01/satchel/';
     const [{createTurntable},{kinds}]=await Promise.all(['turntable.js','models.js'].map(file=>import(from+file)));
     const canvas=document.createElement('canvas'), small=document.createElement('canvas');
@@ -26,6 +26,7 @@ try {
     const c=small.getContext('2d');
     c.imageSmoothingQuality='high';
     for(const id of kinds) {
+      if(names.length && !names.includes(id)) continue;
       table.show(id);
       table.draw(0,{held:true});
       c.clearRect(0,0,size,size);
@@ -33,7 +34,7 @@ try {
       result[id]=small.toDataURL('image/webp',.86).split(',')[1];
     }
     return result;
-  });
+  },process.argv.slice(2));
   await mkdir(out,{recursive:true});
   for(const [id,data] of Object.entries(pictures)) await writeFile(resolve(out,id+'.webp'),Buffer.from(data,'base64'));
   console.log(Object.keys(pictures).length+' pictures');

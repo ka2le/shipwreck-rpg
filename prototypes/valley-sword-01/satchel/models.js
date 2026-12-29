@@ -310,10 +310,63 @@ make.draught=(g,glass)=>{
   lathe(glass,[...flask,[.083,.6],[.112,.62],[.115,.66],[.085,.67],[.074,.6],[.074,.2]],stuff(0x4a1512,0,.05),{seg:36,sharp:.012});
   lathe(g,[...flask.slice(0,6).map(([r,y])=>[r*.94,y*.98]),[0,-.125]],stuff(0x8a0309,0,.12,.2),{seg:32,sharp:.01});
 };
+// Creature parts share these meshes between the ground and the small pictures
+// of the ingredients set into the guard. They never enter the treasure draw.
+const SAGE=stuff(0x56c48c,0,.13,.22), MINT=stuff(0xd0ffc4,0,.08,.42);
+make.rat=(g,glass)=>{
+  const drop=[[0,-.39],[.21,-.35],[.3,-.24],[.31,-.09],[.25,.04],[.13,.19],[.04,.36],[0,.49]];
+  lathe(g,drop,SAGE,{sharp:.055,wave:(a,y)=>1+.05*sin(3*a+4*y)});
+  lathe(glass,drop.map(([r,y])=>[r*1.07,y*1.06]),stuff(0x499a79,0,.1),{sharp:.062});
+  for(const [x,y,z,r] of [[-.11,-.04,.24,.062],[.04,.14,.15,.035],[.21,-.24,.15,.08],[.26,.21,0,.067]]) ball(g,x,y,z,r,MINT);
+};
+const keratin=(g,curve,radius,base,tip,n=24)=>{
+  wire(g,bend(n,curve),(t,a)=>radius*(1-t)**.74*smooth(0,.1,t)*(1+.09*sin(t*34)*exp(-4*t)+.06*cos(5*a)),
+    (t,a)=>blend(base,tip,min(1,.13+.74*smooth(.1,.94,t)+.1*cos(5*a))),14);
+};
+make.thornprowler=g=>{
+  for(const i of [-1,1,0]) {
+    const root=stuff(0x713221), tip=stuff(0xffbe6e,.15,.37,.11);
+    keratin(g,t=>[i*t*.38,t*(1-.39*abs(i)),.08*sin(t*PI)+.085*(1-abs(i))],i?.09:.123,root,tip);
+  }
+};
+make.barkjaw=g=>{
+  keratin(g,t=>[-.41*t*t,-t,.08*sin(t*PI)],.295,stuff(0xa6723c),BONE);
+  for(const i of [-1,1]) keratin(g,t=>[i*(.1+.08*t),-.22+t*.46,0],.115,BONE,stuff(0xad7844),12);
+};
+make.tappinghunter=g=>{
+  keratin(g,t=>[.73*t*t,.89*sin(1.81*t),.09*t],.225,stuff(0x23415d),stuff(0xafe9ff,.12,.19,.23));
+};
+make.rimeantler=g=>{
+  const root=stuff(0x4c468a), frost=stuff(0xd9f4ff,.26,.27,.25);
+  keratin(g,t=>[.12*sin(2*PI*t),t,0],.124,root,frost);
+  for(const [x,y,dx] of [[.102,.22,.38],[-.05,.57,-.3],[-.075,.64,.31]])
+    keratin(g,t=>[x+dx*sin(1.67*t),y+.36*t*t,.04*sin(t*PI)],.073,blend(root,frost,y),frost,14);
+};
+make.singlewing=g=>{
+  const veins=stuff(0xffc7aa,.1,.46,.12);
+  plate(g,[[-.55,.27],[-.44,-.06],[-.14,-.38],[.55,-.42],[.43,-.29],[.3,-.15],[.29,.04],
+    [.15,.015],[.01,.07],[-.04,.2],[-.15,.152],[-.33,.16]],-.025,.01,stuff(0xac487f,0,.59,.19));
+  for(const [x,z,r] of [[-.55,.27,.049],[-.04,.2,.018],[.29,.04,.021],[.55,-.42,.037]])
+    wire(g,bend(14,t=>[lerp(-.14,x,t)-.1*sin(PI*t),.01,lerp(-.38,z,t)]),t=>r*(1-.64*t),veins);
+  ball(g,-.14,.015,-.38,.064,veins);
+};
+make.vent=g=>{
+  const hot=stuff(0xff630d,.13,.46,.54);
+  for(let i=0;i<3;i++) {
+    const k=1-i*.235;
+    part(g,move(0,i*.065,0,0,0,0,k,1,k),()=>{
+      plate(g,[[0,-.53],[.44,-.28],[.39,.14],[.24,.42],[0,.59],[-.24,.42],[-.39,.14],[-.44,-.28]],
+        -.043,.025,i===1 ? hot : stuff(i ? 0x7d3523 : 0x482226,.25,.5,.13));
+    });
+  }
+  wire(g,bend(12,t=>[0,.15+.04*sin(t*PI),t*.53-.25]),t=>.046*sin(PI*t),hot);
+};
 export const kinds=Object.keys(make).filter(id=>id!=='draught');
 
 // How each is best seen. Flat things are tipped up towards the eye.
-const STANCE={coin:[1.12,0,-.16],pearl:[1.0,.2,0],seaglass:[1.08,0,.2],key:[1.0,.62,0],ring:[.62,-.5,.16],bell:[.12,.3,0],cup:[.34,-.52,0],
+const STANCE={rat:[.04,-.23,-.16],thornprowler:[.12,.21,-.49],barkjaw:[.1,-.28,-.38],tappinghunter:[0,.13,-.32],
+  singlewing:[1.4,-.23,.09],rimeantler:[.13,.2,-.4],vent:[1.24,-.25,-.32],
+  coin:[1.12,0,-.16],pearl:[1.0,.2,0],seaglass:[1.08,0,.2],key:[1.0,.62,0],ring:[.62,-.5,.16],bell:[.12,.3,0],cup:[.34,-.52,0],
   float:[.1,.3,.12],locket:[.95,0,0],compass:[.5,-.42,0],spyglass:[.34,.62,.12],bottle:[.2,-.28,0],nautilus:[.08,-.42,0],idol:[.12,0,0],crown:[.3,.1,0],astrolabe:[1.22,0,.06],potion:[.16,-.1,0],draught:[0,0,0]};
 
 let shapes;
