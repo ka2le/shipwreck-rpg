@@ -257,9 +257,27 @@ function lost() {
   }));
   sword.add(blade, settings(sword.beds), ...[...stones.values()].map(s => s.mesh));
   const tint = new THREE.Color();
-  let pulse = null, gear, polish = 0;
+  const glints = seals.map(seal => {
+    const [x,y,z,w,h] = sword.beds[seal.slot];
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1,.086,6,36),
+      new THREE.MeshStandardMaterial({color:0x194743,emissive:0x86fff2,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+    rim.position.set(x,y,z+.003);
+    rim.scale.set(w,h,w);
+    const back = rim.clone();
+    back.position.z *= -1;
+    rim.visible = back.visible = false;
+    sword.add(rim,back);
+    return (lit,opacity) => {
+      rim.visible = back.visible = lit && opacity > 0;
+      rim.material.opacity = opacity;
+    };
+  });
+  let pulse = null, blessing, gear, polish = 0;
   return {
     sword, blade, stones,
+    bless(ring,ids) {
+      if (ring?.locked) blessing = {ring,ids,honing: light.polish.value < gear.edge/8};
+    },
     // The hero carries these. Without a moment to show it, the blade simply is as they have left it.
     carry(ids, current, animate = false) {
       gear = current;
@@ -274,7 +292,7 @@ function lost() {
         }
       }
       polish = (gear?.edge ?? 0) / 8;
-      if (!animate) {
+      if (!animate && !blessing?.ring.locked) {
         for (const cover of covers) cover(gear);
         light.polish.value = polish;
       }
@@ -288,8 +306,17 @@ function lost() {
     },
     live(time, heat, heavy, dt = 0) {
       const {sap, ember} = light, awake = [...stones.values()].filter(s => s.woken > .01);
-      for (const cover of covers) cover(gear,dt);
-      light.polish.value = Math.min(polish,light.polish.value + dt * .6);
+      if (blessing && !blessing.ring.locked) {
+        blessing = null;
+        for (const glint of glints) glint(false,0);
+      }
+      const p = blessing?.ring.progress ?? 1;
+      if (blessing) {
+        const shimmer = smoothstep(.015,.13,p) * (1-smoothstep(.23,.44,p));
+        glints.forEach((glint,i) => glint(blessing.ids.includes(seals[i].id),shimmer));
+      }
+      for (const cover of covers) cover(gear,p < .1 ? 0 : dt);
+      if (p > .39) light.polish.value = Math.min(polish,light.polish.value + dt * .42);
       if (pulse) {
         pulse.t += dt;
         if (pulse.t > 1.6) pulse = null;
@@ -305,9 +332,17 @@ function lost() {
         if (pulse) { const near = Math.max(0, 1 - Math.abs(y + .1 - pulse.t * .95) * 4.5); c.add(tint.copy(pulse.s.core).multiplyScalar(near * near * 7 * Math.max(0, 1 - pulse.t / 1.6))); }
         if (gear?.shield > 0 && gear.has('ward')) c.add(tint.copy(stones.get('ward').core).multiplyScalar(.35 * (1-y)));
         if (gear?.gust >= 2 && gear.has('tailwind')) c.add(tint.copy(stones.get('tailwind').core).multiplyScalar(y*y));
+        if (blessing) {
+          // A mint glimmer runs from guard to tip and returns in gold.
+          const wave = Math.sin(Math.PI*p);
+          const glint = Math.max(0,1-Math.abs(y-wave*1.35+.24)*3.2);
+          const gold = smoothstep(.54,.77,p);
+          c.add(tint.setRGB(.16+gold,1-.38*gold,.87-.79*gold).multiplyScalar(5*glint+.66*wave));
+        }
       }
       const flame = stones.get('flame').woken;
       ember.value.setRGB(1, .2, .03).multiplyScalar(flame * (.5 + heat * 1.6 + .18 * Math.sin(time * 5.3) * Math.sin(time * 3.1)));
+      if (blessing?.honing) ember.value.add(tint.setRGB(1,.67,.22).multiplyScalar(2.1*smoothstep(.4,.6,p)*(1-smoothstep(.8,.98,p))));
       for (const s of stones.values()) { s.mesh.material.uniforms.lit.value = s.woken * (1 + heat * .4) + (pulse?.s === s ? 2.2 * Math.max(0, 1 - pulse.t / .9) : 0); s.mesh.material.uniforms.time.value = time; }
     }
   };

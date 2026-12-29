@@ -61,6 +61,7 @@ test('old firing-line links still visit their own clutch, with just one menu cho
 test('searches lead to the changed places by action or appearance',()=>{
   const searches={
     'fourth stone':'fourth-stone','ghost hare':'fourth-stone','mushroom circle':'fairy-ring',
+    'slow motion':'fairy-ring','briar socket':'fairy-ring','fang edge':'fairy-ring',
     'sword guard':'sword','moonbell meadow':'moss','frostrose emerald':'frostrose','running jump':'hare',
     'petals across':'tailwind','inverted roots':'aftershock','beads ribs':'hookthorn','rising seeds':'milkweed',
     'thorn prowler spikes':'thornprowler-cave','slime':'rats','barkjaw tooth':'barkjaw-beck',

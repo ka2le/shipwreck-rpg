@@ -11,7 +11,7 @@ const FLIGHT = 1.05;
 
 export class Moments {
   // gear is told when the hero really has it.
-  constructor(arm, {camera, audio, gear, quake = () => {}}) {
+  constructor(arm, {camera, audio, gear, ring, quake = () => {}}) {
     Object.assign(this, {arm, camera, audio, gear, quake});
     this.grasp = {weight: 1, draw: true};
     arm.pickup = new Draw(arm);
@@ -25,7 +25,10 @@ export class Moments {
     }));
     this.reset();
     gear.watch((id, change) => {
-      if (change?.type === 'forge') this.showGuard = true;
+      if (change?.type === 'forge') {
+        this.showGuard = true;
+        arm.sword.bless(ring,change.ids);
+      }
     });
   }
   reset() {
@@ -149,7 +152,12 @@ export class Moments {
     if (!this.pull && !this.flight && !this.waiting() && this.queue.length) this.fly(...this.queue.shift());
     if (this.showGuard && !this.busy && !swinging && !dead) {
       this.showGuard = false;
-      arm.play(this.raised(.32,1.76));
+      // Show the roots withdrawing, then turn the steel to catch the
+      // light along its edge. The hand moves out of the sight line.
+      const k = this.narrow;
+      arm.play([...this.raised(.47,1.86),
+        [2.78,V(lerp(.078,.257,k),-.24,lerp(-.72,-.61,k)),V(-.097,.61,-.77),V(-.88,-.14,.06)],
+        [4.78,V(lerp(.094,.29,k),-.227,lerp(-.76,-.59,k)),V(-.066,.65,-.72),V(-.93,-.11,-.23)]]);
       arm.heat = 1;
       this.audio.socket('sword');
     }

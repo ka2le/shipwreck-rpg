@@ -42,7 +42,7 @@ const aliases={
   'spur-rats-0':'octo-rats octorats two 2 bare hands before sword fireflies',
   sword:'fireflies blade pickup draw hilt grip glove hand fingers wrist arm sockets sword guard',
   'fourth-stone':'ghost hare 4 stones presets sword guard builds cave trial fire stealth wheel two three sockets',
-  'fairy-ring':'fairy circle mushroom circle protected protective ward slow motion time sharpening sharpen hone edge socket upgrade materials drops',
+  'fairy-ring':'fairy circle mushroom circle protected protective ward slow mo slow motion five seconds time sharpening sharpen hone fang edge briar socket upgrade materials drops',
   'singlewing-fern':'bats roost wake swoop dive flare sword combat singlewing wings talon',
   'spindler-jaw':'spider web beaded silk tripwire ambush leap',
   'veilspinner-glade':'spider web silk net hanging garden spring',

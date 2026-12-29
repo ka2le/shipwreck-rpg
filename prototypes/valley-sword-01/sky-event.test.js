@@ -11,6 +11,7 @@ import {createDebris} from './sky-debris.js';
 import {groundPoint,remains,clearPath} from './trail.js';
 import {CAVE} from './environment/valley/gorge.js';
 import {fairyRing} from './finds/fairy-ring.js';
+import {inwardStep,STEP_TIME} from './finds/ring-step.js';
 import {createGear} from './sword/gear.js';
 import {walkStep} from './walk-step.js';
 
@@ -79,7 +80,7 @@ test('only the next storm offers a reachable circle and crossing spends its read
   ring.update(.1);
   assert.equal(gear.edge,0);
   player.debugFlight=false;
-  for(let i=0;i<140;i++) ring.update(1/30);
+  for(let i=0;i<200;i++) ring.update(1/30);
   assert.equal(gear.edge,4);
   assert.equal(gear.stock.barkjaw,0);
   assert.deepEqual(gear.ready(),['briar']);
@@ -100,14 +101,14 @@ test('only the next storm offers a reachable circle and crossing spends its read
   assert.equal(gear.slots.filter(Boolean).length,3);
   assert.equal(gear.edge,4);
   assert.deepEqual(gear.ready(),[]);
-  for(let i=0;i<140;i++) ring.update(1/30);
+  for(let i=0;i<200;i++) ring.update(1/30);
   ring.storm();
   assert.equal(ring.state().spot,null);
   ring.dispose();
   sky.dispose();
 });
 
-test('the first step into a fairy ring frees the view, anchors the feet and slows the valley, then leaves time to escape',()=>{
+test('one protected step into a fairy ring leaves five whole seconds to turn at full speed before walking resumes',()=>{
   for(const fps of [30,60,120]) {
     const {ctx,player,sky}=walk();
     const gear=ctx.gear=createGear();
@@ -134,43 +135,107 @@ test('the first step into a fairy ring frees the view, anchors the feet and slow
     }};
     ctx.wonders={move(p){
       steps++;
-      Object.assign(p,{...spot,y:spot.y+1.62,walked:steps,vx:3,vz:6});
+      const z=spot.z+1.56;
+      Object.assign(p,{x:spot.x,z,y:ctx.height(spot.x,z)+1.62,walked:steps,vx:3,vz:-4});
     }};
     const step=()=>walkStep(ctx,1/fps,input,true,1);
     step();
-    const {x,y,z,yaw,pitch}=player;
-    assert.ok(ring.safe && ring.locked);
+    const {yaw,pitch}=player;
+    assert.ok(ring.safe && ring.locked && ring.stepping);
+    assert.equal(ring.remaining,5);
     assert.deepEqual([steps,stops,gear.edge,gear.opened.size],[1,1,4,2]);
     ring.storm(); // A second notification cannot restart the ceremony.
     const frozen=ring.state();
     ring.update(0);
     assert.deepEqual(ring.state(),frozen);
-    let worldTime=0,lastRate=1;
-    for(let i=0;i<3*fps;i++) {
-      worldTime+=step();
-      assert.ok(Math.abs(lastRate-ring.rate)<.22,'ease in and out');
+    let lastRate=1,d=gap(player,spot);
+    const strideFrames=Math.ceil(STEP_TIME*fps);
+    for(let i=0;i<strideFrames;i++) {
+      step();
+      assert.ok(Math.abs(lastRate-ring.rate)<.22,'ease in');
       lastRate=ring.rate;
-      if(i===fps) assert.ok(Math.abs(ring.rate-.08)<1e-8);
+      assert.ok(ring.safe && ring.locked);
+      assert.ok(gap(player,spot)<d && gap(player,spot)>.6);
+      d=gap(player,spot);
+    }
+    assert.ok(!ring.stepping && Math.abs(d-.62)<1e-6);
+    const {x,y,z,walked}=player;
+    assert.equal(y,ctx.height(x,z)+1.62);
+    assert.equal(player.bob,0);
+    assert.ok(Math.abs(walked-1.94)<1e-6);
+    let worldTime=0;
+    for(let i=0;i<5*fps-1;i++) {
+      const before=ring.progress;
+      worldTime+=step();
+      assert.ok(ring.locked && ring.safe && !ring.stepping);
+      assert.ok(ring.progress>before && Math.abs(ring.remaining-5*(1-ring.progress))<1e-6);
+      assert.ok(Math.abs(ring.rate-.08)<1e-8);
       // Resolve an external body push after movement but before rendering.
       player.x+=3;
       player.y+=.4;
       player.z-=2;
       player.vx=2;
       ring.hold();
-      assert.deepEqual([player.x,player.y,player.z,player.vx,player.vz,player.walked],[x,y,z,0,0,1]);
+      assert.deepEqual([player.x,player.y,player.z,player.vx,player.vz,player.walked],[x,y,z,0,0,walked]);
     }
-    assert.ok(Math.abs(player.yaw-yaw-3)<1e-6 && Math.abs(player.pitch-pitch+.75)<1e-6);
-    assert.ok(turn>3 && worldTime>.23 && worldTime<.55);
+    const elapsed=(strideFrames+5*fps-1)/fps;
+    assert.ok(Math.abs(player.yaw-yaw-elapsed)<1e-6 && Math.abs(player.pitch-pitch+elapsed/4)<1e-6);
+    assert.ok(turn>5 && Math.abs(worldTime-.08*(5-1/fps))<1e-6);
     assert.equal(steps,1);
-    for(let i=0;i<fps*.4;i++) step();
-    assert.ok(!ring.locked && ring.safe && steps>1,'movement returns before enemies can hit');
+    step();
+    assert.ok(!ring.locked && ring.safe && ring.remaining===0 && ring.progress===0);
+    for(let i=0;i<fps*.97;i++) {
+      step();
+      assert.ok(ring.safe && steps>1,'movement returns before enemies can hit');
+      assert.ok(Math.abs(lastRate-ring.rate)<.17,'ease out');
+      lastRate=ring.rate;
+    }
     assert.equal(ring.rate,1);
-    for(let i=0;i<fps;i++) step();
+    for(let i=0;i<fps*.1;i++) step();
     assert.ok(!ring.safe && !ring.locked);
     assert.equal(forges,1);
     assert.equal(ring.state().spot,null);
     ring.dispose();
     sky.dispose();
+  }
+});
+
+test('the fairy ring follows the ground, stops shy of hazards and cannot carry the walker past the centre',()=>{
+  const floor=(x,z)=>2+.52*x-.21*z;
+  for(const angle of [0,.37,Math.PI/2,Math.PI,-1.23]) for(const d of [0,.33,1.58]) {
+    const x=d*Math.cos(angle),z=d*Math.sin(angle);
+    const player={x,y:floor(x,z)+1.85,z,yaw:angle,vx:5,vz:0};
+    const ctx={player,targets:[],obstacles:[],terrain:{pond:()=>1},world:{loose:{
+      floor,fit:(x,z)=>({x,z}),free:()=>true
+    }}};
+    const spot={x:0,z:0};
+    const {anchor,advance}=inwardStep(ctx,spot);
+    let last=d;
+    for(let i=1;i<=38;i++) {
+      player.yaw+=.8;
+      advance(i/100);
+      assert.ok(gap(anchor,spot)<=last+1e-8 && anchor.x*x+anchor.z*z>=-1e-8);
+      assert.ok(anchor.y>=floor(anchor.x,anchor.z)+1.62);
+      last=gap(anchor,spot);
+    }
+    assert.ok(Math.abs(last-Math.max(0,d-.94))<1e-6);
+    assert.equal(anchor.y,floor(anchor.x,anchor.z)+1.62);
+    assert.equal(anchor.bob,0);
+  }
+  for(const hazard of ['wall','drop','roof','pool','body']) {
+    const player={x:0,z:0,y:1.62,vx:5};
+    const blocked=x=>x>.41 && x<.48;
+    const ctx={player,targets:[],obstacles:[],terrain:{pond:x=>hazard==='pool' && blocked(x) ? 0 : 1},world:{loose:{
+      floor:x=>hazard==='drop' && blocked(x) ? -3 : 0,
+      fit:(x,z)=>hazard==='wall' && blocked(x) ? null : {x,z},
+      free:x=>!(hazard==='roof' && blocked(x))
+    }}};
+    const {anchor,advance}=inwardStep(ctx,{x:1.6,z:0});
+    advance(.04);
+    if(hazard==='body') ctx.targets.push({x:.9,z:0,bodyRadius:.22,hp:3});
+    advance(.17);
+    advance(1);
+    assert.ok(anchor.x>.36 && anchor.x<=.41,hazard);
   }
 });
 

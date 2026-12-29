@@ -185,7 +185,7 @@ export async function encounters(options) {
     step(realDt,input,bob) {
       const dt=walkStep(ctx,realDt,input,bob,hollow.pace*sword.pace*finds.pace);
       sword.hurl(player.debugFlight ? 0 : footing.rush);
-      sword.update(dt,ring.locked ? realDt : dt);
+      sword.update(dt,ring.safe ? realDt : dt);
       wonders.update(dt);
       if(wonders.inside) { ring.hold(); return dt; }
       ctx.tracks.update(dt,sword.noise);

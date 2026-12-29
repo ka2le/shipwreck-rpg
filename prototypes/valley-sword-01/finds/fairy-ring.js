@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { halo, motes } from './light.js';
+import { inwardStep, STEP_TIME } from './ring-step.js';
 
 const {abs,cos,hypot,sin,PI}=Math;
-const RADIUS=1.65, FORGE=3.2, GRACE=1;
+const RADIUS=1.65, FORGE=5, END=STEP_TIME+FORGE, GRACE=1;
 const ease=T.MathUtils.smoothstep;
 
 // Try dry, clear ground ahead first. Test the walk to the centre as well
@@ -68,20 +69,21 @@ function mushroom() {
 function veil() {
   const mesh=new T.Mesh(new T.CylinderGeometry(2.15,RADIUS,2.65,72,1,true),new T.ShaderMaterial({
     side:T.BackSide,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
-    uniforms:{time:{value:0},shine:{value:0}},
+    uniforms:{time:{value:0},shine:{value:0},finish:{value:0}},
     vertexShader:`
       varying vec2 at;
       void main(){ at=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader:`
-      uniform float time,shine;
+      uniform float time,shine,finish;
       varying vec2 at;
       void main(){
         float u=6.2831853*at.x,h=at.y;
         float wave=sin(5.*u-time*2.+h*3.)*.03+sin(u*3.+time*1.65)*.065;
         float rays=pow(.5+.5*cos(u*18.+h*2.+wave*4.),12.);
         float thread=abs(h-.45-wave-.18*sin(2.*u+time*1.8));
-        float light=.014+.13*rays*(1.-h)+.047*exp(-thread*35.)+.4*exp(-thread*440.);
-        gl_FragColor=vec4(vec3(.27,1.,.88),shine*light*(1.-smoothstep(.64,1.,h)));
+        float light=.014+.16*rays*(1.-h)+.07*exp(-thread*35.)+.56*exp(-thread*440.);
+        vec3 hue=mix(vec3(.24,1.,.86),vec3(1.,.78,.26),finish);
+        gl_FragColor=vec4(hue,shine*light*(1.-smoothstep(.64,1.,h)));
         #include <colorspace_fragment>
       }`
   }));
@@ -104,13 +106,13 @@ export function fairyRing(ctx) {
     group.add(light);
     return light;
   });
-  let ready,spot,age,search,anchor,time,grace;
+  let ready,spot,age,search,step,time,grace;
   function reset() {
     group.visible=false;
     spot=null;
     ready=[];
     ward.visible=false;
-    anchor=null;
+    step=null;
     age=search=time=grace=0;
   }
   reset();
@@ -128,7 +130,7 @@ export function fairyRing(ctx) {
     ctx.sword.call('life',spot,1.2);
   }
   function storm() {
-    if(anchor) return;
+    if(step) return;
     reset();
     ready=gear.ready();
     if(ready.length) start();
@@ -136,8 +138,8 @@ export function fairyRing(ctx) {
   // Only the feet are bound. Looking remains live, even when a creature
   // or a gust tries to push the walker between movement and rendering.
   function hold() {
-    if(!anchor) return;
-    Object.assign(player,anchor);
+    if(!step) return;
+    Object.assign(player,step.anchor);
     player.vx=player.vz=0;
   }
   function update(dt) {
@@ -155,10 +157,11 @@ export function fairyRing(ctx) {
     }
     age+=dt;
     const d=hypot(player.x-spot.x,player.z-spot.z);
-    if(anchor) {
+    if(step) {
+      if(time<STEP_TIME) step.advance(time+dt);
       time+=dt;
       hold();
-      if(time>=FORGE) {
+      if(time>=END) {
         ctx.sword.call('life',spot,.9);
         reset();
         grace=GRACE;
@@ -166,8 +169,7 @@ export function fairyRing(ctx) {
       }
     } else if(d<RADIUS && !player.debugFlight && !ctx.bites?.captured &&
       player.scale>=.99 && abs(player.y-1.62-height(player.x,player.z))<.72) {
-      const {x,y,z,walked,bob}=player;
-      anchor={x,y,z,walked,bob};
+      step=inwardStep(ctx,spot);
       // Commit at contact. A reset, pause or reload can neither take away
       // the prize nor run the spending step again.
       if(!gear.forge(ready).length) { reset(); return; }
@@ -176,15 +178,16 @@ export function fairyRing(ctx) {
       ctx.sword.sound('drawn',spot);
       ward.visible=true;
     }
-    const fade=ease(time,FORGE-.62,FORGE);
+    const fade=ease(time,END-.5,END),finish=ease(time,END-1.6,END-.68);
     group.visible=d<85;
     if(!group.visible) return;
-    const flash=anchor ? Math.exp(-3*time)+.45*ease(time,FORGE-1,FORGE-.62) : 0;
+    const flash=step ? Math.exp(-3*time)+.62*finish : 0;
     ward.material.uniforms.time.value=ctx.reduced ? 0 : time;
     ward.material.uniforms.shine.value=ease(time,0,.24)*(1-fade);
+    ward.material.uniforms.finish.value=finish;
     soul.material.opacity=(.25+flash*.45)*(1-fade);
     mist.uniforms.uTime.value=age;
-    mist.uniforms.uK.value=((anchor ? 2.8 : 1.15)+flash*6)*(1-fade);
+    mist.uniforms.uK.value=((step ? 2.8 : 1.15)+flash*6)*(1-fade);
     for(const [i,lamp] of lamps.entries()) {
       const k=T.MathUtils.smoothstep(age-i*.023,0,.49)*(1-fade);
       const size=(1.1+.34*cos(i*4.3))*k;
@@ -207,14 +210,19 @@ export function fairyRing(ctx) {
     caps.boundingSphere=null;
   }
   return {storm,reset,update,hold,
-    get locked() { return !!anchor; },
-    get safe() { return !!anchor || grace>0; },
-    get progress() { return time/FORGE; },
+    get locked() { return !!step; },
+    get stepping() { return !!step && time<STEP_TIME; },
+    get safe() { return !!step || grace>0; },
+    get progress() { return Math.max(0,time-STEP_TIME)/FORGE; },
+    get remaining() { return step ? Math.min(FORGE,END-time) : 0; },
     get rate() {
-      return anchor ? 1-.92*ease(time,0,.23)*(1-ease(time,FORGE-.6,FORGE)) : 1;
+      // The approach and the protected exit absorb both changes of speed.
+      // The full five seconds between them stay at eight percent.
+      return 1-.92*(step ? ease(time,0,.23) : ease(grace,GRACE-.34,GRACE));
     },
     covers:(x,z,r)=>!!spot && hypot(x-spot.x,z-spot.z)<RADIUS+r+.3,
-    state() { return {spot,ready,spent:!!anchor,locked:this.locked,safe:this.safe,rate:this.rate,time,grace}; },
+    state() { return {spot,ready,spent:!!step,locked:this.locked,stepping:this.stepping,
+      safe:this.safe,rate:this.rate,time,remaining:this.remaining,grace}; },
     dispose() {
       group.removeFromParent();
       caps.dispose();

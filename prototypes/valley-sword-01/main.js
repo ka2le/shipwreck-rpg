@@ -55,7 +55,7 @@ if(travel) {
     byId('controls').innerHTML=touch ? 'Walk straight to draw the sword. Use the wheel to swap Moss for Ember.' :
       '<span><kbd>W</kbd> Draw and gather</span><span><kbd>1</kbd> Ghost Hare</span><span><kbd>2</kbd> Ember</span><span><kbd>R</kbd> Repeat</span>';
   }
-  if(destinationId==='fairy-ring') byId('controls').textContent='Wait for the gust, then walk into the glowing mushrooms. Look around while the ring protects you.';
+  if(destinationId==='fairy-ring') byId('controls').textContent='Walk into the glowing mushrooms. The ring takes you one step inside. Look around as it protects you and upgrades your sword.';
   byId('keeps').textContent='Teleport with T or the dropdown. Finds stay in this tab. Your regular save is separate.';
 }
 const frames=[];
@@ -312,7 +312,7 @@ function draw(now,refresh=false){
   elapsed+=landscape;
   camera.position.set(pose.x,pose.y+pose.bob,pose.z);
   camera.rotation.set(pose.pitch,pose.yaw,0,'YXZ');
-  const viewDt=(active && combat.ring.locked) || pose.hp<=0 ? frameTime : dt;
+  const viewDt=(active && combat.ring.safe) || pose.hp<=0 ? frameTime : dt;
   combat.before(viewDt,dt);
   bites.view(camera);
   combat.wonders.view(elapsed,dt,camera);

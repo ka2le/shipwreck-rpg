@@ -24,7 +24,7 @@ export function createSword(ctx) {
   arm.scene.environment = canopy();
   const drinking = ctx.stock && new Draught(arm, ctx.stock), hoist = ctx.hoist || (() => null), grip = ctx.hoist && new Grip(arm);
   const fx = sparks(scene), impacts = gear && impactLight(ctx), audio = new Sound(ctx.forest);
-  const moments = gear && new Moments(arm, {camera, audio, gear, quake: k => { shake = Math.max(shake, k); }});
+  const moments = gear && new Moments(arm, {camera, audio, gear, ring:ctx.ring, quake: k => { shake = Math.max(shake, k); }});
   const powers = gear && new Powers(arm);
   renderer.compile(arm.scene, arm.camera); // most of the arm is out of view until the first swing
   const hud = swordHud(ctx), controls = attackControls(ctx, hud.button);

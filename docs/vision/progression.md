@@ -29,7 +29,7 @@ Find the old sword in the hollow tree. Discover what belongs in its guard. The v
 
 Each creature has a chance to leave a part. Approach to keep it. Inspect the guard to see which seals are loosening. Once a recipe is complete and the hero carries the sword, the next gust raises a glowing ring of mushrooms nearby. Step inside to finish every upgrade that was ready at that gust. Miss it and the ingredients keep until another storm. Search the wreckage for potions.
 
-Entering the circle breaks off attacks. The valley slows while the sword rises. Look around freely as the mushrooms hold the hero in place. Protection lasts another second after walking resumes.
+Entering the circle breaks off attacks. The hero takes one last step inside as the valley slows. Look around freely for five seconds as the mushrooms hold the hero in place. The ring shows which sockets and edges are changing and counts down to free movement. Protection lasts another second after walking resumes.
 
 | Change | Hunt for |
 | --- | --- |

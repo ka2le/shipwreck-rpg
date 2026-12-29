@@ -6,11 +6,11 @@ For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead
 
 ## Shelter in the fairy ring
 
-Does the [fairy ring](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fairy-ring) give you enough time to look around? Wait for the glowing mushrooms to rise, then hold **W**. Keep it held. Look up at the falling wreckage as the guard lifts. The blue line shows when your feet will be free. Press **R** to repeat the approach.
+Can you see what the [fairy ring](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fairy-ring) changes on your sword? Wait for the glowing mushrooms to rise, then hold **W**. Watch the guard as the Briar socket opens. Look up at the falling wreckage as the blade catches the light. The countdown shows when you can move again. Press **R** to repeat the approach.
 
-The ring interrupts attacks on entry. For 3.2 seconds your feet stay put and the valley eases down to 8% speed. The sword and ring move at normal speed. Use the mouse, arrow keys or a swipe to look around. As the mushrooms fade, the valley returns to speed. You can move for a second before anything can hurt you.
+The ring interrupts attacks the instant you cross the rim. You take a final step towards the centre while the valley slows to 8% speed. Your feet stay planted for five full seconds. The sword and ring move at normal speed. Use the mouse, arrow keys or a swipe to look around throughout. When the light turns gold and fades, you can walk again. The valley returns to speed and you stay safe for one more second.
 
-The practice walk lends you enough parts to open Briar and hone the edge. In ordinary play, stepping inside spends the ready recipes once, even if you leave during the lift. Compare [the earlier circle](https://github.com/ka2le/shipwreck-rpg/tree/aecc088/prototypes/valley-sword-01).
+The practice walk lends you enough parts to open Briar and hone the Fang edge for four more damage per cut. In ordinary play, stepping inside spends the ready recipes once, even if you leave during the lift. Compare [the shorter version at the rim](https://github.com/ka2le/shipwreck-rpg/tree/8c5d771/prototypes/valley-sword-01).
 
 ## Choosing the fourth stone
 
