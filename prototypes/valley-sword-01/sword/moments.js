@@ -24,6 +24,9 @@ export class Moments {
       return [e.id, mesh];
     }));
     this.reset();
+    gear.watch((id, change) => {
+      if (change?.type === 'forge') this.showGuard = true;
+    });
   }
   reset() {
     this.site?.strain(0, 0);
@@ -31,9 +34,10 @@ export class Moments {
     if (this.arm.brace === this.grasp) this.arm.brace = null;
     this.pull = this.flight = this.site = null;
     this.dip = 0;
+    this.showGuard = false;
     this.queue = [];
   }
-  get busy() { return !!(this.pull || this.flight); }
+  get busy() { return !!(this.pull || this.flight || this.queue.length); }
   // Nobody runs while they tug at a sword.
   get pace() { return this.pull ? lerp(1, .1, smoothstep(this.pull.t, 0, .25)) : 1; }
 
@@ -72,13 +76,24 @@ export class Moments {
   }
   // from: where the emerald is in the world and how high it stands. Without it the stone comes out of the bag.
   set(id, from) {
-    if (this.busy || this.arm.act?.t < 1.5) { this.queue.push([id, from]); return; }
+    // Bank a find at contact. Switching, swinging, saving or leaving while it
+    // travels cannot lose it, nor can the animation change a later preset.
+    if (!this.gear.take(id)) return;
+    this.arm.sword.carry(this.gear.set,this.gear);
+    if (this.busy || this.waiting()) { this.queue.push([id, from]); return; }
+    this.fly(id,from);
+  }
+  waiting() {
+    const act = this.arm.act;
+    return act && (act.draw || !this.gear.trial) && act.t < 1.5;
+  }
+  fly(id, from) {
     const mesh = this.loose.get(id);
     this.look();
     const start = from ? this.see(from.at) : V(-.5, -.62, -.8), size = (from?.size ?? .1) * (from ? 1 : .8);
     this.flight = {id, mesh, t: 0, start, size, turn: from?.turn ?? 0};
     mesh.visible = true;
-    this.arm.play(this.raised(.34, 2.35));
+    this.arm.play(this.gear.trial ? this.raised(.22,.65) : this.raised(.34,2.35));
     this.audio.lift(id);
   }
   // Held up so that the guard with its settings faces the eye.
@@ -91,14 +106,13 @@ export class Moments {
     const {flight} = this;
     if (flight && !flight.home) this.arrive();
     if (flight) { flight.mesh.visible = false; this.flight = null; }
-    while (this.queue.length) { const [id] = this.queue.shift(); this.gear.take(id); this.arm.sword.wake(id); }
+    this.queue.length = 0;
   }
   arrive() {
     const {id, mesh} = this.flight;
     this.flight.home = true;
     mesh.visible = false;
-    this.gear.take(id);
-    this.arm.sword.wake(id);
+    if (this.gear.has(id)) this.arm.sword.wake(id);
     this.arm.heat = Math.max(this.arm.heat, .9);
     this.audio.socket(id);
     this.quake(.16);
@@ -129,24 +143,31 @@ export class Moments {
         arm.heat = 1;
         arm.pickup.release();
         // What was found too early now has its place.
-        for (const id of this.gear.loose) this.queue.push([id, null]);
+        for (const id of this.gear.set) this.queue.push([id, null]);
       }
     }
-    if (!this.busy && this.queue.length && !(arm.act?.t < 1.5)) this.set(...this.queue.shift());
+    if (!this.pull && !this.flight && !this.waiting() && this.queue.length) this.fly(...this.queue.shift());
+    if (this.showGuard && !this.busy && !swinging && !dead) {
+      this.showGuard = false;
+      arm.play(this.raised(.32,1.76));
+      arm.heat = 1;
+      this.audio.socket('sword');
+    }
   }
 
   // The hands are where they belong now. Bring the stone to its setting.
   after(dt) {
     const {flight, arm} = this;
     if (!flight) return;
-    const t = flight.t += dt, {mesh, start, size, id} = flight, colour = emerald(id);
+    const t = flight.t += dt * (this.gear.trial ? FLIGHT / .62 : 1), {mesh, start, size, id} = flight, colour = emerald(id);
     if (flight.home) { if (t > FLIGHT + 1.2 || !arm.act) { this.flight = null; } return; }
     if (!arm.act) { this.arrive(); return; }
     arm.arm.updateMatrixWorld(true);
     const goal = arm.sword.stones.get(id).setting.clone(), hover = V(lerp(-.05, -.15, this.narrow), .03, -.44); // nearer than the blade, so that it never hides the stone
     // Both faces of the guard have settings. Take the one that can be seen.
     goal.z *= Math.sign(V(0, 0, 1).transformDirection(arm.held.matrixWorld).z) || 1;
-    goal.applyMatrix4(arm.held.matrixWorld);
+    if (this.gear.has(id)) goal.applyMatrix4(arm.held.matrixWorld);
+    else goal.set(-.42,-.57,-.72); // full guard or a new preset, into the satchel
     const up = smoothstep(t, 0, .5), down = clamp((t - .62) / (FLIGHT - .62), 0, 1) ** 2.2;
     mesh.position.copy(start).lerp(hover, up).lerp(goal, down);
     mesh.position.y += .05 * Math.sin(Math.PI * up) * (1 - down);
@@ -155,6 +176,9 @@ export class Moments {
     mesh.rotation.set(.25 * Math.sin(t * 3) * (1 - down), flight.turn + t * lerp(3.4, 9, up), .3 * (1 - up));
     mesh.material.uniforms.lit.value = 1.15 + 1.1 * down + .25 * Math.sin(t * 17) * (1 - down);
     mesh.material.uniforms.time.value = t;
-    if (colour && t >= FLIGHT) this.arrive();
+    if (colour && t >= FLIGHT) {
+      this.arrive();
+      if (this.gear.trial) this.flight = null;
+    }
   }
 }

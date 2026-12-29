@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {Sculpt} from './sculpt.js';
 import {EMERALDS} from './gear.js';
+import {reveal, seals} from './progression.js';
 import {cabochon, gemMaterial} from './gems.js';
 import {Rand} from '../../valley-01/util.js';
 import {forge, inlay} from './forge.js';
@@ -95,18 +96,21 @@ function corrode(g, random) {
 // How the light runs along the vine: SAP colours from the guard to the point.
 const SAP = 16;
 function awaken(material) {
-  const uniforms = {sap: {value: Array.from({length: SAP}, () => new THREE.Color(0, 0, 0))}, age: {value: new THREE.Vector3(0, 0, 0)}, ember: {value: new THREE.Color(0, 0, 0)}};
+  const uniforms = {sap: {value: Array.from({length: SAP}, () => new THREE.Color(0, 0, 0))}, polish: {value: 0}, ember: {value: new THREE.Color(0, 0, 0)}};
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     const swap = (chunk, code) => { shader.fragmentShader = shader.fragmentShader.replace('#include <' + chunk + '>', code); };
     swap('common', `#include <common>
       uniform vec3 sap[${SAP}], ember;
-      uniform vec3 age; // rust below the passing light, rust above it and how far the light has come
+      uniform float polish;
       vec3 vine;
       float rust;`);
     swap('map_fragment', `#include <map_fragment>
       vine = texture2D(emissiveMap, vEmissiveMapUv).rgb;
-      float old = mix(age.x, age.y, smoothstep(age.z - .05, age.z + .05, vEmissiveMapUv.y));
+      // Hone from the point back down to the guard. Emptying the sockets
+      // can darken the vine, but never brings the rust back.
+      float honed = smoothstep(.96, 1.04, vEmissiveMapUv.y + polish * 1.1 - .05);
+      float old = .8 * (1. - honed);
       rust = smoothstep(1.02 - old * .8, 1.32 - old * .55, vine.g * 1.25 + vine.b * .75 + .2) * min(1., old * 1.7);
       // Grinding left a clean silver edge. Patina and pits survive in the recesses.
       float edge = smoothstep(.435, .46, abs(vEmissiveMapUv.x - .5));
@@ -121,6 +125,7 @@ function awaken(material) {
       vec3 flow = mix(sap[low], sap[low + 1], up - float(low));
       float brim = smoothstep(.24, .4, abs(vEmissiveMapUv.x - .5));
       totalEmissiveRadiance = flow * (vine.r * (1. - rust * .5) * .92 + .015) + ember * brim * (.35 + .65 * vine.b) * (1. - rust);
+      totalEmissiveRadiance += honed * (edge * .92 + brim * .16) * vec3(.96, 1., 1.);
       diffuseColor.rgb *= 1. - .74 * vine.r;`);
   };
   material.customProgramCacheKey = () => 'woken-blade';
@@ -205,46 +210,89 @@ function kept() {
   return {sword, blade, live(time, heat, heavy) { blade.material.emissiveIntensity = 1.1 + heat * 4 + (heavy ? 1.6 : 0) + Math.sin(time * 2.1) * .12; }};
 }
 
-// The sword that was lost. wake(id) lights an emerald's stone at once, set says how much each of them shines.
+// Opposed roots wind across both faces of each sleeping seat. As its bill
+// fills, they curl outwards. The last tendrils withdraw inside the circle.
+function roots(sword, seal, colour) {
+  const [x,y,z,w,h] = sword.beds[seal.slot];
+  const material = new THREE.MeshStandardMaterial({color: colour, emissive: colour, emissiveIntensity: .35, roughness: .66});
+  const sides = [-1,1].map(side => {
+    const group = new THREE.Group();
+    group.position.set(x + side * w * .74, y, 0);
+    for (const face of [-1,1]) {
+      const points = [[0,-.8,-.007],[-.2,-.55,.002],[-.72,-.3,.005],[-.86,0,.006],
+        [-.6,.24,.005],[-.28,.6,.003],[.15,.85,-.006]];
+      const curve = new THREE.CatmullRomCurve3(points.map(([a,b,c]) =>
+        new THREE.Vector3(a*w*side,b*h*side,face*(z+c))));
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve,16,.003,6,false),material));
+    }
+    sword.add(group);
+    return group;
+  });
+  let k = 0;
+  return (gear,dt) => {
+    const progress = gear ? reveal(gear,seal) : 0;
+    const target = progress === 1 && gear.opened.has(seal.id) ? 1 : progress * .66;
+    if (k === target) return;
+    k = dt === undefined ? target : Math.min(target, k + dt * .64);
+    for (const side of sides) {
+      side.visible = k < 1;
+      side.scale.x = 1 - k;
+      side.rotation.z = -.48 * k;
+    }
+  };
+}
+
+// All jewels use the same five pairs of seats.
 function lost() {
   const sword = forge(SETTINGS), [steel, glow] = engraving(true);
   const material = new THREE.MeshStandardMaterial({map: steel, metalness: .94, roughness: .24, emissiveMap: glow, emissive: '#fff', envMapIntensity: 1.35});
   const light = awaken(material), blade = new THREE.Mesh(bladeGeometry(true), material);
   blade.name = 'blade';
-  const stones = new Map(EMERALDS.map((e, i) => {
-    const mesh = new THREE.Mesh(gemPair(sword.beds[i]), gemMaterial(e));
+  const seats = sword.beds.map(gemPair);
+  const covers = seals.map((seal,i) => roots(sword,seal,[0x81b44e,0x71bdef,0xff6531][i]));
+  const stones = new Map(EMERALDS.map(e => {
+    const mesh = new THREE.Mesh(seats[0], gemMaterial(e));
     mesh.visible = false;
-    return [e.id, {mesh, colour: new THREE.Color(e.colour), core: new THREE.Color(e.core), woken: 0, setting: new THREE.Vector3(...sword.beds[i])}];
+    return [e.id, {mesh, colour: new THREE.Color(e.colour), core: new THREE.Color(e.core), woken: 0, setting: new THREE.Vector3()}];
   }));
   sword.add(blade, settings(sword.beds), ...[...stones.values()].map(s => s.mesh));
   const tint = new THREE.Color();
-  // rust keeps its share of the blade until the last emerald is in place.
-  const RUST = [.8, .5, .33, .2, .09, 0];
-  let pulse = null;
+  let pulse = null, gear, polish = 0;
   return {
     sword, blade, stones,
     // The hero carries these. Without a moment to show it, the blade simply is as they have left it.
-    carry(ids) {
-      let n = 0;
-      for (const [id, s] of stones) { s.mesh.visible = ids.has(id); s.woken = +ids.has(id); n += s.woken; }
-      light.age.value.set(RUST[n], RUST[n], 0);
+    carry(ids, current, animate = false) {
+      gear = current;
+      const row = gear?.row ?? [...ids];
+      for (const [id,s] of stones) {
+        const i = row.indexOf(id);
+        s.mesh.visible = i >= 0 && i < seats.length;
+        s.woken = +s.mesh.visible;
+        if (s.mesh.visible) {
+          s.mesh.geometry = seats[i];
+          s.setting.fromArray(sword.beds[i]);
+        }
+      }
+      polish = (gear?.edge ?? 0) / 8;
+      if (!animate) {
+        for (const cover of covers) cover(gear);
+        light.polish.value = polish;
+      }
       pulse = null;
     },
-    // The light of a new stone runs up the vine and takes the rust along.
+    // The light of a new stone runs up the vine.
     wake(id) {
-      const s = stones.get(id), before = light.age.value.y;
-      s.mesh.visible = true;
-      const n = [...stones.values()].filter(o => o.woken || o === s).length;
+      const s = stones.get(id);
+      if (!s.mesh.visible) return;
       pulse = {s, t: 0};
-      light.age.value.set(RUST[n], before, -.1);
     },
     live(time, heat, heavy, dt = 0) {
-      const {sap, age, ember} = light, awake = [...stones.values()].filter(s => s.woken > .01);
+      const {sap, ember} = light, awake = [...stones.values()].filter(s => s.woken > .01);
+      for (const cover of covers) cover(gear,dt);
+      light.polish.value = Math.min(polish,light.polish.value + dt * .6);
       if (pulse) {
         pulse.t += dt;
-        pulse.s.woken = Math.min(1, pulse.t / .5);
-        age.value.z = -.1 + pulse.t * .95;
-        if (pulse.t > 1.6) { age.value.set(age.value.x, age.value.x, 0); pulse = null; }
+        if (pulse.t > 1.6) pulse = null;
       }
       const n = awake.length, glare = 1 + heat * 2.4 + (heavy ? 1.1 : 0) + Math.sin(time * 2.1) * .1;
       for (let i = 0; i < SAP; i++) {
@@ -254,7 +302,9 @@ function lost() {
           const s = awake[k], at = y * 1.15 - time * .17 - k / n, wave = n > 1 ? Math.max(0, Math.cos(2 * Math.PI * at)) ** n : .84 + .16 * Math.cos(2 * Math.PI * at);
           c.add(tint.copy(s.colour).multiplyScalar(wave * s.woken * glare));
         }
-        if (pulse) { const near = Math.max(0, 1 - Math.abs(y - age.value.z) * 4.5); c.add(tint.copy(pulse.s.core).multiplyScalar(near * near * 7 * Math.max(0, 1 - pulse.t / 1.6))); }
+        if (pulse) { const near = Math.max(0, 1 - Math.abs(y + .1 - pulse.t * .95) * 4.5); c.add(tint.copy(pulse.s.core).multiplyScalar(near * near * 7 * Math.max(0, 1 - pulse.t / 1.6))); }
+        if (gear?.shield > 0 && gear.has('ward')) c.add(tint.copy(stones.get('ward').core).multiplyScalar(.35 * (1-y)));
+        if (gear?.gust >= 2 && gear.has('tailwind')) c.add(tint.copy(stones.get('tailwind').core).multiplyScalar(y*y));
       }
       const flame = stones.get('flame').woken;
       ember.value.setRGB(1, .2, .03).multiplyScalar(flame * (.5 + heat * 1.6 + .18 * Math.sin(time * 5.3) * Math.sin(time * 3.1)));

@@ -16,8 +16,8 @@ export function shoot({ wide=1120,high=224,small=192,quality=.86 }={}) {
   rim.position.set(2,1.4,-2.2);
   scene.add(key,rim,sky);
 
-  // Twice as large and scaled down. glow turns black into nothing, so that the picture can lie on another as light.
-  function take(name,w,h,camera,glow=false) {
+  // Twice as large and scaled down.
+  function take(name,w,h,camera) {
     renderer.setSize(w*2,h*2,false);
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
@@ -26,45 +26,22 @@ export function shoot({ wide=1120,high=224,small=192,quality=.86 }={}) {
     canvas.width=w; canvas.height=h;
     c.imageSmoothingQuality='high';
     c.drawImage(renderer.domElement,0,0,w,h);
-    if(glow) {
-      const image=c.getImageData(0,0,w,h), d=image.data;
-      for(let i=0;i<d.length;i+=4) {
-        const k=Math.max(d[i],d[i+1],d[i+2])*d[i+3]/65025, a=k<.03 ? 0 : k;
-        for(let j=0;j<3;j++) d[i+j]=a ? Math.min(255,d[i+j]/k) : 0;
-        d[i+3]=255*a;
-      }
-      c.putImageData(image,0,0);
-    }
     result[name]=canvas.toDataURL('image/webp',quality).split(',')[1];
   }
 
   // It lies on its side with the point to the right.
-  const old=makeSword(true), far=new T.PerspectiveCamera(6,1,.1,20), all=new Set(EMERALDS.map(e=>e.id));
+  const old=makeSword(true), far=new T.PerspectiveCamera(6,1,.1,20);
   old.sword.rotation.z=-Math.PI/2;
   old.sword.position.x=-(1.1-.165)/2;
   scene.add(old.sword);
   far.position.set(0,0,.136/Math.tan(T.MathUtils.degToRad(3)));
-  old.carry(new Set());
-  old.live(0,0,false);
-  take('sword',wide,high,far);
-  old.carry(all);
-  for(const s of old.stones.values()) { s.woken=0; s.mesh.visible=false; }
-  old.live(0,0,false);
-  take('sword-clean',wide,high,far);
-  // Now only what shines by itself: one emerald and its fifth of the vine at a time.
-  scene.environment=null;
-  key.intensity=rim.intensity=sky.intensity=0;
-  EMERALDS.forEach((e,i)=>{
-    old.carry(new Set([e.id]));
-    renderer.render(scene,far); // the materials without the sky
-    const { sap,age,ember }=renderer.properties.get(old.blade.material).uniforms;
-    old.live(.75,.12,false);
-    age.value.set(0,0,0);
-    ember.value.setRGB(0,0,0);
-    // The vine ends at three quarters of the blade.
-    sap.value.forEach((colour,k)=>colour.multiplyScalar(1.5*T.MathUtils.smoothstep(.15-Math.abs(k/(sap.value.length-1)/.76-(i+.5)/5),0,.08)));
-    take('sword-'+e.id,wide,high,far,true);
-  });
+  // The satchel places the current stones beside the steel. Only the two
+  // permanent honings change this still life.
+  for(const [edge,id] of [[0,'sword'],[4,'sword-honed'],[8,'sword-clean']]) {
+    old.carry(new Set(), {edge,opened:new Set(['briar','talon','shell'])});
+    old.live(0,0,false);
+    take(id,wide,high,far);
+  }
   scene.remove(old.sword);
 
   // The loose stones, a little turned so that the crown catches the light.
