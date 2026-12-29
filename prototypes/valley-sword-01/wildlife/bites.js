@@ -49,8 +49,12 @@ export function createBites(forest,clearInput) {
 
   function step(dt,ctx,sword) {
     const p=ctx.player;
+    // An open bill can already be following the player when they enter.
+    // Let go without throwing them away from their new foothold.
+    if (ctx.ring?.safe && plant) release();
     if (!p.hp || !dt) return;
     for (const rig of plants) rig.meal?.step(dt,ctx,audio,plant===rig);
+    if (ctx.ring?.safe) return;
     if (!plant) {
       for (const rig of plants) {
         // One with a fish in its bill has no room for anybody else.

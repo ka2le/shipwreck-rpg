@@ -81,6 +81,20 @@ test('a real step across a committed attack avoids the jaws at a low frame rate'
   assert.equal(player.hp,100);
 });
 
+test('a beetle abandons a warning at the ring even when frozen',()=>{
+  const {ctx,bug,player,until,step}=visit(near);
+  until(()=>bug.state==='windup' && bug.age>.4);
+  bug.frost={id:bug.id,pace:0};
+  ctx.ring={safe:true};
+  step();
+  assert.equal(bug.state,'forage');
+  delete bug.frost;
+  for(let i=0;i<60;i++) step();
+  ctx.ring.safe=false;
+  for(let i=0;i<15;i++) step();
+  assert.equal(player.hp,100);
+});
+
 test('leaving during the warning cancels the bite, with a fresh approach after regrowth',()=>{
   const {ctx,player,bug,nest,walk,until}=visit(near);
   until(()=>bug.state==='windup');

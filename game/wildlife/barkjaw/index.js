@@ -151,7 +151,7 @@ export function createEncounter(ctx, site) {
     } else if (a.state==='recoil' && a.age<.49) {
       unfurl=.65;
       brace=.68;
-    } else if (pack ? a.awake || ['windup','lunge','recover'].includes(a.state) : a===defender) {
+    } else if (pack ? !ctx.ring?.safe && (a.awake || ['windup','lunge','recover'].includes(a.state)) : a===defender) {
       if (!guard.has(a.state)) enter(a,'defend');
       if (a.state==='defend' && pack) {
         unfurl=.31;

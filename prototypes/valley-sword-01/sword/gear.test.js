@@ -203,6 +203,32 @@ test('Storm grows one shield in six seconds, absorbs a partial blow and does not
   assert.equal(gear.shield, 25);
 });
 
+test('ring protection takes precedence over Storm, knockback and the next buffered cut',()=>{
+  const player={x:0,z:0,y:1.62,yaw:0,pitch:0,vx:0,vz:0};
+  const ring={safe:false,locked:false}, gear=createGear();
+  gear.take('sword');
+  gear.take('ward');
+  const target=foe('rat'), sword=combat({player,gear,targets:[target],ring,fullWorld:true});
+  sword.update(6,true);
+  sword.update(.14,true);
+  ring.safe=ring.locked=true;
+  const hit={x:0,z:2,damage:50,knockback:7};
+  assert.equal(sword.hurt(hit),'miss');
+  assert.equal(sword.bruise({damage:20,kind:'fall'}),'miss');
+  for(let i=0;i<30;i++) sword.update(.02,true,true);
+  assert.equal(sword.state().hits,1);
+  assert.equal(sword.state().swings,1);
+  assert.equal(sword.swing,null);
+  ring.locked=false;
+  sword.update(.1,false);
+  assert.equal(sword.swing,null);
+  assert.equal(sword.hurt(hit),'miss');
+  assert.deepEqual([player.hp,gear.shield,player.vx,player.vz],[100,25,0,0]);
+  ring.safe=false;
+  assert.equal(sword.hurt(hit),'hit');
+  assert.equal(player.hp,75);
+});
+
 test('Autumn follows faster and Spring lets you heal another thirty without healing on equip', () => {
   const count = names => { const {sword, advance} = setup(names, foe('oak', {hp: 1e6})); advance(4800, true); return sword.state().swings; };
   const slow = count(['sword']), fast = count(['sword', 'haste']);

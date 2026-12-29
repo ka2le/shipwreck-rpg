@@ -131,7 +131,7 @@ export function createVent(ctx,site) {
     let speed=0, turn=0;
     const close=range<own.ring || nest<1.6 || d<own.near;
     b.wary=!target.engaged && target.hp>0 && player.hp>0 && close && passing();
-    if (!target.engaged && target.hp && player.hp && close && !b.wary) {
+    if (!ctx.ring?.safe && !target.engaged && target.hp && player.hp && close && !b.wary) {
       target.engaged=true;
       enter('guard');
     }
@@ -226,6 +226,14 @@ export function createVent(ctx,site) {
     b.vz=damp(b.vz,(b.z-oldZ)/dt,18,dt);
   }
   function update(dt) {
+    // A locked thrust normally cannot turn or stop. Drop it before the
+    // tusks advance and before time can stop for a frozen guardian.
+    if(ctx.ring?.safe && target.engaged) {
+      spent=true;
+      target.engaged=false;
+      body.strike=body.hop=0;
+      enter('patrol');
+    }
     dt=animalTime(target,dt);
     const range=distance(player,site);
     root.visible=clutch.visible=range<reach;
@@ -247,7 +255,7 @@ export function createVent(ctx,site) {
         kind:'tusks',damage:might.damage,knockback:9});
       if (result==='hit') hits++;
     }
-    if (range<7 && !player.debugFlight) separate();
+    if (range<7 && !player.debugFlight && !ctx.ring?.safe) separate();
   }
   function state() {
     const {x,y,z,yaw,age,strike}=body;

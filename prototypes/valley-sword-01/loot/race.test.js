@@ -12,8 +12,9 @@ const terrain = lowerTerrain(makeTerrain(Noise(17653)));
 function setup(pose=SPAWN,seed=701) {
   const player = {...pose,vx:0,vz:0,hp:100};
   const targets = [];
+  const ring={safe:false};
   const race = createRace({
-    player,terrain,targets,carrion:remains.map(p=>groundPoint(terrain,p)),
+    player,terrain,targets,ring,carrion:remains.map(p=>groundPoint(terrain,p)),
     height:terrain.height,constrain:terrain.constrain,clearPath:(...p)=>clearPath(terrain,...p),
     hurt({damage}) { player.hp -= damage; return 'hit'; }
   },undefined,seed);
@@ -25,8 +26,26 @@ function setup(pose=SPAWN,seed=701) {
     for(let i=0;i<60*seconds && !condition();i++) race.update(1/60);
     assert.ok(condition(),'timed out waiting for a trinket or burrow');
   };
-  return {race,player,run,approach,until,targets};
+  return {race,player,run,approach,until,targets,ring};
 }
+
+test('the fairy ring prevents a mole swipe and stops one already on the way',()=>{
+  for(const late of [false,true]) {
+    const {race,ring,player,run,approach,until}=setup();
+    until(()=>race.mole?.phase==='reach');
+    approach(race.item);
+    ring.safe=!late;
+    run(.1);
+    assert.equal(race.state().slashes,+late);
+    ring.safe=true;
+    race.contact();
+    run(.05);
+    assert.equal(race.mole.phase,'burrow');
+    ring.safe=false;
+    race.contact();
+    assert.equal(player.hp,100);
+  }
+});
 
 test('a prize has to land before collection and an early claimant is safe',()=>{
   const {race,run,approach,until} = setup();

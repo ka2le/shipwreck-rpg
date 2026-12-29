@@ -257,12 +257,13 @@ export function createPack(ctx, seed=237, camp=null) {
     // separates this hunt from the pool, and the nest is a separate fight.
     const range=camp ? distance(player,camp) : Math.hypot(player.x+9,player.z+41);
     const noise=ctx.fullWorld && camp ? (ctx.tracks?.noise??0) : 0;
-    if(!engaged && foes.length && (camp || player.x<-2.9) && range<10.8+noise &&
+    if(!ctx.ring?.safe && !engaged && foes.length && (camp || player.x<-2.9) && range<10.8+noise &&
         foes.some(e=>distance(player,e)<9.5+noise && noticesWalker(ctx,e,Math.PI-e.heading) && (!camp || clearPath(e.x,e.z,player.x,player.z)))) wake();
-    if(engaged && (range>(ctx.fullWorld && camp ? 22 : 14.1) || !camp && (player.x>.7 || player.z< -53.7))) {
+    if(engaged && (ctx.ring?.safe || range>(ctx.fullWorld && camp ? 22 : 14.1) || !camp && (player.x>.7 || player.z< -53.7))) {
       engaged=false;
       for(const e of foes) {
         e.engaged=false; e.lunge=null; e.via=null; e.steer=0;
+        if(ctx.ring?.safe) e.vx=e.vz=0;
         enter(e,'home');
       }
     }

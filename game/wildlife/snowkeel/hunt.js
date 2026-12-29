@@ -350,6 +350,12 @@ export function createHunter(ctx,site) {
       b.age=4; b.depth=-1.65; b.cruise=0;
     }
     if(b.state==='dead' && b.age>20) return;
+    if(ctx.ring?.safe && target.hp && b.intent!=='prowl') {
+      spent=true;
+      b.cruise=0;
+      trail.reset(b);
+      leave();
+    }
     sense(dt);
     from.x=b.x; from.z=b.z; from.yaw=b.yaw;
     // Distant habitats tick slowly. Short steps keep the line, contact and

@@ -246,7 +246,7 @@ export function createEncounter(ctx,site) {
       const active=ctx.hostile();
       const near=wild ? alert=canPursue(ctx,a,site,detect,leash,alert) :
         active&&range(site,player)<detect&&ctx.clearPath(a.x,a.z,player.x,player.z);
-      if(!active&&target.engaged) enter('recover');
+      if(!active && (target.engaged || a.state==='lunge' || a.state==='windup')) enter('recover');
       if(a.state==='collect') {
         if(near && wild) enter('stalk');
         else if(near) {

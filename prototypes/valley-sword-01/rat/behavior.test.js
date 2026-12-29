@@ -31,8 +31,26 @@ function setup(hz=60) {
     for (let i=0;i<3*hz && rat.target.state!==state;i++) step();
     assert.equal(rat.target.state,state);
   };
-  return {player,home,meal,rat,t:rat.target,hits,step,until};
+  return {ctx,player,home,meal,rat,t:rat.target,hits,step,until};
 }
+
+test('an octo-rat already in the air gives up the bite at the fairy ring',()=>{
+  const {ctx,player,t,hits,step,until}=setup();
+  player.z=-21;
+  until('leap');
+  ctx.ring={safe:true};
+  for(let i=0;i<120;i++) {
+    step();
+    assert.equal(t.engaged,false);
+    assert.notEqual(t.state,'leap');
+  }
+  ctx.ring.safe=false;
+  for(let i=0;i<15;i++) step();
+  assert.equal(hits.length,0);
+  until('windup');
+  until('leap');
+  assert.equal(hits.length,0);
+});
 
 test('a fight on the west ridge prevents new chases but leaves existing ones intact',()=>{
   const player={x:-5,y:1.62,z:-32,vx:0,vz:0,hp:100};

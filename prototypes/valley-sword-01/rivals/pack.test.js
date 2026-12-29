@@ -27,8 +27,24 @@ function setup() {
     }
     assert.fail('Timed out waiting for the pack');
   }
-  return {pack,player,targets,sword,tick,until};
+  return {ctx,pack,player,targets,sword,tick,until};
 }
+
+test('a Cinder pack drops every committed hook when the fairy ring takes hold',()=>{
+  const {ctx,targets,pack,player,tick,until}=setup();
+  until(()=>targets.some(t=>t.state==='lunge'));
+  ctx.ring={safe:true};
+  for(let i=0;i<90;i++) {
+    tick();
+    assert.ok(targets.every(t=>!t.lunge && !t.engaged));
+  }
+  ctx.ring.safe=false;
+  for(let i=0;i<18;i++) tick();
+  assert.equal(player.hp,100);
+  assert.equal(pack.state().lunges,1);
+  until(()=>player.hp<100);
+  assert.ok(pack.state().lunges>1);
+});
 
 test('Both ridge approaches alert the three together, the shore and nest remain independent',()=>{
   const {pack,player,targets,tick}=setup();

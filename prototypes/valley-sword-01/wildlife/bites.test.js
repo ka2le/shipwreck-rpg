@@ -18,8 +18,24 @@ function fixture() {
       bites.step(1/30,ctx,sword);
     }
   }
-  return {run,player,sword,bites,plant};
+  return {ctx,run,player,sword,bites,plant};
 }
+
+test('the fairy ring ends even a warning or grip already in progress without a throw',()=>{
+  for(const frames of [26,44,68]) {
+    const {ctx,run,player,sword,bites}=fixture();
+    run(frames);
+    assert.ok(bites.state().id);
+    ctx.ring={safe:true};
+    bites.step(0,ctx,sword);
+    assert.equal(bites.state().phase,'Feeding');
+    run(90);
+    ctx.ring.safe=false;
+    run(15);
+    assert.equal(bites.state().phase,'Warning');
+    assert.deepEqual([player.x,player.z,player.hp],[3.55,0,100]);
+  }
+});
 
 test('a step back during the warning escapes the jaws',()=>{
   const {run,player,bites}=fixture();

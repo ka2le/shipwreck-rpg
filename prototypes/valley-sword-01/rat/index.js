@@ -24,7 +24,7 @@ export function createRat(ctx, spawn) {
       return;
     }
     if (far) far.at(d);
-    if (dt>0 && !settled) motion.update(dt);
+    if ((dt>0 || ctx.ring?.safe) && !settled) motion.update(dt);
     if (dt>0 && root.visible && !settled) pose(dt,d);
   }
   function reset() {

@@ -383,6 +383,11 @@ export function createFlock(ctx,site) {
     if(!next) wait=max(0,wait);
     for(const a of flock) {
       const was=a.yaw, time=animalTime(a.target,dt);
+      if(ctx.ring?.safe && (a.state==='lunge' || a.state==='windup')) {
+        Object.assign(a,{vx:0,vz:0,vy:1.55});
+        enter(a,'recover');
+        a.target.engaged=false;
+      }
       if(!time && dt) continue;
       let endDive=false;
       a.age+=time;

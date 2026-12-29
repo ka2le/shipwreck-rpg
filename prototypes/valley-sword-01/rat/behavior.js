@@ -143,6 +143,12 @@ export function createHunt(ctx, home) {
 
   function update(dt) {
     const t = target;
+    if(ctx.ring?.safe && t.hp && t.engaged) {
+      spent=true;
+      vx=vz=0;
+      forage();
+    }
+    if(!dt) return;
     const d = distance(t,player);
     const ox=t.x, oz=t.z, yaw=motion.yaw;
     let face=yaw, tx=0, tz=0;
@@ -164,7 +170,7 @@ export function createHunt(ctx, home) {
       // the meal, but need their own clear approach before taking off.
       const limit=outside ? 19 : home.camp ? 13 : 11.5;
       if (t.engaged && (!player.hp || d>(outside?24:17) || range>limit)) forage();
-      else if (!t.engaged && player.hp && d<(called?limit:busy?close:notice+hear) && range<(called||busy?limit:(meal?8.9:notice)+hear) &&
+      else if (!ctx.ring?.safe && !t.engaged && player.hp && d<(called?limit:busy?close:notice+hear) && range<(called||busy?limit:(meal?8.9:notice)+hear) &&
           (called || noticesWalker(ctx,t,yaw) && (!home.camp || ctx.clearPath(t.x,t.z,player.x,player.z))) &&
           !targets.some(elsewhere)) {
         t.engaged = true;

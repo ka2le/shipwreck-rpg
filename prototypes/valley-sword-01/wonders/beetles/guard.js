@@ -115,7 +115,7 @@ export function guardGarden(ctx) {
     if(!a.hp) return;
     const d=gap(a,p), home=gap(a.home,p);
     const notice=.58+(ctx.sword.noise ? .14 : 0);
-    a.engaged=present && home<1.03 && d<(a.engaged ? .93 : notice) && !a.covered;
+    a.engaged=!ctx.ring?.safe && present && home<1.03 && d<(a.engaged ? .93 : notice) && !a.covered;
     let speed=0;
     function face(x,z,rate) {
       const turn=wrapPi(atan2(x-a.x,z-a.z)-a.yaw);
@@ -178,6 +178,10 @@ export function guardGarden(ctx) {
         for(const a of bugs) {
           const time=animalTime(a,dt/n);
           if(time) step(a,time);
+          else if(ctx.ring?.safe && a.engaged && a.hp) {
+            a.engaged=false;
+            enter(a,'forage');
+          }
         }
       }
     },

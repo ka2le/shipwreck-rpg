@@ -79,7 +79,7 @@ export function createBand(ctx,site,rules,createMember,root=new Group()) {
       a.held=max(0,a.held-dt);
       a.pause=max(0,a.pause-dt);
       const time=animalTime(target,dt);
-      if(time || !dt) m.update(time);
+      if(time || !dt || ctx.ring?.safe) m.update(time);
       target.engaged=a.awake && target.hp>0;
     }
   }

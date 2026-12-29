@@ -58,6 +58,26 @@ test('Aftershock on landing interrupts even a locked Ventback and throws it back
   assert.equal(player.hp,100);
 });
 
+test('a charging Ventback cannot push the walker off the ring or finish its thrust on release',async()=>{
+  const {ctx,vent,player,step}=await ledge();
+  for(let i=0;i<100 && vent.target.state!=='lunge';i++) step();
+  assert.equal(vent.target.state,'lunge');
+  ctx.ring={safe:true};
+  player.x=vent.state().x+.2;
+  player.z=vent.state().z+.2;
+  const {x,z}=player;
+  for(let i=0;i<50;i++) {
+    vent.update(1/60);
+    assert.equal(vent.target.engaged,false);
+    assert.equal(vent.state().strike,0);
+    assert.deepEqual([player.x,player.z],[x,z]);
+  }
+  ctx.ring.safe=false;
+  for(let i=0;i<15;i++) vent.update(1/60);
+  assert.equal(player.hp,100);
+  assert.equal(vent.state().attacks,1);
+});
+
 test('the patrol transfers weight over four independently planted feet, clear of the eggs',async()=>{
   const {player,root,clutch,step}=await ledge(30);
   player.z=-51;

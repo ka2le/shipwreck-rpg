@@ -25,7 +25,7 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     if (result === 'hit' && hit.snare) snare = Math.min(1, hit.snare);
     return result;
   }
-  const hostile = () => ctx.active() && !ctx.apart && player.hp > 0 && !ctx.bites?.captured;
+  const hostile = () => ctx.active() && !ctx.apart && player.hp > 0 && !ctx.bites?.captured && !ctx.ring?.safe;
   const distance = site => Math.hypot(player.x-site.x, player.z-site.z);
 
   function call(bird) {
@@ -127,7 +127,8 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     if (d > (actor.activeRadius ?? (open ? 36 : 13)) && family.elapsed < rest && dt && !actor.targets.some(t=>t.engaged)) return;
     // Bands and flocks set each member's pace independently.
     const time=actor.targets.length===1 && !actor.members ? animalTime(actor.targets[0],family.elapsed) : family.elapsed;
-    if(time || !dt) actor.update(time);
+    // Even a frozen shooter must withdraw a projectile on entry.
+    if(time || !dt || ctx.ring?.safe) actor.update(time);
     family.elapsed = 0;
   }
 
@@ -147,7 +148,7 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     rested = player.x === ox && player.z === oz && !targets.some(t => t.engaged) ? rested + dt : 0;
     ox = player.x; oz = player.z;
     if (waiting.size) prepare()?.catch(error => ctx.fail(error, error.model));
-    snare = Math.max(0, snare - dt);
+    snare = ctx.ring?.safe ? 0 : Math.max(0, snare - dt);
     const left = families.find(({site, actor}) => distance(actor.anchor ?? site) > view + 50);
     if (left) forget(left);
     for (const family of families) tick(family, dt);

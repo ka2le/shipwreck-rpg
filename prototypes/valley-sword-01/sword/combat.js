@@ -63,7 +63,7 @@ export function combat(ctx, effects = {}) {
   reset();
 
   function hurt({source, x, z, kind, damage, knockback = 4.5}) {
-    if (p.debugFlight || p.hp <= 0 || grace > 0 || !(damage > 0)) return 'miss';
+    if (ctx.ring?.safe || p.debugFlight || p.hp <= 0 || grace > 0 || !(damage > 0)) return 'miss';
     const a = bearing(p, {x, z}), blocked = Math.min(gear.shield, damage);
     shield -= blocked;
     gear.shield -= blocked;
@@ -86,7 +86,7 @@ export function combat(ctx, effects = {}) {
   // A drop has no attacker to face or flee from, and neither a blow a moment
   // earlier nor any ward softens the ground.
   function bruise({source, kind, damage}) {
-    if (p.debugFlight || p.hp <= 0 || !(damage > 0)) return 'miss';
+    if (ctx.ring?.safe || p.debugFlight || p.hp <= 0 || !(damage > 0)) return 'miss';
     if (kind === 'fall' && gear.has?.('milkweed')) return 'miss';
     gear.gust = gear.charge = charge = 0;
     p.hp = Math.max(0, p.hp - damage);
@@ -230,6 +230,12 @@ export function combat(ctx, effects = {}) {
       swing=null;
       combo=comboTime=buffer=calm=0;
       return;
+    }
+    // Let a committed cut finish. Do not spend a buffered tap when the
+    // ring releases the walker, even if it came just before the crossing.
+    if (ctx.ring?.locked) {
+      attack = held = false;
+      buffer = 0;
     }
     calm = targets.some(hunting) || (fullWorld && (attack || held || swing)) ? 0 : calm + dt;
     // Wounds stay with the walker in the Full world until a potion closes

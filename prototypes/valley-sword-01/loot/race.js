@@ -96,7 +96,7 @@ export function createRace(ctx, cue=()=>{}, seed=Math.floor(Math.random()*2**32)
       stats.collected++;
       if(mole) {
         mole.start = mole.life;
-        if(mole.life>.16) {
+        if(mole.life>.16 && !ctx.ring?.safe) {
           enter('slash');
           stats.slashes++;
         } else enter('burrow');
@@ -179,7 +179,7 @@ export function createRace(ctx, cue=()=>{}, seed=Math.floor(Math.random()*2**32)
         if(t>=.52) claim('mole');
         break;
       case 'slash':
-        if(t>=.53) enter('burrow');
+        if(ctx.ring?.safe || t>=.53) enter('burrow');
         break;
       case 'carry':
         if(t>=.49) enter('burrow');
@@ -193,7 +193,7 @@ export function createRace(ctx, cue=()=>{}, seed=Math.floor(Math.random()*2**32)
     }
   }
   function contact() {
-    if(mole?.phase!=='slash' || mole.spent) return;
+    if(ctx.ring?.safe || mole?.phase!=='slash' || mole.spent) return;
     mole.spent = true;
     const {x,y,z} = mole;
     if(ctx.hurt({source:'mole',kind:'slash',x,y:y+.42,z,damage:12,knockback:3.7})==='hit') stats.hits++;

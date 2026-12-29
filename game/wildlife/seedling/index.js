@@ -158,6 +158,7 @@ export function createEncounter(ctx,site) {
 
   // The same sprout in a thicket that hunts together: ../band.js says where it runs and when it may leap.
   function chase(a,dt) {
+    if(ctx.ring?.safe && a.state==='lunge') a.enter('recover');
     const {state,age,target}=a,x=a.x,z=a.z,d=range(a,player);
     const turn=(goal,speed)=>{
       const off=wrapPi(goal-a.yaw),step=clamp(off,-dt*speed,dt*speed);

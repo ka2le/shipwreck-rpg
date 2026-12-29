@@ -1,7 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
-import {Scene} from 'three';
+import {readFile} from 'node:fs/promises';
+import {Scene,Texture} from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {creatures} from './creatures.js';
 import {habitat} from './sites.js';
 
 // The shared renderer imports other species' models through Vite. Resolve those imports without it.
@@ -11,17 +14,62 @@ const hook=registerHooks({load(url,options,next) {
 }});
 const {hollowWildlife}=await import('./index.js').finally(()=>hook.deregister());
 
-function wilds(sites) {
+function wilds(sites,load) {
   const player={x:0,z:16,y:1.62,vx:0,vz:0,hp:100};
   const ctx={player,fullWorld:true,quality:'phone',scene:new Scene(),targets:[],obstacles:[],
     height:()=>0,constrain:(x,z)=>({x,z}),active:()=>true,clearPath:()=>true,hurt:()=>'miss'};
-  const stream=hollowWildlife(ctx,sites,undefined,{view:70,steps:[[16,.1],[34,.2]]});
+  const stream=hollowWildlife(ctx,sites,load,{view:70,steps:[[16,.1],[34,.2]]});
   // Arrivals wait for their models, so let time pass between the frames.
   async function wait(frames) {
     for(let i=0;i<frames;i++) { stream.update(1/30); await new Promise(done=>setImmediate(done)); }
   }
   return {ctx,player,stream,wait};
 }
+
+test('the fairy ring breaks every live hunt, including airborne bolts and committed pack attacks',async()=>{
+  async function load(url) {
+    const data=await readFile(new URL(url));
+    const loader=new GLTFLoader().register(()=>({name:'headless',loadTexture:async()=>new Texture()}));
+    return loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
+  }
+  // Stand inside each animal's hunting range. Duskcoil waits for a footstep.
+  const near={claspwood:2,alarmcaller:2,silkslug:2,spindler:2,veilspinner:6,singlewing:5,
+    duskcoil:2,glassbrood:4,lanternwyrm:5,seedling:1.25};
+  for(const kind of Object.keys(creatures)) {
+    const {ctx,player,stream}=wilds([{...habitat(kind,0,0,0,77),id:kind}],load);
+    const ring=ctx.ring={safe:false};
+    player.z=near[kind] ?? 4.2;
+    player.yaw=0;
+    let hits=0;
+    ctx.hurt=()=>{ hits++; return 'hit'; };
+    await stream.prepare();
+    if(kind==='duskcoil') player.z-=.2;
+    const attacking=()=>ctx.targets.find(t=>t.state==='lunge');
+    for(let i=0;i<130 && !attacking();i++) stream.update(1/30);
+    const lunging=attacking();
+    assert.ok(lunging,kind+' never committed');
+    assert.equal(hits,0,kind);
+    if(kind==='glassbrood' || kind==='stormbell') lunging.frost={id:lunging.id,pace:0};
+    ring.safe=true;
+    for(let i=0;i<60;i++) {
+      stream.update(.003);
+      assert.ok(ctx.targets.every(t=>!t.engaged && t.state!=='lunge' && t.state!=='windup'),kind);
+    }
+    const [state]=stream.state();
+    assert.ok(!state.flight && !state.spit,kind+' left a projectile behind');
+    delete lunging.frost;
+    for(let i=0;i<30;i++) stream.update(1/30);
+    ring.safe=false;
+    for(let i=0;i<9;i++) stream.update(1/30);
+    assert.equal(hits,0,kind+' saved an attack for the exit');
+    // The identical approach still hurts without the ring.
+    stream.reset(false);
+    if(kind==='duskcoil') player.z-=.2;
+    for(let i=0;i<200 && !hits;i++) stream.update(1/30);
+    assert.ok(hits,kind+' could no longer hurt the player');
+    stream.dispose();
+  }
+});
 
 test('animals left far behind are let go, and are found again as they were left',async()=>{
   const pack={...habitat('tappinghunter',0,0,0,77),id:'pack',many:4}, snake={...habitat('duskcoil',0,-60,0,31),id:'snake'};
