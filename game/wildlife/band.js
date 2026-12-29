@@ -1,4 +1,5 @@
 import {Group} from 'three';
+import {noticesWalker} from './pursuit.js';
 
 const {hypot,min,max,sin,cos,atan2,abs,sign,PI}=Math;
 const gap=(a,b)=>hypot(a.x-b.x,a.z-b.z);
@@ -36,10 +37,11 @@ export function createBand(ctx,site,rules,createMember,root=new Group()) {
     // A passing step is a reason to look up. An Alarm Caller's whistle
     // still carries across the den. A cut wakes only the animal it struck.
     const heard=noise>10 ? noise : noise*(independent ? .14 : .34);
-    if(a.provoked || d<(a.awake ? leash : range+heard) && open(a,player)) {
+    if(a.provoked || d<(a.awake ? leash : range+heard) && (a.awake || noticesWalker(ctx,a)) && open(a,player)) {
       a.lost=0;
       a.watching+=dt;
-      return a.awake || a.provoked || d<2 || a.watching>=notice;
+      const close=ctx.gear?.has('moss') ? !ctx.footing?.airborne && d<.92 : d<2;
+      return a.awake || a.provoked || close || a.watching>=notice;
     }
     a.watching=0;
     a.lost+=dt;

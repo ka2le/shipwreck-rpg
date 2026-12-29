@@ -43,7 +43,8 @@ export function pursuit(ctx,site,record) {
       last.x=player.x;
       last.z=player.z;
       if(hostile && recoil<=0) {
-        if(range<listen && (hunting || range<7 ||
+        const moss=ctx.gear?.has('moss');
+        if(!ctx.footing?.airborne && !(moss && ctx.footing?.landing) && range<listen*(moss ? .5 : 1) && (hunting || range<7 ||
             ctx.clearPath(anchor.x,anchor.z,player.x,player.z))) wake();
         else if(!hunting) quiet=0;
       }

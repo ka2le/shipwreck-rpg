@@ -1,5 +1,6 @@
 import { MathUtils } from 'three';
 import { strength } from '../../../game/wildlife/might.js';
+import { noticesWalker } from '../../../game/wildlife/pursuit.js';
 import { onSwordTrail } from '../realms.js';
 
 const { clamp, damp } = MathUtils;
@@ -164,7 +165,7 @@ export function createHunt(ctx, home) {
       const limit=outside ? 19 : home.camp ? 13 : 11.5;
       if (t.engaged && (!player.hp || d>(outside?24:17) || range>limit)) forage();
       else if (!t.engaged && player.hp && d<(called?limit:busy?close:notice+hear) && range<(called||busy?limit:(meal?8.9:notice)+hear) &&
-          (!home.camp || called || ctx.clearPath(t.x,t.z,player.x,player.z)) &&
+          (called || noticesWalker(ctx,t,yaw) && (!home.camp || ctx.clearPath(t.x,t.z,player.x,player.z))) &&
           !targets.some(elsewhere)) {
         t.engaged = true;
         enter('alert');

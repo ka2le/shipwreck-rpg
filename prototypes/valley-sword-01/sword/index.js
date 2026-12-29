@@ -5,7 +5,6 @@ import {SwordArm} from './arm.js';
 import {Fists} from './fists.js';
 import {Moments} from './moments.js';
 import {Powers} from './powers.js';
-import {createAura} from './aura.js';
 import {Draught} from './draught.js';
 import {Grip} from './grip.js';
 import {swordHud, attackControls} from './hud.js';
@@ -25,7 +24,7 @@ export function createSword(ctx) {
   const drinking = ctx.stock && new Draught(arm, ctx.stock), hoist = ctx.hoist || (() => null), grip = ctx.hoist && new Grip(arm);
   const fx = sparks(scene), audio = new Sound(ctx.forest);
   const moments = gear && new Moments(arm, {camera, audio, gear, quake: k => { shake = Math.max(shake, k); }});
-  const powers = gear && new Powers(arm), aura = gear && createAura(ctx);
+  const powers = gear && new Powers(arm);
   renderer.compile(arm.scene, arm.camera); // most of the arm is out of view until the first swing
   const hud = swordHud(ctx), controls = attackControls(ctx, hud.button);
   const inverse = new THREE.Quaternion(), sun = new THREE.Vector3(), moon = new THREE.Vector3(...MOON);
@@ -56,9 +55,9 @@ export function createSword(ctx) {
       else if (hit.glancing && !slain) audio.glance(pan, hit.kind === 'fist');
       else {
         if (hit.kind === 'fist') audio.thud(pan, hit.heavy, slain); else audio.hit(pan, hit.heavy, slain);
-        if (has('flame') && !hit.glancing) audio.ignite(pan);
+        if (hit.flame && !hit.glancing) audio.ignite(pan);
       }
-      fx.burst(player, target, hit, slain, has);
+      fx.burst(player, target, hit, slain, id=>rules.swing.stones.has(id));
       const weight = hit.heavy || slain ? 1 : hit.glancing ? .18 : hit.counter ? .82 : .55;
       punch = Math.max(punch, weight);
       roll += hit.side * .012 * weight;
@@ -71,10 +70,11 @@ export function createSword(ctx) {
     },
     // angle is null for a fall, which comes from below.
     hurt(angle, damage, dead, warded) {
+      if (warded) audio.ward(Math.sin(angle));
+      if (!damage) { shake = Math.max(shake, .32); return; }
       hud.hurt(angle, damage);
       arm.hurt();
       audio.hurt(Math.sin(angle));
-      if (warded) { audio.ward(Math.sin(angle)); aura.struck(angle, damage); }
       if (dead) audio.death();
       shake = 1;
       kick += angle === null ? -.09 : .05;
@@ -88,14 +88,10 @@ export function createSword(ctx) {
   }
 
   // The hands hold what the hero has. What an emerald changes on the sword, moments.js shows.
-  function equip(id) {
+  function equip(id, change) {
     arm.armed = gear.sword;
-    if (id === null) arm.sword.carry(gear.set);
+    if (id === null || id === 'sword') arm.sword.carry(gear.set, gear, change?.type === 'forge' || change?.type === 'gather');
     hud.arm(gear.bare);
-    const more = gear.health - player.maxHp;
-    if (!more) return;
-    player.maxHp = gear.health;
-    if (player.hp > 0) player.hp = Math.min(player.maxHp, player.hp + Math.max(0, more));
   }
 
   function reset() {
@@ -103,9 +99,6 @@ export function createSword(ctx) {
     audio.hushAll();
     moments?.reset();
     powers?.reset();
-    aura?.reset();
-    // A walk that ended while an emerald was on its way does not lose it.
-    if (gear?.sword) for (const id of [...gear.loose]) gear.take(id);
     if (gear) equip(null);
     fists?.reset();
     wary = 0;
@@ -172,7 +165,6 @@ export function createSword(ctx) {
     const next = fov + (rush * 11 - punch * 2.2) * intensity;
     if (camera.fov !== next) { camera.fov = next; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
-    aura?.update(dt, {on: arm.armed ? arm.sword.stones.get('ward').woken : 0, danger: rules.calm < 2 ? 1 : 0, eye: camera.position});
   }
 
   function render(dt) {

@@ -27,6 +27,9 @@ export function toll(height,depth=0) {
 // scrape(dt,speed), stroke(dt,speed), climb(metres,low), jump(), caught() and carried(dt,speed,u) by the rising river.
 export function createFooting(ctx,felt={}) {
   const {world,targets,obstacles}=ctx, ground=world.loose, groups=[targets,obstacles], wave=ground.breaker;
+  const has=id=>ctx.gear?.has(id);
+  const reach=()=>has('hare') ? 2.4 : REACH;
+  let alongX=0, alongZ=0, landing=0, bound=false;
   const slope={x:0,z:0}, spot={x:0,y:0,z:0,g:0}, river=world.land?.rising, flow={x:0,z:0}, stream={};
   let ride=null, jumpedOff=false;
   let mode, feet, vy, lag, dip, dipping, stagger, stuck, grip, air, battered, astray, pushing, pull, toil, camp, last={};
@@ -36,6 +39,8 @@ export function createFooting(ctx,felt={}) {
   // Somebody else may have moved the walker: a reset, a landing after flight or the plant.
   function settle(p) {
     if(p.x===last.x && p.z===last.z && p.y===last.y) return;
+    if(ctx.gear) ctx.gear.gust=0;
+    landing=0; bound=false;
     mode='walk'; vy=dip=dipping=stagger=stuck=grip=air=battered=pushing=toil=held=look=bold=leap=0; astray=leapt=glide=false; pull=null; camp={x:p.x,z:p.z}; ride=null; jumpedOff=false;
     feet=ground.floor(p.x,p.z,p.y-EYE);
     lag=p.y-EYE-feet;
@@ -59,7 +64,7 @@ export function createFooting(ctx,felt={}) {
       felt.land?.({speed:3.2,height:.4,damage:0,depth:0});
     }
     if(hop>0 || vy>0) {
-      vy-=G*h; hop+=vy*h;
+      vy=fallSpeed(h); hop+=vy*h;
       if(hop<=0) { if(vy<-2.2) felt.land?.(hurt(p,-vy,0,{})); dipping=max(dipping,min(-vy,10)*1.25); hop=vy=0; }
     }
     p.x=x; p.z=z; feet=y+hop;
@@ -85,7 +90,7 @@ export function createFooting(ctx,felt={}) {
     if(name!=='climb') pull=null;
     if(name!=='ride') ride=null;
     if(name!=='air' && name!=='swim') jumpedOff=false;
-    if(name!=='air') leapt=glide=false;
+    if(name!=='air') leapt=glide=bound=false;
     if(name==='slide' || name==='swim' || name==='ride') astray=true;
     if(!astray) toil=0;
   }
@@ -142,10 +147,10 @@ export function createFooting(ctx,felt={}) {
   }
   // Is there an edge to climb this way? Held up by it, or about to run into it head on.
   function scale(p,u,v,far,square) {
-    const e=edge(p,u,v,far,REACH);
+    const e=edge(p,u,v,far,reach());
     if(!e) return false;
     if(square) for(const s of [-.24,.24]) {
-      const o=edge({x:p.x-v*s,z:p.z+u*s},u,v,far+.3,REACH);
+      const o=edge({x:p.x-v*s,z:p.z+u*s},u,v,far+.3,reach());
       if(!o || abs(o.d-e.d)>.4) return false;
     }
     hoist(p,e);
@@ -192,9 +197,9 @@ export function createFooting(ctx,felt={}) {
   }
 
   function hurt(p,speed,depth,extra) {
-    const height=fallen(speed), damage=toll(height,depth)+Math.round(battered), blow={speed,height,damage,depth,...extra};
+    const height=fallen(speed), damage=has('milkweed') ? 0 : toll(height,depth)+Math.round(battered), blow={speed,height,damage,depth,...extra};
     battered=0;
-    if(height>2) stagger=max(stagger,clamp((height-1.5)/5,0,1)*(1-.6*clamp(depth,0,1)));
+    if(height>2 && !has('milkweed')) stagger=max(stagger,clamp((height-1.5)/5,0,1)*(1-.6*clamp(depth,0,1)));
     if(damage>0) ctx.bruise({source:'fall',kind:'fall',damage});
     return blow;
   }
@@ -205,11 +210,12 @@ export function createFooting(ctx,felt={}) {
     const into=-(p.vx*nx+vy*l+p.vz*nz), grade=hypot(gx,gz), steep=grade>STAND[kind] && !ground.beaten(p.x,p.z);
     lag-=y-feet;
     feet=y;
+    if(mode==='air' && air>.13) landing=max(landing,-vy);
     if(into>0) {
       p.vx+=nx*into; vy+=l*into; p.vz+=nz*into;
       if(into>2.2) {
         const along=.5*hypot(p.vx,vy,p.vz), felled=mode==='air' ? hypot(into,along) : into;
-        const depth=depthAt(p.x,p.z,y), blow=hurt(p,felled,depth,{steep}), keep=1-min(.55,into*.045);
+        const depth=depthAt(p.x,p.z,y), blow=hurt(p,felled,depth,{steep}), keep=bound && !blow.damage ? 1 : 1-min(.55,into*.045);
         p.vx*=keep; p.vz*=keep; vy*=keep;
         dipping=max(dipping,min(into,10)*1.25);
         felt.land?.(blow);
@@ -259,6 +265,11 @@ export function createFooting(ctx,felt={}) {
     }
     feet=max(next,u<1 ? FALLS.pool-1.5 : ground.floor(p.x,p.z,feet));
     felt.carried?.(h,hypot(p.vx,vy,p.vz),u);
+  }
+
+  function fallSpeed(h) {
+    if(vy<=0 && has('milkweed')) return max(-3.2,vy-G*.42*h);
+    return max(glide ? -7 : -TERMINAL,vy-G*h);
   }
 
   function step(p,tx,tz,k,h) {
@@ -340,7 +351,7 @@ export function createFooting(ctx,felt={}) {
       felt.scrape?.(h,v);
     } else {
       air+=h;
-      vy=max(glide ? -7 : -TERMINAL,vy-G*h);
+      vy=fallSpeed(h);
       if(river) {
         // The rising river draws the air along. Beside it one comes down like a leaf.
         if(caught(p)) return;
@@ -358,7 +369,7 @@ export function createFooting(ctx,felt={}) {
         const l=hypot(tx,tz), e=edge(p,tx/l,tz/l,.62,1.3);
         if(e && e.to.y>feet+.25) { hoist(p,e); return; }
       }
-      const a=glide && air<.65 ? 0 : 1-exp(-(tx||tz || glide ? 1.5 : .35)*h);
+      const a=glide && air<.65 || bound && !tx && !tz ? 0 : 1-exp(-(tx||tz || glide ? 1.5 : .35)*h);
       p.vx+=(tx-p.vx)*a; p.vz+=(tz-p.vz)*a;
       if(air>.28) felt.rush?.(h,hypot(p.vx,vy,p.vz));
     }
@@ -383,7 +394,7 @@ export function createFooting(ctx,felt={}) {
     }
     const {steep}=touch(p,y,h);
     if(!sliding || steep) {
-      if(steep || hypot(p.vx,p.vz)>PACE*1.15) enter('slide');
+      if(steep || hypot(p.vx,p.vz)>PACE*1.15*(has('tailwind') ? 1.2 : 1)) enter('slide');
       else { vy=0; enter('walk'); astray||=!ground.beaten(p.x,p.z); }
     }
   }
@@ -400,7 +411,7 @@ export function createFooting(ctx,felt={}) {
       look=.1;
       if(scale(p,u,v,1.05)) return true;
       // The ground closes some way before a face that could be climbed. Go right up to it.
-      if(bold<=0 && !ground.beaten(p.x+u,p.z+v) && edge(p,u,v,2.8,REACH)) { bold=.7; held=0; }
+      if(bold<=0 && !ground.beaten(p.x+u,p.z+v) && edge(p,u,v,2.8,reach())) { bold=.7; held=0; }
     } else if(!busy && pace>2.4 && (p.vx*u+p.vz*v)>.9*pace) {
       look=.045;
       return scale(p,u,v,.3+.075*pace,true);
@@ -443,24 +454,45 @@ export function createFooting(ctx,felt={}) {
     const steady=mode==='walk' || mode==='wave' && !hop && !q.flight || mode==='air' && !leapt && air<GRACE;
     if(!steady) return;
     leap=0;
-    if(mode==='wave') { vy=LEAP; felt.jump?.(); return; }
+    // Height scales with the square of the take-off velocity.
+    const running=has('hare') && hypot(p.vx,p.vz)>3.7;
+    const spring=running ? LEAP*sqrt(4/3) : LEAP;
+    if(mode==='wave') { vy=spring; felt.jump?.(); return; }
     const l=hypot(tx,tz), facing=ahead && l>0, u=facing ? tx/l : -sin(p.yaw), v=facing ? tz/l : -cos(p.yaw);
     if((!l || facing) && scale(p,u,v,l ? 1.25 : .95)) return;
-    enter('air'); vy=LEAP; leapt=true; look=.12;
+    enter('air'); vy=spring; bound=running; leapt=true; look=.12;
     felt.jump?.();
   }
 
-  // Takes the place of the shared walk: the same arguments and the same pace.
+  // Charge on a real run, not against a wall. Gentle bends follow the trail. Keep the
+  // gust across a jump, but break it on impact, stopping or changing direction sharply.
+  function wind(x,z,dt) {
+    const gear=ctx.gear;
+    if(!gear) return 1;
+    const length=hypot(x,z);
+    if(!has('tailwind') || mode==='ride' || mode==='swim' || mode==='slide' ||
+       length<.65 && mode!=='air' || length && (alongX*x+alongZ*z)<.72*length) gear.gust=0;
+    if(length) {
+      const k=gear.gust ? 1-exp(-4*dt) : 1;
+      alongX+=(x/length-alongX)*k;
+      alongZ+=(z/length-alongZ)*k;
+    }
+    return gear.gust>=2 ? 1.2 : 1;
+  }
+
   function move(p,side,forward,dt,attacking,bob) {
     settle(p);
-    const pace=PACE*(attacking ? .84 : 1)*(forward<0 ? .82 : 1)*(1-.62*stagger), speed=pace/max(1,hypot(side,forward));
-    const s=sin(p.yaw), c=cos(p.yaw), tx=(side*c-forward*s)*speed, tz=-(side*s+forward*c)*speed;
+    landing=0;
+    const s=sin(p.yaw), c=cos(p.yaw), dx=side*c-forward*s, dz=-(side*s+forward*c);
+    const pace=PACE*wind(dx,dz,dt)*(attacking ? .84 : 1)*(forward<0 ? .82 : 1)*(1-.62*stagger);
+    const speed=pace/max(1,hypot(side,forward)), tx=dx*speed, tz=dz*speed;
     ahead=forward>.5*hypot(side,forward); busy=!!attacking;
     if(leap>0) jump(p,tx,tz,dt);
     const before=p.walked, steps=max(1,Math.ceil(dt*90)), h=dt/steps, response=side||forward?13:16;
     for(let i=0;i<steps && p.hp!==0;i++) {
       const k=1-exp(-response*h);
       step(p,tx,tz,k,h);
+      if(vy < -3.2 && has('milkweed') && (mode==='slide' || mode==='air')) vy=-3.2;
       lag*=1-k;
       // The knees give, and straighten again.
       dipping-=(196*dip+23*dipping)*h; dip+=dipping*h;
@@ -473,6 +505,9 @@ export function createFooting(ctx,felt={}) {
       p.x=x-wave.way.az*out; p.z=z+wave.way.ax*out; p.y=y+cos(g)*up;
     }
     const moving=p.walked-before, stride=sin(p.walked*Math.PI*2/.88);
+    if(has('tailwind') && !landing && (mode==='walk' || mode==='wave') && dt>0) {
+      ctx.gear.gust=moving>3.1*dt ? min(2,ctx.gear.gust+dt) : 0;
+    }
     p.bob+=((bob ? .022*stride*clamp(moving/(dt||1)/2.5,0,1) : 0)-p.bob)*(1-exp(-14*dt));
     p.steady=mode==='walk' && ground.beaten(p.x,p.z);
     if(astray && p.steady && ground.near(p.x,p.z)) astray=false;
@@ -484,11 +519,15 @@ export function createFooting(ctx,felt={}) {
     // ends the last step, even when it happens to be at the same spot.
     release() {
       last={}; q=undefined; hop=0; glide=false;
+      landing=0; bound=false;
+      if(ctx.gear) ctx.gear.gust=0;
       ride=pull=null; jumpedOff=false; vy=leap=0; mode='walk';
       busy=wedged=false;
     },
     // Wants to jump as soon as the feet allow it.
     jump() { leap=EARLY; },
+    get landing() { return landing; },
+    get airborne() { return mode==='air' || mode==='wave' && hop>0; },
     // How far the walker has turned over with the ground, about the way (ax,az), while they stand on the wave.
     lean(p) { return mode==='wave' && p.x===last.x && p.z===last.z && p.y===last.y ? wave.at(q,spot).g : 0; },
     // While the walker gets up on something: how far (0..1), how high, where the edge is.

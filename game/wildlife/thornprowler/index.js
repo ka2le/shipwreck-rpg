@@ -42,7 +42,8 @@ const family={at:2,beat:[1.03,1.03,1.49],ring:4.5,reach:4.3,pace:7,sight:8.1,not
 export function createEncounter(ctx,site) {
   const first={...site.point(-.32,-.12),yaw:site.yaw+.84};
   if(!ctx.fullWorld) return createWolf(ctx,site,first);
-  const band=site.pack ? site.pack.map(home=>({...home,yaw:site.yaw-.34*home.side})) : gather(ctx,site,first,site.many ?? 3,3.1);
+  // The sentry overlooks the mouth. The flanks watch the brambles on either side.
+  const band=site.pack ? site.pack.map(home=>({...home,yaw:site.yaw+.84*home.side})) : gather(ctx,site,first,site.many ?? 3,3.1);
   return createBand(ctx,{...site,band},family,(home,pack)=>createWolf(ctx,site,home,pack));
 }
 

@@ -9,8 +9,12 @@ import {BRIDGE,FALLS,SLIDE} from './environment/valley/gorge.js';
 import {looseStone} from './environment/valley/mineral.js';
 import {place} from '../valley-01/util.js';
 import {createFooting,EYE,fallen,toll} from './footing.js';
-import {clearings,trailStart} from './routes.js';
+import {clearings,trailStart,worldSites} from './routes.js';
 import {walker} from './trail.js';
+import {createGear} from './sword/gear.js';
+import {combat} from './sword/combat.js';
+import {tracks} from '../../game/wildlife/pursuit.js';
+import {createEncounter as prowlers} from '../../game/wildlife/thornprowler/index.js';
 
 const noise=Noise(17653), {land,terrain,loose,solids}=finish(openValley(noise,lowerTerrain(makeTerrain(noise)),{beds:{clearings}}));
 const world={...terrain,land,loose}, {hypot,max,min,sin,cos,PI}=Math;
@@ -77,6 +81,69 @@ test('a low shelf is a step down, a high one hurts, and nothing holds the walker
   assert.ok(top-high.feet()>8,'went over the edge');
   assert.ok(high.p.hp<80 && high.p.hp>30,`${high.p.hp} left`);
   assert.equal(high.heard.filter(([name,{damage}])=>name==='land' && damage>0).length,1);
+});
+
+test('Milkweed glides automatically off the same high shelf without a toll',()=>{
+  const w=stand(-301.2,-606.29,.4), top=w.feet();
+  w.ctx.gear=createGear();
+  w.ctx.gear.take('sword'); w.ctx.gear.take('milkweed');
+  let worst=0;
+  w.go(6,1,0,60,()=>{worst=min(worst,w.footing.state().vy);});
+  assert.ok(top-w.feet()>8);
+  assert.equal(worst,-3.2);
+  assert.equal(w.p.hp,100);
+});
+
+test('a running Hare leaps one third higher and carries the gust until a turn or a hit',()=>{
+  const w=stand(-79,-176), {p,ctx,footing}=w;
+  const gear=ctx.gear=createGear();
+  for(const id of ['sword','tailwind','hare']) gear.take(id);
+  const sword=combat({...ctx,player:p,fullWorld:true});
+  w.go(1.95);
+  assert.ok(gear.gust<2 && -p.vz<5.11);
+  w.go(.5);
+  assert.ok(gear.gust===2 && -p.vz>6.1);
+  const before=w.feet();
+  footing.jump();
+  w.go(.42);
+  assert.ok(Math.abs(w.feet()-before-1.2)<.04);
+  assert.ok(-p.vz>6.1);
+  w.go(.6); assert.equal(gear.gust,2);
+  p.yaw=PI/2; w.go(.1);
+  assert.ok(gear.gust<.2);
+  gear.gust=2;
+  sword.hurt({damage:1,x:p.x,z:p.z-1});
+  assert.equal(gear.gust,0);
+});
+
+test('Ghost Hare can jump past the cave pack in silence, but walking at the sentry or switching to Ember gives you away',async()=>{
+  const site=worldSites.find(s=>s.id==='thornprowler-cave').ground(world.height);
+  for(const [x,active,alert] of [[-79,0,false],[-81,0,true],[-79,1,true]]) {
+    const {ctx,p,footing}=stand(x,-176);
+    Object.assign(ctx,world,{player:p,gear:createGear({read:()=>JSON.stringify({trial:true,sword:true})}),
+      footing,quality:'phone',fullWorld:true,hostile:()=>true,clearPath:()=>true,hurt:e=>sword.hurt(e)});
+    for(const id of ['tailwind','hare','moss','flame']) ctx.gear.take(id);
+    ctx.gear.choose(active);
+    ctx.tracks=tracks(ctx);
+    const actor=prowlers(ctx,site);
+    await actor.ready;
+    ctx.targets.push(...actor.targets);
+    const sword=combat(ctx);
+    actor.reset();
+    let jumped=false,noticed=false;
+    for(let i=0;i<165;i++) {
+      if(!jumped && p.z< -198) {footing.jump();jumped=true;}
+      footing.move(p,0,1,1/30,false,false);
+      sword.update(1/30,false); ctx.tracks.update(1/30,false);
+      if(i===40) assert.equal(ctx.tracks.noise,active?3.2:1.6);
+      if(footing.landing && !active) assert.equal(ctx.tracks.noise,0);
+      actor.update(1/30);
+      noticed||=actor.state().engaged;
+    }
+    assert.equal(noticed,alert);
+    if(!alert) {assert.equal(p.hp,100);assert.ok(p.z< -202);}
+    actor.dispose();
+  }
 });
 
 test('a rock face higher than the walker is closed, until somebody has fallen down it',()=>{
@@ -179,6 +246,14 @@ test('a taller stone is walked round, and nobody climbs backwards, sideways or i
   past.p.x+=1.25; past.go(2);
   assert.equal(past.heard.length,0,'past it');
   assert.ok(past.p.z<past.z-2);
+});
+
+test('Hare catches a ledge higher than a walker can normally reach',()=>{
+  const w=approach(1.1,2.4);
+  w.ctx.gear=createGear();
+  w.ctx.gear.take('sword'); w.ctx.gear.take('hare');
+  w.go(3,1,0,60,()=>w.over()>1.9);
+  assert.ok(w.over()>1.9);
 });
 
 test('the jump key leaves the ground once, and means the edge when there is one',()=>{

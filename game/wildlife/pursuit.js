@@ -2,7 +2,7 @@
 // a boulder. Never give a hunter a straight route through cover or let it
 // follow a teleport. Waiting behind cover lets the trail go cold.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-export function tracks({player,clearPath}) {
+export function tracks({player,clearPath,gear,footing}) {
   const steps=[];
   let time=0,known=-1;
   return {
@@ -13,7 +13,9 @@ export function tracks({player,clearPath}) {
       const last=steps.at(-1),d=last?distance(player,last):0;
       if(d>3) steps.length=0;
       if(!last || d>.48) steps.push({x:player.x,z:player.z,expires:time+2.35});
-      this.noise=Math.max(time<known ? 15 : 0,swinging===true ? 4.5 : +swinging||0,Math.min(3.2,Math.hypot(player.vx,player.vz)*.64));
+      const step=footing?.airborne ? 0 : Math.min(3.2,Math.hypot(player.vx,player.vz)*.64);
+      const feet=gear?.has('moss') ? (footing?.landing ? 0 : step*.5) : Math.max(step,Math.min(8,footing?.landing || 0));
+      this.noise=Math.max(time<known ? 15 : 0,swinging===true ? 4.5 : +swinging||0,feet);
     },
     // Somebody called out where the walker is.
     betray(seconds) { known=time+seconds; },
@@ -27,6 +29,16 @@ export function tracks({player,clearPath}) {
   };
 }
 
+// Moss lets you skirt a feeding animal. Walk straight at its eyes, brush up
+// against it, or let it hear the sword and it still notices.
+export function noticesWalker(ctx, animal, yaw=animal.yaw) {
+  if(!ctx.gear?.has('moss') || yaw==null) return true;
+  const noise=ctx.tracks?.noise ?? 0;
+  const x=ctx.player.x-animal.x, z=ctx.player.z-animal.z, d=Math.hypot(x,z);
+  const touching=!ctx.footing?.airborne && d<Math.max(.92,noise);
+  return noise>1.6 || touching || x*Math.sin(yaw)+z*Math.cos(yaw)>.975*d;
+}
+
 // A predator can investigate the last visible bend in a chase. Only
 // moving or fighting expands the radius of a new encounter.
 export function canPursue(ctx, animal, home, sight, limit, alerted) {
@@ -34,7 +46,7 @@ export function canPursue(ctx, animal, home, sight, limit, alerted) {
   animal.trail=null;
   const range=alerted ? limit : sight+(ctx.tracks?.noise??0);
   if(!ctx.fullWorld || !ctx.hostile() || distance(home,player)>=limit || distance(animal,player)>=range) return false;
-  if(ctx.clearPath(animal.x,animal.z,player.x,player.z)) return true;
+  if(ctx.clearPath(animal.x,animal.z,player.x,player.z)) return alerted || noticesWalker(ctx,animal);
   if(alerted && !['windup','lunge'].includes(animal.state))
     animal.trail=ctx.tracks?.visibleFrom(animal);
   return !!animal.trail;

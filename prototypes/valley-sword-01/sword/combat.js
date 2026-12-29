@@ -29,14 +29,30 @@ function inPlane(p, target, distance) {
 }
 
 // gear says what the hero fights with, see gear.js. Without it this is the plain sword.
-export function combat({ player: p, targets, bites, clearPath = () => true, fullWorld = false, gear = {swings: SWINGS} }, effects = {}) {
+export function combat(ctx, effects = {}) {
+  const {player: p, targets, bites, clearPath = () => true, fullWorld = false, gear = {swings: SWINGS}} = ctx;
   const fire = createFire();
   let swing, combo, comboTime, buffer, grace, calm, stop, stats;
+  let shield, charge;
+
+  // Spring adds room for a potion. Only a new life starts full. Storm keeps
+  // one charge across all five presets and only recharges while worn.
+  function equip() {
+    if (gear.health) {
+      p.maxHp = gear.health;
+      p.hp = Math.min(p.hp, p.maxHp);
+    }
+    if (!gear.has?.('tailwind')) gear.gust = 0;
+    gear.shield = gear.has?.('ward') ? shield : 0;
+    gear.charge = charge;
+  }
+  gear.watch?.(equip);
 
   function reset() {
     swing = null;
     fire.clear();
-    if (gear.health) p.maxHp = gear.health;
+    shield = charge = gear.gust = 0;
+    equip();
     combo = comboTime = buffer = grace = calm = stop = 0;
     stats = {swings: 0, hits: 0, kills: 0, taken: 0, lastHit: null, lastHurt: null};
     p.hp = p.maxHp;
@@ -45,8 +61,11 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
 
   function hurt({source, x, z, kind, damage, knockback = 4.5}) {
     if (p.debugFlight || p.hp <= 0 || grace > 0 || !(damage > 0)) return 'miss';
-    const a = bearing(p, {x, z}), warded = gear.ward < 1;
-    if (warded) damage = Math.max(1, Math.round(damage * gear.ward));
+    const a = bearing(p, {x, z}), blocked = Math.min(gear.shield, damage);
+    shield -= blocked;
+    gear.shield -= blocked;
+    damage -= blocked;
+    gear.gust = gear.charge = charge = 0;
     p.hp = Math.max(0, p.hp - damage);
     grace = .3;
     calm = 0;
@@ -57,7 +76,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     stop = Math.max(stop, .04);
     stats.taken++;
     stats.lastHurt = {source: source?.id ?? source, kind, damage};
-    effects.hurt?.(a, damage, !p.hp, warded);
+    effects.hurt?.(a, damage, !p.hp, blocked > 0);
     return 'hit';
   }
 
@@ -65,6 +84,8 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
   // earlier nor any ward softens the ground.
   function bruise({source, kind, damage}) {
     if (p.debugFlight || p.hp <= 0 || !(damage > 0)) return 'miss';
+    if (kind === 'fall' && gear.has?.('milkweed')) return 'miss';
+    gear.gust = gear.charge = charge = 0;
     p.hp = Math.max(0, p.hp - damage);
     calm = 0;
     if (!p.hp) swing = null;
@@ -84,16 +105,17 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
 
   // What the hero carries makes the same cut quicker, harder and longer.
   function tuned(cut) {
-    const {power = 1, pace = 1, reach = 0} = gear;
+    const {pace = 1, reach = 0, through = fullWorld ? .32 : .5, burn = 0, edge = 0} = gear;
     return {...cut, pace, time: cut.time / pace, hit: cut.hit.map(t => t / pace), chain: cut.chain / pace,
-      damage: cut.damage * power, reach: cut.reach + reach};
+      damage: cut.damage + (gear.bare ? 0 : edge), reach: cut.reach + reach, through, burn};
   }
 
   function start() {
     const {swings, reach = 0} = gear;
     const n = comboTime > 0 ? combo % swings.length : 0;
     const spec = tuned(swings[n]);
-    swing = {n, spec, bare: !!gear.bare, t: 0, struck: new Set(), tilt: 0, aim: 0};
+    // A preset switch changes the next stroke, even between two contacts in a sweep.
+    swing = {n, spec, bare: !!gear.bare, stones: new Set(gear.set), t: 0, struck: new Set(), tilt: 0, aim: 0};
     combo = n + 1;
     comboTime = spec.time + .35;
     buffer = 0;
@@ -124,9 +146,9 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
   }
 
   function cut(before) {
-    const {spec, struck, t} = swing;
+    const {spec, struck, t, bare} = swing;
     const scale = p.scale ?? 1;
-    const {through = fullWorld ? .32 : .5, burn = 0, mend = 0, bare} = gear;
+    const {through, burn} = spec;
     const [opening, end] = spec.hit;
     if (before >= end) return;
     const k = clamp((t - opening) / (end - opening), 0, 1);
@@ -166,7 +188,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
       const counter=fullWorld && !glancing && (target.state==='recover' || target.state==='reel');
       const force=struck.size ? through : guarded ? .4 : glancing ? .55 : counter ? 1.5 : 1;
       const damage = Math.round(spec.damage*force);
-      const hit = {kind:bare ? 'fist' : 'sword',damage,heavy,glancing,counter,dx,dz,side:spec.to,
+      const hit = {kind:bare ? 'fist' : 'sword',damage,heavy,glancing,counter,dx,dz,side:spec.to,flame:burn>0,
         knockback:spec.push*scale*(glancing ? .3 : 1)};
       const outcome = target.hit(hit);
       if (outcome === 'miss') continue;
@@ -175,7 +197,6 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
 
       const killed = !alive(target);
       if (burn && !killed && !target.prop) fire.light(target, damage * burn);
-      if (mend && !target.prop) heal(mend);
       stop = Math.max(stop, killed ? .1 : heavy ? .085 : counter ? .068 : glancing ? .023 : bare ? .041 : .052);
       stats.hits++;
       if (killed && !target.prop) stats.kills++;
@@ -192,6 +213,11 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
   function update(dt, attack, held = false) {
     if (p.hp <= 0) return;
     grace = Math.max(0, grace - dt);
+    if (gear.has?.('ward') && shield < 25) {
+      charge = Math.min(6, charge + dt);
+      if (charge > 6 - 1e-8) { charge = 6; shield = gear.shield = 25; }
+      gear.charge = charge;
+    }
     fire.update(dt, burnt);
     if (bites?.captured) {
       swing=null;
@@ -234,7 +260,7 @@ export function combat({ player: p, targets, bites, clearPath = () => true, full
     get swing() { return swing; },
     burning: fire.lit,
     get calm() { return calm; },
-    state: () => ({...stats, hp: p.hp, maxHp: p.maxHp, attacking: !!swing, time: swing?.t ?? 0,
+    state: () => ({...stats, hp: p.hp, maxHp: p.maxHp, shield: gear.shield, charge, gust: gear.gust, attacking: !!swing, time: swing?.t ?? 0,
       combo: comboTime > 0 ? combo : 0, grace, calm})
   };
 }

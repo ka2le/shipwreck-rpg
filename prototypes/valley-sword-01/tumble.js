@@ -11,6 +11,7 @@ export function tumble(ctx) {
 
   return {
     land({speed,height,damage,depth,steep}) {
+      if(ctx.gear?.has('moss')) return;
       const k=min(1,speed/15), wet=depth>.12;
       ctx.quake?.(min(1.15,k*k*1.5));
       noise(false,0,0,.16+.2*k,240+90*k,60,.5+1.5*k);
@@ -33,6 +34,7 @@ export function tumble(ctx) {
       if((swing-=dt)<=0 && speed>.35) { swing=.34; noise(false,side()*.7,0,.75,240+130*speed,130,.05+.13*speed); }
     },
     plunge({speed}) {
+      if(ctx.gear?.has('moss')) { splash(.18); return; }
       const k=min(1,speed/20);
       ctx.quake?.(.35+.5*k);
       noise(false,0,0,.5+.4*k,900,90,1.1+1.4*k);
