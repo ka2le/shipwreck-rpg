@@ -15,7 +15,8 @@ const SIZE=24, TOP=5, X0=-2304, Z0=-2688, NX=6, NZ=5;
 
 // thaws: somebody may take the snow away again, so no tile counts on lying under it from edge to edge.
 export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room, thaws=false, mountains }) {
-  const N=Q.name==='high' ? 64 : Q.name==='low' ? 48 : 32, near=Q.name==='high' ? 44 : Q.name==='low' ? 37 : 33;
+  const N=Q.name==='high' ? 64 : Q.name==='low' ? 48 : 32;
+  const near=Q.extraHigh ? 56 : Q.name==='high' ? 44 : Q.name==='low' ? 37 : 33;
   const W=N+1, verts=W*W+4*W, RANGE=Array.from({length:TOP+1},(_,l)=>near*2**l), noise=land.noise, n2=noise.n2, patch=homePatch(noise);
   const group=new THREE.Group(); group.name='valley-ground'; parent.add(group);
   const mats=RANGE.map((r,l)=>Object.fromEntries(Object.keys(FLOORS).map(kind=>[kind,
@@ -36,7 +37,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
   }
   const shape=new THREE.BufferAttribute(new Uint16Array(index),1);
 
-  const live=new Map(), queue=[], cap=Q.name==='high' ? 240 : Q.name==='low' ? 205 : 175;
+  const live=new Map(), queue=[], cap=Q.extraHigh ? 330 : Q.name==='high' ? 240 : Q.name==='low' ? 205 : 175;
   const H=new Float32Array((N+3)*(N+3));
   let job=null, frame=0, roots=[], eyeX=0, eyeZ=0;
   const stats={ built:0, shown:0, waiting:0 };

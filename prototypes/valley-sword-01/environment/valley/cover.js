@@ -101,6 +101,8 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
   const carries=dense, models=[]; // carries on past its models, see underwood.js
   function slot(name,geometry,material,reach,cap,cast=false,evergreen=false) {
     const autumn=!land.paint ? 1 : name==='mushrooms' ? 0 : evergreen || name==='spruce' || name==='snowjuniper' ? .16 : 1;
+    // A longer fade needs enough instances for the larger patch, even on a full meadow.
+    if(Q.extraHigh) cap*=2;
     const mesh=new THREE.InstancedMesh(geometry,seasonal(material,seasons,{snow:.8,autumn}),cap);
     mesh.name='valley-'+name; mesh.castShadow=cast; mesh.receiveShadow=true; mesh.renderOrder=1; mesh.frustumCulled=false; mesh.matrixAutoUpdate=false; mesh.count=0; mesh.visible=false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(mesh);
@@ -120,13 +122,14 @@ export function* createCover({ parent, land, woodland, patch, solids, bare, graz
       let reach=flora[name]?.reach ?? reachOf[name] ?? 24;
       if (material.customProgramCacheKey().includes('leaf-') && name!=='grass') {
         reach=carries && flora[name]?.portrait || max(reach,(TINY.has(name) ? 30 : 39)*far);
+        if(Q.extraHigh) reach*=1.25;
         material=kin(material,{fade:carries && AFAR.has(name) ? [reach*.76,reach,reach*.08] : [reach*.62,reach,reach*.14]});
       }
       const id=slots.length;
       models[id]={ name, geometry, material, reach, evergreen:evergreen || name==='spruce' || name==='snowjuniper' };
       const s=slot(name,geometry,material,reach,round((caps[name] ?? (carries ? 640 : 420))/source.length*(phone ? .7 : 1)),cast,evergreen);
       if (name==='grass') {
-        const to=high ? 55 : phone ? 38 : 46;
+        const to=Q.extraHigh ? 72 : high ? 55 : phone ? 38 : 46;
         s.short=slot('short-grass',skirt,kin(material,{fade:[to*.58,to,6]}),to,high ? 13000 : phone ? 4200 : 7200);
       }
       return id;

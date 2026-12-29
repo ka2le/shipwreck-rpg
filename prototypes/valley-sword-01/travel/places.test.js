@@ -30,14 +30,22 @@ const ids=guide.map(item=>item.id);
 
 test('the travel study covers every named approach, den, gate and find exactly once',()=>{
   assert.equal(new Set(ids).size,ids.length);
-  for(const s of [...overlooks,...VIEWS,...worldSites,...sites]) assert.ok(ids.includes(s.id),s.id);
+  for(const s of [...overlooks,...VIEWS,...worldSites,...sites]) assert.equal(ids.includes(s.id),!s.hidden,s.id);
   for(const id of ['grove','storm','willow','rim','rats','vent','bloom','snails']) assert.ok(ids.includes(id),id);
   for(const kind of new Set(worldSites.map(s=>s.kind))) assert.equal(destination(guide,kind).kind,kind);
   for(const gate of GATES) assert.deepEqual(destination(guide,'gate-'+gate.id).start,gateApproach(gate.id));
   const finds=guide.filter(p=>p.find).map(p=>p.find);
   assert.deepEqual(finds,['sword',...EMERALDS.map(g=>g.id)]);
   assert.equal(destination(guide,'spring-room').find,'life');
-  for(const s of sites) assert.deepEqual(destination(guide,s.id).start,s.start);
+  for(const s of sites.filter(s=>!s.hidden)) assert.deepEqual(destination(guide,s.id).start,s.start);
+});
+
+test('retired masts keep their original shore and river starts without advertising empty stops',()=>{
+  for(const id of ['tidewheel','flying-fish','flying-squid']) {
+    const site=sites.find(s=>s.id===id);
+    assert.ok(site.start && site.hidden);
+    assert.equal(destination(guide,id),undefined);
+  }
 });
 
 test('old firing-line links still visit their own clutch, with just one menu choice per nest',()=>{
@@ -64,7 +72,7 @@ test('searches lead to the changed places by action or appearance',()=>{
     'distant shade':'overlook','glade shadows':'woodland-glade','cloud banks':'moving-mountain',
     'butterflies':'butterflies','dragonflies':'dragonflies','snow moths':'snow-moths','steam moths':'steam-moths',
     'gnawed bark':'gnawed-bark','shed scales':'shed-scales','stag tracks':'stag-tracks','bull tracks':'bull-tracks',
-    'ship wheel':'tidewheel','fish windsock':'flying-fish','squid windsock':'flying-squid'
+    'extra high':'overlook','terrain footing':'rats-hill','weather showers':'storm'
   };
   for(const [query,id] of Object.entries(searches)) {
     const first=guide.find(p=>query.split(' ').every(word=>

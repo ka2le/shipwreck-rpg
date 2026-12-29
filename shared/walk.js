@@ -1,11 +1,13 @@
 export const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
 export const qualities = ['high', 'low', 'phone'];
+// Full world alone offers this preset. Keep automatic choices and older studies on their existing tiers.
+export const EXTRA_HIGH = 'extra-high';
 export const defaultQuality = (touch, rendererName = '') => touch ? 'phone' :
   /Intel|SwiftShader|llvmpipe|Microsoft Basic/i.test(rendererName) ? 'low' : 'high';
 
 // Keep the number of shaded pixels bounded on high-DPI phones and large monitors.
 export function resolution(w,h,dpr,quality) {
-  const max = {high: 1920*1080, low:1280*720, phone:940*540}[quality];
+  const max = {[EXTRA_HIGH]: 2560*1440, high:1920*1080, low:1280*720, phone:940*540}[quality];
   return Math.min(dpr, Math.sqrt(max / (w*h)));
 }
 

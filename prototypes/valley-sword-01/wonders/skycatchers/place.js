@@ -1,9 +1,13 @@
+// Keep the approaches for old links. This switch restores both the
+// installations and their entries in Teleport.
+export const installed=false;
+
 // Natural gaps beside three trails. Nothing is cleared, including at the
 // feet of the masts. Look a little downwind to frame the whole windsock.
 function approach(id,label,craft,tags,x,z,u,v,pitch) {
   const offset=craft==='helm' ? 0 : 1.16;
   const yaw=Math.atan2(u-x-.83*offset,v-z-.55*offset);
-  return {id,label,craft,x,z,r:0,start:{x:u,z:v,yaw,pitch},
+  return {id,label,craft,x,z,r:0,hidden:!installed,start:{x:u,z:v,yaw,pitch},
     tags:'discovery discoveries detour unique sailcloth wind '+tags};
 }
 

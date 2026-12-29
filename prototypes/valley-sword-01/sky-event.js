@@ -5,12 +5,12 @@ import { HEAVY, createDebris } from './sky-debris.js';
 import { downpour } from './sky-rain.js';
 import { farFalls } from './sky-afar.js';
 import { voices } from './sky-sounds.js';
+import { openingDelay, stormCooldown } from './sky-timing.js';
 import { haul } from './loot/haul.js';
 
 const {sin,cos,exp,hypot,max,min}=Math;
 const CLOUD=54;      // metres from the ground below it to the ceiling around the eye
 const FADE=4.2;      // seconds from the last landing to a clear sky
-const REST=52;       // from one storm to the earliest next one
 const FIRST=3.6;     // when the first pieces land
 const pieces={plank:.44,fish:.8,barrel:.91,crate:1};
 
@@ -57,7 +57,7 @@ export function createSkyEvent(ctx,seed=521) {
   }
 
   function approach(intro=false) {
-    if(elapsed<clearUntil || elapsed-start<REST) return false;
+    if(elapsed<clearUntil || elapsed-start<stormCooldown) return false;
     const {x,z,yaw}=player, fx=-sin(yaw), fz=-cos(yaw), first=!showers;
     const ahead=intro ? 126 : random.range(92,102), side=intro ? -5 : random.sign()*random.range(11,17), end=intro ? 9.6 : 14.6;
     const speed=intro ? 4.5 : 8; // the first one hangs in the gap between the trees that the walk sets out through
@@ -146,7 +146,7 @@ export function createSkyEvent(ctx,seed=521) {
     elapsed+=dt;
     // The storm that opens the walk lets a fight finish first.
     quiet=fighting() ? 0 : quiet+dt;
-    if(opening && elapsed>=3.8 && quiet>=2.5 && approach(true)) opening=false;
+    if(opening && elapsed>=openingDelay && quiet>=2.5 && approach(true)) opening=false;
     if(course) squall(elapsed-start,dt);
     debris.update(dt,weather.darkness.value);
     world?.avoidDebris?.(debris.forecast(dt));
@@ -167,7 +167,8 @@ export function createSkyEvent(ctx,seed=521) {
   function defer(seconds) { clearUntil=max(clearUntil,elapsed+seconds); }
   // A storm stays on its own side of a gate.
   function leave() { if(!course) return; still(); debris.reset(seed+7*runs); clearForecast(); start=elapsed; opening=false; }
-  return {update,reset,state,dispose,leave,defer,get raging() { return !!course; },clear:debris.clear,clearForecast,approach,dust:debris.dust,
+  return {update,reset,state,dispose,leave,defer,get raging() { return !!course; },get opening() { return opening; },
+    clear:debris.clear,clearForecast,approach,dust:debris.dust,
     // What the mole waits for comes out of the same cloud, only lower.
     source(spot) {
       if(!cloud.visible) return null;

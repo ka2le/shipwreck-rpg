@@ -23,11 +23,11 @@ function traits(material) {
 // slots: the models of cover.js with { name, geometry, material, reach, evergreen }. grow(i,j) lists the plants of
 // one cell for each of them, cell metres wide. Matrices, as they stand on the ground.
 export function* createUnderwood({ parent, Q, shared, seasons, slots, grow, turned, cell }) {
-  const high=Q.name==='high', phone=Q.name==='phone', edge=high ? 165 : phone ? 72 : 122, W=SIDE*cell;
+  const high=Q.name==='high', phone=Q.name==='phone', edge=Q.extraHigh ? 210 : high ? 165 : phone ? 72 : 122, W=SIDE*cell;
   const taking=slots.map((s,k)=>({ ...s, k })).filter(s=>AFAR.has(s.name));
   const kinds=taking.map(s=>({ plant:true, leaves:s.geometry, map:s.material.map, traits:traits(s.material) }));
   const cards=yield* createCards({ parent, name:'valley-underwood', kinds, Q, shared, seasons, painted:true,
-    show:[REACH*.55,REACH*.74], gone:[edge*.66,edge], pixels:high ? [96,96] : phone ? [48,48] : [64,64] });
+    show:[REACH*.55,REACH*.74], gone:[edge*.66,edge], pixels:Q.extraHigh ? [128,128] : high ? [96,96] : phone ? [48,48] : [64,64] });
   yield;
   const plots=new Map(), queue=[], season=[0,0,0,0], away=(p,x,z)=>hypot(max(p.i*W-x,0,x-(p.i+1)*W),max(p.j*W-z,0,z-(p.j+1)*W));
   let job=null, lastX=1e9, lastZ=1e9;

@@ -5,7 +5,7 @@ import { bloomRig } from './bloom-rig.js';
 import { createMeal, silverfish } from './meal.js';
 import bloomUrl from '../../pelican-bloom-01/model/pelican-bloom.glb?url';
 import { plantBloom, scale } from './rosette.js';
-import { SIGHT, dissolve } from './sight.js';
+import { sightFor, dissolve } from './sight.js';
 import { farther } from '../../../game/wildlife/distant.js';
 import { arrive, plainBones } from '../../../game/wildlife/arrive.js';
 
@@ -20,7 +20,7 @@ export function createWildlife(options) {
   const {x,y,z} = bed.pad.position;
   const eye = new Vector3(), vp = new Matrix4(), frustum = new Frustum();
   const bounds = new Sphere(new Vector3(x,y+.33*scale,z), .66*scale);
-  const { bloom:far, large } = SIGHT[quality] ?? SIGHT.low;
+  const { bloom:far, large } = sightFor(options);
   const coverage = {value:0}, dew = new Set();
   let status='waiting', distance=Infinity, seconds=0, motion, flower, plain, disposed=false;
   bed.pad.visible=false;

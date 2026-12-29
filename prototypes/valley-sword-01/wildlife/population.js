@@ -6,7 +6,7 @@ import { createCarrion } from '../carrion/index.js';
 import { ranges, settle } from './ranges.js';
 import { residents } from './residents.js';
 import { stoneGrazers } from './stone-grazers.js';
-import { CROWD, SIGHT } from './sight.js';
+import { CROWD, sightFor } from './sight.js';
 import { arrive } from '../../../game/wildlife/arrive.js';
 
 function cinders(ctx,site,eye) {
@@ -83,7 +83,7 @@ async function guardian(ctx,site,nestAt,eye) {
 export function population(ctx,{load,ratAt,nestAt}) {
   const {scene,targets,player,obstacles,quality}=ctx;
   const sites=ranges(), memory=new Map(), slots=[];
-  const snails=stoneGrazers(ctx,load), sight=SIGHT[quality] ?? SIGHT.low, crowd=CROWD[quality] ?? CROWD.low;
+  const snails=stoneGrazers(ctx,load), sight=sightFor(ctx), crowd=CROWD[quality] ?? CROWD.low;
   // A camp takes its place well before it can be seen.
   const around=Math.max(70,...Object.keys(crowd).map(kind=>sight[kind]+16),sight.vent+16);
   let ox=Infinity,oz=Infinity,disposed=false;

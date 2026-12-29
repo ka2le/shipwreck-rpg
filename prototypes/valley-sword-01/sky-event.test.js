@@ -62,8 +62,26 @@ test('a passing sight delays the next shower and a fresh walk restores the openi
   sky.reset();
   sky.defer(40);
   sky.reset();
-  run(4);
+  run(18.9);
+  assert.equal(sky.raging,false);
+  run(.2);
   assert.equal(sky.raging,true);
+  sky.dispose();
+});
+
+test('storms leave several minutes between showers, even if the mole cannot find a landing',()=>{
+  const {sky,run}=walk();
+  const until=time=>run(time-sky.state().elapsed);
+  until(19+259.9);
+  assert.equal(sky.approach(),false);
+  until(286);
+  assert.equal(sky.state().showers,1);
+  until(417);
+  assert.equal(sky.state().showers,2);
+  until(592);
+  assert.equal(sky.state().showers,2);
+  until(998);
+  assert.equal(sky.state().showers,3);
   sky.dispose();
 });
 
@@ -77,7 +95,7 @@ test('the cave excludes falling debris and treasure but leaves the approach open
 test('the sky darkens, the wind rises and wreckage comes down all around, and then it clears',()=>{
   const {sky,run,carrion,scene,player,world,renderer,obstacles,terrain}=walk();
   const permanent=[...carrion];
-  run(3.7);
+  run(18.9);
   assert.equal(sky.state().eye,null);
   run(1.4);
   assert.ok(sky.state().darkness>0 && sky.state().rain<.1);
@@ -140,7 +158,7 @@ test('the sky darkens, the wind rises and wreckage comes down all around, and th
   sky.reset();
   assert.deepEqual(carrion,permanent);
   assert.equal(obstacles.length,0);
-  run(18);
+  run(34);
   assert.ok(carrion.length>permanent.length);
   sky.dispose();
   assert.deepEqual(carrion,permanent);
@@ -149,7 +167,7 @@ test('the sky darkens, the wind rises and wreckage comes down all around, and th
 
 test('the first storm spares whoever stands still, and a later one can be stepped out of',()=>{
   const {sky,race,run,player,hits,world,terrain}=walk();
-  for(let i=0;i<5;i++) { sky.reset(); race.reset(); run(18); }
+  for(let i=0;i<5;i++) { sky.reset(); race.reset(); run(34); }
   assert.deepEqual(hits,[]);
   const later=each=>{
     const before=hits.length;
@@ -226,14 +244,20 @@ test('a fish that fell is there until the last bite, and its bones a while longe
 });
 
 test('no storm interrupts combat, then the same trinket falls, lands and can be claimed once',()=>{
-  const {sky,race,run,targets,player}=walk();
+  const {sky,race,run,targets,player,terrain}=walk();
   targets.push({x:40,z:40,engaged:true,hp:1});
-  run(130);
+  run(400); // Delay both the opening and the first race.
   assert.equal(sky.state().showers,0);
   targets[0].engaged=false;
   run(20);
   assert.equal(sky.state().showers,1);
-  for(let i=0;i<6000 && !race.item;i++) run(.1);
+  // Walk past the first debris to give the mole a patch of open trail.
+  Object.assign(player,{z:14,y:terrain.height(player.x,14)+1.62});
+  run(242);
+  assert.equal(sky.state().showers,1);
+  assert.equal(race.item,null);
+  for(let i=0;i<190 && !race.item;i++) run(.1);
+  assert.ok(race.item);
   assert.ok(race.item.source.y>race.item.y+12);
   assert.ok(sky.state().showers>=2 && sky.state().drops.length>=2);
   const {showers}=sky.state(), {stolen}=race.state();

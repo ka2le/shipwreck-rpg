@@ -3,6 +3,7 @@
 export async function createWonders(ctx, modules) {
   const places=[];
   for (const [path,create] of Object.entries(modules)) {
+    if(create===null) continue; // An archived wonder may still have a direct start.
     const feature=await create(ctx);
     places.push({name:path.split('/').at(-2),feature});
   }

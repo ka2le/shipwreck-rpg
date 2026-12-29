@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advance,startPose,turn,defaultQuality,resolution} from '../shared/walk.js';
+import {advance,startPose,turn,defaultQuality,resolution,EXTRA_HIGH} from '../shared/walk.js';
 
 const meadow = {
   spawn:{x:0,z:0,pitch:.1,yaw:0},
@@ -33,8 +33,8 @@ test('initial detail and resolution scale on phones and integrated graphics',()=
   assert.equal(defaultQuality(true,'RTX'),'phone');
   assert.equal(defaultQuality(false,'ANGLE (Intel UHD Graphics 630)'),'low');
   assert.equal(defaultQuality(false,'GeForce RTX'),'high');
-  for(const [quality,max] of [['phone',940*540],['low',1280*720],['high',1920*1080]]){
-    assert.ok(3840*2160*resolution(3840,2160,2,quality)**2<=max+1);
+  for(const [quality,max] of [['phone',940*540],['low',1280*720],['high',1920*1080],[EXTRA_HIGH,2560*1440]]){
+    assert.ok(Math.abs(3840*2160*resolution(3840,2160,2,quality)**2-max)<1);
     assert.equal(resolution(640,360,1,quality),1);
   }
 });

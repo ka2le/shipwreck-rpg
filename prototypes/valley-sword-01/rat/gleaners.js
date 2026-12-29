@@ -1,5 +1,5 @@
 import { Rand, TAU } from '../../valley-01/util.js';
-import { SIGHT } from '../wildlife/sight.js';
+import { sightFor } from '../wildlife/sight.js';
 import { onSwordTrail, realmAt } from '../realms.js';
 import { createRat } from './index.js';
 
@@ -10,7 +10,7 @@ const gap=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 // undergrowth, take one each and slip away again once it is gone. They want the fish, not a fight.
 export function createGleaners(ctx,ratAt,seed=83) {
   const {player,targets,carrion,terrain,constrain,clearPath,height,quality}=ctx;
-  const {rats:sight,small:steps}=SIGHT[quality] ?? SIGHT.low, most=quality==='phone' ? 2 : 3;
+  const {rats:sight,small:steps}=sightFor(ctx), most=quality==='phone' ? 2 : 3;
   const pack=[];
   let random, wait, age;
 

@@ -6,6 +6,16 @@ For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead
 
 For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## A quieter walk
+
+How does the trail feel with more time between storms? [Take the hill trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rats-hill). Walk forward and sidestep as the octo-rat comes down the slope. Watch its back and tentacles as it turns across uneven ground. **R** repeats the approach. For a closer look at two animals together, try the [pair on Moonbell ridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=spur-rats-0&quality=extra-high).
+
+- [Wait in the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=storm). The first gust comes about 19 seconds into a clear walk. Later storms are roughly five to nine minutes apart. Fights and sheltered places can delay them. Rain, falling fish, wreckage and the race for treasure still move at the same speed.
+- [Look across Moonbell ridge on Extra High](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=extra-high). Compare the distant trees and grass with **High** under **Display and controls** → **Detail**. Extra High reduces haze, carries detail farther and allows up to 2560 × 1440 pixels. Choose a lower setting if movement feels slow.
+- The Tidewheel and the Flying fish and Flying squid windsocks are set aside. Their old links still visit the same shores and riverbank. The [rigs](wonders/skycatchers/index.js) and [switch](wonders/skycatchers/place.js) are kept for a later walk.
+
+Compare the [previous valley](https://github.com/ka2le/shipwreck-rpg/tree/20a407c/prototypes/valley-sword-01).
+
 ## A living valley
 
 Can you tell what moved through the grass before you see it? [Start beside the wildflowers](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=butterflies). Look just right of centre for copper wings on the pink flowers. Take two steps forward with **W**, back away with **S** and wait for the butterflies to land again.
@@ -13,7 +23,6 @@ Can you tell what moved through the grass before you see it? [Start beside the w
 - [Walk into Deep wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow). Push through the ferns, follow the fallen trunk to the right and look up through the gap it left. Try **T** and **sunlit glade** to walk out of the densest trees.
 - [Watch the Cuphorn](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=drinking-cuphorn). Wait for the bull to wade out for a drink, then slip past on the left. Press **R** and try going straight away. Watch where the grass bends as it charges.
 - [Step onto the gravel bar](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=gravel-bar). Wade in, then step back to see the rings spread across the stones. Look for an older bend on dry ground.
-- [Find the Tidewheel](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=tidewheel). A ship's wheel turns in the wind on the east shore. Listen for both bells. Look for two more pieces of salvaged sailcloth across the lake and upriver.
 
 Try the [other walks in Teleport](travel/README.md#reading-the-valley) or compare the [previous valley](https://github.com/ka2le/shipwreck-rpg/tree/68024f2/prototypes/valley-sword-01).
 
@@ -178,7 +187,7 @@ Does getting up on a stone feel like something your own body does? [Enter the gr
 
 When the whirlpool opens, do you look for cover or run for the treasure? [Enter the grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/), stand still for about four seconds and look at the gap between the trees. Compare it with [the previous walk](https://github.com/ka2le/shipwreck-rpg/tree/6ff69b6/prototypes/valley-sword-01).
 
-- **Storms.** Outside of fights one comes every minute or two. Fish, planks, barrels and crates land all over the valley and some of them fly straight at you. Step out of the shadows on the ground. A plank costs 8 health, a barrel or crate 16 and a ship's bow 45. The forest sways around the eye, and a heavy piece bends the trees where it lands. Break crates, barrels and chests open with the sword. Octo-rats run for the fallen fish and strip them to the bones.
+- **Storms.** Fish, planks, barrels and crates land all over the valley and some of them fly straight at you. Step out of the shadows on the ground. A plank costs 8 health, a barrel or crate 16 and a ship's bow 45. The forest sways around the eye, and a heavy piece bends the trees where it lands. Break crates, barrels and chests open with the sword. Octo-rats run for the fallen fish and strip them to the bones.
 - **Wounds.** Health only comes back from a potion, 45 at a time. Press **Q** or tap the flask. Every walk starts with three.
 - **Satchel.** Press **I** or tap it to see the potions and the treasure. There are sixteen trinkets and artefacts to find. Pick one up to turn it around. They come from storms, wreckage and the slain, though often nothing drops. A wreck-mole races you for the small ones. None of them does anything yet.
 - **Ledges.** Walk off any edge. Three metres are free, ten cost about half your health and about seventeen kill. Steep ground turns a fall into a slide. Step off the [log bridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?start=bridge) and the river catches you. Swim ashore and climb the scree below the bridge to get back up.
@@ -264,7 +273,7 @@ Look for reef snails on the mossy stones to your right before the first fish. On
 
 Follow the path downhill to the fork. The right trail passes the waterfall and the reef snails. The left trail climbs. Each has another lone rat. Both paths lead to a warm shelf. Watch the Ventback patrol the eggs. It lets you pass on the trail. If you go closer and it raises its shoulders and opens its jaw, sidestep or leave the shelf. One tusk hit costs 90 of your 100 health.
 
-Stand still at the start for the first gust, about four seconds in. Look up between the branches as the sky darkens, then back down the trail. Follow the moving spiral by ear as rain, fish and wreckage come down around you. On the way to the sword, the rats stay by their meals. Farther down the valley they race for fresh fish.
+Stand still at the start for the first gust, about 19 seconds in. Look up between the branches as the sky darkens, then back down the trail. Follow the moving spiral by ear as rain, fish and wreckage come down around you. On the way to the sword, the rats stay by their meals. Farther down the valley they race for fresh fish.
 
 The open lip before the fork gives a clearer view of later showers. Listen for the whistle and ring of a falling trinket. Walk within a metre of the prize to collect it. Wait too long and a wreck-mole can take it. If you both arrive together, retreat from the claws.
 

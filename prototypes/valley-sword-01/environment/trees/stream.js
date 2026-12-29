@@ -116,7 +116,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearing
   group.name='treegen-woods';
   const near=index(trees);
   const boulders=createBoulders({rocks,land,Q,seed,rock:mats.rock,seasons,parent,near:index(rocks)});
-  const high=Q.name==='high', phone=Q.name==='phone', reach=high?48:phone?21:36;
+  const high=Q.name==='high', phone=Q.name==='phone', reach=Q.extraHigh?64:high?48:phone?21:36;
   const kinds=[...species,'elder'].map(id=>{
     const broad=!conifers.has(id);
     // The willow carries individual hanging leaves into the middle distance.
@@ -178,7 +178,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearing
   const query=(x,z,r,visit)=>{
     for(const row of rows)if(row.host.visible && row.lookup)row.lookup(x,z,r,i=>visit(row.at(i)));
   };
-  const maxResident=high?9:phone?4:7, ahead=high?12:7;
+  const maxResident=Q.extraHigh?species.length:high?9:phone?4:7, ahead=Q.extraHigh?16:high?12:7;
   let changed=true, disposed=false, lx=0,lz=0, wasRevealed, pending=0, sway=0, wasMoving=false;
   function show(x,z,revealed) {
     const distance=hypot(x,z+30);

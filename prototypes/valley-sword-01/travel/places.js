@@ -33,7 +33,7 @@ const regions={
 // from an existing approach. See README.md for registration and play checks.
 const aliases={
   rats:'octo-rats octorat single fists punches bare hands combat',
-  'rats-hill':'octorat single second left fork',
+  'rats-hill':'octorat single second left fork slope terrain footing tentacles',
   'rats-pond':'octorat single second right fork waterfall',
   'spur-rats-0':'octo-rats octorats two 2 bare hands before sword fireflies',
   sword:'fireflies blade pickup draw hilt grip glove hand fingers wrist arm',
@@ -54,7 +54,7 @@ const aliases={
   'mantleback-shore':'spores shove dodge',
   crawlers:'tiny insects beetles trees rocks punch scatter',
   'shore-shelves':'climbing high ledge two hands mantle pull up rocks shale stone outcrops',
-  overlook:'far really distant trees forest canopy horizon shade shadows',
+  overlook:'far really distant trees forest canopy horizon shade shadows extra high graphics detail fade haze',
   hull:'shoreline sparse grass waterline mud path tread',
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',
   'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'white-stag':'shapeshifter', 'earth-wave':'gravity',
@@ -91,7 +91,7 @@ export function destinations(sites,world,terrain) {
   const special=['falls','rim','white-rabbit','white-stag','earth-wave'];
   const wind=sites.filter(s=>s.id.startsWith('wind-'));
   const room=sites.find(s=>s.id==='spring-room');
-  const features=sites.filter(s=>s!==room && !wind.includes(s));
+  const features=sites.filter(s=>!s.hidden && s!==room && !wind.includes(s));
   group('Wonders',[
     ...features.map(({id,label,start,tags})=>place(id,label,start,tags)),
     ...special.map(view)
@@ -113,7 +113,7 @@ export function destinations(sites,world,terrain) {
 
   group('Trails and landmarks',[
     place('grove','Awakening Grove · start',world.spawn),
-    place('storm','Storm · treasure and wreck-mole',{...world.spawn,pitch:.35},'fish falling wreckage trinkets'),
+    place('storm','Storm · treasure and wreck-mole',{...world.spawn,pitch:.35},'fish falling wreckage trinkets showers weather rain'),
     ...overlooks.filter(s=>!special.includes(s.id)).map(s=>view(s.id)),
     ...VIEWS.map(s=>view(s.id)),view('willow'),
     place('crossroads','Crossroads',face(PLACES.cross,0,3,-.15)),

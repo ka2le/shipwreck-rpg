@@ -26,6 +26,7 @@ import { createSkyEvent } from './sky-event.js';
 import { createUpriver } from './upriver.js';
 import { createApparition } from './apparition/index.js';
 import { population } from './wildlife/population.js';
+import { sightFor } from './wildlife/sight.js';
 import { burrow, roamers } from './wildlife/ranges.js';
 import { hollowWildlife } from '../../game/wildlife/index.js';
 import { arrive, plainBones } from '../../game/wildlife/arrive.js';
@@ -33,14 +34,6 @@ import { tracks } from '../../game/wildlife/pursuit.js';
 import { worldSites } from './routes.js';
 import { fly } from './flight.js';
 import { createWonders } from './wonders/index.js';
-
-// How far off the animals of the valley can be made out, and from where plainer copies of the same models are
-// enough: [from, size of the smallest thing on it], all in metres.
-const SIGHT={
-  high:{view:160,steps:[[44,.045],[84,.09],[126,.14]]},
-  low:{view:125,steps:[[28,.06],[56,.12],[90,.19]]},
-  phone:{view:70,steps:[[16,.1],[34,.2]]},
-};
 
 const features=import.meta.glob('./wonders/*/index.js',{eager:true,import:'create'});
 
@@ -168,7 +161,7 @@ export async function encounters(options) {
   const valley=population(ctx,{load,ratAt,nestAt});
   // Dens in the woods look for their own ground when somebody comes near.
   const woods=roamers().map(site=>({...site,settle:()=>burrow(ctx.terrain,site)}));
-  const hollow=hollowWildlife(ctx,[...worldSites,...woods],load,SIGHT[quality]);
+  const hollow=hollowWildlife(ctx,[...worldSites,...woods],load,sightFor(ctx));
   const [wonders]=await Promise.all([createWonders(ctx,features),hollow.prepare(),apparition.prepare()]);
   ctx.wonders=wonders;
 

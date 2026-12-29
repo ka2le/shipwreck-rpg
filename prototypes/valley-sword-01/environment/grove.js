@@ -45,6 +45,11 @@ const HIGH = {
   wild: 2048, ripples: 256, // the lower wood's own leaves and the tile its water moves with
   needles: 768, // height of the fir sprays, which are read at arm's length
 };
+// Keep the High planting and collision survey. Spend the extra detail on each tuft and surface.
+const EXTRA_HIGH = {
+  ...HIGH, extraHigh:true, aniso:16, tile:1024, ripples:512, grassBlades:21,
+  fadeSmall:[21,34,6], fadeGrass:[27,42,6], fadeMoss:[12,19,4],
+};
 const LOW = {
   ...HIGH, name: 'low', a2c: false, aniso: 2, bark: 512, tile: 256, litter: 512, plants: 1024, spray: 512, farCell: 256, shadow: 2048,
   gx: 128, gz: 156, trunkSeg: 78, trunkRings: 48, limbSeg: 8, rootSeg: 7, trailChance: .43, branchLevels: 1, leafKeep: 0.83, leafScale: 1.21, boughCards: 5, boughSub: 1,
@@ -103,8 +108,8 @@ export function fitSun(light) {
   cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 4; cam.far = 125; cam.updateProjectionMatrix();
 }
 
-export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, camps, dense = false, fullWorld = false, flightStart, strokes, beds, rising, onForest, trees, mountains }) {
-  const Q = { ...(QUALITY[quality] || HIGH), fullWorld };
+export async function createGrove({ scene, renderer, quality = 'high', extraHigh = false, seed = 1, populate, clearings, camps, dense = false, fullWorld = false, flightStart, strokes, beds, rising, onForest, trees, mountains }) {
+  const Q = { ...(extraHigh ? EXTRA_HIGH : QUALITY[quality] || HIGH), fullWorld };
   seed = (Math.abs(Math.floor(seed)) || 1) % 100000;
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -126,6 +131,8 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   tex.water = waterTile(seed, Q.ripples); await breathe();
 
   const terrain = makeTerrain(noise), shared = createShared(tex), flex = new FlexField(), boughs = new Boughs(terrain);
+  // The valley blends this density into its mountain haze, including the view through a gate.
+  if(extraHigh) shared.uFogP.value.x*=.6;
   shared.uSunC = { value:new THREE.Color() }; // sunlight as it is now, for what is drawn outside three's lights
   Object.assign(shared, surroundings(fullWorld));
   const dodge = createDodge(shared);
@@ -216,7 +223,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   sway.material=kin(sway.material,{fade:[33,44,0]}); // one mesh about the origin, so this counts from there
   const upperBounds=new THREE.Box3(new THREE.Vector3(-30,-6,-22),new THREE.Vector3(30,26,30));
   const frustum=new THREE.Frustum(), vp=new THREE.Matrix4();
-  const wildlife=await populate({scene,renderer,quality,seed,shared,tex,mats,noise,terrain:wide,habitats});
+  const wildlife=await populate({scene,renderer,quality,extraHigh,seed,shared,tex,mats,noise,terrain:wide,habitats});
   let travel=shadowTravel(sun,renderer,shared);
   // The walker and the view through a gate each keep one shadow, stationary until that eye moves.
   // Clone the opening fit now, before the travel routine moves it. The GPU map is lazy.

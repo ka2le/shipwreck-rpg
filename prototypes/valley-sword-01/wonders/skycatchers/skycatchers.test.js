@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { createWonders } from '../index.js';
-import { create, rigging } from './index.js';
+import { create, raiseMasts, rigging } from './index.js';
 import { sites } from './place.js';
 
 test('one tidewheel and two differently cut windsocks per world, independent of visit order',()=>{
@@ -19,11 +19,24 @@ test('one tidewheel and two differently cut windsocks per world, independent of 
   assert.equal(dyes.size,2);
 });
 
-test('returning across the valley, retry and R all reuse the original masts',async()=>{
+test('the current walk registers no skycatcher models, sounds or collisions, even at their old starts',async()=>{
+  const scene=new Scene(), player={};
+  const walk=await createWonders({scene,player},{'./skycatchers/index.js':create});
+  for(const {start} of sites) {
+    Object.assign(player,start);
+    walk.reset();
+    walk.view(0,0);
+    assert.deepEqual(walk.state(),{});
+    assert.equal(scene.children.length,0);
+  }
+  walk.dispose();
+});
+
+test('when restored, returning across the valley, retry and R all reuse the original masts',async()=>{
   const scene=new Scene(), player={}, roots=[], sounds=[];
   const terrain={height:(x,z)=>x*.03+z*.01,solid:(x,z,r)=>roots.push({x,z,r})};
   const forest={ctx:{},muted:false,sound:(...args)=>sounds.push(args)};
-  const walk=await createWonders({scene,player,terrain,forest,seed:17653},{'./skycatchers/index.js':create});
+  const walk=await createWonders({scene,player,terrain,forest,seed:17653},{'./skycatchers/index.js':raiseMasts});
   const originals=scene.children.slice();
   assert.equal(originals.length,sites.length);
   for(const site of [...sites,...sites.slice().reverse()]) {

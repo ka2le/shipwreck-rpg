@@ -1,6 +1,7 @@
 import { Vector3, Quaternion } from 'three';
 import { Rand } from '../../valley-01/util.js';
 import { draw } from '../satchel/treasures.js';
+import { firstRaceDelay, nextRaceDelay } from '../sky-timing.js';
 
 const scale = 3.35;
 export const coin = new Vector3(.197, .022, .159); // Ship coin centre at the authored pinch.
@@ -61,18 +62,20 @@ function landing(ctx, random, first, previous, peek) {
 export function createRace(ctx, cue=()=>{}, seed=Math.floor(Math.random()*2**32)) {
   const p = ctx.player;
   const chance = Rand(seed+1); // what falls has no say in when it falls
-  let random, stats, item, mole, next, peek, previous;
+  let random, stats, item, mole, next, peek, previous, awaitingDrop;
   function reset() {
     random = Rand(seed);
     stats = {elapsed:0,drops:0,collected:0,stolen:0,peeks:0,slashes:0,hits:0};
     item = mole = previous = null;
-    next = ctx.sky ? random.range(58,84) : random.range(18,34); // after the storm that opens the walk
+    next = ctx.sky ? firstRaceDelay(random) : random.range(18,34);
+    awaitingDrop = false;
     peek = false;
   }
   // A peek takes the place of a race. Start a fresh quiet stretch after
   // the last item or burrow disappears, regardless of who claimed it.
   function rest() {
-    next = stats.elapsed+(ctx.sky ? random.range(62,112) : random.range(45,95));
+    next = stats.elapsed+(ctx.sky ? nextRaceDelay(random) : random.range(45,95));
+    awaitingDrop = false;
     peek = !peek && random()<.2;
   }
   function enter(phase) {
@@ -109,11 +112,15 @@ export function createRace(ctx, cue=()=>{}, seed=Math.floor(Math.random()*2**32)
     const now = stats.elapsed += dt;
     // One schedule for the cloud and the treasure. A peek gets the same
     // shower of wreckage, but no prize. Never call in a storm during combat.
-    if(ctx.sky && !item && !mole && now>=next-3.5 &&
-        !ctx.targets.some(t=>t.hp && t.engaged) && ctx.sky.approach()) {
-      next=Math.max(next,now+3.5);
-      // Some storms bring the mole nothing to race for.
-      if(random()<.35) { rest(); return; }
+    if(ctx.sky && !item && !mole && now>=next-3.5) {
+      if(!awaitingDrop) {
+        // A delayed opening or a sheltered spot can hold back the cloud.
+        // Start the drop clock only when this storm actually arrives.
+        if(ctx.sky.opening || ctx.targets.some(t=>t.hp && t.engaged) || !ctx.sky.approach()) return;
+        if(random()<.35) { rest(); return; }
+        awaitingDrop=true;
+        next=now+3.5;
+      } else if(!ctx.sky.raging) { rest(); return; }
     }
     if(!item && !mole && now>=next) {
       if(ctx.targets.some(t=>t.hp && t.engaged)) { next = now+4; return; }

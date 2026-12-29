@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { createWalkRenderer, gpuName, showWalkError } from '../../site/walk-renderer.js';
 import {setupStudies} from '../../site/studies.js';
-import { startPose, resolution, qualities } from '../../shared/walk.js';
+import { startPose, resolution, qualities, EXTRA_HIGH } from '../../shared/walk.js';
 import { Forest } from '../../site/sound.js';
 import { enterShortcut, walkingControls } from '../../site/input.js';
 import { retreat } from './trail.js';
@@ -51,7 +51,7 @@ const errors=[];
 speed.value=read('speed')||'1';
 speed.oninput=()=>save('speed',speed.value);
 const requested=args.get('quality')||read('quality');
-quality.value=qualities.includes(requested)?requested:touch?'phone':'low';
+quality.value=requested===EXTRA_HIGH || qualities.includes(requested) ? requested : touch?'phone':'low';
 byId('fps').checked=read('meter')==='yes';
 meter.hidden=!byId('fps').checked;
 byId('fps').onchange=()=>{
@@ -347,15 +347,17 @@ async function boot(){
     if(!renderer.getContextAttributes().antialias) edges=createEdges(renderer);
     resize();
     let terrain,shared,tex,mats,noise;
-    const seed=17653;
-    world=await createGrove({scene,renderer,quality:quality.value,seed,clearings,camps:grounds(),dense:true,fullWorld:true,beds:{clearings,shapeGround,garden:GARDEN},rising:true,trees,mountains,
+    // Keep High's model recipes for every character, landmark and wonder. Only the display adds a tier.
+    const seed=17653, extraHigh=quality.value===EXTRA_HIGH;
+    const detail={quality:extraHigh ? 'high' : quality.value,extraHigh};
+    world=await createGrove({scene,renderer,...detail,seed,clearings,camps:grounds(),dense:true,fullWorld:true,beds:{clearings,shapeGround,garden:GARDEN},rising:true,trees,mountains,
       strokes:preview ? [...STROKES,...painter.loadStrokes()] : undefined,
       populate(options) {
         ({terrain,shared,tex,mats,noise}=options);
         return createWildlife({...options,bites,reduced,onModelError:fail});
       }
     });
-    portals=createPortals({scene,world,renderer,quality:quality.value,shared,sound:forest,pose,seed,save:!travel,
+    portals=createPortals({scene,world,renderer,...detail,shared,sound:forest,pose,seed,save:!travel,
       open:args.get('portals')==='all' ? GATES.map(g=>g.id) : []});
     entry=portals.start(args.get('start')) ?? entry;
     const destinations=guide?.destinations(sites,world,terrain);
@@ -369,7 +371,7 @@ async function boot(){
     }catch{/* Start normally if preferences are unavailable. */}
     reset(start);
     await world.prepareTrees(pose);
-    combat=await encounters({arms:arms(args.get('arms')),read,save,scene,renderer,camera,canvas,quality:quality.value,forest,reduced,touch,
+    combat=await encounters({arms:arms(args.get('arms')),read,save,scene,renderer,camera,canvas,...detail,forest,reduced,touch,
       player:pose,world,shared,terrain,tex,mats,noise,seed,bites,portals,moved:()=>route.resume(pose),active:()=>active,hold,muted:()=>forest.muted,reset,fail});
     if(start) {
       pose.hp=Math.min(pose.maxHp,Math.max(1,start.hp || pose.maxHp));

@@ -1,5 +1,5 @@
 import { WebGLRenderer } from 'three';
-import { defaultQuality, qualities } from '../shared/walk.js';
+import { defaultQuality, EXTRA_HIGH, qualities } from '../shared/walk.js';
 
 export function gpuName(gl) {
   const ext=gl.getExtension('WEBGL_debug_renderer_info');
@@ -56,9 +56,10 @@ export function openWalkContext(canvas,antialias) {
 }
 
 export function createWalkRenderer(canvas,quality,{touch,requested,edgePass=false}) {
-  const automatic=!qualities.includes(requested);
+  const extraHigh=quality.value===EXTRA_HIGH;
+  const automatic=!extraHigh && !qualities.includes(requested);
   if(automatic && edgePass && !touch) quality.value=probeQuality();
-  const antialias=!touch && (edgePass ? quality.value==='high' : quality.value!=='phone');
+  const antialias=!touch && (edgePass ? extraHigh || quality.value==='high' : quality.value!=='phone');
   const {context,recovered}=openWalkContext(canvas,antialias);
   if(automatic) {
     if(recovered) quality.value='phone'; // Just for this visit. Leave saved settings alone.

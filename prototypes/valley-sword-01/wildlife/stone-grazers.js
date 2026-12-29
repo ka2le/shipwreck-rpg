@@ -5,7 +5,7 @@ import { makeHabitats } from '../../living-grove-01/wildlife/habitats.js';
 import { inGrove, release } from '../../living-grove-01/wildlife/index.js';
 import { createMotion as graze } from '../../living-grove-01/motion-snail/index.js';
 import amber from '../../reef-snail-01/model/reef-snail.glb?url';
-import { SIGHT, dissolve } from './sight.js';
+import { sightFor, dissolve } from './sight.js';
 import { farther } from '../../../game/wildlife/distant.js';
 import { arrive } from '../../../game/wildlife/arrive.js';
 import turquoise from '../../reef-snail-01/model/reef-snail-turquoise.glb?url';
@@ -71,7 +71,7 @@ export function stoneGrazers(ctx,load) {
     piles.push(m);
   });
   const matrix=new Matrix4(), normal=new Matrix3();
-  const cap=quality==='phone'?2:3, far=quality==='phone'?12:32, {small}=SIGHT[quality] ?? SIGHT.low;
+  const cap=quality==='phone'?2:3, far=quality==='phone'?12:32, {small}=sightFor(ctx);
   const pool=[[],[]];
   let models,out=false,disposed=false,ox=Infinity,oz=Infinity,revision=-1;
   const ready=Promise.all([amber,turquoise].map(load)).then(async data=>{

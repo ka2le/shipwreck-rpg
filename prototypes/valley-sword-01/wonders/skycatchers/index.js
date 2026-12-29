@@ -1,6 +1,6 @@
 import { Group } from 'three';
 import { Rand } from '../../../valley-01/util.js';
-import { sites } from './place.js';
+import { installed, sites } from './place.js';
 import { paint } from './rig.js';
 import { tidewheel } from './wheel.js';
 import { windsock } from './windsock.js';
@@ -18,7 +18,9 @@ export function rigging(seed) {
   }));
 }
 
-export function create({seed,scene,player,terrain,shared,tex,forest}) {
+export const create=installed ? raiseMasts : null;
+
+export function raiseMasts({seed,scene,player,terrain,shared,tex,forest}) {
   const material=paint(shared,tex), cloth=paint(shared,tex,true);
   const models=rigging(seed).map(({site,pattern})=>{
     const {x,z,id,craft,start}=site, helm=craft==='helm';
