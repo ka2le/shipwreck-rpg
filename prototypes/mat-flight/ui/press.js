@@ -40,29 +40,6 @@ export function press(el,act,{early=false}={}) {
   el.addEventListener('click',e=>{ if(plain(e)) act(e); });
 }
 
-// For grown-ups: a finger has to stay for a second, while a ring fills up. A
-// child who taps everything never gets there, and a quick tap lets the ring
-// start, to show what it wants. A mouse or a key opens at once.
-export function hold(el,act) {
-  let timer, since=0, finger=false;
-  const stop=()=>{
-    clearTimeout(timer);
-    timer=setTimeout(()=>el.classList.remove('filling'),450-(performance.now()-since));
-  };
-  el.addEventListener('pointerdown',e=>{
-    finger=e.pointerType!=='mouse';
-    if(!finger || hasty(e)) return;
-    // Sliding off the button lets go of it.
-    if(el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    clearTimeout(timer);
-    since=performance.now();
-    el.classList.add('filling');
-    timer=setTimeout(()=>{ el.classList.remove('filling'); act(e); },1000);
-  });
-  for(const type of ['pointerup','pointerleave','pointercancel']) el.addEventListener(type,stop);
-  el.addEventListener('click',e=>{ if(plain(e) || (!finger && !hasty(e))) act(e); });
-}
-
 // A near miss between two pictures goes to the closest one.
 export function nearest(group,{clientX:x,clientY:y}) {
   let best, least=Infinity;

@@ -298,11 +298,25 @@ export function clayWorld({tex={},sun,light,sky,bounce,glow,high,horizon,low,fog
       const few=still.slice(i,i+10);
       for(const o of few) o.layers.enable(1);
       scene.overrideMaterial=flat;
-      aside(()=>{ renderer.autoClear=!i; renderer.render(scene,cam); });
-      scene.overrideMaterial=null;
+      try { aside(()=>{ renderer.autoClear=!i; renderer.render(scene,cam); }); }
+      finally { scene.overrideMaterial=null; }
       for(const o of few) o.layers.disable(1);
     }
     for(const o of still) o.layers.enable(1);
+    // A restored WebGL context has no pixels in the shadow texture. Restore
+    // the same static layer, including stretches now outside the rider's view.
+    scene.userData.restoreShadows=()=>{
+      const hidden=[];
+      for(const o of still) for(let p=o;p;p=p.parent) {
+        if(!p.visible) { hidden.push(p); p.visible=true; }
+      }
+      scene.overrideMaterial=flat;
+      try { aside(()=>renderer.render(scene,cam)); }
+      finally {
+        scene.overrideMaterial=null;
+        for(const p of hidden) p.visible=false;
+      }
+    };
     shared.uShade.value=depthTexture;
     shared.uShadeStep.value.set(1.5/width,1.5/height);
     shared.uShadeM.value.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.4993, 0,0,0,1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);

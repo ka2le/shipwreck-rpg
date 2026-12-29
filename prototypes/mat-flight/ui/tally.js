@@ -9,6 +9,7 @@ export const starPicture=clean=>picture(clean?star:starAgain);
 // One place per star along the top of the flight, and the hearts below.
 export function createTally(root) {
   const row=root.querySelector('#row'), text=root.querySelector('#stars span'), lives=root.querySelector('#lives');
+  document.documentElement.style.setProperty('--star','url("'+star+'")');
   let flying=[];
   function fill(slot,clean) {
     slot.append(starPicture(clean));
@@ -19,6 +20,8 @@ export function createTally(root) {
       for(const img of flying) img.remove();
       flying=[];
       row.parentNode.style.setProperty('--n',total);
+      row.parentNode.style.setProperty('--half',Math.ceil(total/2));
+      row.parentNode.classList.toggle('long',total>10);
       row.innerHTML=('<span class="slot">'+place+'</span>').repeat(total);
       text.textContent='0 / '+total;
     },
@@ -49,7 +52,7 @@ export function createTally(root) {
     },
     hearts(on,left,all) {
       lives.hidden=!on || !all;
-      lives.setAttribute('aria-label',left+' extra '+(left===1?'life':'lives')+' left');
+      lives.setAttribute('aria-label',left+' '+(left===1?'life':'lives')+' left');
       if(lives.children.length!==all) lives.innerHTML=('<span>'+heart+'</span>').repeat(all);
       [...lives.children].forEach((el,i)=>el.classList.toggle('gone',i>=left));
     },

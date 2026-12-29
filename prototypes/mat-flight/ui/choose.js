@@ -1,11 +1,14 @@
 import { coursePictures, pacePictures, hand, riders, star } from '../art/index.js';
-import { levels } from '../levels.js';
-import { paceOf } from '../settings.js';
+import { courseTurns, levels } from '../flight.js';
 import { picture, play, ring } from './drawings.js';
 import { nearest, press } from './press.js';
 import { sparks } from './sparks.js';
 
-const animals={gentle:'Tortoise, slow',breezy:'Rabbit, faster',speedy:'Cheetah, very fast'};
+const animals={
+  gentle:'Turtle, short flight with arrows',
+  breezy:'Hare, faster, no arrows',
+  speedy:'Cheetah, fastest, no arrows, three lives',
+};
 
 // The pictures are the buttons: five little worlds and three animals.
 export function createChooser(view,{config,change,sounds,onCourse,onPlay}) {
@@ -21,7 +24,7 @@ export function createChooser(view,{config,change,sounds,onCourse,onPlay}) {
     button.append(body);
     group.append(button);
   }
-  for(const {id,name,turns} of levels) toy(courses,id,name+', '+turns.length+' stars',coursePictures[id],ring);
+  for(const {id,name} of levels) toy(courses,id,name,coursePictures[id],ring);
   for(const id in animals) toy(paces,id,animals[id],pacePictures[id],'<span class="disc"></span>');
   start.innerHTML='<span class="clay">'+play+'<span class="wait">'+ring+'</span></span>';
   start.querySelector('.wait').append(picture(star));
@@ -55,7 +58,11 @@ export function createChooser(view,{config,change,sounds,onCourse,onPlay}) {
   const chosen=group=>group.querySelector('[aria-checked=true]');
   return {
     show() {
-      const pace=paceOf(config);
+      const pace=pacePictures[config.mode] ? config.mode : null;
+      levels.forEach((level,i)=>{
+        const total=courseTurns(level,config.mode).length;
+        courses.children[i].setAttribute('aria-label',level.name+', '+total+' stars');
+      });
       for(const [group,value] of [[courses,config.level],[paces,pace]]) {
         for(const button of group.children) {
           button.setAttribute('aria-checked',String(button.value===value));

@@ -69,7 +69,7 @@ export function createResult(view,{sounds,onReady}) {
       let at=.7;
       cues=caught.map((_,i)=>{
         const cue={at,run:()=>pop(i)};
-        at+=beat*(i===6?2:1); // the seventh note is a long one
+        at+=beat*(i%7===6?2:1); // the last note of each line is a long one
         return cue;
       });
       cues.push({at:at+.1,run:close},{at:at+(perfect?1.3:.5),run:arrive});

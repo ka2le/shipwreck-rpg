@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../../shared/walk.js';
 import { createGrove } from '../valley-sword-01/environment/grove.js';
 import { lerp } from '../valley-01/util.js';
-import { offset, ease, length, levels, impactTime, newFlight } from './flight.js';
+import { offset, ease, length as shortLength, levels, impactTime, newFlight } from './flight.js';
 import { routes } from './routes.js';
 import { monsterGrove } from './monster-grove.js';
 import { snowPeaks } from './snow-peaks.js';
@@ -36,28 +36,40 @@ function rehearsal(renderer) {
   corner.texture.colorSpace=THREE.SRGBColorSpace;
   const stage=31; // a layer of its own: the reef and the candy keep what stands still on layer 1
   eye.layers.set(stage);
-  function show(scene,parts) {
+  function show(scene,parts,firstShadow) {
     const undo=[], set=(o,k,v)=>{ if(o[k]!==v) { undo.push([o,k,o[k]]); o[k]=v; } };
     for(const o of parts) {
       o.layers.enable(stage);
       set(o,'frustumCulled',false);
-      if(o.isInstancedMesh && !o.count) set(o,'count',1);
+      if(o.isInstancedMesh && o.instanceMatrix.count) set(o,'count',1);
       for(let p=o;p;p=p.parent) set(p,'visible',true);
     }
-    renderer.shadowMap.needsUpdate=true;
-    renderer.setRenderTarget(corner);
-    renderer.render(scene,eye);
-    renderer.setRenderTarget(null);
-    for(const [o,k,v] of undo.reverse()) o[k]=v;
-    for(const o of parts) o.layers.disable(stage);
+    // The tiny warm-up draws only need the shader and its buffers. Rebuilding
+    // the valley's entire shadow map for each one starves the visible flight.
+    const target=renderer.getRenderTarget(), shadows=renderer.shadowMap.needsUpdate;
+    try {
+      renderer.shadowMap.needsUpdate=firstShadow;
+      renderer.setRenderTarget(corner);
+      renderer.render(scene,eye);
+    } finally {
+      renderer.setRenderTarget(target);
+      renderer.shadowMap.needsUpdate=shadows;
+      for(const [o,k,v] of undo.reverse()) o[k]=v;
+      for(const o of parts) o.layers.disable(stage);
+    }
   }
   const whole=o=>{ while(o.parent && !o.parent.isScene) o=o.parent; return o; };
   // The riders and the animals are guests: they come over for a moment while another landscape is on the screen.
   return async (scene,parts,met,at,dressed,pause)=>{
-    scene.traverse(o=>{ if(o.isLight) o.layers.enable(stage); });
+    // The first pass must allocate a depth texture for each shadow sampler.
+    let firstShadow=false;
+    scene.traverse(o=>{
+      if(!o.isLight) return;
+      o.layers.enable(stage);
+      if(o.castShadow && !o.shadow.map) firstShadow=true;
+    });
     eye.position.copy(at);
     eye.position.y+=2;
-    const gl=renderer.getContext();
     for(let i=0,n;i<parts.length;i+=n) {
       const group=whole(parts[i]), home=group.parent;
       // A new material may cost the graphics card 50 ms, so it comes alone.
@@ -65,9 +77,8 @@ function rehearsal(renderer) {
       n||=1;
       met.add(parts[i].material);
       if(home!==scene) scene.add(group);
-      dressed(()=>show(scene,parts.slice(i,i+n)));
-      if(home!==scene) home ? home.add(group) : group.removeFromParent();
-      gl.getError(); // answers when everything so far has been carried out
+      try { dressed(()=>show(scene,parts.slice(i,i+n),firstShadow && i===0)); }
+      finally { if(home!==scene) home ? home.add(group) : group.removeFromParent(); }
       await pause();
     }
   };
@@ -98,7 +109,7 @@ export async function createScene(canvas) {
   });
   world.look({sky:5.2,sun:7,exposure:1.08});
   clearDay(scene);
-  let since=0, active;
+  let since=0, active, selected;
   // Lets the course on the screen draw a picture before the work goes on.
   env.breathe=()=>new Promise(done=>{
     const on=()=>setTimeout(()=>{ since=performance.now(); done(); },0);
@@ -131,18 +142,14 @@ export async function createScene(canvas) {
   const usual={tone:renderer.toneMapping,exposure:renderer.toneMappingExposure};
   // A course may bring its own way of turning light into colours: look:{tone, exposure}.
   const dress=land=>{ const {tone,exposure}=land?.look ?? usual; renderer.toneMapping=tone; renderer.toneMappingExposure=exposure; };
-  const dressed=land=>work=>{ dress(land); try { return work(); } finally {
-    dress(active);
-    if(land===active) renderer.shadowMap.needsUpdate=true; // only the part shown last throws a shadow just now
-  } };
-  // Several courses may be in the making. The one somebody waits for goes first, then the rest of the one on
-  // the screen, and last what nobody has asked for yet.
-  const jobs=new Set(), wanted=new Set();
-  const rank=({level,rest})=>rest ? (worlds[level]===active ? 1 : 2) : wanted.has(level) ? 0 : 3;
-  function turns(job) {
-    jobs.add(job);
-    return async()=>{ do await env.breathe(); while([...jobs].some(j=>rank(j)<rank(job))); };
-  }
+  const dressed=land=>work=>{ dress(land); try { return work(); } finally { dress(active); } };
+  // Only the chosen course spends time on the GPU. Rapid taps can suspend
+  // a build midway. Picking it again resumes at the same step, without polling.
+  const waiting=new Map(), busy=new Set();
+  const turns=level=>async()=>{
+    await env.breathe();
+    while(level!==selected) await new Promise(resolve=>waiting.set(level,resolve));
+  };
   // Compiles whatever is new to a landscape and draws it once out of sight, one material at a time.
   async function warm(land,parts,at,pause) {
     const as=dressed(land), tone=(land.look ?? usual).tone, fresh=parts.filter(o=>!land.warm.has(o));
@@ -171,7 +178,7 @@ export async function createScene(canvas) {
     eye.position.copy(at(0)).add(new THREE.Vector3(Math.sin(yaw)*6,2,Math.cos(yaw)*6));
     eye.rotation.set(0,yaw,0);
     eye.updateMatrixWorld();
-    land.update(0,0,0,eye);
+    land.update(0,0,0,eye,shortLength);
     land.openings(newFlight({level}),0);
     land.scene.updateMatrixWorld();
     sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
@@ -180,40 +187,53 @@ export async function createScene(canvas) {
       return !(o.isInstancedMesh && !o.count) && (!o.frustumCulled || sight.intersectsObject(o));
     });
   }
-  // Build in steps while the current landscape keeps flying. Safe to call again. The course is there as soon as
-  // its first picture is complete. ahead: nobody waits for it, it is only good to have.
-  function prepare(level,{ahead=false}={}) {
-    if(!ahead && !worlds[level]) wanted.add(level);
+  // The chosen course is there as soon as its first picture is complete.
+  function prepare(level) {
+    selected=level;
+    waiting.get(level)?.();
+    waiting.delete(level);
     pending[level]??=(async()=>{
-      const job={level}, pause=turns(job), mine={...env,breathe:pause}, route=routes[level];
+      const pause=turns(level), mine={...env,breathe:pause}, route=routes[level];
+      busy.add(level);
       try {
         const land=await make[level](mine);
         await pause();
-        land.openings=await createOpenings(land.scene,mine,route,levels.find(l=>l.id===level).turns,land.obstacle);
-        await wildlife.prepare?.(level);
+        land.openings=await createOpenings(land.scene,mine,route,levels.find(l=>l.id===level).longTurns,land.obstacle);
+        await wildlife.prepare(level,pause);
         await pause();
         Object.assign(land,{warm:new WeakSet(),keys:new Set(),met:new Set()});
         await warm(land,[...opening(land,level),...troupe.flatMap(root=>drawn(root))],route.at(0),pause);
         worlds[level]=land;
         rests[level]=finish(level,land,route.at(0));
-      } finally { jobs.delete(job); wanted.delete(level); }
+      } catch(error) {
+        busy.delete(level);
+        delete pending[level];
+        throw error;
+      }
     })();
     return pending[level];
   }
   // The rest of a course follows while the child looks around or is already flying: what comes into view
   // farther on, and the animals who live there, one by one.
   async function finish(level,land,at) {
-    const job={level,rest:true}, pause=turns(job);
+    const pause=turns(level);
     try {
       await warm(land,drawn(land.scene),at,pause);
       await wildlife.complete?.(level,{pause,warm:()=>warm(land,drawn(wildlife.group),at,pause)});
-    } catch(error) { console.warn('Part of a course is missing',level,error); } finally { jobs.delete(job); }
+    } catch(error) { console.warn('Part of a course is missing',level,error); } finally { busy.delete(level); }
   }
   function select(level) {
     active=worlds[level];
     dress(active);
     active.scene.add(...troupe);
     renderer.shadowMap.needsUpdate=true;
+  }
+  function restore() {
+    // Three re-uploads ordinary buffers. Maps baked into render targets
+    // must be drawn again, including the ones for previously visited courses.
+    for(const land of Object.values(worlds)) land.scene.userData.restoreShadows?.();
+    renderer.shadowMap.needsUpdate=true;
+    dress(active);
   }
 
   // The part of the screen left free for the riders before and after a
@@ -223,8 +243,8 @@ export async function createScene(canvas) {
   // What the friends feel: since when they cheer for a star or have missed one, and where they look.
   const mood={index:0,clock:0,cheered:-9,missed:-9,look:0,up:0,trouble:false};
   function draw(flight,time,dt,{party=null}={}) {
-    const {distance:s,turns,level}=flight;
-    pixels.begin(s>0 && s<length && !jobs.size);
+    const {distance:s,turns,level,length}=flight;
+    pixels.begin(s>0 && s<length && !busy.has(level));
     if(!active || active!==worlds[level]) select(level);
     const {at,heading}=routes[level], valley=level==='forest';
     const portrait=clamp((1.22-camera.aspect)/.75,0,1);
@@ -261,7 +281,7 @@ export async function createScene(canvas) {
     mat.update(time,dt,bank,{look:mood.look*(1-cover),up:mood.up*(1-cover),wind:1-.65*cover,cheer:time-mood.cheered,oops:time-mood.missed,party,star:flight.index});
     ribbon.update(routes[level],s,time,{x,y,bob,stars:flight.index,total:turns.length,calm:reduced,fade:1-Math.min(1,cover*1.6)});
     beat.value=time;
-    // The first ring pops up as the friends turn to fly. Before that it would peek out behind the logo.
+    // The first star comes into view as the friends turn to fly.
     const goal=active.openings({...flight,distance:s-40*cover},time);
 
     // Independent chase camera. Let the mat lead a turn, then follow it
@@ -270,7 +290,7 @@ export async function createScene(canvas) {
     let lift=0;
     for(const g of turns) if(g.dir==='Up') lift+=ease((s-g.s+33)/10)*ease((g.s+8-s)/14);
     let duck=valley?ease((s-114)/10)*(1-ease((s-153)/9)):0;
-    if(!valley) for(const g of turns) if(g.dir==='Down') duck+=ease((s-g.s+10)/9)*ease((g.s+10-s)/6);
+    for(const g of turns) if(g.dir==='Down' && (!valley || g.s>shortLength)) duck+=ease((s-g.s+10)/9)*ease((g.s+10-s)/6);
     let arch=0;
     for(const g of turns) if(g.x && (!valley || g.kind==='tree')) arch+=ease((s-g.s+6)/7)*(1-ease((s-g.s-5)/6));
     const falls=valley?ease((s-65)/12)*(1-ease((s-78)/10)):0;
@@ -319,10 +339,10 @@ export async function createScene(canvas) {
       star.x=(spot.x*.5+.5)*innerWidth;
       star.y=(.5-spot.y*.5)*innerHeight;
     }
-    active.update(s,time,dt,camera);
+    active.update(s,time,dt,camera,length);
     wildlife.update(level,s,time,dt,camera);
     renderer.render(active.scene,camera);
     pixels.end();
   }
-  return {draw,prepare,star,has:level=>!!worlds[level],whole:level=>rests[level],frame(rect){ free=rect; }};
+  return {draw,prepare,restore,star,whole:level=>rests[level],frame(rect){ free=rect; }};
 }

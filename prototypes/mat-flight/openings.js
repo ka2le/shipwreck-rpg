@@ -1,12 +1,12 @@
-// The golden rings with their stars, and what the riders steer around in the valley.
+// The stars and what the riders steer around in the valley.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Geo, Rand, TAU, place, sweep } from '../valley-01/util.js';
-import { gloss, halo, ringShape, starShape, twinkles } from './shine.js';
+import { gloss, starShape, twinkles } from './shine.js';
 import { ease } from './flight.js';
 
-const { sin, exp, min, max }=Math, V=THREE.Vector3;
-const RING=1.86, TUBE=.25, LINE=.05, STAR=.88, POP=.9; // the inner edge lies outside the 1.69 metres of the opening
+const { sin, min, max }=Math, V=THREE.Vector3;
+const STAR=1.08, POP=.9;
 const unlit=color=>new THREE.MeshBasicMaterial({color,toneMapped:false,side:THREE.DoubleSide});
 const golden=unlit('#ffbd24'), light=unlit('#fff6a1');
 function mesh(group,geometry,material,x=0,y=0,z=0) {
@@ -102,20 +102,18 @@ function balloons(group, side) {
   bunting(group,side ? [[-5,1.5],[-3,.6],[-.25,1.2]] : [[-5,1.55],[0,.85],[5,1.55]]);
 }
 
-// One ring with its star. Two of these take turns along a course.
+// Two stars take turns so that one can sparkle as the next comes into view.
 let shapes;
 function treasure() {
-  shapes??={ring:ringShape(RING,TUBE),star:starShape(),back:starShape({face:false,rings:4})};
-  const root=new THREE.Group(), rim=new THREE.Group(), star=new THREE.Group();
-  const gold=gloss(), edge=gloss({puff:LINE}), shine=gloss({shine:.55,shade:'#f39a35'}), outline=gloss({puff:.055});
-  rim.add(new THREE.Mesh(shapes.ring,edge),new THREE.Mesh(shapes.ring,gold));
+  shapes??={star:starShape(),back:starShape({face:false,rings:4})};
+  const root=new THREE.Group(), star=new THREE.Group();
+  const shine=gloss({shine:.55,shade:'#f39a35'}), outline=gloss({puff:.055});
   star.add(new THREE.Mesh(shapes.back,outline),new THREE.Mesh(shapes.star,shine));
-  const glow=halo({radius:RING}), twinkle=twinkles({radius:RING});
-  glow.position.z=-.3;
-  glow.renderOrder=14; twinkle.renderOrder=16;
-  root.add(glow,rim,star,twinkle);
+  const twinkle=twinkles();
+  twinkle.renderOrder=16;
+  root.add(star,twinkle);
   root.visible=false;
-  return {root,rim,star,glow,twinkle,gold,edge,outline};
+  return {root,star,twinkle,outline};
 }
 const bounce=k=>{ k=min(1,max(0,k))-1; return 1+2.4*k*k*k+1.4*k*k; };
 
@@ -147,15 +145,15 @@ export async function createOpenings(scene,env,{at,heading},turns,obstacle) {
   }
   let last=0, clock=0;
   // Returns the star the riders are heading for, or null between openings.
-  return function update({distance,hidden,index},t) {
+  return function update({distance,hidden,index,turns},t) {
     const reveal=hidden ? 28 : 35;
     if(index===last+1 && t-clock<.5) gates[last].caught=t;
     else if(index<last) for(const g of gates) g.caught=-1e9;
     last=index; clock=t;
     let next=null;
-    for(const {gate,group,flags} of gates) {
+    for(const [i,{gate,group,flags}] of gates.entries()) {
       const gap=gate.s-distance;
-      group.visible=gap>-10 && (gate.kind==='ice' || gap<120);
+      group.visible=i<turns.length && gap>-10 && gap<(gate.kind==='ice' ? 360 : 120);
       // Raise the flags like a curtain once the riders are through, or they would hang in front of them.
       if(flags) flags.position.y=3.4*ease((1.2-gap)/3);
     }
@@ -163,41 +161,33 @@ export async function createOpenings(scene,env,{at,heading},turns,obstacle) {
       // The next opening of this rig, unless the one before is still bursting into sparkles.
       let k=index%2===r ? index : index+1;
       if(k===index+1 && index && t-gates[index-1].caught<POP) k=index-1;
-      const opening=gates[k], gap=opening ? opening.gate.s-distance : -1, age=opening ? t-opening.caught : 9, gone=k<index;
+      const opening=k<turns.length && gates[k], gap=opening ? opening.gate.s-distance : -1, age=opening ? t-opening.caught : 9, gone=k<index;
       rig.root.visible=!!opening && (gone ? age<POP : gap>-1 && gap<reveal);
       if(!rig.root.visible) return;
-      const {gate,group}=opening, {root,rim,star,glow,twinkle,gold,edge,outline}=rig;
+      const {gate,group}=opening, {root,star,twinkle,outline}=rig;
       root.position.set(gate.x,gate.y+.57,.4).applyMatrix4(group.matrixWorld);
       root.rotation.y=heading(gate.s);
       if(gone) {
-        const p=age/POP, q=min(1,age/.34), out=1-(1-p)**3;
+        const p=age/POP, q=min(1,age/.34);
         root.scale.setScalar(1);
-        rim.scale.setScalar(1+.5*out);
-        gold.uniforms.uPuff.value=-TUBE*ease(p*1.35);
-        edge.uniforms.uPuff.value=LINE-(TUBE+LINE)*ease(p*1.35);
-        rim.visible=p<.74;
         star.scale.setScalar(STAR*(1+.5*sin(q*Math.PI))*(1-q*q*q));
         star.visible=q<1;
         star.rotation.set(0,star.rotation.y+.4,0);
         star.position.y+=.05*(1-q);
-        glow.scale.setScalar(1+.8*out);
-        glow.material.uniforms.uShow.value=(1+1.5*exp(-(((age-.1)/.09)**2)))*(1-ease(p*1.1));
         twinkle.material.uniforms.uPop.value=max(.001,p);
         return;
       }
       if(!next || k===index) next=star;
       // From afar everything is drawn a little larger, so that the shape reads on a small screen.
       root.scale.setScalar(bounce((reveal-gap)/6)*(1+.32*ease((gap-12)/16)));
-      rim.visible=star.visible=true;
-      rim.scale.setScalar(1+.012*sin(t*3));
+      star.visible=true;
       const far=ease((gap-10)/22);
-      gold.uniforms.uPuff.value=0; edge.uniforms.uPuff.value=LINE*(1+1.3*far); outline.uniforms.uPuff.value=.055*(1+1.3*far);
-      glow.scale.setScalar(1); glow.material.uniforms.uShow.value=1;
+      outline.uniforms.uPuff.value=.055*(1+1.3*far);
       twinkle.material.uniforms.uPop.value=0;
-      // The star looks at the children, turns once around now and then, and rises above the riders' heads.
+      // Spin face-on so that even a quick turn never hides the silhouette.
       const u=(t/5.2+k*.37)%1, twirl=ease((u-.86)/.14);
       star.position.set(0,.1*sin(2.2*t)+.55*ease((11-gap)/7),.1);
-      star.rotation.set(.08*sin(1.7*t),TAU*twirl+.3*sin(1.4*t),.12*sin(2*t));
+      star.rotation.set(.08*sin(1.7*t),.3*sin(1.4*t),TAU*twirl+.12*sin(2*t));
       star.scale.setScalar(STAR*(1+.05*sin(4.4*t)));
     });
     return next;

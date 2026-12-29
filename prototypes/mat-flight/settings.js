@@ -5,8 +5,34 @@ import { picture } from './ui/drawings.js';
 const byId=id=>document.getElementById(id);
 const storage='shipwreck.mat-flight.controls';
 
-// Which preset the three numbers add up to, if any.
-export const paceOf=config=>Object.keys(presets).find(id=>Object.entries(presets[id]).every(([key,n])=>config[key]===n));
+// A custom speed or steering choice does not change the selected animal.
+export const customized=config=>Object.entries(presets[config.mode]).some(([key,value])=>config[key]!==value);
+
+// Old saves only recorded the sliders. Upgrade recognizable presets once,
+// keeping custom timings, manual switches and the actual number of attempts.
+const oldTimings={gentle:[7,4,4],breezy:[10,2.5,1],speedy:[14,1.5,.25],turbo:[22,.6,0]};
+export function savedSettings(prefs) {
+  const mode=Object.hasOwn(presets,prefs?.mode) ? prefs.mode : null;
+  const old=!mode && Object.keys(oldTimings).find(id=>{
+    const [speed,duration,grace]=oldTimings[id];
+    return prefs?.speed===speed && prefs.duration===duration && prefs.grace===grace;
+  });
+  const config={
+    ...presets[mode || old || 'gentle'],
+    level:levels.find(level=>level.id===prefs?.level)?.id ?? levels[0].id,
+    sound:prefs?.sound!==false,
+  };
+  if(!prefs) return config;
+  if(!old) {
+    for(const key of ['speed','duration','grace']) if(Number.isFinite(prefs[key])) config[key]=prefs[key];
+  }
+  if(!old || prefs.hidden || prefs.crashes || (prefs.fails??2)!==2) {
+    for(const key of ['hidden','crashes']) if(typeof prefs[key]==='boolean') config[key]=prefs[key];
+  }
+  if(Number.isFinite(prefs.lives)) config.lives=prefs.lives;
+  else if(Number.isFinite(prefs.fails)) config.lives=prefs.fails+1;
+  return config;
+}
 
 export function setupSettings(onChange) {
   const settings=byId('settings');
@@ -14,23 +40,20 @@ export function setupSettings(onChange) {
   const choices=[...byId('presets').children];
   let prefs;
   try { prefs=JSON.parse(localStorage.getItem(storage)); } catch {}
-  const config={
-    ...presets.gentle, fails:2, hidden:prefs?.hidden===true, crashes:prefs?.crashes===true,
-    level:levels.find(level=>level.id===prefs?.level)?.id ?? levels[0].id,
-    sound:prefs?.sound!==false,
-  };
-  // Keep the original three sliders and sound setting from earlier flights.
+  const config=savedSettings(prefs);
+  // Let each slider clamp saved values to its supported range and step.
   for(const input of ranges) {
-    input.value=Number.isFinite(prefs?.[input.id]) ? prefs[input.id] : config[input.id];
-    config[input.id]=input.valueAsNumber;
-    input.oninput=()=>{ config[input.id]=input.valueAsNumber; adjust(); };
+    const key=input.name || input.id;
+    input.value=config[key];
+    config[key]=input.valueAsNumber;
+    input.oninput=()=>{ config[key]=input.valueAsNumber; adjust(); };
   }
   // Each switch and its setting. The arrows are saved the other way round.
   const switches=[['arrows','hidden',false],['crashes','crashes',true],['sound','sound',true]];
   for(const [id,key,on] of switches) byId(id).oninput=e=>{ config[key]=e.target.checked===on; adjust(); };
 
-  // The same animals as on the choose screen, so a grown-up can tell which
-  // of these numbers the child has picked.
+  // Only picking a preset resets manual edits. Changing the course, pausing
+  // and replaying all keep them, including the sound switch.
   for(const choice of choices) {
     if(pacePictures[choice.value]) choice.prepend(picture(pacePictures[choice.value]));
     choice.onclick=()=>change('pace',choice.value);
@@ -42,17 +65,17 @@ export function setupSettings(onChange) {
     adjust();
   }
   function adjust(save=true) {
-    const waits=waitsForPilot(config), pace=paceOf(config);
+    const waits=waitsForPilot(config);
     for(const input of ranges) {
-      const n=config[input.id];
+      const key=input.name || input.id, n=config[key];
       input.value=n;
-      const value=input.id==='speed' ? n+' m/s' : input.id==='fails' ? String(n) :
-        input.id==='grace' && waits ? 'Wait for me' : n+' s';
+      const value=key==='speed' ? n+' m/s' : key==='lives' ? String(n) :
+        key==='grace' && waits ? 'Wait for me' : n+' s';
       input.setAttribute('aria-valuetext',value);
       input.style.setProperty('--at',(n-input.min)/(input.max-input.min));
       settings.querySelector('output[for="'+input.id+'"]').value=value;
     }
-    for(const choice of choices) choice.setAttribute('aria-pressed',String(choice.value===pace));
+    for(const choice of choices) choice.setAttribute('aria-pressed',String(choice.value===config.mode));
     for(const [id,key,on] of switches) byId(id).checked=config[key]===on;
     byId('steering').hidden=!config.hidden;
     byId('allowance').hidden=!config.crashes;

@@ -1,5 +1,5 @@
 // What glitters: glossy gold, soft glows and sparkles. None of it depends on the light of a course, so the
-// ring and the star look the same under water, in the snow and in the autumn wood.
+// stars look the same under water, in the snow and in the autumn wood.
 import * as THREE from 'three';
 import { Rand, TAU } from '../valley-01/util.js';
 import { Clay, rgb } from './clay.js';
@@ -47,35 +47,11 @@ export function gloss({puff=0,ink='#8f4308',shade='#e58a2e',shine=.75,side}={}) 
 const airy={transparent:true,depthWrite:false,toneMapped:false,fog:false,blending:THREE.CustomBlending,
   blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor};
 
-// A soft ring of light. Inside it hangs a thin film of blue and violet, against which a golden star stands out
-// in the snow as well as among yellow leaves.
-export function halo({radius=1.86,color='#ffd666',film=['#59b8ff','#7d52e8']}={}) {
-  const material=new THREE.ShaderMaterial({...airy,name:'halo',
-    uniforms:{uTime:beat,uShow:{value:1},uR:{value:radius},uColor:{value:new THREE.Color(color)},uFilm:{value:film.map(c=>new THREE.Color(c))}},
-    vertexShader:'varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader:`uniform float uTime,uShow,uR; uniform vec3 uColor,uFilm[2]; varying vec2 vP;
-      void main(){
-        float r=length(vP), a=atan(vP.y,vP.x), d=(r-uR)/.62;
-        float rim=exp(-d*d)*(.62+.1*sin(uTime*2.2)), rays=.5+.5*sin(a*10.+uTime*.6);
-        float veil=smoothstep(uR+.05,uR-.12,r)*(.5+.1*rays+.05*sin(uTime*1.7+vP.y*3.))*mix(1.,.72,smoothstep(.3,1.,r/uR));
-        float swirl=smoothstep(-1.1,1.2,vP.y+.35*sin(vP.x*1.6+uTime*.8));
-        gl_FragColor=vec4(mix(uFilm[1],uFilm[0],swirl),1.);
-        ${display}
-        vec3 c=gl_FragColor.rgb;
-        gl_FragColor=vec4(uColor,1.);
-        ${display}
-        rim*=uShow; veil*=min(uShow,1.);
-        gl_FragColor=vec4(c*veil*(1.-rim*.5)+gl_FragColor.rgb*rim,min(1.,veil+rim*.5));
-      }`
-  });
-  return new THREE.Mesh(new THREE.PlaneGeometry(7.2,7.2),material);
-}
-
-// Four-pointed twinkles around a ring. uPop from 0 to 1 throws them outwards.
-export function twinkles({radius=1.86,count=30,seed=5,size=.34}={}) {
+// A scatter of sparks, thrown outwards on contact.
+export function twinkles({count=28,seed=5,size=.34}={}) {
   const R=Rand(seed), at=[], how=[];
   for(let i=0;i<count;i++) {
-    const a=(i+R())/count*TAU, r=radius+R.range(-.34,.5);
+    const a=(i+R())/count*TAU, r=R.range(.86,1.94);
     at.push(Math.cos(a)*r,Math.sin(a)*r,R.range(-.25,.35));
     how.push(R(),R.range(.55,1.2),R.range(1.1,2.6),R());
   }
@@ -160,12 +136,4 @@ export function starShape({face=true,rings=7}={}) {
     }
   }
   return g.build();
-}
-
-export function ringShape(radius=1.86,tube=.25) {
-  const g=new THREE.TorusGeometry(radius,tube,16,84), n=g.attributes.position.count, c=[];
-  const a=new THREE.Color('#ffcf33'), b=new THREE.Color('#fff0a0'), p=g.attributes.position, k=new THREE.Color();
-  for(let i=0;i<n;i++) { const r=Math.hypot(p.getX(i),p.getY(i)); k.copy(a).lerp(b,Math.max(0,(radius-r)/tube)*.55); c.push(k.r,k.g,k.b); }
-  g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
-  return g;
 }

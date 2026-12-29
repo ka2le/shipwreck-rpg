@@ -32,10 +32,10 @@ export function heading(distance) {
 export const turns=levels[0].turns;
 
 export const presets = {
-  gentle:{ speed:7, duration:4, grace:4 },
-  breezy:{ speed:10, duration:2.5, grace:1 },
-  speedy:{ speed:14, duration:1.5, grace:0.25 },
-  turbo:{ speed:22, duration:.6, grace:0 }
+  gentle:{ mode:'gentle', speed:10, duration:4, grace:4, hidden:false, crashes:false, lives:3 },
+  breezy:{ mode:'breezy', speed:14, duration:.85, grace:0, hidden:true, crashes:false, lives:3 },
+  speedy:{ mode:'speedy', speed:19, duration:.45, grace:0, hidden:true, crashes:true, lives:3 },
+  turbo:{ mode:'turbo', speed:22, duration:.6, grace:0, hidden:false, crashes:false, lives:3 }
 };
 export const wait = 4;
 export const waitsForPilot=settings=>settings.grace===wait && !settings.hidden && !settings.crashes;
@@ -49,10 +49,15 @@ const hold = 9;
 const nose=1.5;
 const reach=24;
 
+// A manual adjustment changes the controls immediately. The route and its
+// tally are fixed at takeoff, even if a different animal is picked in pause.
+export const courseTurns=(level,mode='gentle')=>mode==='gentle' ? level.turns : level.longTurns;
 export function newFlight(settings={}) {
   const level=levels.find(l=>l.id===settings.level) ?? levels[0];
+  const {mode='gentle'}=settings;
   return {
-    level:level.id, turns:level.turns, distance:0, index:0,
+    level:level.id, turns:courseTurns(level,mode), length:mode==='gentle' ? length : length*2,
+    distance:0, index:0,
     time:0, retry:0, firstTries:0, retried:false, prompt:false,
     caught:[], // one entry per star so far, true when it took a single try
     turnAt:null, bank:null, landing:null, hidden:!!settings.hidden,
@@ -96,7 +101,7 @@ function miss(f,settings) {
   f.time=0;
   if (settings.crashes) {
     f.fails++;
-    f.fatal=f.fails>(settings.fails??0);
+    f.fatal=f.fails>=(settings.lives??1);
     f.crash=impactTime;
   } else {
     f.retry=.8;
@@ -144,7 +149,7 @@ export function advance(f,settings,dt,elapsed=f.time+dt) {
   const gate=f.turns[f.index];
   if (f.retry || f.crash) return recover(f,gate,dt);
   if (!gate || f.turnAt!==null) {
-    f.distance=Math.min(length,f.distance+dt*settings.speed);
+    f.distance=Math.min(f.length,f.distance+dt*settings.speed);
     if (gate && f.distance>=gate.s) pass(f,gate);
     return;
   }

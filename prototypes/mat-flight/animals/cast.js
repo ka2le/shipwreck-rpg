@@ -19,9 +19,6 @@ import { ready, snowkeel } from './snowkeel.js';
 const { sin, cos, atan2, hypot, max, min }=Math;
 const { damp }=MathUtils;
 const glb=url=>new GLTFLoader().loadAsync(url.href);
-// The rigs load these themselves. Naming them here puts them in the offline list, which only follows the
-// files of the game's own modules, and lets them all download at the same time.
-const fetched=urls=>Promise.all(urls.map(url=>fetch(url).then(r=>r.arrayBuffer()).catch(()=>{})));
 
 // The animals of the valley without their encounters: nobody is hunted here. Each entry builds one model
 // and returns {root, show(home,time,dt,pass)}, where pass is how many metres the riders have gone past it.
@@ -121,10 +118,6 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
 
   // Grazes with its rack of hanging moss and lifts its head for the riders.
   async function whiteStag() {
-    const files=fetched([new URL('../../../game/wildlife/rimeantler/stag.glb',import.meta.url),
-      new URL('../../../game/wildlife/rimeantler/ermine.webp',import.meta.url),
-      new URL('../../../game/wildlife/rimeantler/veins.webp',import.meta.url)]);
-    await files;
     const root=new Group(), height=(x,z)=>ctx.height(x,z), deer=stag(ctx,height);
     await deer.ready;
     const moss=garden(root,deer.head,height,true);
@@ -197,10 +190,6 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
 
   // The great tortoise munches leaves with a whole garden on its back. In the lake it swims with its head up.
   async function mantleback() {
-    await fetched([new URL('../../../game/wildlife/mantleback/hide.webp',import.meta.url),
-      new URL('../../../game/wildlife/mantleback/scute.webp',import.meta.url),
-      new URL('../../../game/wildlife/mantleback/humus.webp',import.meta.url),
-      new URL('../../../game/wildlife/mantleback/honey.webp',import.meta.url)]);
     const beast=mantle(ctx,{x:0,z:0,yaw:0,seed:1313,point:(x,z)=>new Vector3(x,0,z)}), [bed]=beast.root.children;
     await beast.ready;
     const a={time:0,alarm:0,impact:0,side:1,turn:0,pace:0,stride:0,thud:0,state:'feed',strike:new Vector3(),gills:new Vector3()}, up=new Vector3();
@@ -239,8 +228,9 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
   async function cuphorn() {
     const {scene:body}=await glb(new URL('../../../game/wildlife/cuphorn/cuphorn.glb',import.meta.url));
     await limitMaps(body,'phone');
-    const root=new Group(), cow=cup(Object.create(ctx,{cuphorn:{value:body}}),root), skull=body.getObjectByName('Skull');
-    const a={drive:0,phase:0,turn:0,side:1,pain:0,impact:0,work:1,brace:0,raise:0,thrust:0,state:'dig'};
+    // Hooves and spilling water keep their height callback between courses.
+    const root=new Group(), cow=cup({...ctx,cuphorn:body,height:(x,z)=>ctx.height(x,z)},root), skull=body.getObjectByName('Skull');
+    const a={drive:0,phase:0,turn:0,side:1,pain:0,impact:0,work:1,sip:0,brace:0,raise:0,thrust:0,state:'dig'};
     let last, look=0;
     return {...dress(root),show(home,time,dt,pass) {
       const {x,z,yaw,side,turn=.8}=home, fresh=last!==home, attention=passing(pass);
@@ -256,8 +246,6 @@ export function cast({ctx,shared,limitMaps,inGrove}) {
 
   // Sits on its stone and blows up the red balloon under its beak when somebody comes.
   async function bird() {
-    await fetched([new URL('../../../game/wildlife/alarmcaller/feathers.webp',import.meta.url),
-      new URL('../../../game/wildlife/alarmcaller/gular.webp',import.meta.url)]);
     const wren=songbird('phone'), mood={voice:0,air:.4,effort:0,flinch:0,fall:0,side:1};
     await wren.ready;
     wren.model.scale.setScalar(1.75);

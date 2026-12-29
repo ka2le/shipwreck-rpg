@@ -69,42 +69,46 @@
     <button id="tune" class="gear" aria-haspopup="dialog"></button>
   </dialog>
   <dialog id="settings" aria-labelledby="heading">
-    <h2 id="heading">For grown-ups</h2>
-    <div id="timing">
-      <div id="presets" class="choices" role="group" aria-label="Difficulty">
-        <button value="gentle">Gentle</button>
-        <button value="breezy">Breezy</button>
-        <button value="speedy">Speedy</button>
-        <button value="turbo">Turbo</button>
+    <div id="controls">
+      <h2 id="heading">For grown-ups</h2>
+      <div id="timing">
+        <div id="presets" class="choices" role="group" aria-label="Difficulty">
+          <button value="gentle">Turtle</button>
+          <button value="breezy">Hare</button>
+          <button value="speedy">Cheetah</button>
+          <button value="turbo">Turbo</button>
+        </div>
+        <p id="route-info"></p>
+        <label for="speed">Flying speed <output for="speed"></output></label>
+        <input id="speed" type="range" min="4" max="28" step="1">
+        <label for="duration">Turn time <output for="duration"></output></label>
+        <input id="duration" type="range" min=".25" max="7" step=".05">
+        <label for="grace">Extra time <output for="grace"></output></label>
+        <input id="grace" type="range" min="0" max="4" step=".05">
       </div>
-      <label for="speed">Flying speed <output for="speed"></output></label>
-      <input id="speed" type="range" min="4" max="28" step="1">
-      <label for="duration">Turn time <output for="duration"></output></label>
-      <input id="duration" type="range" min=".25" max="7" step=".05">
-      <label for="grace">Extra time <output for="grace"></output></label>
-      <input id="grace" type="range" min="0" max="4" step=".05">
-    </div>
-    <div id="rules">
-      <label class="switch">Show arrows <input id="arrows" type="checkbox" role="switch" aria-describedby="steering"></label>
-      <p id="steering">Tap an edge of the screen to steer.</p>
-      <label class="switch">Crash on a missed turn <input id="crashes" type="checkbox" role="switch"></label>
-      <div id="allowance">
-        <label for="fails">Extra lives <output for="fails"></output></label>
-        <input id="fails" type="range" min="0" max="9" step="1">
+      <div id="rules">
+        <label class="switch">Show arrows <input id="arrows" type="checkbox" role="switch" aria-describedby="steering"></label>
+        <p id="steering">Tap near an edge or use the arrow keys to steer. Longer turn times slow the mat near stars.</p>
+        <label class="switch">Lose a life on a miss <input id="crashes" type="checkbox" role="switch"></label>
+        <div id="allowance">
+          <label for="life-count">Starting lives <output for="life-count"></output></label>
+          <input id="life-count" name="lives" type="range" min="1" max="10" step="1">
+        </div>
+        <label class="switch">Sound <input id="sound" type="checkbox" role="switch"></label>
       </div>
-      <label class="switch">Sound <input id="sound" type="checkbox" role="switch"></label>
     </div>
     <div id="extras">
       <button id="fullscreen" aria-describedby="screen-status">Fullscreen</button>
       <button id="done" class="primary" autofocus>Done</button>
       <p id="screen-status" role="status"></p>
+      <p id="offline" role="status" hidden></p>
     </div>
   </dialog>
   <dialog id="error" aria-labelledby="failure">
-    <h2 id="failure">The valley couldn’t load</h2>
-    <p>Check your connection and WebGL 2 support, then try again.</p>
+    <h2 id="failure">The course couldn’t load</h2>
+    <p></p>
     <details><summary>Details</summary><pre></pre></details>
-    <button id="retry" class="primary">Retry</button>
+    <button id="retry" class="primary">Reload game</button>
   </dialog>
   <noscript>Enable JavaScript to fly with Ellie and Lumi.</noscript>
   <script type="module" src="./main.js"></script>

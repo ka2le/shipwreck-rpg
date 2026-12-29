@@ -5,6 +5,7 @@ import { fitSun, shadowTravel } from '../valley-sword-01/environment/grove.js';
 import { routes } from './routes.js';
 import { nests } from './wildlife.js';
 import { plantBatches } from './understory.js';
+import { butterflies, sunbeams } from './air.js';
 
 const {courseX,height,at,heading}=routes.weave;
 const V=T.Vector3;
@@ -92,7 +93,7 @@ function mushroom() {
 }
 
 function floorMesh(material){
-  const geo=new T.PlaneGeometry(116,441,100,390).rotateX(-Math.PI/2).translate(0,0,-184);
+  const geo=new T.PlaneGeometry(116,860,88,724).rotateX(-Math.PI/2).translate(0,0,-394);
   const p=geo.attributes.position, attrs=[];
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i), edge=smooth(.3,4,Math.abs(x-courseX(-z)));
@@ -165,20 +166,23 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
   const known=clear([[12,-4.35],[55,4.7],[88,-5],[130,4.6],[171,-4.6],[215,4.6],[268,-4.7],[310,5],[374,-4.85],
     [15,3.8],[60,-3.6],[95,3.9],[139,-4],[186,4.2],[231,-3.9],[274,3.9],[314,-4],[378,3.85]]), free=clear(nests);
   const grow=(x,z,plant)=>{ if(known(x,z)) { room=free(x,z); plant(); room=true; } };
-  for(const sign of [-1,1]) {
-    for(let row=0;row<5;row++) for(let z=18;z>-399;z-=R.range(3.2,6.6)){
+  // Keep the first trees fixed. Beyond the birches, leave open flower
+  // meadows at two bends and a scarlet grove between them.
+  for(const [from,to] of [[18,-399],[-399,-809]]) for(const sign of [-1,1]) {
+    for(let row=0;row<5;row++) for(let z=from;z>to;z-=R.range(3.2,6.6)){
+      if(row<2 && ((z<-433 && z>-474) || (z<-591 && z>-646))) continue;
       const x=courseX(-z)+sign*(R.range(7,10)+row*4.6);
       grow(x,z,()=>{
         const size=R.range(.77,1.57),y=height(x,z);
         R.pick(trunks)(x,z,size,y,size*(row?.84:.96)); // the farther rows have fewer leaves, and no bare tops above them
-        const tuft=R()<.53?amber:scarlet;
+        const tuft=R()<(z<-400 ? .5+.48*Math.sin(z*.038) : .53)?amber:scarlet;
         for(let j=0;j<(row===0?9:3);j++){
           const a=j*2.4;
           tuft(x+Math.cos(a)*1.58*size,z+Math.sin(a)*1.58*size,R.range(2.2,3.8)*size,y+size*(6+j*.61));
         }
       });
     }
-    for(let z=7;z>-381;z-=R.range(.57,1.13)){
+    for(let z=from-11;z>to+18;z-=R.range(.57,1.13)){
       const x=courseX(-z),bank=x+sign*R.range(5.2,9);
       grow(bank,z,()=>bush(bank,z,R.range(1.2,2.6)));
       const shoulder=x+sign*R.range(2.7,5.1);
@@ -193,7 +197,8 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
   }
   await breathe();
   // Giant colonies mark the launch, the two open glades and the finish.
-  for(const [s,side] of [[6,6],[24,-7],[77,7],[114,-7],[147,7],[169,7],[220,-7],[237,7],[262,7],[299,-7],[339,7],[381,7]]){
+  for(const [s,side] of [[6,6],[24,-7],[77,7],[114,-7],[147,7],[169,7],[220,-7],[237,7],[262,7],[299,-7],[339,7],[381,7],
+    [414,-7],[454,7],[498,7],[529,-7],[547,7],[587,-7],[629,7],[662,-7],[696,7],[730,-7],[751,7]]){
     const p=at(s),a=heading(s);
     const x=p.x+Math.cos(a)*side,z=p.z-Math.sin(a)*side;
     cap(x,z,R.range(2.1,3.7));
@@ -201,9 +206,33 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
     cap(x+1.6,z-2.5,1.1);
   }
 
-  function obstacle(group,{dir,x}) {
+  const light=[], wings=[];
+  for(const s of [475,487,503,662,678,693,754]) {
+    const a=heading(s), p=at(s);
+    for(const side of [-1,1]) {
+      const bank=p.clone().addScaledVector(new V(Math.cos(a),0,-Math.sin(a)),side*3.6);
+      light.push({p:bank,yaw:a,width:3.4});
+      for(let j=0;j<4;j++) wings.push(bank.clone().add(new V(R.gauss(),R.range(-.4,.9),R.gauss()*3)));
+      for(let j=0;j<55;j++) {
+        const x=bank.x+side*R.range(1,8), z=bank.z+R.gauss()*4;
+        if(Math.abs(x-courseX(-z))>4) grow(x,z,()=>cups(x,z,R.range(2,3.8)));
+      }
+    }
+  }
+  const flutter=butterflies(scene,wings,{size:.9,colors:['#66d0fa','#fffde0','#ee86ff']});
+  const sunlight=sunbeams(scene,light,{strength:.19,color:'#ffeecb'});
+
+  function obstacle(group,{dir,x,s}) {
     const geo=new Geo(),sign=Math.sign(x)||1;
     const tree=(x,y)=>limb(geo,[[x,-4],[x,.15],[x+y,4.2],[x+y*2,9.7]],.86,.31);
+    if(s===492 || s===580 || s===657) {
+      // Weave through the thick stems, just below the giant caps.
+      for(const d of [-1,6.8]) {
+        const p=new V(sign*d,0,0).applyQuaternion(group.quaternion).add(group.position);
+        cap(p.x,p.z,d<0?3.2:3.9,height(p.x,p.z),7.2,-sign*Math.PI/2);
+      }
+      return;
+    }
     if(x){
       tree(-sign*.33,-sign*.55);
       tree(sign*5.8,sign*.67);
@@ -237,6 +266,8 @@ export async function monsterGrove({scene:valley,shared,mats,renderer,breathe}) 
       shared.uFogP.value.set(.006,.018,0,.6);
       shared.uFogCool.value.setRGB(1,.67,.33);
       shared.uTime.value=time;
+      flutter(time);
+      sunlight(time);
       travel.update(camera.position,dt);
       view??=plantBatches(scene,batches);
       view(camera);

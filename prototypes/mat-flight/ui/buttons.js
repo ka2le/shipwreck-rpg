@@ -1,6 +1,5 @@
 import { coursePictures, pacePictures } from '../art/index.js';
 import { levels } from '../levels.js';
-import { paceOf } from '../settings.js';
 import { picture, play, replay } from './drawings.js';
 
 // The big buttons after a flight and in a pause.
@@ -15,10 +14,10 @@ export function dressButtons(root) {
   for(const el of root.querySelectorAll('.again')) el.innerHTML='<span class="disc"></span>'+replay;
 }
 
-// The animal in use sits inside the replay arrow. With a grown-up's own
-// timing there is none, so the course takes its place.
+// The selected animal sits inside the replay arrow, even after fine tuning.
+// Turbo has no animal, so the course takes its place.
 export function dressAgain(root,config) {
-  const pace=paceOf(config), src=pacePictures[pace] ?? coursePictures[config.level];
+  const pace=config.mode, src=pacePictures[pace] ?? coursePictures[config.level];
   for(const el of root.querySelectorAll('.again')) {
     el.dataset.pace=pacePictures[pace]?pace:'own';
     const img=el.querySelector('img');

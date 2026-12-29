@@ -3,10 +3,12 @@ import { Geo, Rand, TAU, place, sweep } from '../valley-01/util.js';
 import { kin, melt } from '../valley-sword-01/environment/leaf.js';
 import { plantView, STEP } from '../valley-sword-01/environment/vegetation.js';
 import { LAKE, PLACES } from '../valley-sword-01/environment/valley/geography.js';
-import { at, heading, turns } from './flight.js';
+import { levels } from './flight.js';
+import { fullLength, routes } from './routes.js';
 import { butterflies, sunbeams } from './air.js';
 
 const { abs, sin, cos }=Math;
+const { at, heading }=routes.forest, turns=levels.find(l=>l.id==='forest').longTurns;
 
 // Thaw just the winter pocket on this flight. Ground tiles are recycled as
 // the camera travels, so check the snow channel once per new tile version.
@@ -67,7 +69,7 @@ function sapwood() {
 }
 
 function beside(s,d) {
-  const a=heading(s), back=Math.min(0,s), p=at(s);
+  const a=heading(s), back=Math.min(0,s)+Math.max(0,s-fullLength), p=at(s);
   p.x+=d*cos(a)-back*sin(a);
   p.z-=d*sin(a)+back*cos(a);
   return p;
@@ -82,7 +84,7 @@ export function createUnderstory({scene, terrain, mats, seed, touch, thaw, clear
   function batch(name,reach,{cast=false,base,geometry,...look}={}) {
     const source=scene.getObjectByName(name);
     if(touch && !cast) reach*=.84;
-    const material=base===mats.bark ? melt(base,[reach*.78,reach,reach*.08]) :
+    const material=base===mats.bark || base===mats.rock ? melt(base,[reach*.78,reach,reach*.08]) :
       kin(base||source.material,{fade:[reach*.58,reach,reach*.12],...look});
     const matrices=[];
     geometry ||= source.geometry;
@@ -106,6 +108,7 @@ export function createUnderstory({scene, terrain, mats, seed, touch, thaw, clear
     gold:batch('kingcup',32),
   };
   const path=Array.from({length:202},(_,i)=>at(i));
+  for(let s=380;s<=fullLength;s+=2) path.push(at(s));
   const close=(x,z,r)=>path.some(p=>(p.x-x)**2+(p.z-z)**2<r*r);
   const reserved=(s,d)=>clearings.some(([along,side,r])=>(s-along)**2+(d-side)**2<(r+1)**2);
   const falls=(s,d)=>s>57 && s<94 && d>0;
@@ -196,23 +199,53 @@ export function createUnderstory({scene, terrain, mats, seed, touch, thaw, clear
     for(let i=0;i<3;i++) plant('moonbell',s+i*.38,d+R.gauss()*.28,R.range(1.15,1.68));
   }
 
+  // The river mouth. Rocky islets with low green crowns give way to a
+  // wooded bank. By the last bend the river is narrow enough for a canopy.
+  const stone=batch('stone',104,{base:mats.rock,cast:true});
+  for(const [s,d,size] of [[418,12,4],[433,-14,5],[447,16,6],[460,-9,3],[472,10,4],[480,-18,6],
+    [500,12,4],[508,-11,5],[519,15,7],[535,-12,6],[542,11,5],[560,-15,6],[588,11,4]]) {
+    const p=beside(s,d);
+    for(let i=0;i<10;i++) {
+      const a=i*TAU/9, r=i?size*.73:0, k=i?R.range(.29,.55):1;
+      stone(place(p.x+sin(a)*r,LAKE-.21,p.z+cos(a)*r,a,size*k,null,0,size*k*.75));
+    }
+    const y=LAKE+.45*size;
+    const wood=place(p.x,y,p.z,R()*TAU,.74,null,0,.53+size*.095);
+    rear(wood); crown(wood);
+    for(let i=0;i<8;i++) {
+      const a=i*2.4, r=size*.4;
+      plants.shrub(place(p.x+sin(a)*r,y-.1,p.z+cos(a)*r,a,R.range(1.1,2.1)));
+    }
+  }
+  for(const sign of [-1,1]) {
+    for(let s=553;s<810;s+=R.range(4.5,7.8)) tree(s,sign*R.range(7.5,11),true);
+    for(let s=568;s<827;s+=R.range(3.2,5.6)) tree(s,sign*R.range(13,25),false);
+    for(let s=550;s<810;s+=R.range(1.1,2)) {
+      const d=sign*R.range(5.5,10);
+      if(reserved(s,d)) continue;
+      plant(R.pick(['bracken','spruce','shrub','sedge']),s,d,R.range(1.3,2.3),.15);
+      const flower=R.pick(['pink','gold','violet','moonbell']);
+      for(let j=0;j<4;j++) plant(flower,s+R.gauss(),d+R.gauss(),R.range(1.7,2.9));
+    }
+  }
+
   // The first thing the friends fly over is a flower bed, in the light between the crowns.
   for(const [name,s,d] of [['pink',-2.5,-2.4],['anemone',-1,2.5],['gold',.6,-2.9],['violet',1.4,2.9],['anemone',2.6,-1.9],['pink',3.2,2],['gold',4.6,-2.4],
     ['pink',5.6,-1.6],['anemone',6,1.7],['gold',6.6,2.6],['violet',7.4,-2.3],['pink',9,2.2],['gold',10,-2],['anemone',11.5,2.1],['pink',13,-2.2]]) {
     for(let i=0;i<13;i++) plant(name,s+.75*R.gauss(),d+.42*R.gauss(),R.range(2.3,3.5),.6);
   }
   const over=(s,d,h=0)=>{ const p=beside(s,d); p.y=Math.max(p.y,terrain.height(p.x,p.z)+.5)+h; return p; };
-  const wings=butterflies(group,[[4,-1.9,.6],[7,2.1,.9],[11,-2.5,1.2],[18,2.1,.9],[31,2.6,1],[44,-2.6,.8],[59,2.4,1],[98,2.5,.8],[121,-2.6,1],[158,2.5,.9],[176,-2.6,1]]
+  const wings=butterflies(group,[[4,-1.9,.6],[7,2.1,.9],[11,-2.5,1.2],[18,2.1,.9],[31,2.6,1],[44,-2.6,.8],[59,2.4,1],[98,2.5,.8],[121,-2.6,1],[158,2.5,.9],[176,-2.6,1],
+    [469,2.6,1],[492,-3,1],[521,3,.6],[563,-2.2,1.2],[613,-2,.6],[616,2.4,1.1],[635,2.6,.7],[673,-2,.85],[698,2.2,.7],[718,3,1],[749,-2.1,.85],[761,3,.9]]
     .map(p=>over(...p)),{colors:['#ffc21f','#fff3cf','#6fc3ff','#ff8a2b'],size:.8});
-  const beams=sunbeams(group,[[7,3],[13,-3.4],[23,3.6],[34,-4],[47,2.6],[59,-3.2],[98,-3],[112,3.4],[148,-3.2],[161,3.2],[174,-3.4]]
+  const beams=sunbeams(group,[[7,3],[13,-3.4],[23,3.6],[34,-4],[47,2.6],[59,-3.2],[98,-3],[112,3.4],[148,-3.2],[161,3.2],[174,-3.4],
+    [554,-3],[581,-3.8],[620,3.1],[632,-2.8],[657,3.6],[690,3.5],[712,-4],[724,-3.1],[752,3.2],[765,-3.5]]
     .map(([s,d])=>({p:over(s,d,-.5),yaw:heading(s)})),{strength:.16});
 
   const view=plantBatches(group,batches);
   return {
     update(s,time,dt,camera){
       if(s<100) thaw.update();
-      group.visible=s<290;
-      if(!group.visible) return;
       view(camera);
       wings(time);
       beams(time);

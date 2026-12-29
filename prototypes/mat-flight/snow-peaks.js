@@ -93,7 +93,7 @@ async function mountains(scene,noise,mat,breathe){
     if(i%14000===13999) await breathe();
     const x=position.getX(i),z=position.getZ(i);
     const d=abs(x-courseX(-z));
-    const belt=smooth(24,163,d), far=smooth(399,602,-z);
+    const belt=smooth(24,163,d), far=smooth(714,913,-z);
     const n=noise.ridge(x*.007,z*.008,6), crags=noise.fbm(x*.022,z*.024,4);
     const range=69+158*n+38*crags+18*cos(z*.043)+far*48;
     const valley=22+24*n+16*crags;
@@ -146,13 +146,26 @@ function glaciers(scene,rock,ice){
   // descent, then a long open stretch across the cloud sea to the summit.
   for(const [s,d,top,w] of [[6,-15,-3,7],[14,26,-6,9],[50,32,1,7],[65,-26,-9,8],
     [94,-21,7,9],[123,36,-21,11],[162,-20,13,8],[170,22,10,8],[201,19,3,6],
-    [239,-36,-13,9],[275,31,-5,9],[317,-28,6,9],[354,-34,-8,9],[383,20,-7,9]]){
+    [239,-36,-13,9],[275,31,-5,9],[317,-28,6,9],[354,-34,-8,9],[383,20,-7,9],
+    [408,34,-8,9],[424,-25,7,8],[448,19,4,7],[473,22,10,7],[492,-28,14,9],[516,-21,6,8],
+    [542,28,-7,10],[579,-33,-8,9],[596,25,5,8],[617,-22,14,7],[630,24,16,8],[648,-26,7,9],
+    [681,36,-14,8],[709,-21,-8,7],[723,25,-5,9],[755,-30,3,9],[768,20,-4,9]]){
     const p=at(s),a=heading(s);
     const x=p.x+d*cos(a),z=p.z-d*sin(a),y=p.y+top;
     crag(geo,R,x,y,z,w,w*.89,Math.sign(d)*.31);
     for(let i=0;i<12;i++){
       const u=R.gauss()*.43;
       crystal(glass,R,x+u*w,y-.61,z+R.gauss()*w*.39,R.range(1,6),R.range(.44,1.4),u*2);
+    }
+  }
+  // The route dives twice between tall cliffs. Long prisms grow inwards
+  // from either wall and stop well above the flight path.
+  for(const s of [452,466,480,621,632,643]) {
+    const p=at(s), a=heading(s);
+    for(const side of [-1,1]) for(let i=0;i<6;i++) {
+      const x=side*R.range(12,18), z=R.range(-5,5);
+      crystal(glass,R,p.x+x*cos(a)+z*sin(a),p.y-16,p.z-x*sin(a)+z*cos(a),
+        R.range(23,39),R.range(1.7,3.1),-side*R.range(1,6));
     }
   }
   scene.add(new T.Mesh(geo.build(),rock),new T.Mesh(glass.build(),ice));
@@ -181,11 +194,16 @@ function snowman(scene,rock) {
   add(new T.CylinderGeometry(.33,.33,.5,28),'#5a2488',0,1.95,-.02);
   add(new T.TorusGeometry(.335,.045,8,28).rotateX(PI/2),'#ffc21c',0,1.77,-.02);
   const man=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.78}));
-  const s=11, side=-4.1, a=heading(s), p=at(s), geo=new Geo();
-  man.position.set(p.x+side*cos(a),p.y-.95,p.z-side*sin(a));
-  man.rotation.y=a+.42;
-  crag(geo,Rand(19),man.position.x,man.position.y+.05,man.position.z,1.75,1.6,-.12);
-  scene.add(man,new T.Mesh(geo.build(),rock));
+  const geo=new Geo();
+  for(const [s,side,size] of [[11,-4.1,1],[506,5.1,1.4],[653,-5.7,1.3],[718,4.7,1],[720,6.6,.72],[756,-4.5,1.24]]) {
+    const a=heading(s), p=at(s), figure=man.clone();
+    figure.position.set(p.x+side*cos(a),p.y-1.1*size,p.z-side*sin(a));
+    figure.rotation.y=a-Math.sign(side)*.42;
+    figure.scale.setScalar(size);
+    crag(geo,Rand(s+8),figure.position.x,figure.position.y+.05,figure.position.z,1.75,1.6,Math.sign(side)*.12);
+    scene.add(figure);
+  }
+  scene.add(new T.Mesh(geo.build(),rock));
 }
 
 function iceGate(group,{x,dir,s},rock,ice){

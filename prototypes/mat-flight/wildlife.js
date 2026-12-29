@@ -1,7 +1,6 @@
 import { Color, Group, InstancedMesh, Vector3 } from 'three';
 import { place, smooth } from '../valley-01/util.js';
-import { length } from './flight.js';
-import { routes } from './routes.js';
+import { fullLength as length, routes } from './routes.js';
 import { cast } from './animals/cast.js';
 import { glance, plan, rooms, shelves, spots } from './animals/plan.js';
 import { shelf, slopes } from './animals/ledges.js';
@@ -72,6 +71,12 @@ export async function createMatWildlife(env,camera) {
     group.add(stand);
     return stand;
   }
+  function retire(stand) {
+    stand.removeFromParent();
+    // The stand-in owns only its copied instance buffers. Skins and geometry
+    // are still used by the real animal.
+    for(const piece of stand.children) if(piece.isInstancedMesh) piece.dispose();
+  }
   const first=20; // metres that the friends look ahead before they leave
   const begins=h=>'shelf' in h ? shelves[h.shelf].s : h.s;
   function homesOf({level,ledges},who) {
@@ -101,20 +106,20 @@ export async function createMatWildlife(env,camera) {
   }
 
   // What the friends see before they leave. The picture on the screen may be of another course.
-  function prepare(level) {
+  function prepare(level,pause=env.breathe) {
     return stages[level]??=(async()=>{
       const stage={level,ledges:[],acts:[],roots:[],waiting:[]}, homes=plan[level]??=[];
-      stage.roots.push(...await build(stage,-1,first,env.breathe));
+      stage.roots.push(...await build(stage,-1,first,pause));
       for(const who of new Set(homes.filter(h=>begins(h)<=first).map(h=>h.who))) {
         const joined=await join(stage,who);
-        await env.breathe();
+        await pause();
         if(!joined) continue;
         stage.acts.push(joined.act);
         stage.roots.push(...joined.roots);
       }
       stage.waiting=stage.roots.map(understudy);
       return stages[level]=stage;
-    })();
+    })().catch(error=>{ delete stages[level]; throw error; });
   }
   // Everybody else, in the order in which the riders will meet them, while the course may already be on the screen.
   // warm makes the shaders of those in the wings, and only then do they come on.
@@ -123,8 +128,8 @@ export async function createMatWildlife(env,camera) {
       const stage=await prepare(level);
       const enlist=async roots=>{
         const stands=roots.map(understudy);
-        await warm();
-        stands.forEach(stand=>stand.removeFromParent());
+        try { await warm(); }
+        finally { stands.forEach(retire); }
         stage.roots.push(...roots);
         if(on===stage) here.add(...roots);
       };
@@ -154,7 +159,7 @@ export async function createMatWildlife(env,camera) {
   function enter(stage) {
     on=stage;
     was=-99; // whoever is there already needs no soft entrance
-    for(const stand of stage.waiting) stand.removeFromParent();
+    stage.waiting.splice(0).forEach(retire);
     for(const root of [...here.children]) root.removeFromParent();
     if(stage.roots.length) here.add(...stage.roots);
     uFogWarm.value.copy(haze[stage.level]?.warm ?? sunny);
@@ -178,14 +183,23 @@ export async function createMatWildlife(env,camera) {
       for(const act of stage.acts) {
         const {actor,homes}=act, {root,coverage,shades,show}=actor;
         const home=homes.find(h=>h.s-s<(h.far ?? actor.far ?? 32) && h.s-s>-5), far=home?.far ?? actor.far ?? 32;
-        root.visible=!!home;
+        root.visible=!!home && !act.failed;
+        if(act.failed) continue;
         // Who moves on to a home nearby comes into sight softly.
         act.seen=leap ? 1 : home===act.home ? Math.min(1,act.seen+dt/.8) : 0;
         act.home=home;
         if(!home) continue;
         coverage.value=(1-smooth(far-9,far,home.s-s))*act.seen;
         ctx.height=home.swims ? ()=>home.swims-.58 : home.shelf?.height ?? routes[level].height ?? terrain.height;
-        show(home,time,dt,s-home.s);
+        // A broken animation should only remove that animal from this
+        // course. Keep the riders, input and remaining scenery running.
+        try { show(home,time,dt,s-home.s); }
+        catch(error) {
+          root.visible=false;
+          act.failed=true;
+          console.warn('Flying Mat wildlife',level,act.who,s,error);
+          continue;
+        }
         for(const shade of shades) shade.visible=coverage.value>.6;
       }
     },

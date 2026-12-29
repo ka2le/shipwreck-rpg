@@ -1,22 +1,18 @@
 import { Forest } from '../../site/sound.js';
-import { advance, length, levels, newFlight, steer, waitsForPilot } from './flight.js';
-import { paceOf, setupSettings } from './settings.js';
+import { advance, courseTurns, levels, newFlight, steer, waitsForPilot } from './flight.js';
+import { customized, setupSettings } from './settings.js';
 import { dressAgain, dressButtons } from './ui/buttons.js';
 import { createChooser } from './ui/choose.js';
 import { createCue } from './ui/cue.js';
 import { createDissolve } from './ui/dissolve.js';
 import { gear } from './ui/drawings.js';
 import { setupFullscreen } from './ui/fullscreen.js';
-import { hasty, hold, press, settle } from './ui/press.js';
+import { press, settle } from './ui/press.js';
 import { createResult } from './ui/result.js';
 import { createSounds } from './ui/sounds.js';
 import { ripple, sparks } from './ui/sparks.js';
 import { createTally } from './ui/tally.js';
-
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
-    .catch(error=>console.warn('Offline play unavailable',error));
-}
+import { offlinePlay } from './offline.js';
 
 const byId=id=>document.getElementById(id);
 const canvas=byId('world'), arrow=byId('arrow'), guide=byId('guide');
@@ -24,9 +20,10 @@ const paused=byId('paused'), settings=byId('settings'), broken=byId('error');
 const views={choose:byId('choose'),flight:byId('hud'),result:byId('result')};
 
 const {config,change}=setupSettings(applySettings);
+const prioritize=import.meta.env.PROD ? offlinePlay(byId('offline'),config) : null;
 const wind=new Forest(!config.sound), sounds=createSounds(!config.sound);
 const screenMode=setupFullscreen(byId('fullscreen'),byId('screen-status'));
-const chooser=createChooser(views.choose,{config,change,sounds,onCourse:()=>{ eager=false; wind.pause(); bring(); },onPlay:play});
+const chooser=createChooser(views.choose,{config,change,sounds,onCourse:()=>{ eager=false; wind.pause(); bring().catch(fail); },onPlay:play});
 const tally=createTally(byId('hud')), cue=createCue(arrow,sounds);
 const result=createResult(views.result,{sounds,onReady:()=>byId('again').focus({preventScroll:true})});
 dressButtons(document);
@@ -48,13 +45,26 @@ function showSettings() {
   dressAgain(document,config);
   hearts();
   // A mark on the gear when the flight follows a grown-up's own rules.
-  const own=!['gentle','breezy','speedy'].includes(paceOf(config)) || config.hidden || config.crashes;
+  const own=customized(config) || config.mode==='turbo';
   for(const el of document.querySelectorAll('.gear')) {
     el.classList.toggle('own',own);
     el.setAttribute('aria-label','Settings for grown-ups'+(own?', changed':''));
   }
+  showRoute();
 }
-const hearts=()=>tally.hearts(config.crashes,Math.max(0,config.fails-flight.fails),config.fails);
+function showRoute() {
+  const level=levels.find(l=>l.id===config.level);
+  const total=courseTurns(level,config.mode).length;
+  const switching=paused.open && flight.turns.length!==total;
+  byId('route-info').textContent=switching
+    ? 'This flight keeps '+flight.turns.length+' stars. Start over for '+total+'.'
+    : level.name+' · '+total+' stars';
+}
+function hearts() {
+  // Reducing the limit during a flight never takes away the current life.
+  const left=flight.fatal ? 0 : Math.max(1,config.lives-flight.fails);
+  tally.hearts(config.crashes,left,config.lives);
+}
 
 // ---- One view at a time, over the same world ----
 
@@ -78,30 +88,31 @@ new ResizeObserver(layout).observe(views.choose.querySelector('.riders'));
 addEventListener('resize',()=>{
   layout();
   // The animation is paused. Redraw once after the renderer resizes.
-  if(talking()) requestAnimationFrame(()=>{ if(stage && talking()) draw(); });
+  if(talking()) requestAnimationFrame(()=>{ if(stage && shown && talking() && !broken.open) draw(); });
 });
 
 // ---- Choosing ----
 
-let shown=null, eager=false;
+let shown=null, eager=false, selection=0;
 // Bring the chosen course into view. After several quick taps only the
 // last one lands, and what is on the screen keeps moving meanwhile.
 async function bring() {
-  const level=config.level;
+  const level=config.level, request=++selection;
+  prioritize?.();
   chooser.wait(shown!==level,eager);
-  if(!stage || shown===level) return;
+  if(!stage) return;
   try { await stage.prepare(level); } catch(error) {
     // One course that fails must not end the game. Stay where it works, or
     // fall back on the first course. Only then is it a grown-up's problem.
+    if(request!==selection || !stage) return;
     const safe=shown ?? levels[0].id;
     if(level===safe) return fail(error);
     console.error(error);
-    if(level!==config.level) return;
     chooser.refuse(level);
     change('level',safe);
     return bring();
   }
-  if(level!==config.level || screen!=='choose' || !stage) return;
+  if(request!==selection || shown===level || screen!=='choose' || !stage) return;
   if(shown===null) {
     flight=newFlight(config);
     layout();
@@ -113,7 +124,6 @@ async function bring() {
   chooser.wait(false);
   if(eager && !talking()) begin();
   else sounds.play('ready');
-  rest();
 }
 // Ellie, Lumi and the world around them tickle back.
 for(const view of [views.choose,views.result]) view.addEventListener('pointerdown',e=>{
@@ -133,23 +143,6 @@ function play() {
   sounds.play('tap');
   chooser.wait(true,true);
 }
-// When nobody has touched anything for a moment, build the other courses
-// behind the scenes, one at a time.
-let quiet, building=false;
-const tried=new Set();
-function rest() {
-  clearTimeout(quiet);
-  quiet=setTimeout(async()=>{
-    const next=levels.find(({id})=>!stage?.has(id) && !tried.has(id));
-    if(!next || !stage || building || document.hidden || screen==='flight' || shown!==config.level) return;
-    building=true;
-    tried.add(next.id);
-    try { await stage.prepare(next.id,{ahead:true}); } catch(error) { console.warn('Course not ready',next.id,error); }
-    building=false;
-    rest();
-  },1600);
-}
-for(const type of ['pointerdown','keydown']) addEventListener(type,rest,true);
 
 // ---- Flying ----
 
@@ -190,7 +183,6 @@ function chooseCourse() {
     show('choose');
   });
   chooser.focus();
-  rest();
 }
 function finish() {
   const {over,caught,turns}=flight, perfect=!over && caught.every(Boolean);
@@ -203,7 +195,7 @@ function finish() {
   // Everyone is fine after the last bump: back to the start, all smiles.
   if(over) dissolve(()=>{ flight=newFlight(config); celebrate(); });
   else {
-    flight.distance=length;
+    flight.distance=flight.length;
     celebrate();
   }
   announce(over ? caught.length+' of '+turns.length+' stars. Ellie and Lumi are fine.' :
@@ -291,33 +283,35 @@ function openSettings() {
   chooser.wait(shown!==config.level);
   wind.pause();
   screenMode.sync();
+  showRoute();
   settings.showModal();
-  settings.scrollTop=0;
-  settle();
+  byId('controls').scrollTop=0;
 }
 function closeSettings() {
   settings.close();
-  settle();
   last=0;
 }
-press(byId('pause'),()=>{ sounds.play('tap'); pause(); });
+// Finish the click before replacing Pause with a gear under the same finger.
+byId('pause').onclick=()=>{ sounds.play('tap'); pause(); };
 press(byId('resume'),()=>{ sounds.play('tap'); resume(); });
 press(byId('restart'),()=>{ leavePause(); again(); });
 press(byId('choose-level'),()=>{ leavePause(); chooseCourse(); });
-for(const el of document.querySelectorAll('.gear')) hold(el,openSettings);
+// A native button click covers a single tap, mouse, keyboard and assistive
+// activation, including the first tap immediately after pausing.
+for(const el of document.querySelectorAll('.gear')) el.onclick=openSettings;
 press(byId('again'),()=>{ if(result.open) again(); });
 press(byId('choose-course'),()=>{ if(result.open) chooseCourse(); });
 views.result.addEventListener('pointerdown',()=>result.hurry());
 byId('done').onclick=closeSettings;
 paused.oncancel=e=>{ e.preventDefault(); resume(); };
 settings.oncancel=e=>{ e.preventDefault(); closeSettings(); };
-// A tap beside the dialog closes it, unless it is the one that opened it.
+// A tap beside the dialog closes it. A slider drag that ends outside cannot.
 let beside=false;
 const outside=e=>{
   const box=settings.getBoundingClientRect();
   return e.target===settings && (e.clientX<box.left || e.clientY<box.top || e.clientX>box.right || e.clientY>box.bottom);
 };
-settings.onpointerdown=e=>{ beside=!hasty(e) && outside(e); };
+settings.onpointerdown=e=>{ beside=outside(e); };
 settings.onclick=e=>{
   if(beside && outside(e)) closeSettings();
   beside=false;
@@ -386,7 +380,7 @@ function frame(now) {
       if(flight.retry && !retry) sounds.play('miss');
       controls();
       if(framed!==host()) layout();
-      if(flight.over || flight.distance===length) finish();
+      if(flight.over || flight.distance===flight.length) finish();
     } else if(party) {
       party.age+=dt;
       result.update(party.age);
@@ -404,12 +398,36 @@ function fail(error) {
   stage=null;
   wind.pause();
   for(const dialog of [paused,settings]) if(dialog.open) dialog.close();
-  broken.querySelector('pre').textContent=String(error);
-  broken.oncancel=e=>e.preventDefault();
+  byId('failure').textContent=shown ? 'The flight stopped' : 'The course couldn’t load';
+  broken.querySelector('p').textContent=/WebGL/i.test(String(error))
+    ? 'The game needs WebGL 2. Close other apps and try again.'
+    : 'Reload the game to try again. Your settings are saved.';
+  broken.querySelector('pre').textContent=error.stack || String(error);
   if(!broken.open) broken.showModal();
 }
+broken.oncancel=e=>e.preventDefault();
 byId('retry').onclick=()=>location.reload();
-canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); fail('WebGL context lost'); });
+// Phones can take the WebGL context away while another app is open. Keep
+// the flight and its timers paused until Three has its drawing surface back.
+canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();
+  if(!stage || !shown) return fail(new Error('WebGL context lost during loading'));
+  pause();
+  wind.pause();
+  byId('failure').textContent='Restoring graphics…';
+  broken.querySelector('p').textContent='Your flight is paused. Wait here to keep your progress.';
+  broken.querySelector('pre').textContent=e.statusMessage || 'WebGL context lost';
+  if(!broken.open) broken.showModal();
+});
+canvas.addEventListener('webglcontextrestored',()=>requestAnimationFrame(()=>{
+  if(!stage || !shown) return;
+  try {
+    stage.restore();
+    draw();
+    broken.close();
+    last=0;
+  } catch(error) { fail(error); }
+}));
 
 showSettings();
 chooser.wait(true);
@@ -421,5 +439,5 @@ try {
   const {createScene}=await import('./scene.js');
   stage=await createScene(canvas);
   layout();
-  await bring();
+  bring().catch(fail);
 } catch(error) { fail(error); }

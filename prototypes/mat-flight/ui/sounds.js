@@ -1,7 +1,7 @@
 // Everything a small child hears when touching the pictures, made on the spot.
 // "Twinkle, Twinkle, Little Star", one note for each star of the longest course.
 const C=261.63, D=293.66, E=329.63, F=349.23, G=392, A=440, B=493.88;
-const twinkle=[C,C,G,G,A,A,G,F,F,E].map(hz=>hz*2);
+const twinkle=[C,C,G,G,A,A,G,F,F,E,E,D,D,C,G,G,F,F,E,E].map(hz=>hz*2);
 export const song=twinkle.length;
 
 export function instruments(ctx,out) {

@@ -7,8 +7,7 @@ export function createCue(arrow,sounds) {
   arrow.append(picture(hand,'hand'));
   let showing=null, home, lost=false, shift='';
 
-  // Leave the golden ring and star in the world in sight, wherever this
-  // course and screen put them: move along the edge first, then sideways.
+  // Keep the star in sight. Move the arrow along the edge first, then sideways.
   function dodge(star) {
     const tall=innerHeight>innerWidth, r=home.width/2;
     const clear=innerHeight*(tall?.1:.15)+r+4;
