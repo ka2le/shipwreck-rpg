@@ -81,17 +81,21 @@ export function healthGauge(host) {
     update(dt, {hp, maxHp}) {
       const h = hp / maxHp, n = Math.ceil(hp);
       // What the Spring emerald adds to a hundred is green and goes first.
-      if (own !== maxHp) {
+      const resized = own !== maxHp;
+      if (resized) {
         own = maxHp;
+        // A preset can change the size of the vessel without changing the
+        // amount of blood in it. Repaint the meter even at identical HP.
+        host.setAttribute('aria-valuemax', maxHp);
+        full = trail = undefined;
         more.hidden = maxHp <= 100;
         more.style.left = 1e4 / maxHp + '%';
       }
       if (full === undefined) full = trail = h;
-      if (last !== n) {
+      if (last !== n || resized) {
         if (n > last) { host.classList.remove('healed'); void host.offsetWidth; host.classList.add('healed'); }
         last = n;
         number.textContent = n;
-        host.setAttribute('aria-valuemax', maxHp);
         host.setAttribute('aria-valuenow', n);
         host.classList.toggle('low', h > 0 && h < .3);
       } else if (full === h && trail === h) return;

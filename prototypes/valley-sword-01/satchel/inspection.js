@@ -33,6 +33,7 @@ export function inspection(stage,gear,sounds,refresh) {
     item?.scrollIntoView({block:'nearest'});
   }
   function render() {
+    const scroll = panel.querySelector('.loose')?.scrollTop ?? 0;
     const {presets,active,row,loose,slots} = gear, chosen = row[slot];
     const seal = !slots[slot] && seals.find(r => r.slot === slot);
     const empty = presets.findIndex(p => !p.some(Boolean));
@@ -69,6 +70,8 @@ export function inspection(stage,gear,sounds,refresh) {
       <div aria-live="polite">${help}</div>
       ${!seal && options ? `${chosen ? '<div class="exchange">Replace '+short(chosen)+' with</div>' : ''}
         <div class="loose" role="group" aria-label="Available emeralds">${options}</div>` : ''}`;
+    const stones = panel.querySelector('.loose');
+    if (stones) stones.scrollTop = scroll;
   }
   function change(action) {
     const [kind,key] = action.split('-'), index = Number(key);

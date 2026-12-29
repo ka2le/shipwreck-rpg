@@ -55,7 +55,7 @@ export function createWheel({hud,belt,gear,canvas,active,captured,inspect,player
   const wedges = [...wheel.querySelectorAll('.wedge')], areas = [...wheel.querySelectorAll('g')];
   const usable = () => gear.sword && active() && !captured() && player.hp > 0;
   let highlighted, origin, keyboard, started, timer, pointer, status = '';
-  let x=0, y=0;
+  let x=0, y=0, frames=0;
 
   function select(index) {
     if (highlighted === index) return;
@@ -90,6 +90,7 @@ export function createWheel({hud,belt,gear,canvas,active,captured,inspect,player
     wheel.hidden = false;
     keyboard = tab;
     started = time;
+    frames = 0;
     highlighted = null;
     x = y = 0;
     notice.hidden = true;
@@ -150,7 +151,9 @@ export function createWheel({hud,belt,gear,canvas,active,captured,inspect,player
     if (e.code !== 'Tab' || !keyboard) return;
     e.preventDefault();
     if (highlighted != null) choose(highlighted);
-    else if (e.timeStamp-started < 300 && gear.last != null) choose(gear.last);
+    // On a slow frame the key-up can sit in the queue longer than the
+    // gesture itself. A tap before the second paint is still a tap.
+    else if ((e.timeStamp-started < 300 || frames < 2) && gear.last != null) choose(gear.last);
     else close();
   },true);
 
@@ -224,6 +227,7 @@ export function createWheel({hud,belt,gear,canvas,active,captured,inspect,player
   }
   function update() {
     if (!wheel.hidden && !usable()) close();
+    if (keyboard) frames++;
     const shield = gear.has('ward') && gear.shield > 0 ? Math.ceil(gear.shield) : 0;
     const gust = gear.has('tailwind') && gear.gust >= 2;
     const key = shield + ':' + gust;
@@ -253,7 +257,7 @@ export function createWheel({hud,belt,gear,canvas,active,captured,inspect,player
     } else if (event.type === 'forge') {
       show(RECIPES.filter(r => event.ids.includes(r.id)).map(r => `<b>${r.name} · ${r.damage ? '+4 damage per cut' : 'Opened'}</b>`).join(''),5500);
     } else if (event.pair) {
-      show(`<b>1 · Ghost Hare &nbsp; 2 · Ember</b><span class="keyboard">Tap Tab to swap · Hold to inspect</span><span class="touch">Tap the sword to switch</span>`,8500);
+      show(`<b>1 · Ghost Hare &nbsp; 2 · Ember</b><span class="keyboard">Tap Tab to swap · Hold for the wheel</span><span class="touch">Tap the sword to switch</span>`,8500);
     } else if (id === 'sword') {
       show('<b>Old sword</b><span class="keyboard">Hold Tab for presets · I to inspect</span><span class="touch">Tap the sword for presets</span>');
     } else if (id) {

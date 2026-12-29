@@ -21,7 +21,7 @@ export function title(row) {
 export function trade(row, next) {
   const change = (a,b) => a.filter(id => id && !b.includes(id)).map(id => gains[id]).join(', ');
   const lose = change(row,next), gain = change(next,row);
-  return [lose && '<span>Lose ' + lose + '</span>', gain && '<span>Gain ' + gain + '</span>'].filter(Boolean).join('');
+  return [lose && '<span>Lose ' + lose + '</span>', gain && '<span class="gain">Gain ' + gain + '</span>'].filter(Boolean).join(' ');
 }
 
 export function part(id, count) {

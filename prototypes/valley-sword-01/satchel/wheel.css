@@ -1,5 +1,6 @@
 #sword-wheel {
-  --d: min(460px, 88vw, 66dvh);
+  --d: min(460px, 88vw, 63dvh);
+  --lift: min(6dvh, 38px);
   position: absolute;
   inset: 0;
   display: grid;
@@ -9,6 +10,7 @@
 }
 .orbit {
   position: relative;
+  bottom: var(--lift);
   width: var(--d);
   aspect-ratio: 1;
   touch-action: none;
@@ -66,7 +68,7 @@
 #inspect-sword.aim { box-shadow: inset 0 0 20px #dfaf594f, 0 0 7px #ecc6808a }
 #sword-wheel output {
   position: absolute;
-  top: calc(50% + var(--d) / 2 + 5px);
+  top: calc(50% + var(--d) / 2 - var(--lift) + 5px);
   max-width: min(700px,94vw);
   background: radial-gradient(ellipse, #071512ed 40%, #071512b5 76%, transparent);
   padding: .5em 1.75em;
@@ -78,7 +80,7 @@
 #sword-wheel output b { color: var(--gold); font-weight: 600 }
 #sword-wheel output div span { color: #ffc9ad }
 #sword-wheel output div span + span::before { content: ' · ' }
-#sword-wheel output div span:last-child:not(:only-child) { color: #c4f6b2 }
+#sword-wheel output div .gain { color: #c4f6b2 }
 #guard-news {
   position: absolute;
   bottom: calc(var(--foot) + 77px);
@@ -117,8 +119,16 @@
 #guard-ready svg { width: 19px; height: 19px; stroke-width: 2; color: #adfffb; filter: drop-shadow(0 2px 3px #000d) }
 #guard-ready [aria-label^=Storm] svg { color: #dfb4ff; fill: #653891 }
 #sword-hud:has(#sword-wheel:not([hidden])) :is(#guard-news,.reticle) { display: none }
+@media (min-height: 740px), (pointer:coarse) {
+  #sword-wheel { --lift: 0px }
+}
 @media not (pointer:coarse) {
   body #sword-hud:has(#open-wheel:not([hidden])) { --wide: min(clamp(165px,21vw,320px),calc(100vw - 2 * var(--side) - 205px)) }
+}
+@media (max-width: 430px) and (pointer:fine) {
+  body #sword-hud:has(#open-wheel:not([hidden])) { --wide: min(220px, calc(100vw - 2 * var(--side))) }
+  #belt { left: var(--side); bottom: calc(var(--foot) + 60px) }
+  #guard-news { bottom: calc(var(--foot) + 125px) }
 }
 @media (pointer:coarse) {
   #open-wheel { right: calc(var(--side) + 58px); top: calc(var(--top) + 58px) }
@@ -127,7 +137,7 @@
   body:has(#teleport) #guard-news { top: calc(var(--top) + 118px) }
 }
 @media (max-height: 515px) and (min-aspect-ratio: 3/2) {
-  #sword-wheel { --d: min(83dvh,50vw); grid-template-columns: 58% 36% }
+  #sword-wheel { --d: min(83dvh,50vw); --lift: 0px; grid-template-columns: 58% 36% }
   #sword-wheel output { position: static; padding: 12px; background: #06120edb; font-size: 14px }
   #sword-wheel output div span { display: block }
   #sword-wheel output div span + span::before { content: '' }
