@@ -14,6 +14,23 @@ function wedge(i) {
   return `<g><path d="${arc(62,196)}"/><path d="${arc(187,190)}"/></g>`;
 }
 
+// Only show the recipes the ring actually spent. Keep the two kinds of
+// change on separate lines even if a storm has called in every recipe.
+function swordGifts(ids, finished) {
+  const gifts = RECIPES.filter(r => ids.includes(r.id));
+  const sockets = gifts.filter(r => r.slot != null), edges = gifts.filter(r => r.damage);
+  const group = items => {
+    if (items.length === 1) return items[0].name;
+    const list = items.map(r => r.name.split(' ')[0]);
+    return list.slice(0,-1).join(', ') + ' and ' + list.at(-1) + (items[0].damage ? ' edges' : ' sockets');
+  };
+  const opening = sockets.length ? (finished ? group(sockets)+' opened' : 'Opening the '+group(sockets)) : '';
+  const honing = edges.length ? (finished ? group(edges)+' honed' : 'Honing the '+group(edges)) : '';
+  const damage = edges.reduce((total,r) => total + r.damage,0);
+  return (opening ? `<div>${opening}</div>` : '') +
+    (honing ? `<div>${honing} <strong>+${damage} damage per cut</strong></div>` : '');
+}
+
 // Tab never calls hold(). Movement, incoming attacks, pressed buttons and
 // committed cuts keep their timing. Only aiming is diverted to the wheel.
 export function createWheel({hud,belt,gear,ring,canvas,active,captured,inspect,player,sounds}) {
@@ -219,28 +236,37 @@ export function createWheel({hud,belt,gear,ring,canvas,active,captured,inspect,p
   addEventListener('blur',() => { if (!wheel.hidden) close(); });
   document.addEventListener('pointerlockchange',() => { if (!document.pointerLockElement && !wheel.hidden) close(); });
 
-  const ward=document.createElement('div');
-  ward.className='ring-ward';
-  ward.textContent='Protected · Look around';
+  let blessing;
   function show(html,ms = 3400) {
-    if(ward.parentNode && ring?.locked) return;
+    if(blessing && ring.locked) return;
     clearTimeout(timer);
     notice.innerHTML = html;
     notice.hidden = false;
     if(ms) timer = setTimeout(() => { notice.hidden = true; },ms);
+  }
+  function bless(ids) {
+    if (!ring?.locked) { show(swordGifts(ids,true),5500); return; }
+    show(`<div class="ring-gift">
+        <b>The fairy ring holds you safe</b>${swordGifts(ids,false)}
+        <div class="ring-ward">Look around <span role="timer"></span></div>
+      </div>`,0);
+    blessing = {ids,ward:notice.querySelector('.ring-ward'),count:notice.querySelector('[role=timer]')};
   }
   function update() {
     if (!wheel.hidden && !usable()) close();
     if (keyboard) frames++;
     // The timer follows the mushrooms, including across a pause. The
     // completed recipes stay in sight briefly after the feet are free.
-    if(ward.parentNode) {
+    if(blessing) {
+      const {ids,ward,count}=blessing;
       if(ring.locked) {
         ward.style.setProperty('--remaining',1-ring.progress);
+        const label=ring.stepping ? 'Stepping inside' : 'Move in '+Math.ceil(ring.remaining)+'s';
+        if(count.textContent!==label) count.textContent=label;
         notice.hidden=false;
       } else {
-        ward.remove();
-        timer=setTimeout(()=>{ notice.hidden=true; },2300);
+        blessing=null;
+        show(`<div class="ring-gift"><b>Free to move</b>${swordGifts(ids,true)}</div>`,3200);
       }
     }
     const shield = gear.has('ward') && gear.shield > 0 ? Math.ceil(gear.shield) : 0;
@@ -257,7 +283,7 @@ export function createWheel({hud,belt,gear,ring,canvas,active,captured,inspect,p
     trigger.querySelector('b').textContent = gear.active+1;
     if (!wheel.hidden) fill();
     if (event.type === 'restore' || event.type === 'drop') {
-      ward.remove();
+      blessing=null;
       close();
       notice.hidden = true;
     }
@@ -271,8 +297,7 @@ export function createWheel({hud,belt,gear,ring,canvas,active,captured,inspect,p
       show(`<b>${recipe.slot ? covered(recipe,gear) : ''}${recipe.name}${recipe.damage ? ' · +4 damage' : ''}</b>
         <div>${bill(recipe,gear)}</div>${done ? 'Enter the glowing mushroom ring next storm.' : ''}`,done ? 6500 : 4100);
     } else if (event.type === 'forge') {
-      show(RECIPES.filter(r => event.ids.includes(r.id)).map(r => `<b>${r.name} · ${r.damage ? '+4 damage per cut' : 'Opened'}</b>`).join(''),ring?.locked ? 0 : 5500);
-      if(ring?.locked) notice.append(ward);
+      bless(event.ids);
     } else if (event.pair) {
       show(`<b>1 · Ghost Hare &nbsp; 2 · Ember</b><span class="keyboard">Tap Tab to swap · Hold for the wheel</span><span class="touch">Tap the sword to switch</span>`,8500);
     } else if (id === 'sword') {
@@ -285,5 +310,10 @@ export function createWheel({hud,belt,gear,ring,canvas,active,captured,inspect,p
   }
   gear.watch(refresh);
   refresh();
-  return {update,close};
+  return {update,close,reset() {
+    close();
+    blessing=null;
+    notice.hidden=true;
+    clearTimeout(timer);
+  }};
 }

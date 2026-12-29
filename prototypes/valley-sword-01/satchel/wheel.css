@@ -100,11 +100,27 @@
 #guard-news > b, .part { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle }
 #guard-news > b:has(+ span), #guard-news > b + b { display: flex }
 #guard-news > b:has(img) { margin-right: .4em }
-#guard-news .ring-ward { margin-top: 4px; color: #b7ffef }
+#guard-news:has(.ring-gift) {
+  background: linear-gradient(90deg, #06130fed 75%, #06130f88);
+  padding: 9px 16px 12px;
+  line-height: 1.48;
+}
+.ring-gift b { display: block; margin-bottom: 3px }
+.ring-gift strong { font-weight: 600; color: #ffe4a8; white-space: nowrap }
+.ring-gift div:has(strong) { display: flex; flex-wrap: wrap; column-gap: .55em }
+#guard-news .ring-ward {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 5px 16px;
+  margin-top: 6px;
+  color: #b7ffef;
+  font-variant-numeric: tabular-nums;
+}
 #guard-news .ring-ward::after {
   content: '';
-  display: block;
-  margin-top: 6px;
+  grid-column: 1 / -1;
   height: 2px;
   background: #99ffed;
   box-shadow: 0 0 7px #68ffe3;
@@ -153,4 +169,27 @@
   #sword-wheel output div span { display: block }
   #sword-wheel output div span + span::before { content: '' }
   body:has(#teleport) #guard-news { top: var(--top); left: calc(var(--side) + 256px); max-width: min(350px,calc(100vw - 2 * var(--side) - 378px)) }
+}
+@media (max-width: 720px), (max-height: 515px) {
+  body #sword-hud #guard-news:has(.ring-gift) { font-size: 14px; padding: 6px 10px 9px }
+  #guard-news .ring-gift b { font-size: 21px }
+}
+@media (pointer:coarse) and (orientation:portrait) {
+  body #sword-hud #guard-news:has(.ring-gift) { max-width: calc(100vw - 2 * var(--side)); top: calc(var(--top) + 118px) }
+}
+@media (max-height: 515px) and (pointer:fine) {
+  body #sword-hud #guard-news:has(.ring-gift) { top: auto; bottom: calc(var(--foot) + 60px); left: var(--side); max-width: 340px }
+}
+@media (pointer:coarse) and (orientation:landscape) {
+  body #sword-hud #guard-news:has(.ring-gift) {
+    top: var(--top); left: calc(var(--side) + 270px);
+    max-width: min(380px,calc(100vw - 2 * var(--side) - 392px));
+    width: max-content;
+  }
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-width: 810px) {
+  body #sword-hud #guard-news:has(.ring-gift) {
+    top: auto; bottom: var(--top); left: var(--side);
+    max-width: min(365px,calc(50vw - var(--side) - 8px));
+  }
 }

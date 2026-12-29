@@ -345,7 +345,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
     bag, gather, pocket, quaff, open,
     update() { belt.hidden=captured(); wheel.update(); },
     // A new walk starts with full loops on the belt. Treasure is kept.
-    reset(potions) { wheel.close(); bag.potions=potions; },
+    reset(potions) { wheel.reset(); bag.potions=potions; },
     state() { return {potions:bag.potions,found:Object.fromEntries(bag.found),open:dialog.open}; }
   };
 }
