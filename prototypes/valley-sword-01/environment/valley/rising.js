@@ -8,6 +8,7 @@ import { OUT, WATER, channel, riverVertex, waterUniforms, wetStone } from './cat
 import { mineral } from './mineral.js';
 import { crag, still } from './relics.js';
 import { ARC, RISE, TOUCH, WAY, WHOLE, course, girth } from './rise.js';
+import { CONTACT_WAVES } from './ripples.js';
 
 const { abs, cos, hypot, sin }=Math;
 
@@ -126,6 +127,7 @@ const columnFragment=/* glsl */`
 // shorter wave runs upstream too and breaks into threads in the shallows.
 const channelFragment=/* glsl */`
   ${WATER}
+  ${CONTACT_WAVES}
   varying vec4 vRun; varying vec2 vFlow; varying vec3 vP;
   void main() {
     vec2 p=vP.xz-foot.xz;
@@ -140,6 +142,10 @@ const channelFragment=/* glsl */`
     vec4 froth=texture2D(uWater,drift*vec2(.87,1.42)+ripples.gb*.14);
     vec3 V=normalize(cameraPosition-vP);
     vec2 bend=(wave.gb-.5+.58*(ripples.gb-.5)+.32*(froth.gb-.5))*(.77+.84*churn+.34*edge);
+    #ifdef CONTACT_WATER
+      vec3 wake=contactWaves(vP.xz,wave.gb+ripples.gb-1.,wave.r);
+      bend+=wake.xy;
+    #endif
     vec3 N=normalize(vec3(bend.x,1.,bend.y)), R=reflect(-V,N);
     float openSky=smoothstep(.25,.70,R.y-(2.56+warp.b)*abs(R.z)+.49*warp.g);
     float face=(1.-smoothstep(.06,.26,abs(R.z+p.y/max(p.x,1.))))*max(-R.x,0.);
@@ -157,6 +163,10 @@ const channelFragment=/* glsl */`
     c=mix(c,vec3(.55,.78,.85)*(.27+.91*froth.r+.72*warp.g),foam);
     c+=vec3(.47,.79,.92)*smoothstep(.60,.88,froth.a)*face;
     float alpha=mix(.43,.98,smoothstep(.0,.78,depth));
+    #ifdef CONTACT_WATER
+      c+=vec3(.26,.39,.42)*wake.z;
+      alpha=max(alpha,min(.89,.82*wake.z));
+    #endif
     gl_FragColor=vec4(valleyAir(c*(.37+.63*uDay),vP),max(foam,alpha));
     ${OUT}
   }`;
@@ -192,6 +202,7 @@ const brimVertex=/* glsl */`
   }`;
 const brimFragment=/* glsl */`
   ${WATER}
+  ${CONTACT_WAVES}
   varying vec2 vAt, vRim; varying vec3 vP;
   float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   // Rain that goes the other way: a ring draws together, and where it closes a drop lets go.
@@ -219,6 +230,10 @@ const brimFragment=/* glsl */`
     vec3 ring=rings(vP.xz)*(1.-churn);
     vec3 V=normalize(cameraPosition-vP);
     vec2 ripple=(a.gb-.5+.6*(b.gb-.5))*(.34+.9*churn)+ring.xy*.55;
+    #ifdef CONTACT_WATER
+      vec3 wake=contactWaves(vP.xz,a.gb+b.gb-1.,a.r);
+      ripple+=wake.xy;
+    #endif
     vec3 N=normalize(vec3(ripple.x,1.,ripple.y)), R=reflect(-V,N);
     float open=smoothstep(.10,.62,R.y+.22*(a.r-.5));
     vec3 sky=mix(vec3(.052,.080,.062),vec3(.60,.72,.80),open);
@@ -229,6 +244,10 @@ const brimFragment=/* glsl */`
     float foam=smoothstep(.72,1.10,a.r*.84+b.r*.38+.44*churn+.20*edge+.36*warp.b);
     c=mix(mix(c,vec3(.085,.255,.255)*(.7+.8*a.g),.75*churn),vec3(.62,.78,.83)*(.30+b.r*.55+a.r*.40+warp.g*.5),foam);
     float alpha=mix(.30,.97,smoothstep(.0,.85,depth))*smoothstep(-.02,.05,vRim.x);
+    #ifdef CONTACT_WATER
+      c+=vec3(.26,.39,.42)*wake.z;
+      alpha=max(alpha,min(.89,.82*wake.z)*smoothstep(-.02,.05,vRim.x));
+    #endif
     gl_FragColor=vec4(valleyAir(c*(.37+.63*uDay),vP),max(foam*.95*smoothstep(-.02,.05,vRim.x),alpha));
     ${OUT}
   }`;
@@ -393,7 +412,7 @@ function leaves({ geometry,material }) {
     fragmentShader:material.fragmentShader }));
 }
 
-export function risingWater(env,uDay) {
+export function risingWater(env,uDay,ripples) {
   const { mats,seasons }=env, group=new THREE.Group(); group.name='rising-falls';
   const uniforms=waterUniforms(env,uDay,new THREE.Vector3(FALLS.x,FALLS.pool,FALLS.z),new THREE.Vector2(0,1));
   function add(name,order,geometry,vertexShader,fragmentShader,Kind=THREE.Mesh) {
@@ -406,8 +425,12 @@ export function risingWater(env,uDay) {
   const shoal=wetStone(env);
   env.land.holds?.rock(shoal);
   still(group,shoal,crag(mineral(mats.rock),seasons),'wet-shoal',{ cast:false });
-  add('gorge-pool',6,channel(env),riverVertex,channelFragment);
-  add('brim-pool',6,brim(env),brimVertex,brimFragment);
+  const lower=add('gorge-pool',6,channel(env),riverVertex,channelFragment);
+  const upper=add('brim-pool',6,brim(env),brimVertex,brimFragment);
+  if(ripples) for(const pool of [lower,upper]) {
+    pool.material.uniforms={...uniforms,...ripples.uniforms};
+    pool.material.defines.CONTACT_WATER=1;
+  }
   // Its far side first and then the near one, or the threads would cut each other along the edges of the mesh.
   add('gorge-falls',7,column(env),columnVertex,columnFragment).material.forceSinglePass=false;
   add('rising-spray',8,spray(env),sprayVertex,sprayFragment,THREE.Points);

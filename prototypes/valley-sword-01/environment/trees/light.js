@@ -3,7 +3,7 @@
 // the moving shadow. All light and haze is evaluated at the four corners.
 import * as THREE from 'three';
 import { AIR } from '../../../valley-01/materials.js';
-import { DODGE_HEAD, GALE, bent, letGo } from '../leaf.js';
+import { DODGE_HEAD, GALE, GUST, bent, letGo } from '../leaf.js';
 import { GRADE, LEAFLIGHT } from '../valley/cards.js';
 import { TURN, SNOW } from '../valley/habitat.js';
 import { BEND } from '../valley/forest.js';
@@ -24,7 +24,7 @@ export function shoots({geometry,material:{map}},shared,reach,attached=false) {
       uniform vec4 uFieldR;
       varying vec2 vUv;
       varying vec4 vColorClip;
-      ${AIR} ${GALE} ${DODGE_HEAD} ${BEND} ${TURN} ${SNOW} ${LEAFLIGHT}
+      ${AIR} ${shared.uTreetop ? GUST + 'uniform float uTreetop;' : GALE} ${DODGE_HEAD} ${BEND} ${TURN} ${SNOW} ${LEAFLIGHT}
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
         uniform sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];
@@ -42,6 +42,7 @@ export function shoots({geometry,material:{map}},shared,reach,attached=false) {
           vec2 blown=galeAt(root.xz);
         #endif
         float gust=1.+1.5*length(blown);
+        ${shared.uTreetop ? 'p.xz+=aWind.x*uTreetop*passingFront(groveGust(p.xz));' : ''}
         p += aWind.x*gust*vec3(.047*breeze+.016*flutter,.019*flutter,.03*breeze-.014*flutter);
         p.xz += aWind.x*.17*blown;
         vec2 off=p.xz-cameraPosition.xz;

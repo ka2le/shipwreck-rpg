@@ -11,6 +11,7 @@ import { LAKE, VIEWS } from './geography.js';
 import { swap } from './ground.js';
 import { BROAD, CROWN, FIR, GRADE, createCards, grade } from './cards.js';
 import { OUTER, seasonal } from './habitat.js';
+import { regrowth } from './forest-pattern.js';
 import { GIRTH, timber, dice } from './timber.js';
 import { districtTrees } from './crowns.js';
 import { createBoulders } from './boulders.js';
@@ -50,10 +51,11 @@ function nearby(circles, S=32) {
 }
 
 // Set trees and stones by looking at the ground they would stand on. Returns plain typed lists.
-export function* plantForest({ land, woodland, patch, solids, seed, reserved, bare=[], camps=[], dense=false },mountains) {
+export function* plantForest({ land, woodland, patch, solids, seed, reserved, tracks, bare=[], camps=[], dense=false },mountains) {
   if (dense) bare=[...bare,...GLADES,...(land.rising ? BRIM : [])];
-  const PITCH=land.paint ? 6.35 : 8.2;
-  const occupied=(x,z,r)=>reserved?.(x,z,r) || land.paint && bare.some(b=>abs(x-b.x)<r+b.r && (x-b.x)**2+(z-b.z)**2<(r+b.r)**2);
+  const PITCH=land.paint ? 6.35 : 8.2, { canopy }=woodland;
+  const occupied=(x,z,r,foot=r)=>reserved?.(x,z,r) || tracks?.(x,z,foot) ||
+    land.paint && bare.some(b=>abs(x-b.x)<r+b.r && (x-b.x)**2+(z-b.z)**2<(r+b.r)**2);
   const list=()=>({ x:[], y:[], z:[], s:[], a:[], kind:[], h:[], leanX:[], leanZ:[] }), wild=list(), stand=list(), rocks={ x:[], y:[], z:[], r:[], h:[], a:[], v:[] };
   const camp=nearby(camps);
   // Wind and cold keep the trees of the passes short. On slopes that nobody climbs they may stand taller.
@@ -68,17 +70,20 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
       const x=(i+.08+.84*roll(i,j,1))*PITCH, z=(j+.08+.84*roll(i,j,2))*PITCH;
       const trees=settled(x,z) ? stand : wild;
       const p=land.probe(x,z), y=p.y, up=y-LAKE, trail=p.trail-p.half, wet=p.wet, snow=p.snow;
-      if (up<.8 || trail<(land.paint ? 1.65 : 2.3) || wet<(land.paint ? 1.25 : 2.2)) continue;
+      if (p.dryBed>0 || p.gravel>.18 || up<.8 || trail<(land.paint ? 1.65 : 2.3) || wet<(land.paint ? 1.25 : 2.2)) continue;
       const w=trees===stand ? .8 : woodland(x,z,y,!camp(x,z));
       if (pick>w*.94*(land.paint ? smooth(.9,3.8,trail) : smooth(1.6,5.5,trail))) continue;
-      if (steep(x,z)>1.12 || trees===wild && (solids.hits(x,z,1.4) || occupied(x,z,1.3))) continue;
+      const edge=trees===wild && canopy ? canopy(x,z) : 1;
+      if (!edge) continue;
+      if (steep(x,z)>1.12 || trees===wild && solids.hits(x,z,1.4)) continue;
       const fall=land.season(x,z,snow).autumn, needles=clamp(.13+.74*smooth(7,52,up)+.42*snow+.34*land.noise.n2(x*.013+4,z*.013)-1.05*fall,0,1);
       const snag=y>44 && roll(i,j,3)<smooth(44,78,y)*.42;
       const base=snag ? 4 : roll(i,j,4)<needles ? 2+(roll(i,j,5)>.5?1:0) : roll(i,j,5)>.5?1:0;
       const kind=land.paint && trees===wild ? species(land.paint(x,z).brush,base,roll(i,j,9)) : base;
       const size=land.paint ? lerp(.62,1.27,roll(i,j,6)**.85) : lerp(.66,1.2,roll(i,j,6)**.8);
-      const s=size*stature(x,z,y,.48)*(fall>.5 ? 1.06 : 1);
+      const s=size*stature(x,z,y,.48)*(fall>.5 ? 1.06 : 1)*lerp(.57,1,edge);
       const rooted=land.paint && trees===wild, tilt=rooted ? .06 : 0;
+      if (trees===wild && occupied(x,z,1.3,GIRTH[kind]*s)) continue;
       if (rooted && inStone(land,x,y,z,.42+GIRTH[kind]*s)) continue;
       trees.x.push(x); trees.y.push(rooted ? y-.09*s : y-.16-.25*steep(x,z)*s); trees.z.push(z); trees.s.push(s); trees.a.push(roll(i,j,7)*TAU); trees.kind.push(kind); trees.h.push(roll(i,j,8));
       trees.leanX.push(tilt*(2*roll(i,j,10)-1)); trees.leanZ.push(tilt*(2*roll(i,j,11)-1));
@@ -98,7 +103,7 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
     for (let k=0; k<n; k++) {
       const a=roll(i,j,24+k)*TAU, o=k*(1.1+roll(i,j,30+k)*1.5), X=x+Math.cos(a)*o, Z=z+Math.sin(a)*o, r=lerp(.34,2.3,roll(i,j,36+k)**2.6)*(k?.55:1)*(1+.5*smooth(.5,1,s));
       const g=land.probe(X,Z);
-      if (g.trail-g.half<r+.75 || g.wet<r*.2 || solids.hits(X,Z,r+.3) || occupied(X,Z,r+.3) || VIEWS.some(v=>hypot(v.x-X,v.z-Z)<r+2.6)) continue;
+      if (g.dryBed>0 || g.gravel>.18 || g.trail-g.half<r+.75 || g.wet<r*.2 || solids.hits(X,Z,r+.3) || occupied(X,Z,r+.3) || VIEWS.some(v=>hypot(v.x-X,v.z-Z)<r+2.6)) continue;
       const h=r*lerp(.55,1.05,roll(i,j,42+k));
       if (inStone(land,X,g.y,Z,r*.69)) continue;
       rocks.x.push(X); rocks.y.push(g.y+.10*h); rocks.z.push(Z); rocks.r.push(r); rocks.h.push(h); rocks.a.push(roll(i,j,48+k)*TAU); rocks.v.push(roll(i,j,54+k));
@@ -126,34 +131,64 @@ export function* plantForest({ land, woodland, patch, solids, seed, reserved, ba
     wild.y[i]=mountains(wild.x[i],wild.z[i],wild.y[i],land.base);
   return { trees:wild, stand, rocks, slopes };
 
-  // Young trees close the gaps of a wood. They keep off the trails, the camps and every trunk that stands
-  // already, so the open way stays open and the trees further in close ranks behind it.
+  // Root the next generation on one side of a parent. Short arcs and a few
+  // outliers leave passages between families even where the crowns touch.
   function* closeGaps() {
     const FINE=4.4, first=wild.x.length;
+    if (canopy) for (let t=0; t<first; t++) {
+      if (t%800===799) yield;
+      const x=wild.x[t], z=wild.z[t];
+      if (wild.kind[t]===4 || wild.own.has(t)) continue;
+      // Use the parent's original planting cell, never its position in the
+      // list. Removing one tree must not move any unrelated family.
+      const i=floor(x/PITCH), j=floor(z/PITCH);
+      if (roll(i,j,90)>=.67*regrowth(x,z)) continue;
+      const turn=TAU*roll(i,j,91), count=2+floor(3*roll(i,j,92));
+      for (let k=0; k<count; k++) {
+        const salt=100+11*k, a=turn+k*.96+.36*roll(i,j,salt+1);
+        const d=1.94+.28*wild.s[t]+1.82*roll(i,j,salt+2)**2;
+        const u=x+d*Math.cos(a), v=z+d*Math.sin(a);
+        if (regrowth(u,v)>0) young(i,j,u,v,salt,t);
+      }
+    }
+    // Scattered seedlings still take root between the families, and on
+    // slopes where few trees reach old age.
     for (let j=floor(-1470/FINE); j<floor(-60/FINE); j++) {
       for (let i=floor(-632/FINE); i<floor(632/FINE); i++) {
-        const pick=roll(i,j,60);
-        if (pick>.94) continue;
         const x=(i+.06+.88*roll(i,j,61))*FINE, z=(j+.06+.88*roll(i,j,62))*FINE;
-        if (settled(x,z)) continue;
-        const p=land.probe(x,z), y=p.y, trail=p.trail-p.half;
-        if (y-LAKE<1 || trail<4.2 || p.wet<1.5) continue;
-        const open=.94*smooth(4.2,19,trail);
-        if (pick>open || solids.hits(x,z,1.15) || camp(x,z)) continue;
-        // Where no wood stands, single trees still climb the slopes. Only firs hold on to a bank.
-        const bank=steep(x,z), lone=.30*smooth(6,16,y-LAKE)*smooth(16,40,trail);
-        if (bank>1.65 || pick>open*max(smooth(.10,.62,woodland(x,z,y)),lone)*smooth(1.75,1.2,bank) || occupied(x,z,2.2)) continue;
-        const s=lerp(.44,.88,roll(i,j,63)**1.25)*stature(x,z,y,.5);
-        const { snow }=p, fall=land.season(x,z,snow).autumn, needles=clamp(.20+.74*smooth(7,52,y-LAKE)+.42*snow+.34*land.noise.n2(x*.013+4,z*.013)-1.05*fall,0,1);
-        const base=roll(i,j,64)<needles || bank>1.2 ? 2+(roll(i,j,65)>.5?1:0) : roll(i,j,65)>.5?1:0, kind=bank>1.2 ? base : species(land.paint(x,z).brush,base,roll(i,j,66));
-        if (kind===4 || inStone(land,x,y,z,.3+GIRTH[kind]*s)) continue;
-        wild.x.push(x); wild.y.push(y-(.09+.3*max(0,bank-1.1))*s); wild.z.push(z); wild.s.push(s); wild.a.push(roll(i,j,67)*TAU); wild.kind.push(kind); wild.h.push(.35+.65*roll(i,j,68));
-        wild.leanX.push(.08*(2*roll(i,j,69)-1)); wild.leanZ.push(.08*(2*roll(i,j,70)-1));
-        solids.add(x,z,GIRTH[kind]*s);
+        young(i,j,x,z,60);
       }
       if (j%14===0) yield;
     }
     wild.young=first;
+  }
+
+  function young(i,j,x,z,salt,parent=-1) {
+    const pick=roll(i,j,salt);
+    if (pick>.94 || settled(x,z)) return;
+    const { y,trail,half,wet,snow,dryBed,gravel }=land.probe(x,z), verge=trail-half;
+    if (dryBed>0 || gravel>.18 || y-LAKE<1 || verge<4.2 || wet<1.5) return;
+    const open=.94*smooth(4.2,19,verge);
+    if (pick>open || solids.hits(x,z,1.15) || camp(x,z)) return;
+    const edge=canopy ? canopy(x,z) : 1;
+    if (!edge) return;
+    const bank=steep(x,z), w=woodland(x,z,y);
+    // The isolated slope trees must respect the same glade as the wood.
+    const lone=parent<0 ? .30*smooth(6,16,y-LAKE)*smooth(16,40,verge)*edge : 0;
+    const grouped=parent<0 && canopy ? regrowth(x,z)*smooth(.32,.68,w) : 0;
+    const chance=smooth(.10,.62,w)*(1-.48*grouped);
+    if (bank>1.65 || pick>open*max(chance,lone)*smooth(1.75,1.2,bank)) return;
+
+    const size=lerp(.44,.88,roll(i,j,salt+3)**1.25)*stature(x,z,y,.5)*lerp(.64,1,edge);
+    const s=parent<0 ? size : min(size,.92*wild.s[parent]);
+    const fall=land.season(x,z,snow).autumn, needles=clamp(.20+.74*smooth(7,52,y-LAKE)+.42*snow+.34*land.noise.n2(x*.013+4,z*.013)-1.05*fall,0,1);
+    const base=roll(i,j,salt+4)<needles || bank>1.2 ? 2+(roll(i,j,salt+5)>.5?1:0) : roll(i,j,salt+5)>.5?1:0;
+    const kind=bank>1.2 ? base : parent>=0 ? wild.kind[parent] : species(land.paint(x,z).brush,base,roll(i,j,salt+6));
+    if (kind===4 || occupied(x,z,2.2,GIRTH[kind]*s) || inStone(land,x,y,z,.3+GIRTH[kind]*s)) return;
+    wild.x.push(x); wild.y.push(y-(.09+.3*max(0,bank-1.1))*s); wild.z.push(z); wild.s.push(s); wild.a.push(roll(i,j,salt+7)*TAU); wild.kind.push(kind); wild.h.push(.35+.65*roll(i,j,salt+8));
+    const dx=parent<0 ? 0 : x-wild.x[parent], dz=parent<0 ? 0 : z-wild.z[parent];
+    wild.leanX.push(.08*(2*roll(i,j,salt+9)-1)+.022*dx); wild.leanZ.push(.08*(2*roll(i,j,salt+10)-1)+.022*dz);
+    solids.add(x,z,GIRTH[kind]*s);
   }
 }
 

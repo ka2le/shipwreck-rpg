@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../../../valley-01/util.js';
 import { LAKE, PLACES, PADS, SNOWFIELDS, WARM, CRUST, BASINS, TARNS, STREAMS, TRAILS } from './geography.js';
 import { basinDistance, createRelief, MELT, meltCourse, survey, smin } from './relief.js';
-import { network, layStreams, layTrails } from './paths.js';
+import { network, layStreams, layTrails, markBends } from './paths.js';
+import { bankProfile, layDryBeds } from './meanders.js';
+import { reserveClearings } from './clearings.js';
 import { paintDistricts } from './brushes.js';
 import { BRIDGE, BROW, EXCURSIONS, FALLS, SHELVES, browShore, gorge, onBridge } from './gorge.js';
-import { thawed } from './keeps.js';
+import { GLADES, KEEPS, thawed } from './keeps.js';
 import { layBreaker } from '../breaker/earth.js';
 
 const { abs, hypot, max, min } = Math;
@@ -19,7 +21,7 @@ export const GRADE = .37;
 export const homeWeight = (x,z) => z<-92 || z>92 || x>78 || x<-78 ? 0 : smooth(-92,-69,z)*smooth(78,44,abs(x))*smooth(92,50,z);
 
 // rising turns the great fall in the gorge upside down, see rising.js.
-export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={}) {
+export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker,fullWorld=false,camps=[]}={}) {
   const paint=strokes===null ? null : paintDistricts(noise,INNER,strokes);
   const shelves=paint ? PADS.concat(SHELVES) : PADS;
   const wave=paint && breaker ? layBreaker(noise) : null; // see breaker/earth.js
@@ -49,12 +51,16 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
     }
     if (j%60===59) yield;
   }
+  const banks=fullWorld && paint && reserveClearings([...(beds?.clearings ?? []),...camps,...GLADES,...KEEPS,...(wave?.view ?? [])]);
+  if (banks) base.cliffMargin=banks.margin;
+  if (banks) streams.forEach(markBends);
   const stream=network(streams,17);
 
   const pads=new Map(shelves.map(([x,z,,y])=>[x+':'+z,y]));
   const lines=layTrails(paint ? TRAILS.concat(EXCURSIONS) : TRAILS,plain,{ grade:GRADE, lowest:LAKE+.3,
     fixed:(x,z)=>z>-70 ? home.height(x,z) : pads.get(x+':'+z) });
   const trail=network(lines,12);
+  const dry=banks && layDryBeds(n2,plain,stream,trail,banks);
   yield;
 
   // Winter lies by height, except for a few drifts that never leave and the warm stone that never lets it stay.
@@ -76,10 +82,10 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
   }
 
   // Everything known about one spot. The result is shared, so read it before asking again.
-  const P={ y:0, home:0, snow:0, trail:99, half:0, id:'', wet:99, level:-1e3, pool:9 };
+  const P={ y:0, home:0, snow:0, trail:99, half:0, id:'', wet:99, level:-1e3, pool:9, gravel:0, dryBed:0 };
   function probe(x,z) {
     const h=homeWeight(x,z);
-    P.home=h; P.snow=0; P.level=-1e3; P.wet=99; P.pool=9;
+    P.home=h; P.snow=0; P.level=-1e3; P.wet=99; P.pool=9; P.gravel=P.dryBed=0;
     const t=trail(x,z); P.trail=t.d; P.half=t.w; P.id=t.id;
     if (h===1) { P.y=home.height(x,z); return P; }
     let y=base(x,z);
@@ -103,6 +109,7 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
       const levee=(o<0 ? s.y+1.4*o : s.y+.26*min(o,1.5)-.55*max(0,o-1.7))-mouth;
       const ford=t.d<t.w+1 ? smooth(t.w+.9,t.w-.1,t.d) : 0;
       y=max(min(y,bed),levee);
+      if (s.bend && !mouth) y=bankProfile(P,y,s,o,banks.margin(x,z));
       if (ford>0) y=lerp(y,max(y,s.y-.14),ford);
       P.level=s.y; P.wet=o;
     }
@@ -130,6 +137,7 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
       const q=browShore(x,z,n2);
       if (q<1.04) { P.level=BROW.level; P.wet=(q-1)*BROW.rx; }
     }
+    if (dry) dry.carve(x,z,P);
     beds?.shapeGround?.(x,z,P,noise);
     return P;
   }
@@ -185,6 +193,7 @@ export function* surveyLand(noise, home, {strokes,beds,rising=false,breaker}={})
   }
   wave?.settle((x,z)=>probe(x,z).y+wave.sunk(x,z));
   const land={ LAKE, garden:beds?.garden, breaker:wave, height, normal, pathDist, pond, probe, plain, base, season, trail, stream, streams, trails:lines, pools, tarns, home, noise, paint, rising:!!paint && rising, lakeQ:relief.lakeQ };
+  if (dry) land.dryBeds=dry.lines;
   return land;
 }
 

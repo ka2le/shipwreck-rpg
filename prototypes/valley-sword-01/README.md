@@ -6,6 +6,27 @@ For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead
 
 For shorter tests, [switch creature hostility on or off](https://ka2le.github.io/shipwreck-rpg/prototypes/all-creatures-01/) or [start beside the pelican plant](https://ka2le.github.io/shipwreck-rpg/prototypes/pelican-plant-eats-player-01/).
 
+## A living valley
+
+Can you tell what moved through the grass before you see it? [Start beside the wildflowers](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=butterflies). Look just right of centre for copper wings on the pink flowers. Take two steps forward with **W**, back away with **S** and wait for the butterflies to land again.
+
+- [Walk into Deep wood](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow). Push through the ferns, follow the fallen trunk to the right and look up through the gap it left. Try **T** and **sunlit glade** to walk out of the densest trees.
+- [Watch the Cuphorn](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=drinking-cuphorn). Wait for the bull to wade out for a drink, then slip past on the left. Press **R** and try going straight away. Watch where the grass bends as it charges.
+- [Step onto the gravel bar](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=gravel-bar). Wade in, then step back to see the rings spread across the stones. Look for an older bend on dry ground.
+- [Find the Tidewheel](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=tidewheel). A ship's wheel turns in the wind on the east shore. Listen for both bells. Look for two more pieces of salvaged sailcloth across the lake and upriver.
+
+Try the [other walks in Teleport](travel/README.md#reading-the-valley) or compare the [previous valley](https://github.com/ka2le/shipwreck-rpg/tree/68024f2/prototypes/valley-sword-01).
+
+<details>
+<summary>Technique references</summary>
+
+- [Guillaume Barlier](https://guillaume.barlier.com/blog/exploring-procedural-world-generation/#evaluating-trees) and [Eastshade](https://eastshade.com/art-tips-for-building-forests/) on woodland openings and clusters of trunks. [Karl Bittner](https://www.hexaquo.at/pages/grass-rendering-series-part-2-full-geometry-grass-in-godot/) on rounded lighting across a blade. [tylercchase](https://github.com/tylercchase/godot-grass-displacement) on displacing grass underfoot.
+- [Julia Cui](https://experiencepoints.squarespace.com/julia-cui-magic-moorland), [Victor Karp](https://victorkarp.com/godot-cloud-shader/) and [Harry Alisavakis](https://halisavakis.com/my-take-on-shaders-sky-shader/) on painted cloud masks, layered drift and sunlit edges.
+- [Erosion at two scales](https://www.reddit.com/r/proceduralgeneration/comments/1souhkn/combining_the_epicness_of_grand_mountains_with/) for mountain gullies. [Robert Hodgin](https://roberthodgin.com/project/meander) and [Paris and colleagues](https://aparis69.github.io/public_html/projects/paris2023_Meanders.html) on abandoned river bends. [Half Past Yellow](https://halfpastyellow.com/blog/2020/10/01/Yet-Another-Stylised-Water-Shader.html) on water depth and light.
+- [Grid Sage Games](https://www.gridsagegames.com/blog/2017/01/map-prefabs-in-depth/) on placing rare, handmade discoveries in generated terrain.
+
+</details>
+
 ## Choosing a fight
 
 Can you read what an animal is about to do and decide when to close in? [Cross the log with a sword](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=bridge&arms=sword). Pause on the far bank and look for the path to the left. The roost has moved up onto the gorge lip. On the way into the [boulder cave](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=flame&arms=sword), follow the paw prints. See how close you can get before the sentry calls the other two. Take Ember from the back and watch the warmth fade from the stone.

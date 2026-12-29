@@ -8,6 +8,13 @@ const { hypot, abs, min, max, floor } = Math;
 export const smax = (a,b,k) => { const h=k-abs(a-b); return max(a,b)+(h>0 ? h*h/(4*k) : 0); };
 export const smin = (a,b,k) => -smax(-a,-b,k);
 
+// Resistant beds rise sharply at the lip, then flatten the slope behind it.
+// The dip matches the strata used to shade the stone in ground.js.
+export function rockStep(x,z,y,spacing) {
+  const bed=(y+.14*x-.21*z)/spacing, t=bed-floor(bed);
+  return smooth(.33,.56,t)-t;
+}
+
 // One contour for the bed, the water and the travertine that grows where
 // it wells over the edge. u and v are the direction in the pool's axes.
 export function rimScale(p,u,v,n2) {

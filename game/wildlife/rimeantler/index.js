@@ -5,6 +5,7 @@ import {garden} from './garden.js';
 import {spring} from './spring.js';
 import {canPursue,foresee,guard,stagger,wander} from '../pursuit.js';
 import {strength} from '../might.js';
+import {feedingGround} from '../forage.js';
 
 const {sin,cos,hypot,min,max,atan2,abs,PI}=Math;
 const {damp}=MathUtils;
@@ -58,6 +59,7 @@ export function createEncounter(ctx,site) {
   // its feet and folds the rack to one side for a broad, short sweep.
   const warning=wild?.91:1.12, lock=wild?.49:.53, rest=wild?1.25:1.68;
   const home=site.point(-.52,-.23), facing=site.yaw+homeYaw;
+  const snow=feedingGround(ctx,site,home);
   const patch=spring(ctx,site,root);
   const rig=stag(ctx,patch.height);
   const algae=garden(root,rig.head,patch.height,ctx.quality==='phone');
@@ -197,18 +199,28 @@ export function createEncounter(ctx,site) {
         a.feed=4.8;
         enter('graze');
       }
+    } else if(a.state==='stroll' && snow) {
+      if(wander(a,snow,1.85,dt,move,1.8)<.2) {
+        a.feed=5.6;
+        enter('browse');
+      } else if(a.age>12) enter('return');
+    } else if(a.state==='browse') {
+      // The meal travels on the crown. Dip the forks twice on the snow
+      // before returning to grow another film in the steam.
+      a.feed=(5.6+a.age*1.5)%8.7;
+      if(a.age>=10.8) enter('return');
     } else if(a.state==='stroll') {
       if(wander(a,a.pasture,1.35,dt,move,1.5)<.25 || a.age>9) enter('graze');
     } else {
       const before=a.feed;
       a.feed=(a.feed+dt)%8.7;
       // Head up, it looks around and walks on to the next mouthful.
-      if(wild && before<4.6 && a.feed>=4.6 && (a.pasture=pasture())) enter('stroll');
+      if(wild && before<4.6 && a.feed>=4.6 && (snow || (a.pasture=pasture()))) enter('stroll');
     }
   }
   function gesture(dt) {
     const {state,age,time:t}=a;
-    const grazing=state==='graze', charge=state==='approach' ? smooth(.1,.7,age) : 0;
+    const grazing=state==='graze'||state==='browse', charge=state==='approach' ? smooth(.1,.7,age) : 0;
     const dip=grazing?1-smooth(2.35,4.51,a.feed)+smooth(5.58,8.48,a.feed):0;
     const coil=state==='windup'?smooth(.11,warning,age):0;
     const strike=state==='lunge', k=strike?smooth(.012,.458,age):0;

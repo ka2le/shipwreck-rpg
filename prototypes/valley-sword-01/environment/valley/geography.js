@@ -68,6 +68,13 @@ export const STREAMS = [
   { id:'beck', pts:[[31,-88,1.1],[37,-118,1.4],[53,-158,1.6],[59,-204,1.8],[75,-250,2],[73,-300,2.3],[90,-344,2.6],[99,-384,2.9],[108,-424,3.4],[100,-474,5]] },
 ];
 
+// Two former loops above the delta. These guides never carry water. The
+// survey may discard a whole loop if its ground no longer suits a dry bed.
+export const OLD_BENDS = [
+  { id:'east', pts:[[170,-797,2.4],[182,-800,3.8],[191,-795,3.6],[192,-782,4.2],[187,-773,3.2],[186,-763,3.8],[174,-754,3.4],[160,-755,2.6]] },
+  { id:'west', pts:[[108,-790,2],[96,-789,3.4],[83,-782,3.3],[82,-770,4],[91,-760,2.9],[102,-754,2.3]] },
+];
+
 // Trails. Those that share a point meet there. half is the half-width of the tread.
 export const TRAILS = [
   { id:'elder-walk', half:1.2, pts:[[-8.35,-68.5],[-11.6,-77],[-9,-88],[2,-101],[10,-117],[5,-135],[-9,-150],[-20,-167],[-24,-187],[-19.6,-207],[-17.7,-225.5],

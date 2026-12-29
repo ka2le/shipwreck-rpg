@@ -7,45 +7,30 @@ import { createTiles } from './tiles.js';
 import { createScree } from './scree.js';
 import { drawBeds } from './beds.js';
 import { createWoodland, paintLand } from './habitat.js';
+import { fallenGaps, plantFallen } from './fallen.js';
 import { plantForest, createForest } from './forest.js';
 import { createCover } from './cover.js';
 import { createWaters } from './waters.js';
 import { createLandmarks } from './landmarks.js';
 import { createAir } from './air.js';
 import { KEEPS, LAWNS } from './keeps.js';
+import { reserveClearings } from './clearings.js';
+
+export { reserveClearings };
 
 // Moist grove air inside, clear mountain air outside: density, falloff with height, base, near dimming.
 const CLEAR=[.0011,.0075,-70,.4], COOL=[.47,.58,.66];
 // Air for the world on foot, whose far woods and slopes are worth seeing.
 const CLEARER=.00066;
 
-// Keep the encounter, its entrance and the line between them free of new trunks,
-// tall ice and boulders. Smaller plants can still grow around the entrance.
-export function reserveClearings(clearings) {
-  const places=[];
-  for (const {x,z,r,start,kind} of clearings) {
-    places.push({x,z,r:kind==='snowkeel' ? Math.max(r,19) : r});
-    if (!start) continue;
-    const n=Math.max(1,Math.ceil(Math.hypot(start.x-x,start.z-z)/2));
-    for (let i=1;i<=n;i++) places.push({x:lerp(x,start.x,i/n),z:lerp(z,start.z,i/n),r:1.75});
-  }
-  // Asked tens of thousands of times, so look only at what is registered nearby.
-  const S=32, M=5, cells=new Map(), key=(i,j)=>i*4096+j, { floor }=Math;
-  for (const p of places) for (let i=floor((p.x-p.r-M)/S);i<=floor((p.x+p.r+M)/S);i++) for (let j=floor((p.z-p.r-M)/S);j<=floor((p.z+p.r+M)/S);j++) {
-    const k=key(i,j); if (cells.has(k)) cells.get(k).push(p); else cells.set(k,[p]);
-  }
-  return (x,z,r)=>{
-    const list=r>M ? places : cells.get(key(floor(x/S),floor(z/S)));
-    return !!list && list.some(p=>(x-p.x)**2+(z-p.z)**2<(r+p.r)**2);
-  };
-}
-
-export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, px, clearings=[], camps=[], dense=false, flightStart, art, plant=createForest, mountains }) {
+export function* createValley({ ways, Q, seed, root, tex, mats, shared, contacts, flora, px, clearings=[], camps=[], dense=false, flightStart, art, plant=createForest, mountains }) {
   const { land, solids }=ways, group=new THREE.Group(); group.name='wide-valley'; group.visible=false;
   // bare lists circles under a roof of some kind: nothing is sown there and less of the sky gets in.
   // dense closes the woods, lets them climb and plants more beside the trails. Studies in one clearing do without.
-  const woodland=createWoodland(land,dense), env={ parent:group, land, solids, woodland, room:ways.room, Q, seed, root, tex, mats, shared, flora, px, noise:land.noise, bare:[], camps, dense, art };
-  if (land.paint) env.reserved=reserveClearings(land.breaker ? clearings.concat(land.breaker.view) : clearings);
+  const reserved=land.paint ? reserveClearings(land.breaker ? clearings.concat(land.breaker.view) : clearings) : null;
+  const gaps=Q.fullWorld ? fallenGaps({land,solids,reserved,seed,camps}) : null;
+  const woodland=createWoodland(land,dense,gaps);
+  const env={ parent:group, land, solids, woodland, reserved, room:ways.room, Q, seed, root, tex, mats, shared, contacts, flora, px, noise:land.noise, bare:[], camps, dense, art };
   env.seasons=yield* paintLand(land,woodland);
   // The same small map tells every leaf and stone how much shade to expect beyond the shadow map.
   if (shared.uWoods) { shared.uWoods.value=env.seasons.uLand.value; shared.uWoodsR.value.copy(env.seasons.uLandR.value); }
@@ -53,6 +38,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
   const beds=land.beds && drawBeds(env); yield;
   // Landmarks settle first. Trees and plants then keep clear of them.
   const marks=yield* createLandmarks(env); yield;
+  const fallen=gaps && plantFallen(env,gaps);
   const plan=yield* plantForest(env,mountains), forest=yield* plant({ ...env, plan, clearings }); yield;
   if (land.paint) env.eachTrunk=forest.eachTrunk;
   // Keep the grazing grounds and snow beds clear of knee-high plants.
@@ -132,6 +118,7 @@ export function* createValley({ ways, Q, seed, root, tex, mats, shared, flora, p
     },
     dispose() {
       tiles.dispose(); forest.dispose(); cover.dispose(); waters.dispose(); marks.dispose(); weather.dispose();
+      fallen?.dispose();
       if (beds) beds.dispose();
       env.seasons.uLand.value.dispose();
     },

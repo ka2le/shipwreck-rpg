@@ -101,6 +101,7 @@ export function createPortals({scene,world,renderer,quality,shared,sound,pose,se
         const dy=height(eye.position.x,eye.position.z)-height(x,z);
         eye.position.y+=(dy-(exit.y-w.at.y))*(1-smooth(.03,.55,v));
         eye.updateMatrixWorld();
+        eye.userData.treeWindow=view.treeWindow(eye,part);
         w.uniforms.uClear.value=clear;
         ahead.camera=eye;
         ahead.renderGate=()=>{

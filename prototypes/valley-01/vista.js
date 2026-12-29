@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lerp, smooth, Rand, Geo } from './util.js';
 import { SPAWN, GAP } from './layout.js';
 import { AIR } from './materials.js';
+import { paintBanks, cloudBanks } from './cloud-banks.js';
 
 const PEAKS = [ // azimuth, distance, height, width
   [0.078, 640, 182, 172], [-0.085, 725, 150, 150], [0.215, 690, 152, 160], [0.37, 600, 122, 190], [-0.25, 650, 142, 185],
@@ -14,22 +15,29 @@ export function buildVista({ root, terrain, noise, tex, shared, Q, seed }) {
   const R = Rand(seed * 53 + 29), pick = (...k) => Object.fromEntries(k.map((n) => [n, shared[n]]));
 
   // ---- sky ----
+  const skyUniforms = pick('uTime', 'uSunDir', 'uNoise');
+  if (Q.fullWorld) {
+    tex.clouds = paintBanks(seed);
+    skyUniforms.uBanks = { value: tex.clouds };
+  }
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, dithering: true, uniforms: pick('uTime', 'uSunDir', 'uNoise'),
-    vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+    side: THREE.BackSide, depthWrite: false, dithering: true, uniforms: skyUniforms,
+    vertexShader: 'varying vec3 vD; varying float vBearing; void main(){ vD = position; vBearing = .75-uv.x; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
     fragmentShader: /* glsl */`
       #include <common>
       #include <dithering_pars_fragment>
       uniform float uTime; uniform vec3 uSunDir; uniform sampler2D uNoise; varying vec3 vD;
+      ${Q.fullWorld ? cloudBanks : ''}
       void main(){
         vec3 d = normalize(vD); float h = max(d.y, 0.), s = max(dot(d, uSunDir), 0.);
         vec3 c = mix(vec3(.80,.835,.81), vec3(.35,.53,.76), smoothstep(0., .34, h));
         c = mix(c, vec3(.12,.27,.53), smoothstep(.28, .95, h));
+        ${Q.fullWorld ? 'c = bankSky(c, d, h, s);' : /* glsl */`
         vec2 q = d.xz/(max(d.y, 0.) + .17);
         float n = texture2D(uNoise, q*vec2(.05,.085) + uTime*.0006).r*.62 + texture2D(uNoise, q*.16 - uTime*.0009).g*.4;
         float cl = smoothstep(.47, .74, n)*smoothstep(.01, .12, d.y);
         vec3 cc = mix(vec3(.60,.655,.71), vec3(1.12,1.03,.90), clamp(smoothstep(.75, .48, n)*.7 + s*s*.6, 0., 1.));
-        c = mix(c, cc, cl*.74);
+        c = mix(c, cc, cl*.74);`}
         c += vec3(1., .75, .43)*(pow(s, 6.)*.34 + pow(s, 48.)*1.1) + vec3(8., 6.6, 4.6)*smoothstep(.9995, .9998, s);
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>

@@ -37,9 +37,12 @@ export function cover(camera,box,matrix) {
 // Narrows a projection to one part of the picture and lays its near plane into the gap (Lengyel's oblique frustum), so
 // that nothing on this side of it is drawn and no shader has to know. plane is in the camera's own space.
 const crop=new T.Matrix4(), far=new T.Vector4(), back=new T.Matrix4();
-export function slant(projection,[a,b,c,d],plane) {
+function narrow(projection,[a,b,c,d]) {
   crop.set(2/(c-a),0,0,-(c+a)/(c-a), 0,2/(d-b),0,-(d+b)/(d-b), 0,0,1,0, 0,0,0,1);
-  projection.premultiply(crop);
+  return projection.premultiply(crop);
+}
+export function slant(projection,part,plane) {
+  narrow(projection,part);
   back.copy(projection).invert();
   far.set(sign(plane.x),sign(plane.y),1,1).applyMatrix4(back);
   const e=projection.elements, k=2/plane.dot(far);
@@ -48,6 +51,7 @@ export function slant(projection,[a,b,c,d],plane) {
 
 export function createView(renderer) {
   const size=new T.Vector2(), plane=new T.Plane(), cut=new T.Vector4(), kept=new T.Matrix4(), normal=new T.Vector3(), spot=new T.Vector3();
+  const aperture=new T.Matrix4();
   const blank=new T.DataTexture(new Uint8Array(4),1,1); blank.needsUpdate=true;
   const uniforms={ uLive:{ value:blank },uLiveAt:{ value:new T.Vector4(0,0,1,1) } };
   let target;
@@ -69,6 +73,12 @@ export function createView(renderer) {
     uniforms,
     // How many pixels something one metre wide covers one metre before the eye.
     scale(camera) { renderer.getDrawingBufferSize(size); return size.y*.5*camera.projectionMatrix.elements[5]; },
+    // The trees are gathered before draw() crops the camera. Include the
+    // two pixels of overscan and one for rounding outwards on each edge.
+    treeWindow(camera,[a,b,c,d]) {
+      const u=6/size.x, v=6/size.y;
+      return narrow(aperture.copy(camera.projectionMatrix),[a-u,b-v,c+u,d+v]);
+    },
     // Draws scene for camera, as far as it can be seen through a gap at { x, y, z, turn }. side is where the land that is
     // shown lies: 1 on the open side of the gap, -1 on the other. part comes from cover().
     draw(scene,camera,at,side,part) {

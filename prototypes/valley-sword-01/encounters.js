@@ -178,6 +178,7 @@ export async function encounters(options) {
     parted() { sky.leave(); },
     moved() {
       ctx.tracks.reset();
+      world.contacts?.reset();
       options.moved?.();
     }
   });
@@ -210,6 +211,7 @@ export async function encounters(options) {
       return dt;
     },
     before(dt){
+      world.contacts?.sample(ctx,dt);
       sword.camera(dt);
       const lean=player.debugFlight ? 0 : footing.lean(player);
       if(!lean) return;
@@ -223,6 +225,7 @@ export async function encounters(options) {
     flight() { footing.release(); wonders.flight(); },
     reset(retry) {
       ctx.tracks.reset();
+      world.contacts?.reset();
       footing.release();
       sword.reset();
       satchel.reset(CARRIED);

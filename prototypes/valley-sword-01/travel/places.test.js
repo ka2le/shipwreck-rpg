@@ -49,12 +49,22 @@ test('old firing-line links still visit their own clutch, with just one menu cho
   }
 });
 
-test('encounter searches lead to the changed places by action or appearance',()=>{
+test('searches lead to the changed places by action or appearance',()=>{
   const searches={
     'bat roost':'singlewing-fern','spider tripwire':'spindler-jaw','spider net':'veilspinner-glade',
     'lone seedling':'seedling-elder','jump cache':'scavenger-bend','feeding fish':'bloom',
     'hearth':'flame','rimefold rocks':'rime-shelves','caster basalt':'lanternwyrm-steam',
-    'caster eggs':'glassbrood-rim'
+    'caster eggs':'glassbrood-rim','sunlit glade':'woodland-glade',
+    'fern thicket':'windthrow','tall grass':'beck-grass','sparse grass':'hull',
+    'grass gusts':'beck-grass','animal trails':'cuphorn-ridge',
+    'drinking cuphorn':'drinking-cuphorn','feeding stag':'feeding-stag',
+    'dry riverbed':'dry-riverbed','gravel bar':'gravel-bar',
+    'water depth':'gravel-bar','debris splash':'rim','hoofprints ripples':'drinking-cuphorn',
+    'distant erosion':'moving-mountain','painted clouds':'moving-mountain','snow gullies':'whiteback-gullies',
+    'distant shade':'overlook','glade shadows':'woodland-glade','cloud banks':'moving-mountain',
+    'butterflies':'butterflies','dragonflies':'dragonflies','snow moths':'snow-moths','steam moths':'steam-moths',
+    'gnawed bark':'gnawed-bark','shed scales':'shed-scales','stag tracks':'stag-tracks','bull tracks':'bull-tracks',
+    'ship wheel':'tidewheel','fish windsock':'flying-fish','squid windsock':'flying-squid'
   };
   for(const [query,id] of Object.entries(searches)) {
     const first=guide.find(p=>query.split(' ').every(word=>

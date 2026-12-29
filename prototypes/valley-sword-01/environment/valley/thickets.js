@@ -441,10 +441,18 @@ function swordfern(R,{ fronds, rows, coils, turns }) {
 }
 
 // Several stems from one root. Tiers of lobed leaves, and red clusters that hang beneath the upper ones.
-function berrybush(R,{ stems, joints, sprays, rows, fold, clusters, berries, sides }) {
+function berrybush(R,{ stems, joints, sprays, rows, fold, clusters, berries, sides, arch }) {
   const g=new Geo({ aFx:4 }), p=new V(), q=new V(), hang=[], sway=t=>.55*t*t;
   for (let i=0; i<stems; i++) {
     const mid=i<stems*.3, yaw=i*2.4+R.range(-.35,.35), H=mid ? R.range(.98,1.07) : R.range(.76,.96), pts=stalk(H,{ x:cos(yaw)*.035, z:sin(yaw)*.035, yaw, lean:mid ? R.range(.05,.16) : R.range(.26,.44), joints });
+    // Thin outer canes reach across the way. Bow at the elbow with the
+    // weight of the fruit, leaving the foot planted when pushed aside.
+    if (arch && !mid) for (let k=1;k<=joints;k++) {
+      const t=k/joints, spread=t*t*.33;
+      pts[k].x+=cos(yaw)*spread;
+      pts[k].z+=sin(yaw)*spread;
+      pts[k].y+=.19*sin(t*PI)-.12*t*t;
+    }
     tube(g,pts,H*.0118,H*.0036,'bark',t=>[sway(t),.4,.3+.45*t,0]);
     for (let k=0; k<sprays; k++) {
       const t=lerp(.34,1,k/(sprays-1)), top=k===sprays-1, e=yaw+(top ? R.range(-.4,.4) : (k&1 ? 1 : -1)*R.range(.6,1.5)), L=lerp(.52,.37,t)*R.range(.9,1.1), p0=top ? R.range(.7,1.1) : R.range(.05,.5); along(pts,t,p);
@@ -556,11 +564,11 @@ export function districtFlora({ Q, seed, mats, tex }) {
   add('heather',27,16,cushion,heather(R(4),{ sprigs:n(28,20,16), rows:n(3,2,2), fold:n(-.07,-.07,0) }));
   add('frostrose',27,18,cushion,frostrose(R(5),{ canes:n(6,5,4), joints:n(4,3,2), sprouts:n(3,3,2), ruff:n(6,5,4), rows:n(2,1,1), fold:n(.08,.08,0), petalRows:n(2,2,1), inner:n(5,4,3), sides:n(4,4,3), buds:n(4,3,2) }));
 
-  const plume=cloth(mats.pinna,{ fade:fade(24,32,6), wind:[.05,.85,.04,.002], tintA:[.76,.9,.8], tintB:[1.2,1.1,.8], trans:[...warm,2.3], amb:1.14, gloss:.028 });
+  const plume=cloth(mats.pinna,{ fade:fade(24,32,6), wind:[.05,.85,.04,.002], field:Q.fullWorld ? 1.24 : undefined, tintA:[.76,.9,.8], tintB:[1.2,1.1,.8], trans:[...warm,2.3], amb:1.14, gloss:.028 });
   add('swordfern',32,16,plume,swordfern(R(6),{ fronds:n(16,12,9), rows:n(6,4,3), coils:n(3,2,1), turns:n(9,6,5) }),true);
 
-  const bush=cloth(mats.leaf,{ fade:fade(28,37,7), wind:[.05,.9,.022,.006], field:.45, tintA:[.8,.92,.82], tintB:[1.2,1.08,.84], trans:[...warm,2.3], amb:1.26, gloss:.022 });
-  add('berrybush',37,20,bush,berrybush(R(7),{ stems:n(6,5,4), joints:n(4,3,2), sprays:n(5,4,4), rows:2, fold:n(-.055,-.055,0), clusters:n(8,6,4), berries:n(5,5,4), sides:n(4,3,3) }),true);
+  const bush=cloth(mats.leaf,{ fade:fade(28,37,7), wind:[.05,.9,.022,.006], field:Q.fullWorld ? 1.18 : .45, tintA:[.8,.92,.82], tintB:[1.2,1.08,.84], trans:[...warm,2.3], amb:1.26, gloss:.022 });
+  add('berrybush',37,20,bush,berrybush(R(7),{ stems:n(6,5,4), joints:n(4,3,2), sprays:n(5,4,4), rows:2, fold:n(-.055,-.055,0), clusters:n(8,6,4), berries:n(5,5,4), sides:n(4,3,3), arch:Q.fullWorld }),true);
 
   const evergreen=cloth(mats.leaf,{ fade:fade(26,34,6), wind:[.024,.8,.01,.002], dodge:[.3,1.2], field:.3, tintA:[.78,.88,.92], tintB:[1.1,1.06,.94], trans:[.95,1,.66,1.1], amb:1.2, gloss:.012 });
   add('snowjuniper',34,18,evergreen,snowjuniper(R(8),{ limbs:n(16,12,9), rows:n(3,2,2), forks:n(2,2,1), sticks:n(6,5,3), cones:n(12,8,4), sides:n(4,3,3) }));

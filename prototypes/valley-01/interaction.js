@@ -32,18 +32,79 @@ export class FlexField {
     return i < 0 || j < 0 || i >= this.w || j >= this.h ? 0 : this.cover[j * this.w + i];
   }
 
-  update(dt, px, pz) {
+  // Only visit the footprint of each body. Gather all pushes before advancing any
+  // spring, so two creatures crossing don't double its speed. The outer texels
+  // stay clear because plants beyond the field sample its clamped edge.
+  press({ x, z, vx = 0, vz = 0, radius, grounded }, dt) {
+    if (!grounded || !(radius > 0)) return;
+    const { w, h, c, loads } = this, ci = (x - this.x0) / c - .5, cj = (z - this.z0) / c - .5;
+    const size = Math.min(1, radius / .3), reach = Math.min(2.2, radius + .62 * size);
+    const speed = Math.hypot(vx, vz), drag = .075 * Math.min(1, 4 / Math.max(speed, .01));
+    // Include the last stride of a fast runner even at a low frame rate.
+    const stride = Math.min(dt, .1), sx = vx * stride, sz = vz * stride, d2 = sx * sx + sz * sz;
+    const ri = (reach + Math.abs(sx)) / c, rj = (reach + Math.abs(sz)) / c;
+    for (let j = Math.max(1, Math.ceil(cj - rj)); j <= Math.min(h - 2, cj + rj); j++) {
+      for (let i = Math.max(1, Math.ceil(ci - ri)); i <= Math.min(w - 2, ci + ri); i++) {
+        let ox = (i - ci) * c, oz = (j - cj) * c;
+        const along = d2 > 0 ? clamp(-(ox * sx + oz * sz) / d2, 0, 1) : 0;
+        ox += along * sx; oz += along * sz;
+        const d = Math.sqrt(ox * ox + oz * oz);
+        if (d >= reach) continue;
+        const weight = size * (1 - smooth(radius * .4, reach, d)), k = (j * w + i) * 3;
+        const out = .6 / Math.max(d, .12);
+        loads[k] += (ox * out + vx * drag) * weight;
+        loads[k + 1] += (oz * out + vz * drag) * weight;
+        loads[k + 2] += weight;
+      }
+    }
+  }
+
+  update(dt, px, pz, contacts) {
+    if (contacts) {
+      this.loads ??= new Float32Array(this.w * this.h * 3);
+      if (this.epoch !== contacts.epoch) {
+        this.epoch = contacts.epoch;
+        this.dx.fill(0); this.dz.fill(0); this.vx.fill(0); this.vz.fill(0); this.data.fill(0);
+        this.px = this.pz = null; this.rustle = 0; this.texture.needsUpdate = true;
+      }
+      if (!(dt > 0)) return false;
+      this.loads.fill(0);
+      if (contacts.walker) this.press(contacts.walker, dt);
+      for (const animal of contacts.animals) this.press(animal, dt);
+    }
     if (this.px === null) { this.px = px; this.pz = pz; }
     let mx = dt > 0 ? (px - this.px) / dt : 0, mz = dt > 0 ? (pz - this.pz) / dt : 0; this.px = px; this.pz = pz;
     let speed = Math.hypot(mx, mz); if (speed > 12) { mx = mz = speed = 0; } // teleport
     const R = 0.92, { w, h, c, dx, dz, vx, vz, data } = this, step = Math.min(dt, 1 / 30);
     const ci = (px - this.x0) / c - 0.5, cj = (pz - this.z0) / c - 0.5, ir = R / c;
+    const loads = contacts && this.loads, flatten = 1 - Math.exp(-dt * 23), recover = Math.exp(-dt * .52);
+    const shifted = loads && (this.lastX !== this.x0 || this.lastZ !== this.z0);
+    this.lastX = this.x0; this.lastZ = this.z0;
     let live = false;
     for (let j = 0, k = 0; j < h; j++) {
       const near = Math.abs(j - cj) <= ir;
       for (let i = 0; i < w; i++, k++) {
         let tx = 0, tz = 0, push = 0;
-        if (near && Math.abs(i - ci) <= ir) {
+        if (loads) {
+          if (shifted && (!i || !j || i === w - 1 || j === h - 1)) {
+            dx[k] = dz[k] = vx[k] = vz[k] = 0;
+            data.fill(0, k * 4, k * 4 + 4);
+            continue;
+          }
+          const weight = loads[k * 3 + 2];
+          if (weight) {
+            const total = Math.max(1, weight);
+            tx = loads[k * 3] / total; tz = loads[k * 3 + 1] / total; push = Math.min(1, weight);
+          }
+          // Alpha is the longer-lived fold of the grass. It travels with the
+          // texture when the meadow recentres, independently of the quick spring.
+          const a = k * 4 + 3;
+          if (push || data[a]) {
+            const last = THREE.DataUtils.fromHalfFloat(data[a]);
+            const fold = last < push ? last + (push - last) * flatten : Math.max(push, last * recover);
+            data[a] = fold < .005 ? 0 : half(fold); live = true;
+          }
+        } else if (near && Math.abs(i - ci) <= ir) {
           const ox = (i - ci) * c, oz = (j - cj) * c, d = Math.hypot(ox, oz);
           if (d < R) {
             push = 1 - smooth(0.12, R, d); const inv = 1 / Math.max(d, 0.12), sway = Math.min(speed, 4) / Math.max(speed, 0.01);
@@ -51,7 +112,10 @@ export class FlexField {
           }
         }
         if (push === 0 && Math.abs(dx[k]) + Math.abs(dz[k]) + (Math.abs(vx[k]) + Math.abs(vz[k])) * 0.1 < 0.0012) {
-          if (dx[k] !== 0 || dz[k] !== 0) { dx[k] = dz[k] = vx[k] = vz[k] = 0; const o = k * 4; data[o] = data[o + 1] = data[o + 2] = 0; live = true; }
+          if (dx[k] !== 0 || dz[k] !== 0 || (loads && data[k * 4 + 2])) {
+            dx[k] = dz[k] = vx[k] = vz[k] = 0;
+            const o = k * 4; data[o] = data[o + 1] = data[o + 2] = 0; live = true;
+          }
           continue;
         }
         const K = push > 0 ? 150 : 44, D = push > 0 ? 17 : 3.7; // firm while touched, loose on release
@@ -61,7 +125,7 @@ export class FlexField {
       }
     }
     if (live) this.texture.needsUpdate = true;
-    const want = clamp(speed / 2.6, 0, 1) * this.coverAt(px, pz);
+    const want = contacts && !contacts.walker?.grounded ? 0 : clamp(speed / 2.6, 0, 1) * this.coverAt(px, pz);
     this.rustle += (want - this.rustle) * Math.min(1, dt * (want > this.rustle ? 14 : 5));
     return live;
   }

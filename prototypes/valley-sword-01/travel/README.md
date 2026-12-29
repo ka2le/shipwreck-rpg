@@ -9,6 +9,23 @@ Can you follow a discovery across the valley without losing your bearings? [Open
 
 This link uses the [same game](../README.md) with one extra control. It reads the shared approaches for the wonders, crossings, finds, trails and wildlife. Compare the walk from the same place with a journey there on foot.
 
+## Reading the valley
+
+[Start at the wildflowers](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=butterflies). Use **T** and try one search at a time. At each insect stop, step closer with **W**, back away with **S** and wait for the wings to settle.
+
+| Search | What to try |
+| --- | --- |
+| **butterflies**, **dragonflies** | Look for copper wings on pink flowers by the wreck and blue wings on the cattails at the water's edge. |
+| **snow moths**, **steam moths** | Compare the blue tails on the frostroses with the pink wings on orange cup fungi by the hot springs. |
+| **tall grass**, **sparse grass** | Look down, hold **S** for a second and watch the blades spring back. Compare the bank with the muddy shore. |
+| **sunlit glade**, **fern thicket** | Walk for two seconds into the light or follow the narrow trail past the fallen giant. Try **distant shade** to see the canopy from Moonbell ridge. |
+| **cloud banks**, **snow gullies** | Watch the wisps cross the pass for eight seconds. On Whiteback, walk towards the saddle and trace a chute down between the spurs. |
+| **dry riverbed**, **gravel bar** | Follow the old channel for ten metres, then turn right. At the live bend, wade towards the high bank. Try **debris splash** for the pool above the falls. |
+| **feeding stag**, **drinking Cuphorn** | Wait about eight seconds for the stag to turn into the trees, then walk ahead. At the lake, wait about thirteen seconds for the bull to wade out, then use **W+A**. Press **R** and walk immediately to compare. |
+| **animal trails**, **bull tracks**, **stag tracks** | Sidestep the charge and watch the grass bend. Look for older hoofprints in the mud and snow. The animals still defend these routes. |
+| **gnawed bark**, **shed scales** | Follow the torn trunks towards a Barkjaw pair, or the scattered plates up the slope to a Ventback nest. |
+| **ship wheel**, **fish windsock**, **squid windsock** | Walk five metres towards the wheel and listen for eight seconds to hear both bells. Compare the shapes of the sails on the west shore and River Way. |
+
 ## Choosing a fight
 
 Try **bat roost**, **spider tripwire** or **spider net** to compare the hunters in [Full world](../README.md#choosing-a-fight). Search **lone seedling** to draw one out of the patch, **jump cache** to jump a low bite or **caster** to visit the ranged hunters. The old numbered links to a clutch lead to its remaining guard.
@@ -26,5 +43,5 @@ Search **climb** for **Lake shore · rock shelves**. Hold **W** for about three 
 ## Keeping Teleport current
 
 1. Give each new Full world feature a useful approach. Reuse an existing view when it already shows the change. For a new wonder, export a `sites` entry with a stable `id`, a short `label` and a `start` facing the action in `wonders/<name>/place.js`. [The insects](../wonders/crawlers/place.js) are one example. [The survey](../wonders/places.js) picks these up automatically.
-2. Check [the destination list](places.js) when adding, moving or renaming anything. It also reads trails, dens and portal pairs. Keep old IDs working. Add player search terms to `aliases` when the name alone misses them, such as **insects** for **Crawling bugs** or **distant trees** for the ridge overlook.
+2. Check [the destination list](places.js) when adding, moving or renaming anything. It also reads trails, dens and portal pairs. Keep old IDs working. Put search terms in the wonder's `tags` or add them to `aliases` for an existing approach, such as **distant trees** for the ridge overlook.
 3. Run `node --test prototypes/valley-sword-01/travel/places.test.js`. In **Full world – Teleport**, press **T**, search by feature and choose the result. Try the action, press **R** and reopen the resulting `?travel&start=<id>` link. All three should offer the same clear approach without touching the regular save.

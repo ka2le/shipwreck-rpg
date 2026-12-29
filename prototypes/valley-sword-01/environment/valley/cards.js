@@ -123,6 +123,9 @@ void main(){
   vOwn = vec3(rnd, instanceMatrix[0].w*(.72 + .5*fract(rnd*7.3))*mix(1., .58, smoothstep(140., 480., far)), instanceMatrix[1].w);
   #ifdef STREAMED
     vLight.x = smoothstep(24., 90., far); // haze lies on close leaves as their own shader has it
+    #ifdef CANOPY_SHADE
+      vLight.y = smoothstep(52., 86., far);
+    #endif
     vOwn.x = instanceMatrix[0].z; vOwn.y = instanceMatrix[0].w*mix(1., .58, smoothstep(140., 480., far));
     // Where on the model this corner lies, in its own metres, and where the sun's shadow map sees it.
     vec3 fr = uFrame[kind];
@@ -154,7 +157,11 @@ uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
     #if !defined(ONE_VIEW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       vec3 sc = vSunAt.xyz + vSunIn*(at.z/vSpot.z);
       float rim = max(abs(sc.x - .5), abs(sc.y - .5));
-      if (rim < .5) sun = mix(texture(directionalShadowMap[0], vec3(sc.xy, sc.z - .006)), sun, smoothstep(.42, .5, rim));
+      float away = smoothstep(.42, .5, rim);
+      #ifdef CANOPY_SHADE
+        away = max(away, vLight.y);
+      #endif
+      if (away < 1.) sun = mix(texture(directionalShadowMap[0], vec3(sc.xy, sc.z - .006)), sun, away);
     #endif
     return sun;
   }
@@ -236,11 +243,11 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const { uGale, uShock }={ ...surroundings(), ...shared };
   const uniforms={ ...Object.fromEntries(['uSunDir','uFogCool','uFogWarm','uFogP','uTime'].map(n=>[n,shared[n]])), uGale, uShock, uSunC, uPlate:{value:colour}, uRelief:{value:relief},
     uTintA:each(t=>[...t.tintA,t.amb]), uTintB:each(t=>[...t.tintB,t.under]), uTrans:each(t=>t.trans), uGone:{ value:new THREE.Vector2(...(gone ?? [1e5,2e5])) }, uAxis:{ value:new THREE.Vector2(BREAKER.ax,BREAKER.az) } };
-  const soft=high && Q.a2c;
+  const soft=high && Q.a2c, canopy=Q.fullWorld && loaded;
   if(loaded) Object.assign(uniforms,THREE.UniformsUtils.clone(THREE.UniformsLib.lights),{ uLoaded:{value:loaded}, uFrame:{ value:frames.map(f=>new THREE.Vector3(f.half,f.low,f.high)) } });
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({
     name:name+(far ? '-far' : '')+(turning ? '-season' : ''), side:THREE.DoubleSide, alphaToCoverage:soft,
-    defines:{ KINDS:kinds.length, ...(loaded && {STREAMED:1}), ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }), ...(gone && { LOWLY:1 }), ...(phone && !gone && { FEW_PIXELS:1 }) },
+    defines:{ KINDS:kinds.length, ...(loaded && {STREAMED:1}), ...(canopy && {CANOPY_SHADE:1}), ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }), ...(gone && { LOWLY:1 }), ...(phone && !gone && { FEW_PIXELS:1 }) },
     ...(far && horizon ? {
       uniforms:{ ...uniforms, uHorizon:{ value:horizon.sheet } },
       vertexShader:horizon.vertexShader, fragmentShader:horizon.fragmentShader,
@@ -257,9 +264,20 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   // One block. Rows of 16 numbers stay in planting order and are dealt out anew as the eye goes round.
   function block(rows, away=null, host=group) {
     const n=rows.length/16, from=Float32Array.from(rows), b=new THREE.InstancedMesh(quad,mats[0][0],n);
+    let bounds=canopy && new THREE.Box3();
     let x0=1e9, x1=-1e9, y0=1e9, y1=-1e9, z0=1e9, z1=-1e9, turning=false;
     for (let i=0; i<n; i++) {
       const o=i*16, r=from[o]*.5;
+      if(from[o+15]!==1)bounds=null;
+      if(bounds){
+        // The tall side card can lean back 45 degrees. From above, the
+        // horizon portrait projects the full height and width about its centre.
+        const x=from[o+12], z=from[o+14], h=from[o+5], y=from[o+13]+h*.5;
+        const tall=hypot(r,h*.5), wide=hypot(r,max(tall,h*.708))+hypot(from[o+4],from[o+6]);
+        const {min:a,max:b}=bounds;
+        a.set(min(a.x,x-wide),min(a.y,y-tall),min(a.z,z-wide));
+        b.set(max(b.x,x+wide),max(b.y,y+tall),max(b.z,z+wide));
+      }
       x0=min(x0,from[o+12]-r); x1=max(x1,from[o+12]+r); z0=min(z0,from[o+14]-r); z1=max(z1,from[o+14]+r); y0=min(y0,from[o+13]); y1=max(y1,from[o+13]+from[o+5]*1.1);
       if (from[o+15]!==1) { const h=from[o+5]*1.1; x0=min(x0,from[o+12]-h); x1=max(x1,from[o+12]+h); z0=min(z0,from[o+14]-h); z1=max(z1,from[o+14]+h); y0=min(y0,from[o+13]-h); }
       turning ||= from[o+3]>.004 || from[o+7]>.004;
@@ -268,7 +286,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     b.boundingSphere=new THREE.Sphere(new THREE.Vector3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),hypot(x1-x0,y1-y0,z1-z0)/2+1);
     const own=away && plate(new THREE.Vector2(...away),false,turning); if (own) { spare.push(own); b.material=own; }
     host.add(b);
-    return { mesh:b, n, from, box:[x0,x1,z0,z1], turning, own, keys:new Float32Array(n), order:null, side:-1, x:1e9, z:1e9, whole:null, parts:false, d:0 };
+    return { mesh:b, n, from, bounds, box:[x0,x1,z0,z1], turning, own, keys:new Float32Array(n), order:null, side:-1, x:1e9, z:1e9, whole:null, parts:false, d:0 };
   }
 
   // Nearest first: whatever stands behind the first crowns is then never shaded.
@@ -307,6 +325,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
       // portrait attached to its own trunk even after sorting by distance.
       if (trees.root && made.length) {
         const {b}=made[0], low=trees.y.map((y,i)=>b.from[i*16+13]-y);
+        b.bounds=null;
         b.mesh.boundingSphere.radius+=4;
         moving.push(()=>{
           const matrix=b.mesh.instanceMatrix;
@@ -332,13 +351,16 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     put(rows) { const b=block(rows); blocks.push(b); return b; },
     drop(b) { blocks.splice(blocks.indexOf(b),1); group.remove(b.mesh); b.mesh.dispose(); },
     // Ground and woods are drawn together from the nearest on, so that each hides what the other need not draw.
-    update(x, z, lifted=false) {
+    update(x, z, lifted=false, frustum=null, through=false) {
       if(lifted) for(const follow of moving) follow();
-      let turns=gone ? 0 : phone ? 1 : 3;
+      // Both eyes share the opaque instance buffer. Sorting it for the
+      // other bank and back again on every frame only changes overdraw.
+      let turns=gone || (canopy && through) ? 0 : phone ? 1 : 3;
       for (const b of blocks) {
         const { mesh, box }=b, cx=(box[0]+box[1])/2, cz=(box[2]+box[3])/2;
         const d=b.d=hypot(max(box[0]-x,0,x-box[1]),max(box[2]-z,0,z-box[3])), close=d<60;
-        if (b.parts) mesh.visible=d>FAR; else if (b.whole) mesh.visible=b.whole.d<=FAR;
+        if (b.parts) mesh.visible=d>FAR; else if (b.whole) mesh.visible=b.whole.d<=FAR; else if(canopy) mesh.visible=true;
+        if (frustum && mesh.visible && b.bounds && !frustum.intersectsBox(b.bounds)) mesh.visible=false;
         if (!mesh.visible && !b.own) continue;
         mesh.renderOrder=orderAt(max(d,26)-9);
         if (!b.own) mesh.material=mats[d>FAR ? 1 : 0][b.turning ? 1 : 0];

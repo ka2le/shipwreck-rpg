@@ -50,3 +50,44 @@ export function shortGrass() {
   }
   return g.build();
 }
+
+// A raised middle surrounded by a fan of older, arching blades. The short
+// outer leaves stay behind when the crown thins out. Both layers use the
+// same vertex and triangle counts as the original tufts.
+export function broadGrass(blades, skirt=false) {
+  const g=new Geo({aFx:4,aCol:3}), R=Rand(skirt ? 308 : 307);
+  // Distance up the blade, half-width multiplier, pigment in linear light.
+  const profile=skirt ? [[0,1,.025,.048,.012],[1,0,.148,.222,.036]] : [
+    [0,.89,.020,.038,.009], [.34,1,.078,.147,.020],
+    [.68,.62,.178,.255,.029], [1,0,.29,.375,.047],
+  ];
+  for (let i=0;i<blades;i++) {
+    const side=skirt ? 1 : (i%3+R())/3;
+    const a=TAU*(i+R())/blades, dx=Math.sin(a), dz=Math.cos(a);
+    const r=skirt ? R.range(.08,.19) : .016+.105*side;
+    const length=skirt ? R.range(.26,.39) : R.range(.42,.52)-.07*side;
+    const lean=R.range(-.13,.14)+.21*side, curl=R.range(.29,.64)+(skirt ? .48 : .88*side);
+    const width=R.range(.015,.028), twist=R.range(-.58,.58), phase=R();
+    const lime=R.range(.70,1.12), light=R.range(.74,1.09);
+    const b=g.count;
+    for (const [t,w,red,green,blue] of profile) {
+      const arc=lean+curl*t*.5, sweep=r+length*t*Math.sin(arc), h=length*t*Math.cos(arc)-.027;
+      const turn=a+twist*t, sx=Math.cos(turn), sz=-Math.sin(turn);
+      // Borrow normals from a rounded stalk. At the edges they turn
+      // around the blade, and along its length they follow the bent tip.
+      const tilt=.79-.57*curl*t, inward=Math.sin(tilt), up=Math.cos(tilt);
+      const color=[red*lime*light,green*light,blue*light];
+      const fx=[t**1.65*(skirt ? .68 : 1),phase,.35+.65*t,0];
+      const edge=s=>{
+        const x=-dx*inward+sx*s*.84, z=-dz*inward+sz*s*.84, k=1/Math.hypot(x,up,z);
+        g.v(dx*sweep+sx*width*w*s,h,dz*sweep+sz*width*w*s,x*k,up*k,z*k,0,0,fx,color);
+      };
+      if (w) { edge(-1); edge(1); } else edge(0);
+    }
+    for (let j=b;j<g.count-3;j+=2) {
+      g.tri(j,j+1,j+2); g.tri(j+1,j+3,j+2);
+    }
+    g.tri(g.count-3,g.count-2,g.count-1);
+  }
+  return g.build();
+}

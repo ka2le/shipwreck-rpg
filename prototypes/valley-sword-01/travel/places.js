@@ -43,7 +43,7 @@ const aliases={
   'seedling-elder':'lone pull single briar digging',
   'scavenger-bend':'lone pull low rush jump cache',
   'barkjaw-beck':'lone pull willow lookout',
-  'cuphorn-ridge':'charge horns sidestep',
+  'cuphorn-ridge':'charge horns sidestep animal trails wildlife bending grass',
   'rimeantler-lip':'stag sweep charge horns',
   'stormbell-hollow':'caster frozen pool volley',
   'singlewing-ledge':'optional roost gorge ledge log bridge',
@@ -54,12 +54,14 @@ const aliases={
   'mantleback-shore':'spores shove dodge',
   crawlers:'tiny insects beetles trees rocks punch scatter',
   'shore-shelves':'climbing high ledge two hands mantle pull up rocks shale stone outcrops',
-  overlook:'far really distant trees forest canopy horizon',
+  overlook:'far really distant trees forest canopy horizon shade shadows',
+  hull:'shoreline sparse grass waterline mud path tread',
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',
   'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'white-stag':'shapeshifter', 'earth-wave':'gravity',
   'seasonal-oak':'season tree winter spring summer autumn', 'night-rock':'night cave moon',
-  'sky-jellies':'sky jellyfish', 'sleeping-hill':'breathing hillside landscape face', 'moving-mountain':'shifting snowy peaks',
-  falls:'rising upstream', rim:'rising waterfall', 'lake-south':'mountains',
+  'sky-jellies':'sky jellyfish', 'sleeping-hill':'breathing hillside landscape face',
+  'moving-mountain':'shifting snowy peaks distant mountain erosion high snow sharp clouds cloud banks painted sky layers drift',
+  falls:'rising upstream', rim:'rising waterfall debris splash ripples fish planks', 'lake-south':'mountains',
   'rime-shelves':'rocks shale stone outcrops',
   cave:'wolf den prowlers tracks rock',
   bloom:'feeding falling fish swallow meal safe passage',
@@ -91,7 +93,7 @@ export function destinations(sites,world,terrain) {
   const room=sites.find(s=>s.id==='spring-room');
   const features=sites.filter(s=>s!==room && !wind.includes(s));
   group('Wonders',[
-    ...features.map(({id,label,start})=>place(id,label,start)),
+    ...features.map(({id,label,start,tags})=>place(id,label,start,tags)),
     ...special.map(view)
   ]);
   if(wind.length) group('Wind crossings',wind.map(({id,label,start})=>place(id,label,start,'wind bridge')));
@@ -116,9 +118,27 @@ export function destinations(sites,world,terrain) {
     ...VIEWS.map(s=>view(s.id)),view('willow'),
     place('crossroads','Crossroads',face(PLACES.cross,0,3,-.15)),
     place('meadows','Beck meadows',{x:107,z:-327,yaw:1.75,pitch:-.1}),
+    place('beck-grass','Beck meadows · tall grass',{x:43,z:-357,yaw:-.35,pitch:-.32},
+      'bright tufts broad blades grass wind contact meadow wet bank gusts bending trail recovery'),
     place('winter','Winter hollow',{x:145,z:-318,yaw:-1.6,pitch:.02}),
     place('deepwood','Deep wood',{x:-108,z:-790,yaw:-.36,pitch:.04}),
+    place('woodland-glade','Deep wood · sunlit glade',{x:-100.7,z:-763.3,yaw:3.1,pitch:-.116},
+      'forest canopy glades sunlight tree families saplings meadow shade shadows'),
+    place('windthrow','Fallen giant · fern thicket',{x:-127.54,z:-688.46,yaw:1.65,pitch:-.115},
+      'fallen tree log giant windthrow canopy gap saplings branches ferns winding thicket brush undergrowth deep wood'),
     place('river-road','River road',{x:125,z:-869,yaw:-1.55,pitch:.05}),
+    place('dry-riverbed','Old river bend · dry riverbed',{x:172,z:-797.8,yaw:-1.39,pitch:-.27},
+      'dry riverbed old river meander oxbow abandoned channel stones reeds cattails winding alternate route'),
+    place('gravel-bar','River · gravel bar',{x:141.8,z:-782.6,yaw:-.83,pitch:-.31},
+      'asymmetric banks river bend gravel bar shallows cut bank water depth ripples wading footsteps shallow crossing'),
+    place('whiteback-gullies','Whiteback · snow gullies',{x:-418,z:-1144,yaw:1.05,pitch:.48},
+      'mountain erosion secondary gullies cliffs crags ledges snowy slopes stratified rock'),
+  ]);
+  group('Wildlife routines',[
+    place('drinking-cuphorn',"Cuphorn at the water's edge",{x:24.7,z:-391,yaw:1.015,pitch:-.09},
+      'animal routines waiting wildlife drinking cuphorn lake wading hoofprints ripples'),
+    place('feeding-stag','Rime Antler leaves the trail',{x:208.15,z:-371.64,yaw:-.052,pitch:-.08},
+      'animal routines waiting wildlife stag feeding Rime Antler grazing safe passage winter'),
   ]);
   function loneRat(id,label,[x,z],u,v) {
     const pitch=Math.atan2(terrain.height(x,z)-terrain.height(u,v)-1.3,Math.hypot(u-x,v-z));

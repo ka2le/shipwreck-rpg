@@ -4,6 +4,7 @@ import {rig} from './rig.js';
 import {bank} from './bank.js';
 import {canPursue,foresee,guard,stagger,wander} from '../pursuit.js';
 import {strength} from '../might.js';
+import {feedingGround} from '../forage.js';
 
 const {sin,cos,hypot,atan2,abs,min,max} = Math;
 const {damp} = MathUtils;
@@ -21,6 +22,7 @@ export function createEncounter(ctx,site) {
     get lockIn(){return lock-a.age;}};
   const a = {}, from = {};
   const homeYaw = site.yaw+.32;
+  const shallows=feedingGround(ctx,site);
   let reach, spent, attempts, hits, alarm, distantTime, aim, rush;
 
   target.guard=guard(a,lock);
@@ -34,7 +36,7 @@ export function createEncounter(ctx,site) {
   function reset() {
     a.steadyUntil=0;
     Object.assign(a,{x:site.x,z:site.z,yaw:homeYaw,time:0,drive:0,turn:0,
-      side:1,pain:0,impact:0,pushX:0,pushZ:0,work:1,brace:0,raise:0,thrust:0});
+      side:1,pain:0,impact:0,pushX:0,pushZ:0,work:1,sip:0,brace:0,raise:0,thrust:0});
     spent = false;
     rush = .53;
     aim = homeYaw;
@@ -80,12 +82,18 @@ export function createEncounter(ctx,site) {
       && ctx.clearPath(a.x,a.z,player.x,player.z);
     const goal = heading(a,a.trail??player);
     if (target.engaged && (!ctx.hostile() || (!near && !committed()))) enter('retreat');
-    if (a.state==='retreat' && near && ctx.fullWorld) enter('face');
+    if (wild && near && (a.state==='retreat' || a.state==='wade' || a.state==='drink')) enter('face');
     if (a.state==='dig') {
       turn(homeYaw,dt);
       if (near) enter('face');
+      else if(shallows && a.age>5.8) enter('wade');
     }
-    if (a.state==='face') {
+    if(a.state==='wade') {
+      if(wander(a,shallows,1.94,dt,move,1.9)<.17) enter('drink');
+      else if(a.age>12) enter('retreat');
+    } else if(a.state==='drink') {
+      if(a.age>=8.4) enter('retreat');
+    } else if (a.state==='face') {
       turn(goal,dt);
       const off=abs(wrapPi(goal-a.yaw)), d=range(a,player);
       if(wild && !alarm && a.age<.52 && d>3.8) return;
@@ -171,6 +179,9 @@ export function createEncounter(ctx,site) {
     a.impact = max(0,a.impact-3.7*dt);
     const tell = a.state==='windup', strike = a.state==='lunge';
     a.work = damp(a.work,+(a.state==='dig'),9,dt);
+    // Two long draughts and a look up the bank between them.
+    const gulp=a.age%4.2;
+    a.sip=damp(a.sip,a.state==='drink' ? smooth(.1,.91,gulp)*(1-smooth(2.85,3.8,gulp)) : 0,12,dt);
     a.raise = damp(a.raise,tell ? 1-smooth(.22,.53,a.age) : 0,13,dt);
     a.brace = damp(a.brace,tell ? smooth(.24,.74,a.age) : strike ? 1-smooth(.06,.32,a.age) : 0,17,dt);
     a.thrust = damp(a.thrust,strike ? smooth(.03,.24,a.age) : 0,18,dt);

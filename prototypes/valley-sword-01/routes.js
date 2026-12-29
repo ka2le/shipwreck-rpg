@@ -109,9 +109,21 @@ const packs={
   'thornprowler-cave':[{x:-81.45,z:-197,side:0}, {x:-79.4,z:-200.2,side:1}, {x:-82.65,z:-201.8,side:-1}]
 };
 
+// From the little mineral bowls to the shallows, or from the steaming
+// spring to snow where a stag can strip the wet growth from its antlers.
+const forage={
+  'cuphorn-hull':{x:16.37,z:-405.06},
+  'cuphorn-point':{x:168.75,z:-480.94},
+  'cuphorn-fall':{x:211.61,z:-1312},
+  'rimeantler-lip':{x:194.21,z:-387.94},
+  'rimeantler-stones':{x:-326.53,z:-1082.05},
+  'rimeantler-springs':{x:115.37,z:-1151.32}
+};
+
 export const worldSites=Object.values(homes).flatMap(kinds=>Object.entries(kinds).flatMap(([kind,places])=>
   places.map(([place,...at])=>{
     const id=kind+'-'+place, site=den(id,kind,...at);
+    if(forage[id]) site.forage=forage[id];
     return packs[id] ? {...site,pack:packs[id]} : site;
   })));
 

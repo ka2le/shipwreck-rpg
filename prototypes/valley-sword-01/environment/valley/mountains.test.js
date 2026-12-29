@@ -6,12 +6,27 @@ import { mountains as snowfield } from '../../../walking-mountain-03/pass.js';
 import { lowerTerrain } from '../terrain.js';
 import { FLOOR, PLACES, VIEWS } from './geography.js';
 import { finish, INNER, surveyLand } from './land.js';
+import { ledge } from './ledge.js';
 import { mountains } from './mountains.js';
-import { CEILING } from './roam.js';
+import { CEILING, chart } from './roam.js';
 
 const noise=Noise(17653), home=lowerTerrain(makeTerrain(noise));
-const land=finish(surveyLand(noise,home,{beds:{clearings:[]},rising:true,breaker:true}));
+const land=finish(surveyLand(noise,home,{beds:{clearings:[]},rising:true,breaker:true,fullWorld:true}));
 const { base }=land, original=snowfield(false);
+
+test('Whiteback gains narrow cuts and high lips only beyond the scramble boundary',()=>{
+  const room=finish(chart(land)), plain=(x,z)=>base(x,z);
+  let cuts=0, lips=0, walk=0;
+  for (let z=-1240; z<=-1120; z+=3) for (let x=-550; x<=-400; x+=3) {
+    const p=land.probe(x,z);
+    const old=ledge(x,z,p,room,noise.n2,plain), now=ledge(x,z,p,room,noise.n2,base);
+    assert.ok(now>=0);
+    if (room.bounds(x,z)>=0) { assert.equal(now,old); walk++; }
+    if (now<old-.5) cuts++;
+    if (now>old+.5) lips++;
+  }
+  assert.ok(cuts>0 && lips>0 && walk>0);
+});
 
 test('the entire valley survey, high landmarks and trail treads retain their ground',()=>{
   const check=(x,z)=>{

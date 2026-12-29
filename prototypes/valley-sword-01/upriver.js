@@ -119,6 +119,11 @@ export function createUpriver(ctx,footing) {
       dir.set(-1,alive ? -.8 : 0,.3*r.side).normalize();
       show=k<1 ? 1 : 0;
     }
+    // The final arc of a plank or fish can cross the pool between frames.
+    if(ctx.world.contacts && t>WHOLE-.6 && before<comes+WHOLE) {
+      if(r.last && before>comes+WHOLE-.6) ctx.world.contacts.fall(r,r.last,at.x,at.y,at.z,alive ? .3 : .65);
+      (r.last ??=new T.Vector3()).copy(at);
+    }
     // Not right in front of the eyes of somebody on the way up.
     if(footing.ride) show*=smooth(1,2.3,hypot(at.x-player.x,at.y-player.y,at.z-player.z)-.4*r.scale);
     if(show<=0) { r.mesh.setMatrixAt(r.index,none); return; }

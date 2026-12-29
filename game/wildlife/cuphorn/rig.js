@@ -143,7 +143,7 @@ export function rig(ctx,root) {
     a.dig=digs*sin(PI*min(1,rake/.72))**2;
     a.sweep=digs*(smooth(.15,.64,rake)-smooth(.69,1.06,rake));
     a.kick=digs*smooth(.71,.99,rake)*(1-smooth(.99,1.37,rake));
-    const drink=work*smooth(3,3.98,cycle)*(1-smooth(4.79,5.91,cycle));
+    const drink=work*smooth(3,3.98,cycle)*(1-smooth(4.79,5.91,cycle))+a.sip;
     const tip=work*(.77+.23*sin(time*2.4))*(1-smooth(1.05,2.38,cycle));
     const settle=state==='recover' ? sin(PI*min(1,age/.56)) : 0;
     const c=cos(yaw),b=sin(yaw);
@@ -157,8 +157,8 @@ export function rig(ctx,root) {
     body.position.set(x,floor,z);
     body.rotation.y=yaw;
     Skull.position.set(lean+.04*a.sweep+.16*down,1.19+ground(0,.99)+lift+.1*rock-.095*a.sweep
-      -.16*drink+.076*raise+.069*thrust-.76*down,.99+lead+.089*thrust+.047*drink+.12*down);
-    Skull.rotation.set(slope+.051*work+.091*tip+.225*drink-.17*raise+.211*brace-.225*thrust
+      -.16*drink-.156*a.sip+.076*raise+.069*thrust-.76*down,.99+lead+.089*thrust+.047*drink+.12*down);
+    Skull.rotation.set(slope+.051*work+.091*tip+.225*drink+.21*a.sip-.17*raise+.211*brace-.225*thrust
       +.033*breathe-.215*pain+.05*settle-.173*down,
       -.23*work+.054*work*sin(time*1.87)+.12*turn+.13*side*pain+.22*down,
       -.155*tip+.065*work*sin(time*2.3-1.5)-.039*a.dig-.08*sway+.144*pain*side-.12*down,'YXZ');

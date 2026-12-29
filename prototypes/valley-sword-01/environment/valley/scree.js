@@ -7,6 +7,7 @@ import { melt } from '../leaf.js';
 import { LAKE } from './geography.js';
 import { mineral, stoneShape } from './mineral.js';
 import { crag } from './relics.js';
+import { swap } from './ground.js';
 
 const {abs, atan2, cos, sin, max, min, floor, hypot}=Math;
 const CELL=6;
@@ -37,13 +38,49 @@ export function createScree({parent,land,noise,room,seed,Q,mats,seasons,bare},sp
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled=false;
     m.matrixAutoUpdate=false; m.count=0; parent.add(m); return m;
   });
+  // Flat, water-worn fragments get their own allowance. A bar cannot
+  // empty the ordinary batches on the opposite bank, or change their seed.
+  let chips;
+  if (land.dryBeds) {
+    const washed=melt(mats.rock,[reach*.8,reach,reach*.04],'clamp(3.1*length(instanceMatrix[0].xyz), .45, 1.)');
+    const compile=washed.onBeforeCompile, key=washed.customProgramCacheKey();
+    washed.customProgramCacheKey=()=>key+'-river';
+    washed.onBeforeCompile=(shader,renderer)=>{
+      compile(shader,renderer);
+      swap(shader,'fragmentShader','diffuseColor.rgb = mix(cR, cM, mw);',`
+        mw *= .076;
+        diffuseColor.rgb = mix(cR + vec3(.061,.053,.041), cM, mw);`);
+    };
+    chips=new THREE.InstancedMesh(stoneShape(noise,seed+231,4,7),washed,cap*5);
+    chips.name='river-gravel'; chips.receiveShadow=true; chips.matrixAutoUpdate=false;
+    chips.frustumCulled=false; chips.count=0; chips.visible=false;
+    chips.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    chips.setColorAt(0,new THREE.Color());
+    chips.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    parent.add(chips);
+  }
   const cells=new Map(), n=new THREE.Vector3();
+  function deposit(list,x,z,R) {
+    const count=phone ? 22 : high ? 62 : 43, a=R()*Math.PI, c=cos(a), s=sin(a);
+    for (let k=0;k<count;k++) {
+      const u=R.gauss()*1.04, v=R.gauss()*.51, X=x+u*c+v*s, Z=z-u*s+v*c;
+      const {y,gravel}=land.probe(X,Z);
+      if (gravel<.1+.4*R() || land.beds?.height(X,Z)>y) continue;
+      const bed=footing(land,X,Z,spacing,n);
+      if (n.y<.85) continue;
+      const w=.042+.19*R()**2.5, h=R.range(.32,.54)*w;
+      const q=place(X,bed-h*.21,Z,a+R.gauss(),w,n,1,h,w*R.range(.49,.94));
+      const color=new THREE.Color(1.06,1,.95).multiplyScalar(R.range(.77,2.4));
+      list.push({x:X,z:Z,color,q,to:(reach*share(w)+2)**2});
+    }
+  }
   function scatter(i,j) {
     const R=Rand(seed*71+i*3571+j*1597), list=[];
     for (let k=0;k<6;k++) {
       const x=(i+R())*CELL, z=(j+R())*CELL;
       if (z>-86) continue;
-      const {y,level,trail,half,snow,pool}=land.probe(x,z);
+      const {y,level,trail,half,snow,pool,gravel}=land.probe(x,z);
+      if (chips && gravel>.1) deposit(list,x,z,Rand(seed*151+i*2579+j*1381+k));
       const depth=max(level,LAKE)-y, bank=smooth(.92,0,abs(depth)), shoulder=trail-half;
       if (depth>.55 || shoulder<-.38 || pool<.89 || room(x,z)<0) continue;
       if (land.beds?.height(x,z)>y) continue;
@@ -88,9 +125,17 @@ export function createScree({parent,land,noise,room,seed,Q,mats,seasons,bare},sp
         }
       for (const key of cells.keys()) if (!keep.has(key)) cells.delete(key);
       for (const m of piles) m.count=0;
+      if (chips) chips.count=0;
       // When a gravel bar fills a batch, keep the closest pieces.
       found.sort((a,b)=>a.d-b.d);
       for (const p of found) {
+        if (p.color) {
+          if (chips.count<chips.instanceMatrix.count) {
+            chips.setColorAt(chips.count,p.color);
+            chips.setMatrixAt(chips.count++,p.q);
+          }
+          continue;
+        }
         let m=piles[p.kind];
         if (p.d>near*near || m.count>=cap) m=piles[p.kind+3];
         if (m.count<m.instanceMatrix.count) m.setMatrixAt(m.count++,p.q);
@@ -98,6 +143,10 @@ export function createScree({parent,land,noise,room,seed,Q,mats,seasons,bare},sp
       for (const m of piles) {
         m.visible=m.count>0;
         if (m.visible) m.instanceMatrix.needsUpdate=true;
+      }
+      if (chips) {
+        chips.visible=chips.count>0;
+        if (chips.visible) chips.instanceMatrix.needsUpdate=chips.instanceColor.needsUpdate=true;
       }
     },
   };

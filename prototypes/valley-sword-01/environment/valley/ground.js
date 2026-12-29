@@ -44,7 +44,7 @@ export const FLOORS = {
 // open sky. vL: snow, autumn, stone (above one half lime, below it basalt), woodland.
 // Each layer is fetched, laid over what is there and forgotten before the next: colour in cG, tangent slope
 // and height in nh, the slope of a wall in wall.
-const COLOUR = (far, { soil, rock, stone, snow }) => /* glsl */`
+const COLOUR = (far, { soil, rock, stone, snow }, gravel, fullWorld) => /* glsl */`
   vec2 gp = vWP.xz; float gd = distance(vWP, cameraPosition), fall = vL.y;
   float steep = 0., limeW = 0., hotW = 0., cover = ${soil ? '0.' : '1.'}, dampW = 0.;
   vec3 gN = normalize(vWN), nh = vec3(0., 0., .75), wall = vec3(0.), cG = vec3(0.), cM = vec3(0.);
@@ -65,6 +65,17 @@ const COLOUR = (far, { soil, rock, stone, snow }) => /* glsl */`
     float stones = smoothstep(.34, .60, smoothstep(.60, .84, vG.y)*.92 + (e.a - .47)*.95)*(1. - mosW*.5);
     cG = mix(cG, mix(vec3(.019,.018,.016), mix(vec3(.205,.18,.15), vec3(.185,.195,.19), gFar.b), e.r*e.r*1.2), stones);
     nh.xy = mix(nh.xy, e.gb, stones);
+    ${gravel ? `
+    // The abandoned loops have dried to a light sandy loam. The pale
+    // stones on a modern bar still carry the stain of the high water.
+    if (abs(vGravel)>.01) {
+      float bar = smoothstep(.08,.81,abs(vGravel)+.32*(e.a-.5)+.2*(gMac.g-.5));
+      vec3 sand = mix(vec3(.096,.071,.047),vec3(.39,.335,.245),e.r);
+      sand *= (.73+.57*gMac.r)*mix(vec3(.89,.99,1.),vec3(1.09,.94,.79),gFar.b);
+      cG = mix(cG,sand,bar);
+      nh = mix(nh,e.gba,bar);
+      mosW *= 1.-bar;
+    }` : ''}
   }` : ''}
   ${rock || snow ? `vec3 stoneP = vWP*${far ? '.054' : '.64'} + .21*(gMac.rgb-.5);` : ''}
   ${rock ? `
@@ -116,6 +127,7 @@ const COLOUR = (far, { soil, rock, stone, snow }) => /* glsl */`
   ${soil ? `
   // Broad patches differ a little and the packed middle of a trail stays paler, as in the wood above.
   dampW = clamp(vG.y*1.1 + (gMac.r - .5)*.5 + vG.x*.3, 0., 1.)*(1. - mosW*.65)*(1. - steep*.55)*(1. - cover);
+  ${gravel ? 'dampW *= 1.-.91*max(0.,vGravel);' : ''}
   cG *= mix(vec3(.80,.85,.90), vec3(1.17,1.10,.98), gFar.a*.4 + gMac.r*.6)*(1. + .20*vG.x*(1. - dampW))*mix(1., .56, dampW);
   cM *= mosW*(1. - steep)*(1. - cover); nh = vec3(nh.xy*2. - 1., mix(nh.z, .75, max(steep, cover)));` : ''}
   ${snow ? `
@@ -126,7 +138,7 @@ const COLOUR = (far, { soil, rock, stone, snow }) => /* glsl */`
     cG = mix(cG, cS, cover); wall *= 1. - cover;
     nh.xy = mix(nh.xy, (grain.gb - .5)*(.24 + .21*packedPath) + (gMac.gb - .5)*.32, cover);
   }` : ''}
-  ${far ? `
+  ${far && !fullWorld ? `
   // Seen from afar, the floor between the crowns of a wood lies in their shade.
   float hush = vL.w*smoothstep(80., 260., gd);
   cG *= 1. - .46*hush; ${soil ? 'cG = mix(cG, vec3(.017,.032,.015) + fall*vec3(.055,.012,-.006), .55*hush*(1. - cover)*(1. - .7*steep));' : ''}` : ''}
@@ -134,33 +146,55 @@ const COLOUR = (far, { soil, rock, stone, snow }) => /* glsl */`
   // What the light settles on where the one shadow map lets go of the woodland floor (see shade in leaf.js).
   float wooded = vL.w*(1. - cover*.45);`;
 
-export function floorMaterial({ tex, shared }, { far, morph, fine, kind='full', highSnow=false }) {
+// Lean the canopy toward the light by about one tree radius. The ground and the
+// plants consult the same five-metre woodland survey. Leave the outside slopes
+// to their own planting rather than stretching the last texel up the mountains.
+// The map and the canopy supply complementary shares of the same sunlight.
+const CANOPY = /* glsl */`
+  vec2 pane = vec2(dot(vWP, uShadeU.xyz) + uShadeU.w, dot(vWP, uShadeV.xyz) + uShadeV.w);
+  float broad = max(smoothstep(uShadeK.x, 1., length(pane*pane)), smoothstep(52., 86., gd));
+  float sunlight = 1.;
+  if (broad > 0.) {
+    vec2 uv = (gp + uSunDir.xz*8. - uWoodsR.xy)*uWoodsR.zw;
+    vec2 border = min(uv, 1. - uv);
+    float survey = smoothstep(0., .03, min(border.x, border.y));
+    float trees = mix(vL.w, textureLod(uWoods, uv, 0.).b, .52*survey);
+    float canopy = mix(trees, smoothstep(.16, .91, trees + (gMac.r - .5)*.24), .54);
+    sunlight = mix(1., uUnder, canopy*(1. - cover*.45)*uShadeK.y);
+  }
+  ${THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap[^)]*\)/,
+    sample=>`(broad >= 1. ? sunlight : mix(${sample}, sunlight, broad))`)}`;
+
+export function floorMaterial({ tex, shared }, { far, morph, fine, kind='full', highSnow=false, gravel=false, fullWorld=false }) {
   const m=new THREE.MeshLambertMaterial(), uMorph={ value:new THREE.Vector2(...morph) };
   m.name=far ? 'valley-far' : 'valley-floor';
   const has=FLOORS[kind];
-  m.customProgramCacheKey=()=>`${m.name}-${kind}${fine ? '-fine' : ''}${highSnow ? '-snowcaps' : ''}`;
+  m.customProgramCacheKey=()=>`${m.name}-${kind}${fine ? '-fine' : ''}${highSnow ? '-snowcaps' : ''}${gravel ? '-gravel' : ''}${fullWorld ? '-canopy' : ''}`;
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared,{ uMorph, uUnder:{value:.34}, uLitter:{value:tex.litter}, uLitterN:{value:tex.litterN}, uMoss:{value:tex.moss}, uEarth:{value:tex.earth}, uRock:{value:tex.rock} });
     swap(shader,'vertexShader','#include <common>',`#include <common>
+      ${gravel ? 'attribute float aGravel; varying float vGravel;' : ''}
       attribute float aMorph; attribute vec4 aGround; attribute vec4 aLand; uniform vec2 uMorph; uniform float uTime;
       varying vec4 vG, vL, vAir; varying vec3 vWP, vWN; ${GUST} ${VALLEY_AIR} ${AIR_AT}`);
     swap(shader,'vertexShader','#include <project_vertex>',`
       vec4 gw = modelMatrix*vec4(transformed, 1.);
       gw.y = mix(gw.y, aMorph, smoothstep(uMorph.x, uMorph.y, distance(gw.xz, cameraPosition.xz)));
       vWP = gw.xyz; vWN = objectNormal; vG = aGround; vL = aLand; vAir = airAt(vWP);
+      ${gravel ? 'vGravel = aGravel;' : ''}
       vec4 mvPosition = viewMatrix*gw; gl_Position = projectionMatrix*mvPosition;`);
     if (!far) swap(shader,'vertexShader','#include <worldpos_vertex>',`#include <worldpos_vertex>
       #ifdef USE_SHADOWMAP
-      { float g = groveGust(worldPosition.xz);
+      ${fullWorld ? 'if (distance(vWP, cameraPosition) < 86.)' : ''} { float g = groveGust(worldPosition.xz);
         worldPosition.xz += vec2(sin(uTime*.9 + worldPosition.x*.35), sin(uTime*.73 + worldPosition.z*.41 + 1.3))*.045*g; }
       #endif`);
     swap(shader,'fragmentShader','#include <common>',`#include <common>
+      ${gravel ? 'varying float vGravel;' : ''}
       varying vec4 vG, vL, vAir; varying vec3 vWP, vWN; uniform vec3 uSunDir;
       uniform float uTime; uniform sampler2D uNoise, uLitter, uLitterN, uMoss, uEarth, uRock; ${SHADE_HEAD}`);
-    swap(shader,'fragmentShader','#include <map_fragment>',COLOUR(far,has));
+    swap(shader,'fragmentShader','#include <map_fragment>',COLOUR(far,has,gravel,fullWorld));
     swap(shader,'fragmentShader','#include <normal_fragment_maps>',`
       normal = normalize((viewMatrix*vec4(normalize(gN + vec3(nh.x, 0., nh.y)*1.1${far ? '' : ' + wall'}), 0.)).xyz);`);
-    swap(shader,'fragmentShader','#include <lights_fragment_begin>',`${shade('wooded')}
+    swap(shader,'fragmentShader','#include <lights_fragment_begin>',`${fullWorld ? CANOPY : shade('wooded')}
       { vec3 V = normalize(vViewPosition), H = normalize(directLight.direction + V);
         float NH = max(dot(normal, H), 0.), graze = 1. - max(dot(normal, V), 0.), graze2 = graze*graze, sheen = pow(NH, 26.);
         ${has.snow ? 'reflectedLight.directDiffuse += directLight.color*cover*.07*sheen;' : ''}
@@ -185,17 +219,18 @@ export function floorMaterial({ tex, shared }, { far, morph, fine, kind='full', 
           vec3 N = normalize(gN + vec3(k.x, 0., k.y)*smoothstep(-20., 24., vy));
           float ice = max(cover*.9, smoothstep(.02, .30, (vy - 58.)/120. + (gN.y - .56)*1.25 + (a.r - .5)*.6 + (b.r - .5)*.25));
           ${highSnow ? `
-          // A few seams of the sliding ridge's slate show through the high
-          // snow. Use the existing valley light, haze and rock atlas.
+          // Carry the cuts between distant vertices. Snow sits on the
+          // shoulders, spilling in narrow ribbons down the steep slate.
           if (vWP.y>165.) {
             float cap = smoothstep(165.,295.,vWP.y);
             vec3 face = normalize(cross(gX,gY));
-            mat3x2 bedding = .014*mat3x2(1.,.25,0.,1.,.44,-.21);
+            mat3x2 bedding = mat3x2(.026,.0015,0.,.005,.014,-.0012);
             vec4 slate = textureGrad(uRock,bedding*vWP+.08*b.gb,bedding*gX,bedding*gY);
-            float grade = gN.y+.18*(face.y-gN.y)+.65*(slate.r-.49)+.64*(a.r-.5)+.57*(b.r-.5);
-            float snow = smoothstep(.14,.36,grade+(vWP.y-312.)*.0007);
-            ice = mix(ice,snow,.73*cap);
-            N = normalize(mix(N,face,.27*cap)+vec3((slate.gb-.5)*.82,0.)*cap);
+            float scarp = 1.-smoothstep(.42,.85,gN.y);
+            float grade = mix(gN.y,face.y,.24)+(.62+.52*scarp)*(slate.r-.49)+.49*(a.r-.5)+.38*(b.r-.5);
+            float snow = smoothstep(.27,.44,grade+(vWP.y-312.)*.0007-.07*scarp);
+            ice = mix(ice,snow,.86*cap);
+            N = normalize(mix(N,face,.29*cap)+vec3((slate.gb-.5)*(.82+.55*scarp),0.)*cap);
           }` : ''}
           ice *= 1. - .30*vL.w;
           float wood = max(1. - smoothstep(16., 60., vy + (a.r - .5)*56.), vL.w)*(1. - ice);

@@ -8,6 +8,7 @@ import { plantView } from '../vegetation.js';
 import { conifers,species,variety } from './species.js';
 import { loadTree,releaseTree } from './assets.js';
 import { shoots,timber } from './light.js';
+import { treeOutline } from './sight.js';
 
 const {cos,sin,hypot,abs,max,min}=Math;
 const cap=200;
@@ -39,7 +40,7 @@ function place(mesh,entries) {
   upload(mesh.instanceMatrix,n);
 }
 
-function detail(group,id,file,shared,reach) {
+function detail(group,id,file,shared,reach,fullWorld) {
   const {wood,leaves}=file;
   const foot=new THREE.InstancedBufferAttribute(new Float32Array(3*cap),3);
   wood.geometry.setAttribute('aFoot',foot);
@@ -49,19 +50,31 @@ function detail(group,id,file,shared,reach) {
   const draw=crown?[bole,crown]:[bole];
   const shade=draw.map(b=>batch(group,b.geometry,b.material,id+'-shadow',0,true));
   if(crown)shade[1].instanceColor=crown.instanceColor;
+  const stems=[], sprays=[];
+  const trunkIn=fullWorld && treeOutline(bole.geometry,false);
+  const crownIn=fullWorld && crown && treeOutline(crown.geometry,true);
   return {
     wood,
-    draw(entries) {
+    draw(entries,planes) {
       entries.sort((a,b)=>a.d-b.d);
-      for(const b of draw)place(b,entries);
-      if(!bole.visible)return;
-      for(let j=0;j<bole.count;j++){
-        const {dx,dz,snow,autumn,tone}=entries[j];
-        foot.setXYZ(j,dx,dz,snow);
-        crown?.instanceColor.setXYZ(j,snow,autumn,tone);
+      stems.length=sprays.length=0;
+      for(let j=0;j<min(entries.length,cap);j++){
+        const p=entries[j];
+        if(!planes || trunkIn(p,planes,p.pad)){
+          foot.setXYZ(stems.length,p.dx,p.dz,p.snow);
+          stems.push(p);
+        }
+        if(crown && (!planes || crownIn(p,planes,p.pad))){
+          crown.instanceColor.setXYZ(sprays.length,p.snow,p.autumn,p.tone);
+          sprays.push(p);
+        }
       }
-      upload(foot,bole.count);
-      if(crown)upload(crown.instanceColor,bole.count);
+      place(bole,stems);
+      if(bole.visible)upload(foot,bole.count);
+      if(crown){
+        place(crown,sprays);
+        if(crown.visible)upload(crown.instanceColor,crown.count);
+      }
     },
     stage(entries){ for(const b of shade)place(b,entries); },
     strike(){ for(const b of shade)b.visible=false; },
@@ -97,7 +110,9 @@ function shadow(group,plates,k) {
 // The terrain survey remains the sole authority for solids, undergrowth,
 // wildlife and rock shelves. The render list has its own species column.
 export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearings=[]}) {
-  const step=.45, {trees,slopes,rocks}=plan, group=new THREE.Group(), view=plantView(step,.025);
+  const step=.45, turn=.025, {trees,slopes,rocks}=plan, group=new THREE.Group(), view=plantView(step,turn);
+  const frustum=new THREE.Frustum(), vp=new THREE.Matrix4();
+  let tight=false;
   group.name='treegen-woods';
   const near=index(trees);
   const boulders=createBoulders({rocks,land,Q,seed,rock:mats.rock,seasons,parent,near:index(rocks)});
@@ -199,7 +214,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearing
       slot.loading=true;pending++;
       const job=loadTree(slot.id).then(async file=>{
         if(disposed || !slot.wanted){ releaseTree(file);return; }
-        const model=detail(group,slot.id,file,shared,reach*kinds[slot.k].range);
+        const model=detail(group,slot.id,file,shared,reach*kinds[slot.k].range,Q.fullWorld);
         if(!first)await send(file);
         if(disposed || !slot.wanted){ model.dispose();return; }
         slot.model=model;
@@ -221,13 +236,15 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearing
       await new Promise(requestAnimationFrame);
     }
   }
-  function gather(x,z) {
+  function gather(x,z,eye) {
     for(const s of slots)s.visible.length=0;
     query(x,z,reach*1.2+step,p=>{
       const slot=slots[p.k];
       if(!slot.model)return;
       p.d=(p.x-x)**2+(p.z-z)**2;
       if(p.d>(grade(p.s)*reach*kinds[p.k].range+step)**2 || !view.includes(p.mx,p.my,p.mz,(p.turned?p.radius:p.spread)+sway,p.centre+.7))return;
+      // Pad for the same translation and turn that plantView permits between submissions.
+      if(tight)p.pad=step+turn*(Math.sqrt(p.d+(p.y-eye.y)**2)+2*p.radius+3);
       if(p.dx===undefined){
         const d=p.s*1.12, dx=land.height(p.x+d,p.z)-land.height(p.x-d,p.z);
         const dz=land.height(p.x,p.z+d)-land.height(p.x,p.z-d), div=max(d*2,hypot(dx,dz));
@@ -235,7 +252,7 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearing
       }
       slot.visible.push(p);
     });
-    for(const slot of slots)slot.model?.draw(slot.visible);
+    for(const slot of slots)slot.model?.draw(slot.visible,tight && frustum.planes);
     if(parent.visible)boulders.gather(x,z,view);
   }
   function stage({axes:[U,V],at,half}) {
@@ -275,19 +292,23 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearing
       wasMoving=!!land.moving;
       // The first pass has no camera. Select all four distance and season
       // shaders before compile() so crossing the grove lip just reveals them.
-      cards.update(x,z,lifted);
+      const trim=!!(Q.fullWorld && camera && !shared.uGale.value.z && !shared.uShock.value.w && !shared.uDodgeN.value);
+      if(trim!==tight){ tight=trim; changed=true; }
+      if(tight)frustum.setFromProjectionMatrix(vp.multiplyMatrices(
+        (through && camera.userData.treeWindow) || camera.projectionMatrix,camera.matrixWorldInverse));
+      cards.update(x,z,lifted,tight && frustum,through);
       if(!camera)return;
       show(x,z,parent.visible);
       // In a storm a crown can lean into the picture from just outside it.
       const lean=shared.uGale?.value.z>.05?1.5:0;
       if(lean!==sway){ sway=lean;changed=true; }
-      if(!view.update(camera.position,camera,changed || wasRevealed!==parent.visible)){
-        if(lifted)gather(x,z);
+      if(!view.update(camera.position,camera,changed || wasRevealed!==parent.visible || (tight && lifted))){
+        if(lifted)gather(x,z,camera.position);
         return;
       }
       changed=false;wasRevealed=parent.visible;lx=x;lz=z;
       if(!through)queue(x,z,false,gate);
-      gather(x,z);
+      gather(x,z,camera.position);
     },
     standIn(){},day(){},
     counts:{trees:trees.x.length,young:trees.x.length-trees.young,slopes:slopes?.x.length??0,rocks:rocks.x.length},

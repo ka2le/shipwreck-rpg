@@ -4,6 +4,7 @@ import { mountains as snowfield } from '../../../walking-mountain-03/pass.js';
 import { INNER } from './land.js';
 import { CEILING } from './roam.js';
 import { FLOOR } from './geography.js';
+import { rockStep } from './relief.js';
 
 // Keep the moving mountain's entire track level in both views. The small
 // adjustment to the skyline belongs outside the whole survey, including the
@@ -23,7 +24,11 @@ function skyline(x,z,y,base,tree) {
       const shoulder=.25*(base(x-56,z)+base(x+56,z)+base(x,z-56)+base(x,z+56));
       const crest=Math.max(0,base(x,z)-shoulder-4);
       const tip=Math.min(60,crest*.91)*smooth(190,335,y);
-      y+=band*(tip+.34*(erodeMountains(x,z,y,base)-y));
+      const cut=erodeMountains(x,z,y,base)-y;
+      // Expose the hard beds on the sides of each main cut. Leave the
+      // channel floor and the original tips alone, even at coarse detail.
+      const bank=smooth(2,10,Math.abs(cut))*smooth(24,12,Math.abs(cut))*smooth(16,0,crest);
+      y+=band*(tip+.34*cut+bank*14*rockStep(x,z,y+cut*.71,48));
     }
   }
   return pass(x,z,y,base,tree);

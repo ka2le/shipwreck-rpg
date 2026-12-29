@@ -86,7 +86,10 @@ function field(open) {
 // The lower grove's terrain with the rest of the valley joined on. Same calls, same units, no edges.
 export function* openValley(noise, lower, options) {
   const land=yield* surveyLand(noise,lower,options), room=yield* chart(land), solids=circles();
-  if (land.paint && options?.beds) land.beds=yield* layBeds(land,options.beds.clearings);
+  if (land.paint && options?.beds) {
+    const {clearings}=options.beds;
+    land.beds=yield* layBeds(land,land.dryBeds ? clearings.concat(...land.dryBeds.map(line=>line.pts)) : clearings);
+  }
   land.holds=createHolds();
   // Nothing else grows, roams or lands on the wave that turned to earth. The walker's own feet pass (see scramble.js).
   if (land.breaker) for (const { x,z,r } of land.breaker.closed()) solids.add(x,z,r).pass=true;

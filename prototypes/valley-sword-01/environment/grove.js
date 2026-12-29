@@ -22,6 +22,7 @@ import { paintWild, paintNeedles, paintWillow } from './atlas.js';
 import { waterTile, fallingWater } from './water.js';
 import { SOIL, breeze, kin, surroundings } from './leaf.js';
 import { createDodge } from './dodge.js';
+import { createContacts } from './contacts.js';
 import { buildWood } from '../../living-grove-01/landscape/growth.js';
 import { openValley } from './valley/roam.js';
 import { createValley } from './valley/index.js';
@@ -102,8 +103,8 @@ export function fitSun(light) {
   cam.left = l; cam.right = r; cam.bottom = b; cam.top = t; cam.near = 4; cam.far = 125; cam.updateProjectionMatrix();
 }
 
-export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, camps, dense = false, flightStart, strokes, beds, rising, onForest, trees, mountains }) {
-  const Q = QUALITY[quality] || HIGH;
+export async function createGrove({ scene, renderer, quality = 'high', seed = 1, populate, clearings, camps, dense = false, fullWorld = false, flightStart, strokes, beds, rising, onForest, trees, mountains }) {
+  const Q = { ...(QUALITY[quality] || HIGH), fullWorld };
   seed = (Math.abs(Math.floor(seed)) || 1) % 100000;
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -126,11 +127,12 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
 
   const terrain = makeTerrain(noise), shared = createShared(tex), flex = new FlexField(), boughs = new Boughs(terrain);
   shared.uSunC = { value:new THREE.Color() }; // sunlight as it is now, for what is drawn outside three's lights
-  Object.assign(shared, surroundings());
+  Object.assign(shared, surroundings(fullWorld));
   const dodge = createDodge(shared);
+  const contacts = fullWorld ? createContacts(Q.name==='phone') : null;
   shared.uField.value = flex.texture; shared.uFieldR.value.copy(flex.rect);
   const attrs = renderer.getContext().getContextAttributes();
-  const mats = breeze(createMaterials(tex, shared, Q, !!(attrs && attrs.antialias)));
+  const mats = breeze(createMaterials(tex, shared, Q, !!(attrs && attrs.antialias)),fullWorld);
 
   // Warm low sun through the canopy; cool sky whose axis leans back toward the visitor, so the
   // shaded faces of the great trunks keep their form instead of going flat.
@@ -158,7 +160,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   // One field covers the lower walk and the whole valley past it. The first wood still plants itself by
   // the lower walk's own trails and gives way only where a newer trail leaves them.
   // The flying course is authored against the original slopes and treetops.
-  const lower=lowerTerrain(terrain), ways=await run(openValley(noise,lower,{strokes:flightStart ? null : strokes,beds,rising,breaker:dense})), wide=ways.terrain;
+  const lower=lowerTerrain(terrain), ways=await run(openValley(noise,lower,{strokes:flightStart ? null : strokes,beds,rising,breaker:dense,fullWorld,camps})), wide=ways.terrain;
   if(!flightStart) shared.uSoil.value=soilMap(wide.height); // nothing blows over the flying course
   const open=(x,z,pad)=>{ if(z>-54) return false; const t=ways.land.trail(x,z); return t.d<t.w+pad; };
   const joined={...lower,height:wide.height,normal:wide.normal,solid:wide.solid};
@@ -222,7 +224,7 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
   gateSun.shadow.mapSize.clampScalar(1,2048);
   const gateLight=shadowTravel(gateSun,renderer,shared);
   if (ways.land.paint) { Object.assign(flora,districtFlora({Q,seed,mats,tex})); await breathe(); }
-  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,flora,px:air.moteMat.uniforms.uPx,clearings,camps,dense,flightStart,art,plant:trees?.plant,mountains}));
+  const valley=await run(createValley({ways,Q,seed,root,tex,mats,shared,contacts,flora,px:air.moteMat.uniforms.uPx,clearings,camps,dense,flightStart,art,plant:trees?.plant,mountains}));
   onForest?.(valley.forest,shared);
   // The stones of the first two woods can be climbed like those of the valley. So can the log beside the path.
   { const {holds}=ways.land, stones=[];
@@ -306,9 +308,9 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     }
     camera.getWorldPosition(eye);
     shared.uTime.value = time;
-    if(eye.z>-23) flex.update(dt, eye.x, eye.z);
-    if(eye.z<-11 && eye.z>-90) brush.update(dt,eye.x,eye.z);
-    if(eye.z<-66) valley.cover.tread(dt,eye);
+    if(eye.z>-23) flex.update(dt, eye.x, eye.z,contacts);
+    if(eye.z<-11 && eye.z>-90) brush.update(dt,eye.x,eye.z,contacts);
+    if(eye.z<-66) valley.cover.tread(dt,eye,contacts);
     const active=eye.z<-75 ? valley.cover.field : eye.z<-17 ? brush : flex;
     shared.uField.value=active.texture; shared.uFieldR.value.copy(active.rect);
     shared.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity);
@@ -368,6 +370,8 @@ export async function createGrove({ scene, renderer, quality = 'high', seed = 1,
     gateWood:valley.forest.wood,
     treeReport:valley.forest.report,
     habitatTree:art?.habitat,
+    eachPlant:valley.cover.eachPlant,
+    contacts,
     land: ways.land,
     height: wide.height,
     constrain(x,z,ox,oz) { return amongAnimals(wide.constrain(x,z,ox,oz),ox,oz); },

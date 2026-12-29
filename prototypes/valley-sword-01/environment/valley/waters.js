@@ -8,6 +8,7 @@ import { LAKE } from './geography.js';
 import { FALLS } from './gorge.js';
 import { gorgeWater, meltWater } from './cataract.js';
 import { risingWater } from './rising.js';
+import { CONTACT_WAVES, createRipples } from './ripples.js';
 import { VALLEY_AIR } from './ground.js';
 import { MELT, rimScale } from './relief.js';
 import { ledges, cutbanks } from './basins.js';
@@ -36,17 +37,19 @@ vec3 mirror(vec3 d){
   return mix(m, c, smoothstep(line.x - .014, line.x + .014, h));
 }`;
 
-function surfaceMaterial({ tex, shared, hz, uDay }) {
+function surfaceMaterial({ tex, shared, hz, uDay, ripples }) {
   const pick=(...k)=>Object.fromEntries(k.map(n=>[n,shared[n]]));
   return new THREE.ShaderMaterial({
     name:'valley-water', transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    uniforms:{ ...pick('uTime','uSunDir','uFogCool','uFogWarm','uFogP','uNoise'), uWater:{value:tex.water}, uRock:{value:tex.rock}, uHorizon:{value:hz}, uDay },
+    defines:ripples ? {CONTACT_WATER:1} : {},
+    uniforms:{ ...pick('uTime','uSunDir','uFogCool','uFogWarm','uFogP','uNoise'), uWater:{value:tex.water}, uRock:{value:tex.rock}, uHorizon:{value:hz}, uDay, ...ripples?.uniforms },
     vertexShader:/* glsl */`
       attribute vec4 aFlow; attribute vec4 aTint; varying vec4 vF; varying vec4 vT; varying vec3 vP;
       void main(){ vF = aFlow; vT = aTint; vec4 w = modelMatrix*vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
     // vF: across, along, rush, depth. vT: colour of the body, kind (0 still, 1 stream, 2 ice).
     fragmentShader:/* glsl */`
       uniform float uTime; uniform sampler2D uNoise, uWater, uRock; varying vec4 vF; varying vec4 vT; varying vec3 vP; ${VALLEY_AIR} ${MIRROR}
+      ${CONTACT_WAVES}
       void main(){
         vec3 V = cameraPosition - vP; float r = length(V); V /= max(r, .001);
         float stream = step(.5, vT.a)*(1. - step(1.5, vT.a)), ice = step(1.5, vT.a), rush = vF.z;
@@ -57,22 +60,49 @@ function surfaceMaterial({ tex, shared, hz, uDay }) {
         vec4 a = texture2D(uWater, q1), b = texture2D(uWater, q2), wide = texture2D(uNoise, vP.xz*.0071 + uTime*.0015);
         float calm = smoothstep(.35, .68, wide.r), amp = mix(.15 + .29*calm, .56 + rush*.62, stream)*(1. - .82*smoothstep(12., 260., r))*(1. - ice*.94);
         amp*=.54+.46*smoothstep(.02,.4,vF.w);
-        vec3 N = normalize(vec3((a.g + b.g - 1.)*amp, 1., (a.b + b.b - 1.)*amp));
+        float depth = max(vF.w, 0.);
+        vec2 slope = (a.gb + b.gb - 1.)*amp;
+        #ifdef CONTACT_WATER
+          vec3 wave=vec3(0.);
+          if(ice<.5) {
+            wave=contactWaves(vP.xz,a.gb+b.gb-1.,a.r*.65+b.a*.78);
+            slope=slope*mix(.49,1.,smoothstep(.06,.98,depth+rush*.66))+wave.xy;
+          }
+        #endif
+        vec3 N = normalize(vec3(slope.x, 1., slope.y));
         float NV = max(dot(N, V), 0.), F = min(.02 + .98*pow(1. - NV, 5.), .9);
         vec3 R = reflect(-V, N); R.y = abs(R.y) + .004;
         vec3 sky = mirror(R)*mix(uDay, 1., .35);
-        float depth = max(vF.w, 0.);
         // Shallow water shows its bed. Deeper down the colour of the water itself takes over.
         float mineral=smoothstep(.085,.15,max(vT.r,vT.g))*(1.-ice);
         float boundary=1.-smoothstep(.0,.42,depth);
+        #ifdef CONTACT_WATER
+        // Depth was surveyed against the same bed that supports the walker.
+        // Even a grazing ray bends downwards as it enters the water.
+        float path=depth*inversesqrt(.44+.56*V.y*V.y);
+        float absorb=1.-exp(-path*mix(1.43,2.4,mineral));
+        vec3 shoal=mix(vec3(.032,.27,.25),vT.rgb+.048,mineral);
+        vec3 body=mix(shoal,vT.rgb*vec3(.69,1.08,1.38),smoothstep(.065,1.22,path));
+        body*=(.37+.69*uDay)*(.73+.33*drift.g+.22*a.r);
+        // The alpha channels trace sunlight focused by the two moving surfaces.
+        body+=vec3(.093,.131,.083)*(a.a+b.a)*(1.-absorb)*uDay;
+        F*=mix(.53,1.,max(ice,smoothstep(.19,1.55,path)));
+        float alpha=min(1.,.075+.915*absorb+F*.64);
+        #else
         vec3 body = mix(vec3(.045,.080,.057), vT.rgb, smoothstep(.02, mix(1.45,.82,mineral), depth))*(.45 + .76*uDay)*(.73 + .33*drift.g + .22*a.r);
         float threads=1.-smoothstep(.0,.067,abs(a.r-b.r));
         body+=vec3(.11,.145,.105)*threads*boundary*drift.a;
+        float alpha = clamp(mix(.22, .985, smoothstep(0., mix(1.64,.86,mineral), depth)) + F*.75, 0., 1.);
+        #endif
         vec3 c = mix(body, sky, F);
         float glint = pow(max(dot(R, uSunDir), 0.), 190.)*(1. - .7*smoothstep(80., 700., r));
         c += vec3(1.,.85,.62)*glint*2.6*uDay;
-        float alpha = clamp(mix(.22, .985, smoothstep(0., mix(1.64,.86,mineral), depth)) + F*.75, 0., 1.);
         float foam = stream*smoothstep(.54, .81, a.r*.62 + b.r*.46 + rush*.42 - .21 + .25*boundary+.33*(drift.b-.5))*(.27 + .73*smoothstep(.06, .30, rush));
+        #ifdef CONTACT_WATER
+        foam*=mix(.24,1.,smoothstep(.14,.68,rush));
+        c+=vec3(.18,.30,.34)*wave.z*(.44+.56*uDay);
+        alpha=max(alpha,min(.89,.82*wave.z));
+        #endif
         foam = max(foam, (1. - stream)*(1. - ice)*clamp(rush, 0., 1.)*smoothstep(.35, .75, a.r*.6 + b.r*.5));
         c = mix(c, vec3(.86,.93,.96)*(.38 + .62*uDay), foam*.88); alpha = max(alpha, foam*.94);
         alpha *= smoothstep(-.046,.078,vF.w+(drift.r-.5)*.064);
@@ -103,10 +133,27 @@ class Sheet { // growable water surface
   }
 }
 
+// A trail ford is only a few metres wide. Take the extra depth samples
+// there at survey time so the deep banks cannot colour the crossing.
+function streamRows(pts,land) {
+  const rows=[pts[0]];
+  for(let i=1;i<pts.length;i++) {
+    const a=pts[i-1], b=pts[i];
+    const t=land.trail((a.x+b.x)*.5,(a.z+b.z)*.5);
+    if(t.d<max(a.w,b.w)+4) for(let u=.25;u<1;u+=.25) {
+      const x=lerp(a.x,b.x,u), z=lerp(a.z,b.z,u);
+      rows.push({x,z,y:land.stream(x,z).y,w:lerp(a.w,b.w,u),s:lerp(a.s,b.s,u)});
+    }
+    rows.push(b);
+  }
+  return rows;
+}
+
 export function* createWaters(env) {
   const { parent, land, tex, shared }=env;
   const group=new THREE.Group(); group.name='valley-waters'; parent.add(group);
-  const uDay={ value:1 }, hz=horizon(land), water=surfaceMaterial({ tex, shared, hz, uDay }), sheets=[]; yield;
+  const ripples=env.Q.fullWorld ? createRipples(land,env.contacts) : null;
+  const uDay={ value:1 }, hz=horizon(land), water=surfaceMaterial({ tex, shared, hz, uDay, ripples }), sheets=[]; yield;
   const add=(sheet,name)=>{ if (!sheet.n) return null; const m=new THREE.Mesh(sheet.build(),water); m.name=name; m.renderOrder=6; m.matrixAutoUpdate=false; group.add(m); sheets.push(m); return m; };
 
   // ---- everything that lies level with the lake ----
@@ -119,7 +166,10 @@ export function* createWaters(env) {
 
   // ---- streams ----
   for (const line of land.streams) {
-    const s=new Sheet(), P=line.pts.slice(), across=land.paint ? [-1,-.82,-.67,-.39,0,.39,.67,.82,1] : [-1,-.55,0,.55,1];
+    const detail=ripples && land.paint;
+    const s=new Sheet(), P=detail ? streamRows(line.pts,land) : line.pts.slice();
+    const across=detail ? [-1,-.91,-.82,-.67,-.53,-.39,-.26,-.13,0,.13,.26,.39,.53,.67,.82,.91,1]
+      : land.paint ? [-1,-.82,-.67,-.39,0,.39,.67,.82,1] : [-1,-.55,0,.55,1];
     // Let the first row sink inside the tarn. At the opposite end the
     // lake takes over as the current dies away.
     if (land.paint && line.id==='river') {
@@ -172,12 +222,15 @@ export function* createWaters(env) {
   // ---- the fall, and the thread that feeds it from the snows ----
   const {fall,foot,lip}=land.paint ? meltWater(env,uDay) : distantFall(land,shared,uDay);
   group.add(fall);
-  const cataract=land.paint && (land.rising ? risingWater : gorgeWater)(env,uDay);
+  const cataract=land.paint && (land.rising ? risingWater(env,uDay,ripples) : gorgeWater(env,uDay));
   if (cataract) group.add(cataract);
 
   return {
     group, foot, lip,
-    update(time,dt,eye) { if (cataract) cataract.visible=hypot(eye.x-FALLS.x,eye.z-FALLS.z)<435; },
+    update(time,dt,eye) {
+      ripples?.update(shared.uTime.value,dt);
+      if (cataract) cataract.visible=hypot(eye.x-FALLS.x,eye.z-FALLS.z)<435;
+    },
     day(v) { uDay.value=v; },
     dispose() { hz.dispose(); water.dispose(); fall.material.dispose(); if (cataract) for (const m of cataract.children) m.material.dispose(); },
   };

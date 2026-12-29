@@ -34,12 +34,15 @@ float groveGust(vec2 p){
   float eddy = sin(a*1.07 - uTime*2.71 + 1.8*sin(c*.71 + uTime*.31));
   float downburst = uGale.z*(1. - smoothstep(.4*uGale.w, uGale.w, distance(p, uGale.xy)));
   return max(.1, .2 + .95*front*front*(.38 + .62*lull) + .085*eddy*(.4 + front) + .48*downburst);
+}
+vec2 passingFront(float g){
+  return vec2(.83,.55)*max(g - .24, 0.)*(1. - smoothstep(0., .5, uGale.z));
 }`;
 
 // Stems lean with the front, ring at their own pace and recover in the lull. Leaves only start to
 // flutter once there is enough air to lift them.
 export const LEAN = 'gw.xyz += mv*(.3 + .7*g)*aFx.x; }';
-const SWAY = /* glsl */`vec2 blown = galeAt(gw.xz);
+export const SWAY = (blade) => /* glsl */`vec2 blown = galeAt(gw.xz);
         { float ph = (aFx.y*uLoose + rnd)*6.2832, g = groveGust(gw.xz), w = uTime*uWind.y*(.88 + .24*rnd);
           float s1 = sin(w + ph - dot(gw.xz, vec2(.30,.20)));
           float s2 = sin(w*2.7 + ph*1.9 + gw.y*2.);
@@ -48,7 +51,22 @@ const SWAY = /* glsl */`vec2 blown = galeAt(gw.xz);
           vec2 lat = (vec2(.83,.55)*lean*(1. - .6*uGale.z) + blown*1.7 + vec2(-.55,.83)*(s3*.27 + s2*.1))*uWind.x;
           vec3 mv = vec3(lat.x, sin(w*.8 + ph*1.3)*uWind.z - max(lean, 0.)*uWind.x*.2, lat.y);
           mv += vec3(s2, sin(uTime*7.1 + ph*5. + gw.x*9.), -s2)*uWind.w*(.4 + 1.1*g*g);
+          ${blade ? `vec2 sweep = passingFront(g);
+          mv.xz += sweep*uWind.x;
+          vFx.z *= 1. + .24*sweep.x*aFx.x;` : ''}
           ${LEAN}`;
+
+// A pressed blade fans out along its natural curve. Its tip follows the
+// passing foot, then lifts more slowly as the pressure in the turf fades.
+// Measure the fold from this tuft's root, so a short blade can't stretch
+// all the way across a boot or plunge below the soil.
+const FOLD = /* glsl */`float fold = min(1., fd.a*1.38);
+          vec2 lay = gw.xz - org.xz;
+          lay *= inversesqrt(dot(lay, lay) + .018);
+          float height = max(0., gw.y - org.y);
+          gw.xz += height*b*(.93*fd.xy + .5*fold*lay);
+          gw.y -= height*min(.87, fold*b);
+          vFx.z *= 1. - .32*fold*b;`;
 
 // Whatever is about to land pushes the free ends of the plants around it outward. Roots have no flex and
 // stay where they are. With nothing in the air the loop ends before it begins.
@@ -110,7 +128,8 @@ export const shade = (wood = WOOD) => /* glsl */`#include <lights_fragment_begin
 
 const value = (v) => ({ value: v });
 // Uniforms that every material here reads and that belong to the walk instead of to one of them.
-export const surroundings = () => ({
+export const surroundings = (fullWorld = false) => ({
+  ...(fullWorld && { uTreetop: value(.14) }),
   uShadeU: value(new THREE.Vector4()), uShadeV: value(new THREE.Vector4()), uShadeK: value(new THREE.Vector2(.97, 0)),
   uWoods: value(null), uWoodsR: value(new THREE.Vector4(0, 0, 1, 1)),
   uDodge: value(Array.from({ length: SLOTS }, () => new THREE.Vector4(0, 0, 0, 1))), uDodgeN: value(0),
@@ -139,7 +158,7 @@ function swap(shader, stage, from, to, key) {
   shader[stage] = src.replace(hit, () => to);
 }
 
-function stir(material, { under = .36, dodge = [.2, 1], whole = 0, aloft = false } = {}) {
+function stir(material, { under = .36, dodge = [.2, 1], whole = 0, aloft = false } = {}, blade = false) {
   const compile = material.onBeforeCompile, key = material.customProgramCacheKey();
   // The first flag of a leaf key says that it has no painted edge, the third that it fades with distance.
   const leafy = key.includes('grove-leaf-'), bare = key.includes('grove-leaf-true'), fades = /leaf-\w+-\w+-true/.test(key);
@@ -154,7 +173,8 @@ function stir(material, { under = .36, dodge = [.2, 1], whole = 0, aloft = false
     if (leafy) {
       const v = shader.vertexShader, a = v.indexOf(FROM), b = a < 0 ? -1 : v.indexOf(TO, a);
       if (b < 0) console.warn(`[grove] sway hook not found for ${key}`);
-      else shader.vertexShader = v.slice(0, a) + SWAY + DODGE + v.slice(b + TO.length);
+      else shader.vertexShader = v.slice(0, a) + SWAY(blade) + DODGE + v.slice(b + TO.length);
+      if (blade) swap(shader, 'vertexShader', 'gw.xz += fd.xy*b; gw.y -= (length(fd.xy)*.55 + fd.z*.25)*b;', FOLD, key);
       swap(shader, 'vertexShader', SHRINK, THIN, key);
       swap(shader, 'vertexShader', PLACED, `${PLACED}\n      if (vKeep <= 0.) gl_Position = vec4(2., 2., 2., 1.);`, key);
       shader.vertexShader = `${DODGE_HEAD}uniform vec2 uNear, uDodgeK; uniform float uWhole; varying float vKeep;\n` + shader.vertexShader;
@@ -171,13 +191,13 @@ function stir(material, { under = .36, dodge = [.2, 1], whole = 0, aloft = false
     swap(shader, 'fragmentShader', '#include <lights_fragment_begin>', shade(), key);
     shader.fragmentShader = SHADE_HEAD + shader.fragmentShader;
   };
-  material.customProgramCacheKey = () => key + '-breeze' + (aloft ? '-aloft' : '');
+  material.customProgramCacheKey = () => key + '-breeze' + (aloft ? '-aloft' : '') + (blade ? '-blade' : '');
   return material;
 }
 
 // Call once, straight after createMaterials and before anything clones or compiles them.
-export function breeze(mats) {
-  for (const [name, m] of Object.entries(mats)) if (m.isMaterial) stir(m, TRAIT[name]);
+export function breeze(mats, fullWorld = false) {
+  for (const [name, m] of Object.entries(mats)) if (m.isMaterial) stir(m, TRAIT[name], fullWorld && name === 'grass');
   const bough = mats.makeBough;
   mats.makeBough = (uniforms) => stir(bough(uniforms), TRAIT.bough);
   return mats;

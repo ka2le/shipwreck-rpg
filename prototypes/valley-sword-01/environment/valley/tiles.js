@@ -19,7 +19,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
   const W=N+1, verts=W*W+4*W, RANGE=Array.from({length:TOP+1},(_,l)=>near*2**l), noise=land.noise, n2=noise.n2, patch=homePatch(noise);
   const group=new THREE.Group(); group.name='valley-ground'; parent.add(group);
   const mats=RANGE.map((r,l)=>Object.fromEntries(Object.keys(FLOORS).map(kind=>[kind,
-    floorMaterial({tex,shared},{ far:l>2, highSnow:l>2 && mountains?.highSnow, fine:Q.name==='high', morph:l===TOP ? [1e6,2e6] : [r*.72,r*.98], kind })])));
+    floorMaterial({tex,shared},{ fullWorld:Q.fullWorld, gravel:!!land.dryBeds, far:l>2, highSnow:l>2 && mountains?.highSnow, fine:Q.name==='high', morph:l===TOP ? [1e6,2e6] : [r*.72,r*.98], kind })])));
   group.userData.materials=mats.flatMap(Object.values);
 
   // One unseen scrap of every kind, so that all of them are compiled while the game loads.
@@ -48,7 +48,12 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
       if (old) { live.delete(old.key); old.mesh.visible=false; return old.mesh; }
     }
     const g=new THREE.BufferGeometry(), add=(name,array,size,normalized=false)=>{ const a=new THREE.BufferAttribute(array,size,normalized); g.setAttribute(name,a); return a; };
-    add('position',new Float32Array(verts*3),3); add('normal',new Int16Array(verts*4),4,true); add('aMorph',new Float32Array(verts),1);
+    add('position',new Float32Array(verts*3),3); add('aMorph',new Float32Array(verts),1);
+    // The fourth short in each packed normal was padding. Positive for
+    // dried silt, negative for washed gravel on the living stream.
+    const surface=new THREE.InterleavedBuffer(new Int16Array(verts*4),4);
+    g.setAttribute('normal',new THREE.InterleavedBufferAttribute(surface,3,0,true));
+    if (land.dryBeds) g.setAttribute('aGravel',new THREE.InterleavedBufferAttribute(surface,1,3,true));
     add('aGround',new Uint8Array(verts*4),4,true); add('aLand',new Uint8Array(verts*4),4,true);
     g.setIndex(shape); g.boundingSphere=new THREE.Sphere();
     const m=new THREE.Mesh(g,mats[0].full);
@@ -80,6 +85,7 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
         const path=1-smooth(p.half*.42,p.half+.62,d+.39*n2(x*.92,z*.88));
         const wood=d<3 ? 0 : woodland(x,z,p.y)*smooth(3,8,d), snow=p.snow, q=land.season(x,z,snow);
         const wet=clamp(max(.27+.16*n2(x*.42,z*.4),wet0),0,1);
+        V[o+3]=(p.dryBed>0 ? 32767 : -32767)*p.gravel;
         A[o]=byte(path); A[o+1]=byte(wet);
         A[o+2]=byte(.47+.47*n2(x*.14+2,z*.13-6)+.22*smooth(.1,.6,1-wood)-.68*path+.12*n2(x*.031,z*.031)+(land.paint ? thawed(x,z,n2,land.garden) : 0));
         A[o+3]=byte((1-.34*wood)*sky(x,z));

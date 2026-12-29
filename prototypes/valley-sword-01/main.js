@@ -348,7 +348,7 @@ async function boot(){
     resize();
     let terrain,shared,tex,mats,noise;
     const seed=17653;
-    world=await createGrove({scene,renderer,quality:quality.value,seed,clearings,camps:grounds(),dense:true,beds:{clearings,shapeGround,garden:GARDEN},rising:true,trees,mountains,
+    world=await createGrove({scene,renderer,quality:quality.value,seed,clearings,camps:grounds(),dense:true,fullWorld:true,beds:{clearings,shapeGround,garden:GARDEN},rising:true,trees,mountains,
       strokes:preview ? [...STROKES,...painter.loadStrokes()] : undefined,
       populate(options) {
         ({terrain,shared,tex,mats,noise}=options);

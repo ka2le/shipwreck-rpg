@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clamp, smooth } from '../../../valley-01/util.js';
 import { LEAN } from '../leaf.js';
 import { LAKE, PLACES, VIEWS } from './geography.js';
+import { createForestPattern } from './forest-pattern.js';
 import { swap } from './ground.js';
 
 const { abs, atan2, floor, hypot, max, min, sqrt } = Math;
@@ -29,7 +30,7 @@ function remoteness(trails) {
   };
 }
 
-export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }, dense=false) {
+export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }, dense=false, gaps=null) {
   const { elder, bones, hull, lantern, vents, hollow, fall, nest }=PLACES;
   // Open ground: x, z, radius, how much stays.
   const clear=[[elder.x,elder.z,24,0],[bones.x,bones.z,44,.06],[hull.x,hull.z-8,84,.05],[lantern.x,lantern.z,17,0],[vents.x,vents.z,40,.04],[hollow.x,hollow.z,25,.05],[fall.x,fall.z,40,0],[nest.x,nest.z,40,0],
@@ -39,6 +40,7 @@ export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }, d
     clear.push([-81,-199,10,0],[-41,-140,6,0],[-68,-155,9,0]);
   }
   const remote=dense ? remoteness(trails) : ()=>0;
+  const canopy=dense && paint && gaps ? createForestPattern(n2,gaps) : null;
   // wild=false leaves out what only grows because the place is remote.
   function woodland(x,z,y,wild=true) {
     const out=dense ? outside(x,z) : 0;
@@ -47,6 +49,7 @@ export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }, d
     return out===1 ? slope : inside(x,z,y,wild)*(1-out)+slope*out;
   }
   woodland.remote=remote;
+  woodland.canopy=canopy;
   return woodland;
   function inside(x,z,y,wild) {
     const up=y-LAKE, far=wild && up>.7 ? remote(x,z) : 0;
@@ -72,7 +75,8 @@ export function createWoodland({ noise:{ n2 }, lakeQ, season, paint, trails }, d
       const d=hypot(x-EYE.x,z-EYE.z), a=atan2(x-EYE.x,EYE.z-z), see=smooth(-.26,-.17,a)*smooth(.46,.35,a);
       if (see>0 && y+14>EYE.y-.142*d) w*=1-(paint ? .72 : .95)*see;
     }
-    return clamp(w,0,1);
+    w=clamp(w,0,1);
+    return canopy ? w*canopy(x,z) : w;
   }
 }
 

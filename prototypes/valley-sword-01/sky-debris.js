@@ -247,6 +247,7 @@ export function createDebris(ctx,root,say) {
     at.addScaledVector(off.applyQuaternion(tilt),-level);
     slot.mesh.setMatrixAt(slot.index,matrix.compose(at,tilt,size.setScalar(scale)));
     slot.mesh.instanceMatrix.needsUpdate=true;
+    if(p.at && p.t<0) world?.contacts?.fall(p,p.at,site.x+dx,site.y+dy,site.z+dz,p.reach);
     p.at ??=new T.Vector3();
     p.at.set(site.x+dx,site.y+dy,site.z+dz);
   }
@@ -279,6 +280,7 @@ export function createDebris(ctx,root,say) {
     const {kind,site,scale,heavy,from}=p, spec=pools[kind], away=gap(player,site.x,site.z), feet=player.y-1.62;
     const struck=away<spec.hit*max(1,scale*.9)+.3 && abs(feet-site.y)<2.3;
     p.landed=true;
+    if(p.at) world?.contacts?.fall(p,p.at,site.x,site.y,site.z,p.reach);
     say(heavy ? 'heavy' : kind,site);
     if(kind==='bow' || kind==='mast') say('creak',site,1,.35);
     if(heavy) {
