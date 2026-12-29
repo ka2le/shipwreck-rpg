@@ -4,20 +4,40 @@ import { POTION, thing } from '../satchel/treasures.js';
 import { voices } from '../sky-sounds.js';
 import { glowMap } from './glow.js';
 import { remains } from './haul.js';
+import { MATERIALS } from '../sword/progression.js';
 
 const {hypot,sin,cos,abs,max,min,PI}=Math;
 const HOVER=.3, STAY=150;
+
+// Each species has its own roll. A barren hunt makes the next one fruitful.
+// The rare guardians cannot all turn up empty in a single walk.
+const chance={rat:.58,thornprowler:.78,singlewing:.6,tappinghunter:.6,barkjaw:.75,rimeantler:.77,vent:.88};
+export function creatureParts(gear,random) {
+  const protectedKills=new Map();
+  return kind=>{
+    if(!gear?.needed(kind)) return 0;
+    const owed=protectedKills.get(kind) ?? 0;
+    if(owed>0) protectedKills.set(kind,owed-1);
+    else if(random()>=chance[kind]) {
+      protectedKills.set(kind,kind==='vent' ? 3 : 1);
+      return 0;
+    }
+    // Both spines can come free. Enough for the first socket in the cave and fern wood.
+    const pair=kind==='thornprowler' && (owed || random()<.45);
+    return Math.min(pair ? 2 : 1,MATERIALS[kind].need-gear.stock[kind]);
+  };
+}
 
 // Treasure and potions that lie about: thrown down by the whirlpool or left by the slain. They hang a
 // little above the ferns and turn, and the walker takes them up in passing.
 export function createDrops(ctx,seed=Math.floor(Math.random()*2**32)) {
   const {scene,stock,player,targets,height}=ctx, map=glowMap();
-  const random=Rand(seed), root=new T.Group(), slots=[], spent=new Set();
+  const random=Rand(seed), root=new T.Group(), slots=[], spent=new Set(), parts=creatureParts(ctx.gear,random);
   root.name='Treasure on the ground';
   scene.add(root);
   const shadow=new T.MeshBasicMaterial({map,color:0x100a04,transparent:true,opacity:.62,depthWrite:false});
   const flat=new T.PlaneGeometry(1,1).rotateX(-PI/2);
-  for(let i=0;i<8;i++) {
+  for(let i=0;i<14;i++) {
     const piece=stock.piece('coin');
     const light=kind=>new T.Sprite(new T.SpriteMaterial({map,depthWrite:false,blending:T.AdditiveBlending,opacity:kind}));
     const beam=light(.4), star=light(.8), shade=new T.Mesh(flat,shadow);
@@ -34,14 +54,21 @@ export function createDrops(ctx,seed=Math.floor(Math.random()*2**32)) {
 
   // from is where it starts. It falls in a long turn from the sky, or is tossed up from the ground.
   function drop(id,{x,z},{from,delay=0,time,toss=false}) {
-    const slot=slots.find(s=>!s.id) ?? slots.reduce((a,b)=>a.age>b.age ? a : b);
-    const kind=thing(id);
+    const material=MATERIALS[id];
+    let slot=slots.find(s=>!s.id);
+    if(!slot) {
+      // Storm debris and spare flasks can't displace a rare plate.
+      const spare=slots.filter(s=>!MATERIALS[s.id]);
+      if(!spare.length && !material) return;
+      slot=(spare.length ? spare : slots).reduce((a,b)=>a.age>b.age ? a : b);
+    }
+    const kind=material ? {size:id==='vent' ? .48 : .36} : thing(id);
     Object.assign(slot,{id,x,z,y:height(x,z),from:{...from},toss,time:time ?? (toss ? .74 : random.range(1.7,2.3)),
       age:0,turn:random()*TAU,spin:random.range(5,9)*random.sign(),landed:false});
     slot.t=-delay-slot.time;
     slot.piece.become(id);
     slot.piece.scale.setScalar(kind.size);
-    const colour=id===POTION.id ? 0xff4a3c : kind.artefact ? 0x7fffe6 : 0xffc65a;
+    const colour=material?.colour ?? (id===POTION.id ? 0xff4a3c : kind.artefact ? 0x7fffe6 : 0xffc65a);
     slot.beam.material.color.setHex(colour);
     slot.star.material.color.setHex(id===POTION.id ? 0xff9a86 : 0xfff0c4);
     slot.size=kind.size;
@@ -50,14 +77,19 @@ export function createDrops(ctx,seed=Math.floor(Math.random()*2**32)) {
   // Something died. See whether it had been keeping anything.
   function search() {
     for(const t of targets) {
-      if(t.hp>0) { spent.delete(t); continue; }
-      if(t.empty || spent.has(t)) continue;
-      spent.add(t);
-      const id=remains(random,ctx.satchel.bag,{kind:t.kind,big:(t.radius ?? 0)>.75});
+      // Streaming reuses rigs for different dens. Track the resident by id.
+      if(t.hp>0) { spent.delete(t.id); continue; }
+      if(t.hp!==0 || t.empty || spent.has(t.id)) continue;
+      spent.add(t.id);
+      const count=parts(t.kind);
+      const id=count ? t.kind : remains(random,ctx.satchel.bag,{kind:t.kind,big:(t.radius ?? 0)>.75});
       if(!id) continue;
       const dx=player.x-t.x, dz=player.z-t.z, d=max(.01,hypot(dx,dz)), out=min(.95,d*.5);
-      const spot=ctx.constrain(t.x+dx/d*out+random.range(-.3,.3),t.z+dz/d*out+random.range(-.3,.3));
-      drop(id,spot,{from:{x:t.x,y:height(t.x,t.z)+.4,z:t.z},delay:.34,toss:true});
+      for(let i=0;i<(count || 1);i++) {
+        const sideways=count===2 ? i-.5 : random.range(-.3,.3);
+        const spot=ctx.constrain(t.x+(dx*out+dz*sideways)/d,t.z+(dz*out-dx*sideways)/d);
+        drop(id,spot,{from:{x:t.x,y:height(t.x,t.z)+.4,z:t.z},delay:.28+i*.1,toss:true});
+      }
     }
   }
   function update(dt) {
@@ -94,8 +126,11 @@ export function createDrops(ctx,seed=Math.floor(Math.random()*2**32)) {
         lift=piece.position.y-y;
         lit=end;
         if(t>STAY) { hide(s); continue; }
-        if(t>.2 && away<1.25 && abs(feet-y)<1.7 && player.hp>0 && !player.debugFlight) {
-          ctx.satchel.gather(s.id,piece.position);
+        const material=MATERIALS[s.id];
+        if(t>.2 && away<(material ? 1.65 : 1.25) && abs(feet-y)<1.7 && player.hp>0 && !player.debugFlight) {
+          if(material) {
+            if(ctx.gear.gather(s.id)) say('clink',s,.46);
+          } else ctx.satchel.gather(s.id,piece.position);
           hide(s);
           continue;
         }

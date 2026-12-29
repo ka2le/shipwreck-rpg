@@ -10,6 +10,9 @@ import { createPack } from '../rivals/pack.js';
 import { burrow, ranges, roamers, settle } from './ranges.js';
 import { trailStart, worldSites } from '../routes.js';
 import { REALMS, realmAt } from '../realms.js';
+import { creatureParts } from '../loot/drops.js';
+import { createGear } from '../sword/gear.js';
+import { MATERIALS } from '../sword/progression.js';
 
 const hunts=s=>s.kind!=='snails' && s.kind!=='bloom';
 
@@ -149,6 +152,15 @@ test('extended trails mix specialist hunters with packs and leave room for a res
   const noise=Noise(17653);
   const {land,terrain}=finish(openValley(noise,lowerTerrain(makeTerrain(noise))));
   const camps=ranges().map(s=>settle(terrain,s)).filter(s=>s && (s.homes || s.kind==='vent'));
+  // Even the least lucky rolls have a source for every recipe without
+  // repopulating a den. Count the opening nest and only fixed habitats.
+  const gear=createGear(), collect=creatureParts(gear,()=>.999);
+  for(const s of [{kind:'vent'},...camps,...worldSites]) {
+    const kind=s.kind==='rats' ? 'rat' : s.kind;
+    for(let i=0;i<(s.size ?? s.many ?? (kind==='barkjaw' ? 2 : 1));i++)
+      for(let n=collect(kind);n>0;n--) gear.gather(kind);
+  }
+  for(const [kind,{need}] of Object.entries(MATERIALS)) assert.equal(gear.stock[kind],need,kind);
   const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   for(const trail of land.trails.filter(t=>t.pts.at(-1).s>300)) {
     const kinds=new Set();
