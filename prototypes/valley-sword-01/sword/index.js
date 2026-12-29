@@ -10,6 +10,7 @@ import {Grip} from './grip.js';
 import {swordHud, attackControls} from './hud.js';
 import {Sound} from './audio.js';
 import {sparks} from './sparks.js';
+import {impactLight} from './impact-light.js';
 import {canopy} from './canopy.js';
 import {MOON} from '../portals/night.js';
 import {inGrove} from '../../living-grove-01/wildlife/index.js';
@@ -22,7 +23,7 @@ export function createSword(ctx) {
   fists?.resize(camera.aspect);
   arm.scene.environment = canopy();
   const drinking = ctx.stock && new Draught(arm, ctx.stock), hoist = ctx.hoist || (() => null), grip = ctx.hoist && new Grip(arm);
-  const fx = sparks(scene), audio = new Sound(ctx.forest);
+  const fx = sparks(scene), impacts = gear && impactLight(ctx), audio = new Sound(ctx.forest);
   const moments = gear && new Moments(arm, {camera, audio, gear, quake: k => { shake = Math.max(shake, k); }});
   const powers = gear && new Powers(arm);
   renderer.compile(arm.scene, arm.camera); // most of the arm is out of view until the first swing
@@ -46,6 +47,14 @@ export function createSword(ctx) {
 
   const rules = combat(ctx, {
     swing(n) { if (gear?.bare) audio.punch(n); else audio.swing(n, gear); },
+    wave(centre,radius) {
+      impacts.wave(centre,radius);
+      shake=Math.max(shake,.56);
+      audio.thud(0,true,false);
+    },
+    snap(leader,other) {
+      audio.crackle(Math.sin(bearing(player,other)),.7);
+    },
     hit(target, hit, killed, a) {
       const slain = killed && !target.prop, pan = Math.sin(a);
       if (!hit.glancing || slain) arm.struck(hit.heavy || hit.counter);
@@ -99,6 +108,7 @@ export function createSword(ctx) {
     audio.hushAll();
     moments?.reset();
     powers?.reset();
+    impacts?.reset();
     if (gear) equip(null);
     fists?.reset();
     wary = 0;
@@ -134,6 +144,7 @@ export function createSword(ctx) {
     wary = Math.max(0, wary - dt);
     if (fists && (rules.swing || targets.some(t => t.hp > 0 && t.engaged && Math.hypot(t.x - player.x, t.z - player.z) < 9 * scale))) wary = rules.swing ? 2.6 : Math.max(wary, 1.2);
     for (const target of rules.burning.keys()) fx.flames(target, dt);
+    impacts?.update(dt,rules);
     fx.update(dt);
   }
 
@@ -179,7 +190,8 @@ export function createSword(ctx) {
     arm.scene.environmentRotation.setFromQuaternion(inverse);
     const pose = {swing: rules.swing, stride: player.walked, dead: player.hp <= 0, ready: wary > 0};
     moments?.before(dt, !!rules.swing, pose.dead);
-    arm.update(pose, dt, look, sun, speed, side * intensity, {woken: woken.set(+has('flame'), +has('reach'), +has('haste')), longer: has('reach') ? LONGER : 0});
+    const active = pose.swing ? id => pose.swing.stones.has(id) : has;
+    arm.update(pose, dt, look, sun, speed, side * intensity, {woken: woken.set(+active('flame'), +active('reach'), +active('haste')), longer: active('reach') ? LONGER : 0});
     const step = player.hp > 0 && !moments?.pull ? hoist() : null, climbing = step && !step.low;
     fists?.update(dt, pose, [climbing || moments?.pull ? 0 : 1, climbing || drinking?.busy ? 0 : 1]);
     const arms = fists ? [arm.arm, fists.root] : [arm.arm];
@@ -219,6 +231,7 @@ export function createSword(ctx) {
   }
 
   return {
+    dispose() { impacts?.dispose(); },
     // The walker was turned round without moving their head. The arm has nothing to catch up with.
     turned(angle) { yaw += angle; },
     clear, reset, update, render, camera: react, hurt: rules.hurt, bruise: rules.bruise, heal: rules.heal, timeStep: rules.timeStep,

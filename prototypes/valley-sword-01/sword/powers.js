@@ -130,7 +130,8 @@ export class Powers {
 
   // up is the way fire rises in the picture of the arm. alert is 1 while somebody means harm.
   update(dt, {swing, up, alert, longer}) {
-    const {arm, fire, ice, gold} = this, woken = id => arm.armed ? arm.sword.stones.get(id).woken : 0;
+    const {arm, fire, ice, gold} = this;
+    const woken = id => swing ? +swing.stones.has(id) : arm.armed ? arm.sword.stones.get(id).woken : 0;
     const flame = woken('flame'), frost = woken('reach'), haste = woken('haste'), {uniforms: f} = fire, {uniforms: i} = ice;
     // The hands may have been moved since the arm was posed.
     arm.arm.updateMatrixWorld(true);
