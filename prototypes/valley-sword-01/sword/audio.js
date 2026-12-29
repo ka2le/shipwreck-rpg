@@ -13,7 +13,13 @@ function pitch(id) {
 }
 
 // Three notes for each emerald, all from one scale, so that they go together.
-const VOICE = {sword: [293.7, 440, 587.3], flame: [440, 554.4, 659.3], reach: [659.3, 987.8, 1318.5], ward: [293.7, 440, 587.3], haste: [587.3, 740, 880], life: [392, 493.9, 587.3]};
+const VOICE = {
+  sword: [293.7, 440, 587.3], flame: [440, 554.4, 659.3], reach: [659.3, 987.8, 1318.5],
+  ward: [293.7, 440, 587.3], haste: [587.3, 740, 880], life: [392, 493.9, 587.3],
+  tailwind: [493.9, 659.3, 987.8], hare: [587.3, 880, 1174.7], moss: [246.9, 369.9, 587.3],
+  milkweed: [740, 880, 1174.7], hookthorn: [369.9, 493.9, 587.3],
+  aftershock: [196, 293.7, 440], frostrose: [493.9, 740, 1174.7]
+};
 
 export class Sound {
   constructor(forest) { this.forest = forest; this.tells = new Map(); }
