@@ -4,13 +4,14 @@ import { readFile } from 'node:fs/promises';
 import { Group, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { combat } from '../sword/combat.js';
+import { createGear } from '../sword/gear.js';
 import { walker } from '../trail.js';
 import { createVent } from './index.js';
 
 // Exercise the actual guard rig, including jaw transforms used for damage.
 // Node needs the mesh and animations but no image decoder.
 const bytes=await readFile(new URL('../../ventback-02/model/ventback.glb',import.meta.url));
-async function ledge(hz=60) {
+async function ledge(hz=60,gear) {
   const loader=new GLTFLoader().register(()=>({name:'omit-images',loadTexture:async()=>null}));
   const gltf=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
   const root=new Group(), clutch=new Group();
@@ -19,7 +20,7 @@ async function ledge(hz=60) {
   root.position.set(-12,-6.88,-60);
   clutch.position.copy(root.position);
   const player={x:-13.1,z:-56.4,y:-5.26,yaw:0,pitch:0,vx:0,vz:0,hp:100,maxHp:100,walked:0,bob:0};
-  const ctx={player,targets:[],height:()=>-6.88,constrain:(x,z)=>({x,z})};
+  const ctx={player,gear,targets:[],height:()=>-6.88,constrain:(x,z)=>({x,z})};
   const sword=combat(ctx), move=walker(ctx,ctx.targets);
   ctx.hurt=sword.hurt;
   const vent=createVent(ctx,{id:'vent',root,gltf,clutch,x:-12,z:-60});
@@ -32,8 +33,30 @@ async function ledge(hz=60) {
     vent.update(dt);
     return vent.state();
   }
-  return {player,root,clutch,step,vent,sword};
+  return {player,root,clutch,step,vent,sword,ctx};
 }
+
+test('Aftershock on landing interrupts even a locked Ventback and throws it back',async()=>{
+  const gear=createGear();
+  gear.take('sword');
+  gear.take('aftershock');
+  const {ctx,vent,player,sword,step}=await ledge(60,gear);
+  for(let i=0;i<100 && !vent.state().locked;i++) step();
+  const before=vent.state();
+  assert.ok(before.locked && before.state==='windup');
+  ctx.footing={airborne:true};
+  sword.update(.01,true);
+  sword.update(.01,false);
+  assert.equal(vent.state().state,'windup');
+  ctx.footing={landing:6};
+  sword.update(.01,false);
+  assert.equal(vent.state().state,'flinch');
+  assert.equal(vent.state().locked,false);
+  for(let i=0;i<25;i++) vent.update(1/60);
+  const after=vent.state();
+  assert.ok(Math.hypot(after.x-before.x,after.z-before.z)>1,JSON.stringify({before,after}));
+  assert.equal(player.hp,100);
+});
 
 test('the patrol transfers weight over four independently planted feet, clear of the eggs',async()=>{
   const {player,root,clutch,step}=await ledge(30);

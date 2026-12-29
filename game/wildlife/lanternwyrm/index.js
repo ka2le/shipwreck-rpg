@@ -67,7 +67,7 @@ export function createEncounter(ctx,site) {
     Object.assign(stand,{x:0,z:0});
     update(0);
   }
-  function hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}){
+  function hit({damage,impulse,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}){
     if(!ctx.hostile()||!target.hp)return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
@@ -75,7 +75,7 @@ export function createEncounter(ctx,site) {
     a.pushZ=(s*dx+c*dz)*knockback;
     if(!target.hp)shot.stop();
     a.state=target.state;
-    if(target.hp && !stagger(ctx,a,heavy,glancing)) return 'hit';
+    if(target.hp && !impulse && !stagger(ctx,a,heavy,glancing)) return 'hit';
     a.runs=0;
     enter(target.hp?'flinch':'dead');
     return 'hit';

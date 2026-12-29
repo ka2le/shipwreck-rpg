@@ -45,7 +45,7 @@ export function createEncounter(ctx,site) {
     enter('collect');
     pose(true);
   }
-  function hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,impulse,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
     if(!ctx.hostile()||!target.hp) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
@@ -53,7 +53,7 @@ export function createEncounter(ctx,site) {
     a.pushX=knockback*dx*.087;
     a.pushZ=knockback*dz*.087;
     if(!target.hp) enter('dead');
-    else if(stagger(ctx,a,heavy,glancing,true)) enter('flinch');
+    else if(impulse || stagger(ctx,a,heavy,glancing,true)) enter('flinch');
     alert=true;
     return 'hit';
   }

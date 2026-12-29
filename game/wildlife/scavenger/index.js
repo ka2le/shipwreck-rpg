@@ -39,7 +39,7 @@ function createKeeper(ctx,site,start,pack) {
   const target={
     id:site.id+'-keeper'+(solo ? '' : '-'+(start.slot+1)),kind:'scavenger',radius:.514,bodyRadius:.343,maxHp:power.hp,
     get lockIn(){return lock-a.age;},
-    hit({damage,heavy,glancing,side=1,dx=0,dz=0,knockback=2.4}) {
+    hit({damage,impulse,heavy,glancing,side=1,dx=0,dz=0,knockback=2.4}) {
       if (!ctx.hostile() || !target.hp) return 'miss';
       a.provoked=true;
       target.hp=max(0,target.hp-damage);
@@ -48,7 +48,7 @@ function createKeeper(ctx,site,start,pack) {
       a.hitZ=dz*knockback;
       a.startled=2.47;
       if (!target.hp) enter('dead');
-      else if((heavy||a.state!=='lunge')&&stagger(ctx,a,heavy,glancing)) enter('flinch');
+      else if(impulse || (heavy||a.state!=='lunge')&&stagger(ctx,a,heavy,glancing)) enter('flinch');
       return 'hit';
     }
   };

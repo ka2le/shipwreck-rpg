@@ -48,7 +48,7 @@ function createHunter(ctx,site,patch,home,pack) {
   const target={
     id:site.id+'-drummer'+(solo ? '' : '-'+(home.slot+1)),kind:'tappinghunter',radius:.551,bodyRadius:.379,maxHp:power.hp,
     get lockIn(){return lock-a.age;},
-    hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
+    hit({damage,impulse,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
       if(!ctx.hostile()||!target.hp) return 'miss';
       a.provoked=true;
       target.hp=max(0,target.hp-damage);
@@ -56,7 +56,7 @@ function createHunter(ctx,site,patch,home,pack) {
       a.hitX=dx*knockback;
       a.hitZ=dz*knockback;
       if(!target.hp) enter('dead');
-      else if((heavy||a.state!=='lunge')&&stagger(ctx,a,heavy,glancing)) enter('flinch');
+      else if(impulse || (heavy||a.state!=='lunge')&&stagger(ctx,a,heavy,glancing)) enter('flinch');
       return 'hit';
     }
   };

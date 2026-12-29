@@ -2,7 +2,7 @@ import {CircleGeometry,Float32BufferAttribute,Group,MathUtils,Mesh,MeshBasicMate
 import {bat} from './bat.js';
 import {roost} from './roost.js';
 import {maps} from './maps.js';
-import {foresee,stagger} from '../pursuit.js';
+import {foresee,stagger,animalTime,noticesWalker} from '../pursuit.js';
 import {strength} from '../might.js';
 import {lerp,smooth,wrapPi} from '../../../prototypes/valley-01/util.js';
 
@@ -76,12 +76,12 @@ export function createFlock(ctx,site) {
     }
     update(0);
   }
-  function strike(a,{damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
+  function strike(a,{damage,impulse,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
     const {target}=a;
     if(!ctx.hostile() || !target.hp || den.covered(a,player)) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
-    if(!target.hp || stagger(ctx,a,heavy,glancing)) {
+    if(!target.hp || impulse || stagger(ctx,a,heavy,glancing)) {
       Object.assign(a,{vx:dx*knockback*1.1,vz:dz*knockback*1.1,vy:.5});
       enter(a,target.hp ? 'flinch' : 'dead');
     } else a.impact=.7;
@@ -373,7 +373,7 @@ export function createFlock(ctx,site) {
     wait-=dt;
     const alive=flock.filter(a=>a.target.hp>0),called=alert;
     if(!alive.length || !ctx.hostile() || range(player,site)>leash) alert=false;
-    else if(alive.some(a=>range(a,player)<(called ? leash : sight+.45*(ctx.tracks?.noise ?? 0)) && sees(a))) {
+    else if(alive.some(a=>range(a,player)<(called ? leash : sight+.45*(ctx.tracks?.noise ?? 0)) && (called || noticesWalker(ctx,a)) && sees(a))) {
       alert=true;
       lost=0;
     } else if(called && (lost+=dt)>2.8) alert=false;
@@ -382,16 +382,17 @@ export function createFlock(ctx,site) {
     // Only count time spent lining up. The last flier still needs to come round after its rest.
     if(!next) wait=max(0,wait);
     for(const a of flock) {
-      const was=a.yaw;
+      const was=a.yaw, time=animalTime(a.target,dt);
+      if(!time && dt) continue;
       let endDive=false;
-      a.age+=dt;
-      a.water+=dt;
-      if(!a.target.hp) fall(a,dt);
+      a.age+=time;
+      a.water+=time;
+      if(!a.target.hp) fall(a,time);
       else {
-        a.time+=dt;
-        endDive=behave(a,dt,alive,next);
+        a.time+=time;
+        endDive=behave(a,time,alive,next);
       }
-      posture(a,dt,was);
+      posture(a,time,was);
       if(a.state==='lunge' && (bite(a) || endDive)) {
         Object.assign(a,{vx:-a.axis.x*4.4,vz:-a.axis.z*4.4,vy:1.55});
         enter(a,'recover');

@@ -45,14 +45,14 @@ export function createEncounter(ctx,site) {
     const target={
       kind:'seedling',id:site.id+'-'+i,maxHp:power.hp,bodyRadius:.277*size,radius:.321*size,
       get lockIn(){return lock-a.age;},
-      hit({damage,heavy,glancing,knockback=2.4,side=1,dx=0,dz=0}) {
+      hit({damage,impulse,heavy,glancing,knockback=2.4,side=1,dx=0,dz=0}) {
         if(!ctx.hostile()||!target.hp) return 'miss';
         a.provoked=true;
         target.hp=max(0,target.hp-damage);
         a.side=side;
         a.pushX=dx*knockback;
         a.pushZ=dz*knockback;
-        if(target.hp && !stagger(ctx,a,heavy,glancing)) return 'hit';
+        if(target.hp && !impulse && !stagger(ctx,a,heavy,glancing)) return 'hit';
         pause=max(pause,.95);
         enter(target.hp?'flinch':'dead');
         return 'hit';

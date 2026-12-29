@@ -4,7 +4,7 @@ import {createWake} from './wake.js';
 import {createTrail} from './trail.js';
 import {randomStream,smoothstep as step} from './sculpt.js';
 import {settle,delta,distance,facing} from './body.js';
-import {guard} from '../pursuit.js';
+import {guard,shoveStep} from '../pursuit.js';
 import {strength} from '../might.js';
 
 const {sin,cos,hypot,atan2,abs,min,max,ceil,PI}=Math;
@@ -116,7 +116,7 @@ export function createHunter(ctx,site) {
     random=randomStream(site.seed+277);
     Object.assign(b,feeding[0],{yaw:site.yaw+atan2(.8,.6),time:0,turn:0,phase:0,speed:0,
       depth:-.038,flinch:0,side:1,roll:0,pitch:0,stroke:0,bite:0,warning:0,
-      cruise:0,spray:0,calm:0,poise:0,patience:0,timer:0,veer:1,orbit:1,leg:0,
+      cruise:0,spray:0,calm:0,poise:0,patience:0,timer:0,veer:1,orbit:1,leg:0,shove:null,
       sweep:site.yaw,feed:false,intent:'prowl',away:false,arc:.7,crest:.17,lean:.5});
     hits=attacks=0;
     locked=spent=landed=false;
@@ -129,7 +129,8 @@ export function createHunter(ctx,site) {
   }
 
   // Footsteps carry through snow, so standing behind a rock hides nobody.
-  const noticed=()=>ctx.hostile() && b.calm<=0 && fromSite(player)<notice && distance(b,player)<hearing;
+  const noticed=()=>ctx.hostile() && b.calm<=0 && fromSite(player)<notice &&
+    distance(b,player)<hearing*(ctx.gear?.has('moss') ? .5 : 1);
   const lost=()=>!ctx.hostile() || fromSite(player)>escape;
   function sense(dt) {
     if(dt) {
@@ -161,7 +162,7 @@ export function createHunter(ctx,site) {
     wander();
     if(b.state!=='swim') enter('dive',.79);
   }
-  function hit({damage,heavy,side}) {
+  function hit({damage,heavy,side,impulse,dx,dz,knockback}) {
     if(!target.hp || !ctx.hostile() || b.depth<-.67) return 'miss';
     target.hp=max(0,target.hp-damage);
     b.flinch=heavy?1:.72;
@@ -169,7 +170,8 @@ export function createHunter(ctx,site) {
     if(!target.hp) {
       b.cruise=min(5,b.speed);
       enter('dead');
-    } else if(heavy && b.state==='windup' && b.poise<=0) {
+    } else if(impulse || heavy && b.state==='windup' && b.poise<=0) {
+      if(impulse) b.shove={vx:dx*knockback,vz:dz*knockback};
       // One heavy blow can break a breach. Poise stops a chain of them.
       b.poise=14;
       b.cruise=0;
@@ -294,6 +296,9 @@ export function createHunter(ctx,site) {
   }
 
   function live(dt) {
+    shoveStep(b,dt,(dx,dz)=>{
+      if(open(b.x,b.z,b.x+dx,b.z+dz)) { b.x+=dx; b.z+=dz; }
+    });
     b.age+=dt;
     b.time+=dt;
     b.calm=max(0,b.calm-dt);

@@ -4,6 +4,7 @@ import { bearing } from '../../prototypes/valley-sword-01/sword/combat.js';
 import { plantSnow } from './snow.js';
 import { farther } from './distant.js';
 import { arrive } from './arrive.js';
+import { animalTime } from './pursuit.js';
 
 // Stream habitats ahead of the walker. Families stay until they are left far
 // behind. Whoever returns after that finds the survivors at home, with the
@@ -124,7 +125,9 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     // In open country a stride can be made out from far off, and ten poses a second look like shivering there.
     const rest = !open ? .1 : d > 90 ? .13 : d > 60 ? .06 : .03;
     if (d > (actor.activeRadius ?? (open ? 36 : 13)) && family.elapsed < rest && dt && !actor.targets.some(t=>t.engaged)) return;
-    actor.update(family.elapsed);
+    // Bands and flocks set each member's pace independently.
+    const time=actor.targets.length===1 && !actor.members ? animalTime(actor.targets[0],family.elapsed) : family.elapsed;
+    if(time || !dt) actor.update(time);
     family.elapsed = 0;
   }
 

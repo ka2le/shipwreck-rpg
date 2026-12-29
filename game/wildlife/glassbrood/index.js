@@ -5,7 +5,7 @@ import {bearing} from '../../../prototypes/valley-sword-01/sword/combat.js';
 import {rig} from './rig.js';
 import {resting} from './spring.js';
 import {spit,pace} from './spit.js';
-import {foresee,stagger} from '../pursuit.js';
+import {foresee,stagger,shoveStep} from '../pursuit.js';
 import {strength} from '../might.js';
 
 const {abs,atan2,acos,sin,cos,hypot,max,PI}=Math;
@@ -23,13 +23,14 @@ export function createEncounter(ctx,site) {
     id:site.id+'-adult',kind:'glassbrood',x:site.x,z:site.z,
     radius:.784,bodyRadius:.933,maxHp:power.hp,
     get lockIn(){return lock-a.age;},
-    hit({damage,side=1,heavy=false,glancing}) {
+    hit({damage,impulse,side=1,heavy=false,glancing,dx,dz,knockback}) {
       if(!ctx.hostile()||!target.hp) return 'miss';
       target.hp=max(0,target.hp-damage);
       a.side=side;
       a.force=heavy?1.39:1;
+      if(impulse) a.shove={vx:dx*knockback,vz:dz*knockback};
       if(!target.hp) jet.cancel();
-      if(target.hp && !stagger(ctx,a,heavy,glancing)) return 'hit';
+      if(target.hp && !impulse && !stagger(ctx,a,heavy,glancing)) return 'hit';
       enter(target.hp?'flinch':'dead');
       return 'hit';
     }
@@ -60,6 +61,7 @@ export function createEncounter(ctx,site) {
     if(a.age>2 || there && d>1.8 && abs(bearing(player,a))<1) enter('windup');
   }
   function reset(){
+    a.shove=null;
     target.hp=target.maxHp;
     Object.assign(a,{time:0,steadyUntil:-1,turn:0,side:1,force:1,yaw:home,land:home,pair:1,beat:0,
       alarm:0,charge:0,snap:0,roll:0,offset:0,nudge:0,
@@ -78,6 +80,11 @@ export function createEncounter(ctx,site) {
     const sees=reach=>active && d<reach && ctx.clearPath(x,z,player.x,player.z);
     a.time+=dt;
     a.age+=dt;
+    shoveStep(a,dt,(u,v)=>{
+      const {x,z}=ctx.constrain(a.x+u,a.z+v,a.x,a.z);
+      const out=hypot(x-nest.x,z-nest.z);
+      if(out>1.1) Object.assign(a,{x,z,out,round:atan2(x-nest.x,z-nest.z)});
+    });
     if(!active) jet.cancel();
     if(!target.hp && a.state!=='dead') {
       // A retry can restore zero health after reset.

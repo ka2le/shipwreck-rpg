@@ -1,5 +1,5 @@
 import {Group} from 'three';
-import {noticesWalker} from './pursuit.js';
+import {noticesWalker,animalTime} from './pursuit.js';
 
 const {hypot,min,max,sin,cos,atan2,abs,sign,PI}=Math;
 const gap=(a,b)=>hypot(a.x-b.x,a.z-b.z);
@@ -78,7 +78,8 @@ export function createBand(ctx,site,rules,createMember,root=new Group()) {
       if(!near) a.watching=0;
       a.held=max(0,a.held-dt);
       a.pause=max(0,a.pause-dt);
-      m.update(dt);
+      const time=animalTime(target,dt);
+      if(time || !dt) m.update(time);
       target.engaged=a.awake && target.hp>0;
     }
   }

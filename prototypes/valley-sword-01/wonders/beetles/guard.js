@@ -1,6 +1,6 @@
 import { clamp, wrapPi } from '../../../valley-01/util.js';
 import { tiny } from '../../../root-door-02/scale.js';
-import { foresee, stagger } from '../../../../game/wildlife/pursuit.js';
+import { foresee, stagger, animalTime } from '../../../../game/wildlife/pursuit.js';
 import { door, beetles, distance, inRoom } from '../tiny/place.js';
 
 const {abs,atan2,cos,hypot,max,min,sin}=Math;
@@ -52,7 +52,7 @@ export function guardGarden(ctx) {
         this.flash=.19;
         this.engaged=!!this.hp;
         if(!this.hp) enter(this,'dead');
-        else if(stagger(ctx,this,blow.heavy,blow.glancing)) enter(this,'flinch');
+        else if(blow.impulse || stagger(ctx,this,blow.heavy,blow.glancing)) enter(this,'flinch');
         return 'hit';
       }
     };
@@ -175,7 +175,10 @@ export function guardGarden(ctx) {
       const n=Math.ceil(dt*90);
       for(let i=0;i<n;i++) {
         wait=max(0,wait-dt/n);
-        for(const a of bugs) step(a,dt/n);
+        for(const a of bugs) {
+          const time=animalTime(a,dt/n);
+          if(time) step(a,time);
+        }
       }
     },
     state:()=>bugs.map(({id,x,z,hp,state,age,yaw,engaged})=>({id,x,z,hp,state,age,yaw,engaged})),

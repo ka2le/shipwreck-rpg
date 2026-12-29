@@ -110,14 +110,14 @@ export function createEncounter(ctx,site) {
     pose(wire.update(a,player,true).tip,true);
   }
 
-  function hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,impulse,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
     if(!ctx.hostile()||!target.hp) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.impact=1;
     a.side=side;
     a.pushX=knockback*dx*.112;
     a.pushZ=knockback*dz*.112;
-    if(!target.hp || stagger(ctx,a,heavy,glancing,true)) enter(target.hp?'flinch':'dead');
+    if(!target.hp || impulse || stagger(ctx,a,heavy,glancing,true)) enter(target.hp?'flinch':'dead');
     else if(wild && a.state==='listen') enter('stalk');
     return 'hit';
   }

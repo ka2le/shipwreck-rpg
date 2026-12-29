@@ -42,12 +42,12 @@ export function createEncounter(ctx,site) {
     enter('crawl');
     pose();
   }
-  function hit({damage,heavy,glancing,side=1}) {
+  function hit({damage,impulse,heavy,glancing,side=1}) {
     if(!ctx.hostile()||!target.hp) return 'miss';
     a.side=side;
     a.impact=1;
     target.hp=max(0,target.hp-damage);
-    if(!target.hp || stagger(ctx,a,heavy,glancing,true)) enter(target.hp?'flinch':'dead');
+    if(!target.hp || impulse || stagger(ctx,a,heavy,glancing,true)) enter(target.hp?'flinch':'dead');
     return 'hit';
   }
   function pose() {

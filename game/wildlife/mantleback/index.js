@@ -104,7 +104,7 @@ export function createEncounter(ctx,site) {
     if(!roam) return heavy || a.state!=='lunge';
     return !locked() && stagger(ctx,a,heavy,glancing,true);
   }
-  function hit({damage,heavy,glancing,side=1}) {
+  function hit({damage,heavy,glancing,side=1,impulse,dx,dz,knockback}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
     target.hp=max(0,target.hp-damage);
     a.side=side;
@@ -113,7 +113,11 @@ export function createEncounter(ctx,site) {
     // before the puff, but once committed the animal follows through.
     if(!roam) dust.burst(a.gills);
     if(!target.hp) enter('dead');
-    else if(staggers(heavy,glancing)) enter('flinch');
+    else if(impulse) {
+      enter('flinch');
+      a.speed=abs(knockback)*.52;
+      a.course=atan2(dx*knockback,dz*knockback);
+    } else if(staggers(heavy,glancing)) enter('flinch');
     return 'hit';
   }
   function reset() {

@@ -2,6 +2,7 @@
 // The Grove has left-positive yaw and live targets at several different heights.
 import { clamp } from '../../../shared/walk.js';
 import { createFire } from './fire.js';
+import { impacts } from './impacts.js';
 
 export const SWINGS = [
   {time: .52, hit: [.13, .235], chain: .35, damage: 20, arc: 1.2, reach: 2.75, from: 1, to: -1, push: 2.4},
@@ -32,6 +33,7 @@ function inPlane(p, target, distance) {
 export function combat(ctx, effects = {}) {
   const {player: p, targets, bites, clearPath = () => true, fullWorld = false, gear = {swings: SWINGS}} = ctx;
   const fire = createFire();
+  const magic = impacts(ctx,effects);
   let swing, combo, comboTime, buffer, grace, calm, stop, stats;
   let shield, charge;
 
@@ -51,6 +53,7 @@ export function combat(ctx, effects = {}) {
   function reset() {
     swing = null;
     fire.clear();
+    magic.clear();
     shield = charge = gear.gust = 0;
     equip();
     combo = comboTime = buffer = grace = calm = stop = 0;
@@ -182,7 +185,8 @@ export function combat(ctx, effects = {}) {
       // The follow-through can nick a second body but cannot stagger a
       // whole group. A clean answer to a missed leap catches exposed flesh.
       const dx=Math.sin(a-p.yaw),dz=-Math.cos(a-p.yaw);
-      const guarded=fullWorld && target.engaged && target.guard?.(dx,dz,spec.heavy);
+      const breakGuard=spec.heavy && swing.stones.has('aftershock') && !struck.size && Math.abs(a)<=.84;
+      const guarded=fullWorld && !breakGuard && target.engaged && target.guard?.(dx,dz,spec.heavy);
       const glancing=fullWorld && (guarded || !!struck.size || Math.abs(a)>.84);
       const heavy = !!spec.heavy && !glancing;
       const counter=fullWorld && !glancing && (target.state==='recover' || target.state==='reel');
@@ -196,6 +200,8 @@ export function combat(ctx, effects = {}) {
       if (outcome !== 'hit') continue;
 
       const killed = !alive(target);
+      if (!glancing) swing.clean=true;
+      if (!killed && !target.prop) magic.strike(swing,target);
       if (burn && !killed && !target.prop) fire.light(target, damage * burn);
       stop = Math.max(stop, killed ? .1 : heavy ? .085 : counter ? .068 : glancing ? .023 : bare ? .041 : .052);
       stats.hits++;
@@ -219,6 +225,7 @@ export function combat(ctx, effects = {}) {
       gear.charge = charge;
     }
     fire.update(dt, burnt);
+    magic.update(dt);
     if (bites?.captured) {
       swing=null;
       combo=comboTime=buffer=calm=0;
@@ -237,6 +244,7 @@ export function combat(ctx, effects = {}) {
       const before = swing.t;
       swing.t += dt;
       cut(before);
+      magic.wave(swing);
       const {t, spec} = swing;
       // A missed swing has to finish its arc. Chaining on contact rewards
       // closing the distance before committing to the first cut.
@@ -259,8 +267,11 @@ export function combat(ctx, effects = {}) {
     clear: () => { buffer = 0; },
     get swing() { return swing; },
     burning: fire.lit,
+    bonds: magic.bonds, frost: magic.frost,
     get calm() { return calm; },
     state: () => ({...stats, hp: p.hp, maxHp: p.maxHp, shield: gear.shield, charge, gust: gear.gust, attacking: !!swing, time: swing?.t ?? 0,
-      combo: comboTime > 0 ? combo : 0, grace, calm})
+      combo: comboTime > 0 ? combo : 0, grace, calm,
+      tethers:[...magic.bonds].map(pair=>[pair.first,pair.second]),
+      frost:[...magic.frost.values()].map(ice=>({...ice}))})
   };
 }

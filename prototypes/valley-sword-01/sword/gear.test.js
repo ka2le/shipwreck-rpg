@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {combat} from './combat.js';
 import {EMERALDS, arms, createGear, emerald} from './gear.js';
+import {animalTime} from '../../../game/wildlife/pursuit.js';
 
 const ALL = EMERALDS.map(e => e.id);
 
@@ -234,11 +235,74 @@ test('a change during a cut never cancels it, changes its effects or resets the 
   assert.ok(pack.every(t=>t.hits[0].flame && !t.hits[1].flame));
 });
 
-test('one honing kills the opening rat in two clean cuts and never changes a fist', () => {
+test('one honing kills the opening rat in two clean cuts', () => {
   const rat=foe('rat',{hp:48}), {gear,advance}=setup(['sword'],rat);
   for(let i=0;i<5;i++) gear.gather('barkjaw');
   gear.forge();
   advance(76,true);
   assert.equal(rat.hp,0);
   assert.deepEqual(rat.hits.map(h=>h.damage),[24,24]);
+});
+
+test('Hookthorn catches two in one arc and trips the other once on a lunge', () => {
+  const a=foe('a',{x:.6}), b=foe('b',{x:-.6}), c=foe('c',{x:-.95});
+  const {gear,sword,strike,advance}=setup(['sword','hookthorn'],a,b,c);
+  strike();
+  assert.deepEqual(sword.state().tethers,[['a','b']]);
+  gear.choose(1);
+  a.state='lunge';
+  advance(40);
+  const pull=b.hits.at(-1);
+  assert.equal(pull.kind,'force');
+  assert.ok(pull.dx*pull.knockback>0);
+  assert.equal(pull.damage,0);
+  assert.deepEqual([a,b,c].map(t=>t.hits.length),[1,2,1]);
+  assert.equal(sword.bonds.size,0);
+});
+
+test('a streamed body cannot inherit another animal’s frost, fire or tether', () => {
+  const a=foe('a'), b=foe('b',{x:.5});
+  const {sword,advance}=setup(['sword','hookthorn','flame','frostrose'],a,b);
+  advance(1,true);
+  advance(36);
+  assert.equal(sword.bonds.size,1);
+  b.id='other';
+  const hp=b.hp;
+  assert.equal(animalTime(b,1),1);
+  advance(400);
+  assert.equal(b.hp,hp);
+  assert.equal(sword.bonds.size,0);
+  assert.equal(sword.frost.size,1);
+});
+
+test('Frostrose slows dry foes or briefly freezes wet ones only on the first hit', () => {
+  const dry=foe('dry'), wet=foe('wet',{x:.5,wet:true}), keg=foe('keg',{x:-.5,prop:true});
+  const {gear,advance,sword,strike}=setup(['sword','frostrose'],dry,wet,keg);
+  advance(1,true);
+  advance(40);
+  assert.deepEqual([dry,wet,keg].map(t=>animalTime(t,1)),[.42,0,1]);
+  gear.choose(1);
+  advance(128);
+  assert.deepEqual([dry,wet].map(t=>animalTime(t,1)),[.42,1]);
+  gear.choose(0);
+  strike();
+  assert.equal(sword.frost.size,1);
+  advance(180);
+  strike();
+  assert.equal(sword.frost.size,0);
+});
+
+test('Aftershock breaks a charge and scatters ground foes on the heavy third cut', () => {
+  const charging=foe('front',{engaged:true,guard:()=>true,state:'lunge'});
+  const behind=foe('pack',{z:4.7});
+  const safe=[foe('bird',{z:3,kind:'singlewing'}),foe('rock',{z:3,prop:true}),
+    foe('covered',{z:3,covered:true}),foe('distant',{z:5.5})];
+  const {advance}=setup(['sword','aftershock'],charging,behind,...safe);
+  advance(92,true);
+  assert.equal(behind.hits.length,0);
+  advance(42,true);
+  assert.deepEqual(charging.hits.map(h=>h.damage),[8,8,34,0]);
+  assert.equal(behind.hits.length,1);
+  assert.ok(behind.hits[0].impulse && behind.hits[0].knockback>38);
+  for(const t of safe) assert.equal(t.hits.length,0);
 });

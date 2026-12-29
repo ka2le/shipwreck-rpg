@@ -1,6 +1,7 @@
 import { createHunt } from './behavior.js';
 import { animateRat } from './motion.js';
 import { farther } from '../../../game/wildlife/distant.js';
+import { animalTime } from '../../../game/wildlife/pursuit.js';
 
 export function createRat(ctx, spawn) {
   const { player } = ctx;
@@ -11,6 +12,7 @@ export function createRat(ctx, spawn) {
   const far = spawn.steps && farther(root,spawn.steps);
 
   function update(dt) {
+    dt=animalTime(target,dt);
     const d=Math.hypot(player.x-target.x,player.z-target.z);
     const settled = !target.hp && motion.age>1.3;
     // In open country a carcass can be made out from halfway as far as a live rat.

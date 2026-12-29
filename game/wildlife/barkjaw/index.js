@@ -2,7 +2,7 @@ import {Group, MathUtils} from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {rigBarkjaw} from './motion.js';
 import {willow} from './willow.js';
-import {foresee} from '../pursuit.js';
+import {foresee,shoveStep} from '../pursuit.js';
 import {createBand} from '../band.js';
 import {strength} from '../might.js';
 
@@ -35,12 +35,13 @@ export function createEncounter(ctx, site) {
     a.target = {
       id:site.id+'-'+(i+1), kind:'barkjaw', maxHp:power.hp, radius:.93, bodyRadius:.8,
       get lockIn(){return lock-a.age;},
-      hit({damage,heavy,glancing}) {
+      hit({damage,heavy,glancing,impulse,dx,dz,knockback}) {
         if (!ctx.hostile() || a.target.hp<=0) return 'miss';
         a.provoked=true;
         a.target.hp = max(0,a.target.hp-damage);
         alarm = 5.3;
         a.pain = heavy ? 1 : .72;
+        if(impulse) a.shove={vx:dx*knockback,vz:dz*knockback};
         a.shock += damage;
         if (ctx.fullWorld) {
           // A badly wounded animal falls back. Its mate stays to defend
@@ -72,7 +73,7 @@ export function createEncounter(ctx, site) {
       const p = watch ? a.lookout : a.home;
       a.target.hp = a.target.maxHp;
       Object.assign(a,{x:p.x,z:p.z,yaw:watch ? site.yaw-a.side*.69 : a.heading,
-        state:watch?'lookout':'strip', age:0, pain:0, shock:0, struck:false,withdraw:0,
+        state:watch?'lookout':'strip', age:0, pain:0, shock:0, struck:false,withdraw:0,shove:null,
         time:a.i*2.6, rush:0, aim:0, stride:0, fresh:true, gaze:0,
         brace:+!watch, unfurl:+!watch, close:+!watch});
     }
@@ -130,6 +131,7 @@ export function createEncounter(ctx, site) {
     a.withdraw=max(0,a.withdraw-dt);
     a.shock=max(0,a.shock-dt*7);
     a.pain=max(0,a.pain-dt*2.41);
+    if(pack) shoveStep(a,dt,(dx,dz)=>pack.move(a,a.x+dx,a.z+dz));
     const x=a.x, z=a.z, yaw=a.yaw;
     const d=range(a,player), towards=facing(a,player);
     let brace=0, unfurl=0, close=0, swing=0, gaze=0, thrust=0;

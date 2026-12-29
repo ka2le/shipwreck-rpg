@@ -8,7 +8,8 @@ export function createFire() {
     lit,
     // A second cut feeds the flames instead of starting others beside them.
     light(target, damage) {
-      const fire = lit.get(target) ?? {left: 0, due: 0};
+      const current = lit.get(target);
+      const fire = current && current.id === target.id ? current : {id:target.id, left: 0, due: 0};
       fire.left += damage;
       fire.rate = fire.left / BURNS;
       lit.set(target, fire);
@@ -16,7 +17,7 @@ export function createFire() {
     // Calls burnt(target) for everybody who has died of it.
     update(dt, burnt) {
       for (const [target, fire] of lit) {
-        if (!(target.hp > 0) || fire.left <= 0) { lit.delete(target); continue; }
+        if (target.id !== fire.id || !(target.hp > 0) || fire.left <= 0) { lit.delete(target); continue; }
         const part = Math.min(fire.left, fire.rate * dt);
         fire.left -= part;
         fire.due += part;

@@ -68,7 +68,7 @@ function createWolf(ctx,site,home,pack) {
     start.x=a.x;
     start.z=a.z;
   }
-  function hit({damage,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
+  function hit({damage,impulse,heavy,glancing,side=1,knockback=2.4,dx=0,dz=0}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
     a.provoked=true;
     target.hp=max(0,target.hp-damage);
@@ -76,7 +76,7 @@ function createWolf(ctx,site,home,pack) {
     a.vx=knockback*dx;
     a.vz=knockback*dz;
     if(!target.hp) enter('dead');
-    else if(stagger(ctx,a,heavy,glancing)) enter('flinch');
+    else if(impulse || stagger(ctx,a,heavy,glancing)) enter('flinch');
     else a.impact=1;
     return 'hit';
   }

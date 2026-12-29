@@ -2,7 +2,7 @@ import { MathUtils, Vector3 } from 'three';
 import { animate } from './motion.js';
 import { farther } from '../../../game/wildlife/distant.js';
 import { strength } from '../../../game/wildlife/might.js';
-import { foresee } from '../../../game/wildlife/pursuit.js';
+import { foresee, animalTime, shoveStep } from '../../../game/wildlife/pursuit.js';
 
 const { clamp, damp, smoothstep }=MathUtils;
 const { hypot, cos, sin, atan2, abs }=Math;
@@ -55,7 +55,7 @@ export function createVent(ctx,site) {
       body.y=ctx.height(stops[0].x,stops[0].z);
     }
     Object.assign(body,stops[0],{yaw:1.55,turn:0,clock:0,flinch:0,side:1,
-      vx:0,vz:0,strike:0,look:0,push:.72,hop:0,wary:false});
+      vx:0,vz:0,strike:0,look:0,push:.72,hop:0,wary:false,shove:null});
     might=strength(ctx,{kind:'vent',level:site.level},{hp:3900,damage:90});
     target.maxHp=might.hp;
     target.hp=site.hp?.[0] ?? target.maxHp;
@@ -68,7 +68,7 @@ export function createVent(ctx,site) {
     present();
     root.visible=clutch.visible=distance(player,site)<reach;
   }
-  function hit({damage,heavy,side}) {
+  function hit({damage,heavy,side,impulse,dx,dz,knockback}) {
     if (!target.hp) return 'miss';
     target.hp=Math.max(0,target.hp-damage);
     body.side=Math.sign(side)||1;
@@ -76,6 +76,11 @@ export function createVent(ctx,site) {
     if (!target.hp) {
       target.engaged=false;
       enter('dead');
+    } else if (impulse) {
+      target.engaged=spent=true;
+      body.strike=body.hop=0;
+      body.shove={vx:dx*knockback*.8,vz:dz*knockback*.8};
+      enter('flinch');
     } else if (!target.engaged) {
       target.engaged=true;
       enter('guard');
@@ -152,6 +157,9 @@ export function createVent(ctx,site) {
         next=1-next;
         enter('patrol');
       }
+    } else if (target.state==='flinch') {
+      shoveStep(b,dt,(dx,dz)=>{b.x+=dx;b.z+=dz;});
+      if(b.age>.67) enter('guard');
     } else if (target.state==='guard') {
       b.look=clamp(delta,-.35,.35);
       // Out in the wild it walks round its eggs to get at somebody who hides behind them.
@@ -218,6 +226,7 @@ export function createVent(ctx,site) {
     b.vz=damp(b.vz,(b.z-oldZ)/dt,18,dt);
   }
   function update(dt) {
+    dt=animalTime(target,dt);
     const range=distance(player,site);
     root.visible=clutch.visible=range<reach;
     if(site.coverage) site.coverage.value=1-smoothstep(range,site.sight ? reach*.78 : 37,site.sight ? reach : 46);

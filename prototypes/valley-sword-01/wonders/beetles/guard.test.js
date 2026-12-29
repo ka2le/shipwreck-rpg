@@ -53,15 +53,17 @@ test('all four forage without threatening the arrival, library or full-height ro
   }
 });
 
-test('a beetle faces a visitor, warns, bites once, then leaves an opening. Storm halves the damage',()=>{
+test('a beetle faces a visitor, warns, bites once, then leaves an opening. A charged Storm absorbs the bite',()=>{
   for(const ward of [false,true]) {
     const {bug,player,sword,until,step}=visit(near,ward?['sword','ward']:[]);
+    sword.update(6,false);
     until(()=>bug.state==='windup');
     for(let i=0;i<Math.floor(warning*30)-1;i++) step(1/30);
     assert.equal(player.hp,100);
     until(()=>bug.state==='recover');
     assert.equal(sword.state().lastHurt.source,bug.id);
-    assert.equal(player.hp,ward ? 89 : 79);
+    assert.equal(player.hp,ward ? 100 : 79);
+    assert.equal(sword.state().shield,ward ? 4 : 0);
     close(Math.hypot(player.vx,player.vz),4.2*tiny);
     for(let i=0;i<36;i++) step();
     assert.equal(bug.state,'recover');

@@ -2,7 +2,7 @@
 // and increases clockwise, the opposite sign from the Grove's camera yaw.
 import {clamp, mulberry, wrapPi} from '../../valley-01/util.js';
 import {strength} from '../../../game/wildlife/might.js';
-import {foresee} from '../../../game/wildlife/pursuit.js';
+import {foresee,animalTime,noticesWalker} from '../../../game/wildlife/pursuit.js';
 
 const den = [
   [-9.3, -38.4], [-6.25, -40.4], [-10.05, -43.0]
@@ -60,7 +60,7 @@ export function createPack(ctx, seed=237, camp=null) {
     }
   }
 
-  function receive(e,{damage,dx,dz,knockback,heavy,side}) {
+  function receive(e,{damage,dx,dz,knockback,heavy,side,impulse}) {
     if (!alive(e)) return 'miss';
     wake();
     e.hp=Math.max(0,e.hp-damage);
@@ -70,7 +70,7 @@ export function createPack(ctx, seed=237, camp=null) {
       e.engaged=false; e.lunge=null;
       enter(e,'dead');
       engaged=targets.some(alive);
-    } else if (heavy && e.state!=='lunge') {
+    } else if (impulse || heavy && e.state!=='lunge') {
       // Only a heavy blow breaks a Cinder warning. Once airborne it follows through.
       if (e.state==='windup') stats.interrupted++;
       enter(e,'reel',.62);
@@ -258,7 +258,7 @@ export function createPack(ctx, seed=237, camp=null) {
     const range=camp ? distance(player,camp) : Math.hypot(player.x+9,player.z+41);
     const noise=ctx.fullWorld && camp ? (ctx.tracks?.noise??0) : 0;
     if(!engaged && foes.length && (camp || player.x<-2.9) && range<10.8+noise &&
-        foes.some(e=>distance(player,e)<9.5+noise && (!camp || clearPath(e.x,e.z,player.x,player.z)))) wake();
+        foes.some(e=>distance(player,e)<9.5+noise && noticesWalker(ctx,e,Math.PI-e.heading) && (!camp || clearPath(e.x,e.z,player.x,player.z)))) wake();
     if(engaged && (range>(ctx.fullWorld && camp ? 22 : 14.1) || !camp && (player.x>.7 || player.z< -53.7))) {
       engaged=false;
       for(const e of foes) {
@@ -269,7 +269,10 @@ export function createPack(ctx, seed=237, camp=null) {
     if(!engaged && range>23 && targets.every(e=>e.state==='idle' || (!e.hp && e.t<-10))) return;
     if(engaged) stats.time+=dt;
     wait-=dt;
-    for(const e of targets) step(e,foes,dt);
+    for(const e of targets) {
+      const time=animalTime(e,dt);
+      if(time || !dt) step(e,foes,time);
+    }
     for(let i=0;i<foes.length;i++) for(let j=i+1;j<foes.length;j++) {
       const a=foes[i], b=foes[j], d=distance(a,b);
       if(d<1.35 && d>1e-4) {

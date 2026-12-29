@@ -58,14 +58,14 @@ function createBell(ctx,site,home,band,shared={}) {
     }
   }
 
-  function hit({damage,heavy,glancing,side:direction=1,dx=0,dz=0}) {
+  function hit({damage,impulse,heavy,glancing,side:direction=1,dx=0,dz=0}) {
     if(target.hp<=0 || !ctx.hostile()) return 'miss';
     body.provoked=true;
     target.hp=Math.max(0,target.hp-damage);
     flinch=heavy?1:.74;
     side=direction;
     push.set(dx,0,dz).multiplyScalar(heavy?1.12:.72);
-    if(band && target.hp && (heavy ? target.state==='lunge' : !stagger(ctx,body,heavy,glancing))) return 'hit';
+    if(!impulse && band && target.hp && (heavy ? target.state==='lunge' : !stagger(ctx,body,heavy,glancing))) return 'hit';
     if(target.engaged) result='cut';
     enter(target.hp?'flinch':'dead');
     return 'hit';

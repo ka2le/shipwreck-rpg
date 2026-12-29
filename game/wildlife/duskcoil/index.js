@@ -71,13 +71,13 @@ export function createEncounter(ctx,site) {
     enter('still');
     update(0);
   }
-  function hit({damage,side=1,knockback=2.4,dx=0,dz=0,heavy}) {
+  function hit({damage,side=1,knockback=2.4,dx=0,dz=0,heavy,impulse}) {
     if(!target.hp||!ctx.hostile()) return 'miss';
     target.hp=max(0,target.hp-damage);
     if(hunt && target.hp) {
       hunt.wake();
       // Repeated light cuts still wound the head, but cannot pin it in place.
-      if(a.time<stagger || !heavy && a.state==='lunge') return 'hit';
+      if(!impulse && (a.time<stagger || !heavy && a.state==='lunge')) return 'hit';
       stagger=a.time+2.55;
     }
     a.side=side;

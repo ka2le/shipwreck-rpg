@@ -2,6 +2,23 @@
 // a boulder. Never give a hunter a straight route through cover or let it
 // follow a teleport. Waiting behind cover lets the trail go cold.
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+
+// Only the struck animal slows. Its family and the valley stay on the
+// player's clock. Some rigs are shared by several distant dens in turn.
+export function animalTime(target,dt) {
+  const ice=target.frost;
+  return ice && target.hp>0 && ice.id===target.id ? dt*ice.pace : dt;
+}
+
+// Heavy bodies that normally plant their feet are shaken loose by a wave.
+// Integrate drag over the frame, leaving collision to the animal's own ground.
+export function shoveStep(body,dt,move) {
+  if(!body.shove) return;
+  const {vx,vz}=body.shove, k=Math.exp(-10*dt);
+  move(vx*(1-k)*.1,vz*(1-k)*.1);
+  if(Math.hypot(vx,vz)*k<.32) body.shove=null;
+  else { body.shove.vx*=k; body.shove.vz*=k; }
+}
 export function tracks({player,clearPath,gear,footing}) {
   const steps=[];
   let time=0,known=-1;
