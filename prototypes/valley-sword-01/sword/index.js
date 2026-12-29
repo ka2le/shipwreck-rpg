@@ -120,10 +120,10 @@ export function createSword(ctx) {
   gear?.watch(equip);
   reset();
 
-  function update(dt) {
+  function update(dt,handDt=dt) {
     // Both hands are taken while they pull the walker up. In a hop the sword is free.
     const press = controls.readPress(), free = hoist()?.low !== false && !moments?.pull;
-    rules.update(dt, free && (press || (!ctx.fullWorld && controls.held)), free && controls.held);
+    rules.update(dt, free && (press || (!ctx.fullWorld && controls.held)), free && controls.held,handDt);
     const scale = player.scale ?? 1, gathering = audio.live();
     for (const t of targets) {
       const was = states.get(t.id), changed = was !== t.state;

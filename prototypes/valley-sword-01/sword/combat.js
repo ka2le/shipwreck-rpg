@@ -216,7 +216,7 @@ export function combat(ctx, effects = {}) {
     effects.burnt?.(target);
   }
 
-  function update(dt, attack, held = false) {
+  function update(dt, attack, held = false, handDt = dt) {
     if (p.hp <= 0) return;
     grace = Math.max(0, grace - dt);
     if (gear.has?.('ward') && shield < 25) {
@@ -245,10 +245,12 @@ export function combat(ctx, effects = {}) {
     // long as the button stays down, so releasing it frees the next step.
     buffer = attack ? .22 : Math.max(0, buffer - dt);
     const wants = held || buffer > 0;
-    comboTime -= dt;
+    // Inside the ring the raised sword uses the hand clock. Finish a cut
+    // on that clock too, without speeding up a burn, tether or shield.
+    comboTime -= handDt;
     if (swing) {
       const before = swing.t;
-      swing.t += dt;
+      swing.t += handDt;
       cut(before);
       magic.wave(swing);
       const {t, spec} = swing;

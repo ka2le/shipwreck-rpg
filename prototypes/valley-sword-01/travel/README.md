@@ -16,7 +16,7 @@ This link uses the [same game](../README.md) with one extra control. It reads th
 | Stop | What to try |
 | --- | --- |
 | [Fourth stone](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fourth-stone) | Hold **W** through the draw and all four finds. Try **1** to slip past the pack and **2** to fight with fire. |
-| [Fairy ring](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fairy-ring) | Wait for the storm and walk into the circle. Check the third socket and the bright edge. |
+| [Fairy ring](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fairy-ring) | Wait for the mushrooms, hold **W** and look up. The ring holds your feet as the storm slows. When the blue line runs out, walking resumes with a second of protection. |
 | [Tailwind](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=tailwind) | Follow the petals across the log bridge. |
 | [Moss](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=moss) | Follow the moonbells, stop inside the ring and walk back with Moss in the guard. |
 | [Hare](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=hare) | Follow the last hoofprints left by the white stag. |

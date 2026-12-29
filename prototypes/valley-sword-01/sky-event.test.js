@@ -12,6 +12,7 @@ import {groundPoint,remains,clearPath} from './trail.js';
 import {CAVE} from './environment/valley/gorge.js';
 import {fairyRing} from './finds/fairy-ring.js';
 import {createGear} from './sword/gear.js';
+import {walkStep} from './walk-step.js';
 
 globalThis.document ??= {createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})};
 
@@ -78,7 +79,7 @@ test('only the next storm offers a reachable circle and crossing spends its read
   ring.update(.1);
   assert.equal(gear.edge,0);
   player.debugFlight=false;
-  for(let i=0;i<80;i++) ring.update(1/30);
+  for(let i=0;i<140;i++) ring.update(1/30);
   assert.equal(gear.edge,4);
   assert.equal(gear.stock.barkjaw,0);
   assert.deepEqual(gear.ready(),['briar']);
@@ -99,8 +100,104 @@ test('only the next storm offers a reachable circle and crossing spends its read
   assert.equal(gear.slots.filter(Boolean).length,3);
   assert.equal(gear.edge,4);
   assert.deepEqual(gear.ready(),[]);
+  for(let i=0;i<140;i++) ring.update(1/30);
   ring.storm();
   assert.equal(ring.state().spot,null);
+  ring.dispose();
+  sky.dispose();
+});
+
+test('the first step into a fairy ring frees the view, anchors the feet and slows the valley, then leaves time to escape',()=>{
+  for(const fps of [30,60,120]) {
+    const {ctx,player,sky}=walk();
+    const gear=ctx.gear=createGear();
+    const ring=ctx.ring=fairyRing(ctx);
+    ctx.sword={call(){},sound(){},timeStep:t=>t};
+    Object.assign(player,{scale:1,steady:true,bob:.008,walked:0});
+    let steps=0,stops=0,turn=0,forges=0;
+    ctx.footing={release(){stops++;}};
+    gear.take('sword');
+    for(let i=0;i<5;i++) for(const id of ['rat','thornprowler','barkjaw']) gear.gather(id);
+    gear.watch((_,event)=>{
+      if(event.type==='forge') {
+        assert.ok(ring.safe,'even the spending step is protected');
+        forges++;
+      }
+    });
+    ring.storm();
+    const {spot}=ring.state();
+    const input={move(dt) {
+      turn+=dt;
+      player.yaw+=dt;
+      player.pitch-=dt/4;
+      return [1,1];
+    }};
+    ctx.wonders={move(p){
+      steps++;
+      Object.assign(p,{...spot,y:spot.y+1.62,walked:steps,vx:3,vz:6});
+    }};
+    const step=()=>walkStep(ctx,1/fps,input,true,1);
+    step();
+    const {x,y,z,yaw,pitch}=player;
+    assert.ok(ring.safe && ring.locked);
+    assert.deepEqual([steps,stops,gear.edge,gear.opened.size],[1,1,4,2]);
+    ring.storm(); // A second notification cannot restart the ceremony.
+    const frozen=ring.state();
+    ring.update(0);
+    assert.deepEqual(ring.state(),frozen);
+    let worldTime=0,lastRate=1;
+    for(let i=0;i<3*fps;i++) {
+      worldTime+=step();
+      assert.ok(Math.abs(lastRate-ring.rate)<.22,'ease in and out');
+      lastRate=ring.rate;
+      if(i===fps) assert.ok(Math.abs(ring.rate-.08)<1e-8);
+      // Resolve an external body push after movement but before rendering.
+      player.x+=3;
+      player.y+=.4;
+      player.z-=2;
+      player.vx=2;
+      ring.hold();
+      assert.deepEqual([player.x,player.y,player.z,player.vx,player.vz,player.walked],[x,y,z,0,0,1]);
+    }
+    assert.ok(Math.abs(player.yaw-yaw-3)<1e-6 && Math.abs(player.pitch-pitch+.75)<1e-6);
+    assert.ok(turn>3 && worldTime>.23 && worldTime<.55);
+    assert.equal(steps,1);
+    for(let i=0;i<fps*.4;i++) step();
+    assert.ok(!ring.locked && ring.safe && steps>1,'movement returns before enemies can hit');
+    assert.equal(ring.rate,1);
+    for(let i=0;i<fps;i++) step();
+    assert.ok(!ring.safe && !ring.locked);
+    assert.equal(forges,1);
+    assert.equal(ring.state().spot,null);
+    ring.dispose();
+    sky.dispose();
+  }
+});
+
+test('leaving during the lift clears every restraint and keeps exactly the paid upgrade',()=>{
+  const {ctx,player,sky}=walk();
+  let saved;
+  const gear=ctx.gear=createGear({save:s=>{saved=s;}});
+  const ring=ctx.ring=fairyRing(ctx);
+  ctx.sword={call(){},sound(){}};
+  Object.assign(player,{scale:1,steady:true});
+  gear.take('sword');
+  for(let i=0;i<4;i++) gear.gather('vent');
+  ring.storm();
+  const {spot}=ring.state();
+  Object.assign(player,spot,{y:spot.y+1.62});
+  ring.update(.02);
+  ring.update(.7);
+  assert.ok(ring.safe && ring.rate<.1);
+  ring.reset();
+  player.x+=50;
+  ring.hold();
+  assert.equal(player.x,spot.x+50);
+  assert.ok(!ring.safe && !ring.locked && ring.rate===1);
+  const restored=createGear({read:()=>saved});
+  assert.deepEqual([...restored.opened],['shell']);
+  assert.equal(restored.stock.vent,0);
+  assert.deepEqual(restored.forge(),[]);
   ring.dispose();
   sky.dispose();
 });

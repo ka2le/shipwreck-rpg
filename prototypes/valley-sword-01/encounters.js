@@ -34,7 +34,7 @@ import { hollowWildlife } from '../../game/wildlife/index.js';
 import { arrive, plainBones } from '../../game/wildlife/arrive.js';
 import { tracks } from '../../game/wildlife/pursuit.js';
 import { worldSites } from './routes.js';
-import { fly } from './flight.js';
+import { walkStep } from './walk-step.js';
 import { createWonders } from './wonders/index.js';
 
 const features=import.meta.glob('./wonders/*/index.js',{eager:true,import:'create'});
@@ -63,21 +63,22 @@ export async function encounters(options) {
       return clearPath(world,x,z,tx,tz);
     },
     hurt(hit) {
-      if(!options.active() || ctx.wonders?.inside || ctx.bites?.captured || !ctx.clearPath(player.x,player.z,hit.x,hit.z)) return 'miss';
+      if(!options.active() || ctx.ring.safe || ctx.wonders?.inside || ctx.bites?.captured || !ctx.clearPath(player.x,player.z,hit.x,hit.z)) return 'miss';
       // Nobody bites from the foot of a cliff, or down from its edge.
       if(Math.abs(world.height(hit.x,hit.z)-player.y+EYE*player.scale)>3.2+.8*Math.hypot(hit.x-player.x,hit.z-player.z)) return 'miss';
       return sword.hurt(hit);
     },
-    bruise(fall) { return options.active() ? sword.bruise(fall) : 'miss'; },
+    bruise(fall) { return options.active() && !ctx.ring.safe ? sword.bruise(fall) : 'miss'; },
     quake(strength) { sword.quake(strength); }
   };
+  const ring=ctx.ring=fairyRing(ctx);
   const footing=ctx.footing=createFooting(ctx,tumble(ctx));
-  ctx.jump=()=>{ if(!ctx.bites?.captured) ctx.wonders?.jump(); };
+  ctx.jump=()=>{ if(!ring.locked && !ctx.bites?.captured) ctx.wonders?.jump(); };
   ctx.hoist=()=>player.debugFlight ? null : footing.hoist;
   ctx.tracks=tracks(ctx);
   const sword=createSword(ctx);
   ctx.sword=sword;
-  const satchel=ctx.satchel=createSatchel({...options,gear,captured:()=>!!ctx.bites?.captured},sword);
+  const satchel=ctx.satchel=createSatchel({...options,gear,ring,captured:()=>!!ctx.bites?.captured},sword);
   function register(actor) {
     if(actor.target) targets.push(actor.target);
     if(actor.targets) targets.push(...actor.targets);
@@ -111,7 +112,6 @@ export async function encounters(options) {
   const ratModel=load(ratUrl);
   const piles=register(createCarrion(ctx,carrion));
   const drops=ctx.drops=register(createDrops(ctx));
-  const ring=ctx.ring=register(fairyRing(ctx));
   const sky=ctx.sky=register(createSkyEvent(ctx));
   const finds=register(createFinds(ctx));
   const river=world.land.rising && register(createUpriver(ctx,footing));
@@ -183,33 +183,22 @@ export async function encounters(options) {
 
   return {
     step(realDt,input,bob) {
-      const dt=sword.timeStep(realDt);
-      if(ctx.bites?.captured) player.vx=player.vz=0;
-      else {
-        const [side,forward]=input.move(realDt);
-        if(player.debugFlight) {
-          const rise=input.held('KeyE')-input.held('KeyQ');
-          const boost=input.held('ShiftLeft') || input.held('ShiftRight');
-          fly(world,player,side,forward,rise,boost,realDt);
-        } else {
-          const pace=hollow.pace*sword.pace*finds.pace;
-          wonders.move(player,side*pace,forward*pace,dt,sword.attacking,bob);
-        }
-      }
+      const dt=walkStep(ctx,realDt,input,bob,hollow.pace*sword.pace*finds.pace);
       sword.hurl(player.debugFlight ? 0 : footing.rush);
-      sword.update(dt);
+      sword.update(dt,ring.locked ? realDt : dt);
       wonders.update(dt);
-      if(wonders.inside) return dt;
+      if(wonders.inside) { ring.hold(); return dt; }
       ctx.tracks.update(dt,sword.noise);
       for (const actor of actors) actor.update(dt);
       approachNest();
       valley.update(dt);
       hollow.update(dt);
       if(!player.debugFlight) ctx.bites?.step(dt,ctx,sword);
+      ring.hold();
       return dt;
     },
-    before(dt){
-      world.contacts?.sample(ctx,dt);
+    before(dt,worldDt=dt){
+      world.contacts?.sample(ctx,worldDt);
       sword.camera(dt);
       const lean=player.debugFlight ? 0 : footing.lean(player);
       if(!lean) return;
@@ -219,10 +208,13 @@ export async function encounters(options) {
       camera.quaternion.premultiply(turn);
     },
     after(dt){ sword.render(dt); satchel.update(); },
-    satchel,gear,wonders,practice:walk,
+    satchel,gear,wonders,ring,practice:walk,
     flight() { footing.release(); wonders.flight(); },
     reset(retry,destinationId) {
-      if(!retry) walk.start(destinationId);
+      if(!retry) {
+        ring.reset();
+        walk.start(destinationId);
+      }
       ctx.tracks.reset();
       world.contacts?.reset();
       footing.release();
@@ -235,7 +227,7 @@ export async function encounters(options) {
       for(const actor of actors) {
         // Retry keeps cleared fights and collected trinkets. The remaining
         // hunters return to their dens before the player moves.
-        if(retry && (actor===loot || actor===sky || actor===ring || actor===drops || actor===river || actor.target?.hp===0)) continue;
+        if(retry && (actor===loot || actor===sky || actor===drops || actor===river || actor.target?.hp===0)) continue;
         actor.reset();
       }
       wonders.reset(retry);
@@ -252,6 +244,7 @@ export async function encounters(options) {
     },
     dispose() {
       wonders.dispose();
+      ring.dispose();
       sword.dispose?.();
       valley.dispose();
       hollow.dispose();

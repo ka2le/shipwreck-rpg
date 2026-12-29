@@ -4,6 +4,14 @@
 
 For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead to draw the blade, then choose **The shrinking garden**. Keep the door in sight as the grass closes over your head. The beetles bite, and the sword you brought will fit your hand.
 
+## Shelter in the fairy ring
+
+Does the [fairy ring](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fairy-ring) give you enough time to look around? Wait for the glowing mushrooms to rise, then hold **W**. Keep it held. Look up at the falling wreckage as the guard lifts. The blue line shows when your feet will be free. Press **R** to repeat the approach.
+
+The ring interrupts attacks on entry. For 3.2 seconds your feet stay put and the valley eases down to 8% speed. The sword and ring move at normal speed. Use the mouse, arrow keys or a swipe to look around. As the mushrooms fade, the valley returns to speed. You can move for a second before anything can hurt you.
+
+The practice walk lends you enough parts to open Briar and hone the edge. In ordinary play, stepping inside spends the ready recipes once, even if you leave during the lift. Compare [the earlier circle](https://github.com/ka2le/shipwreck-rpg/tree/aecc088/prototypes/valley-sword-01).
+
 ## Choosing the fourth stone
 
 Does swapping Moss for Ember change how you approach the same three Prowlers? [Start at the fourth stone](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fourth-stone) and hold **W** to draw the sword and gather four stones. Stop when the red one reaches you. Three settings are open on this walk.

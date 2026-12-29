@@ -215,7 +215,7 @@ test('ring protection takes precedence over Storm, knockback and the next buffer
   const hit={x:0,z:2,damage:50,knockback:7};
   assert.equal(sword.hurt(hit),'miss');
   assert.equal(sword.bruise({damage:20,kind:'fall'}),'miss');
-  for(let i=0;i<30;i++) sword.update(.02,true,true);
+  for(let i=0;i<30;i++) sword.update(.02*.08,true,true,.02);
   assert.equal(sword.state().hits,1);
   assert.equal(sword.state().swings,1);
   assert.equal(sword.swing,null);

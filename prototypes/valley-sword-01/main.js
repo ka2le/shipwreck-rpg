@@ -55,7 +55,7 @@ if(travel) {
     byId('controls').innerHTML=touch ? 'Walk straight to draw the sword. Use the wheel to swap Moss for Ember.' :
       '<span><kbd>W</kbd> Draw and gather</span><span><kbd>1</kbd> Ghost Hare</span><span><kbd>2</kbd> Ember</span><span><kbd>R</kbd> Repeat</span>';
   }
-  if(destinationId==='fairy-ring') byId('controls').textContent='Wait for the gust, then walk into the glowing mushrooms.';
+  if(destinationId==='fairy-ring') byId('controls').textContent='Wait for the gust, then walk into the glowing mushrooms. Look around while the ring protects you.';
   byId('keeps').textContent='Teleport with T or the dropdown. Finds stay in this tab. Your regular save is separate.';
 }
 const frames=[];
@@ -189,7 +189,7 @@ function reset(start=entry,retry=false){
 }
 function updateFlight(){
   if(!ready || !pose.hp || pose.debugFlight===flight.checked) return;
-  if(combat.wonders.inside) {flight.checked=false;return;}
+  if(combat.wonders.inside || combat.ring.locked) {flight.checked=false;return;}
   bites.reset();
   setFlight(world,pose,flight.checked);
   combat.flight();
@@ -302,21 +302,22 @@ function draw(now,refresh=false){
     for(let i=0;i<steps && pose.hp>0;i++) {
       const {x,z}=pose;
       dt+=combat.step(frameTime/steps,input,!reduced);
-      portals.step(x,z);
+      if(!combat.ring.locked) portals.step(x,z);
       if(!pose.debugFlight && pose.steady!==false && !combat.wonders.inside) route.record(pose);
     }
     forest.update(pose.walked,combat.wonders.inside ? 0 : world.contact(),pose.walked-distance>.001);
     if(pose.hp<=0) pause();
   }
-  elapsed+=active?dt:frameTime;
+  const landscape=active ? dt : combat.ring.locked ? 0 : frameTime;
+  elapsed+=landscape;
   camera.position.set(pose.x,pose.y+pose.bob,pose.z);
   camera.rotation.set(pose.pitch,pose.yaw,0,'YXZ');
-  const viewDt=pose.hp>0?dt:frameTime;
-  combat.before(viewDt);
+  const viewDt=(active && combat.ring.locked) || pose.hp<=0 ? frameTime : dt;
+  combat.before(viewDt,dt);
   bites.view(camera);
   combat.wonders.view(elapsed,dt,camera);
   camera.updateMatrixWorld();
-  portals.update(elapsed,active?dt:frameTime,camera,pose.debugFlight);
+  portals.update(elapsed,landscape,camera,pose.debugFlight);
   combat.after(viewDt);
   edges?.draw();
   if(seconds>0){

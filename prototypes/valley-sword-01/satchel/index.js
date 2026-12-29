@@ -12,7 +12,7 @@ import {createWheel} from './wheel.js';
 import {inspection} from './inspection.js';
 
 const {hypot,min,max}=Math;
-export function createSatchel({canvas,camera,forest,player,reduced,active,hold,captured,gear,read,save},{hud,heal,refuse,drinking,exhibit}) {
+export function createSatchel({canvas,camera,forest,player,reduced,active,hold,captured,gear,ring,read,save},{hud,heal,refuse,drinking,exhibit}) {
   const bag=createBag({
     read:()=>read('satchel'), save:text=>save('satchel',text)
   });
@@ -47,7 +47,7 @@ export function createSatchel({canvas,camera,forest,player,reduced,active,hold,c
   const rack=el('.rack'), armsRow=el('.arms'), tray=el('.tray'), stage=el('.stage'), view=stage.querySelector('canvas'), shut=el('.shut'), caseEl=el('.case');
   const lining=el('.lining'), health=healthGauge(el('.gauge-here'));
   let resume, table, shown, drag, last, homing, direct, unlock;
-  const wheel=createWheel({hud,belt,gear,canvas,active,captured,player,sounds,inspect:()=>open(true)});
+  const wheel=createWheel({hud,belt,gear,ring,canvas,active,captured,player,sounds,inspect:()=>open(true)});
   const guard=inspection(stage,gear,sounds,()=>{
     table.show('sword');
     layArms(armsRow,gear,news,lift);

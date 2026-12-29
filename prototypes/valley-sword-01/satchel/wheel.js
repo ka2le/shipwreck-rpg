@@ -16,7 +16,7 @@ function wedge(i) {
 
 // Tab never calls hold(). Movement, incoming attacks, pressed buttons and
 // committed cuts keep their timing. Only aiming is diverted to the wheel.
-export function createWheel({hud,belt,gear,canvas,active,captured,inspect,player,sounds}) {
+export function createWheel({hud,belt,gear,ring,canvas,active,captured,inspect,player,sounds}) {
   const trigger = document.createElement('button');
   trigger.id = 'open-wheel';
   trigger.className = 'fitting';
@@ -219,15 +219,30 @@ export function createWheel({hud,belt,gear,canvas,active,captured,inspect,player
   addEventListener('blur',() => { if (!wheel.hidden) close(); });
   document.addEventListener('pointerlockchange',() => { if (!document.pointerLockElement && !wheel.hidden) close(); });
 
+  const ward=document.createElement('div');
+  ward.className='ring-ward';
+  ward.textContent='Protected · Look around';
   function show(html,ms = 3400) {
+    if(ward.parentNode && ring?.locked) return;
     clearTimeout(timer);
     notice.innerHTML = html;
     notice.hidden = false;
-    timer = setTimeout(() => { notice.hidden = true; },ms);
+    if(ms) timer = setTimeout(() => { notice.hidden = true; },ms);
   }
   function update() {
     if (!wheel.hidden && !usable()) close();
     if (keyboard) frames++;
+    // The timer follows the mushrooms, including across a pause. The
+    // completed recipes stay in sight briefly after the feet are free.
+    if(ward.parentNode) {
+      if(ring.locked) {
+        ward.style.setProperty('--remaining',1-ring.progress);
+        notice.hidden=false;
+      } else {
+        ward.remove();
+        timer=setTimeout(()=>{ notice.hidden=true; },2300);
+      }
+    }
     const shield = gear.has('ward') && gear.shield > 0 ? Math.ceil(gear.shield) : 0;
     const gust = gear.has('tailwind') && gear.gust >= 2;
     const key = shield + ':' + gust;
@@ -242,6 +257,7 @@ export function createWheel({hud,belt,gear,canvas,active,captured,inspect,player
     trigger.querySelector('b').textContent = gear.active+1;
     if (!wheel.hidden) fill();
     if (event.type === 'restore' || event.type === 'drop') {
+      ward.remove();
       close();
       notice.hidden = true;
     }
@@ -255,7 +271,8 @@ export function createWheel({hud,belt,gear,canvas,active,captured,inspect,player
       show(`<b>${recipe.slot ? covered(recipe,gear) : ''}${recipe.name}${recipe.damage ? ' · +4 damage' : ''}</b>
         <div>${bill(recipe,gear)}</div>${done ? 'Enter the glowing mushroom ring next storm.' : ''}`,done ? 6500 : 4100);
     } else if (event.type === 'forge') {
-      show(RECIPES.filter(r => event.ids.includes(r.id)).map(r => `<b>${r.name} · ${r.damage ? '+4 damage per cut' : 'Opened'}</b>`).join(''),5500);
+      show(RECIPES.filter(r => event.ids.includes(r.id)).map(r => `<b>${r.name} · ${r.damage ? '+4 damage per cut' : 'Opened'}</b>`).join(''),ring?.locked ? 0 : 5500);
+      if(ring?.locked) notice.append(ward);
     } else if (event.pair) {
       show(`<b>1 · Ghost Hare &nbsp; 2 · Ember</b><span class="keyboard">Tap Tab to swap · Hold for the wheel</span><span class="touch">Tap the sword to switch</span>`,8500);
     } else if (id === 'sword') {

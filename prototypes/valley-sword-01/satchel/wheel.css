@@ -100,6 +100,17 @@
 #guard-news > b, .part { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle }
 #guard-news > b:has(+ span), #guard-news > b + b { display: flex }
 #guard-news > b:has(img) { margin-right: .4em }
+#guard-news .ring-ward { margin-top: 4px; color: #b7ffef }
+#guard-news .ring-ward::after {
+  content: '';
+  display: block;
+  margin-top: 6px;
+  height: 2px;
+  background: #99ffed;
+  box-shadow: 0 0 7px #68ffe3;
+  transform-origin: left;
+  transform: scaleX(var(--remaining,1));
+}
 #guard-news .jewel, #guard-news .roots { width: 34px; height: 34px; vertical-align: middle }
 .jewel { filter: drop-shadow(0 2px 2px #000c) drop-shadow(0 0 6px color-mix(in srgb,var(--stone) 35%,transparent)) }
 .part { font-size: 14px; gap: 4px; white-space: nowrap }
