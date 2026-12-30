@@ -327,6 +327,18 @@ void main(){
     #endif
     leaf *= leaf*(leafLight(sky, sun, NL, vThrough.a, uSunC)*tint*vAir.a + vAir.rgb*(5.56*(1. - vLight.x)))*(1. - wood);
     gl_FragColor.rgb = sqrt(gl_FragColor.rgb*gl_FragColor.rgb + leaf);
+    #ifdef WILLOW_KIND
+      // Thin tips and dark needles pick up light from the surrounding
+      // canopy. Preserve the cutouts, the bark and the seasonal colours.
+      float rim=1.-smoothstep(.37,.88,t.a);
+      float shade=1.-smoothstep(.16,.43,gl_FragColor.g);
+      float scatter=vAir.a*vOrbit.z*(1.-wood)*(.095+.18*shade+.29*rim);
+      #ifdef SEASONS
+        scatter*=1.-max(vOwn.y,vOwn.z);
+      #endif
+      vec3 canopy=vec3(.39,.46,.29)*(.72+.04*uSunC.r);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,canopy,scatter);
+    #endif
   #else
   vec2 n = q.xy*2. - 1.; vec3 N = vec3(n, sqrt(max(.02, 1. - dot(n, n))));
   // The brown timber in a portrait never turns gold or transmits light like a leaf.

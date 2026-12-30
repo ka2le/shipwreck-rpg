@@ -41,6 +41,8 @@ Can you see where the willow trunks fork between the hanging sprays? In [Extra H
 
 Many of those weeping willows are 75–115 m away. At that distance hundreds of overlapping shoots blend into one smooth shape. The [willow bake](willow-bake.mjs) keeps the model's branching timber and selects whole sprays, leaving more tassels around the outer crown. Four side views show the same open spaces between the hanging stems. The middle trees keep the subtle movement of the sprays with the viewpoint and use gentler lighting. The roots stay fixed. The effect fades through the close mesh transition, on very small trees and between 230 and 400 m.
 
+Where pale willows meet dark firs, the middle trees share a little reflected green light. The effect is strongest on fine tips and the deepest green needles. It leaves the bark and gaps intact and eases off as autumn colour or snow takes over.
+
 The willow sheet adds 46 kB to a cold Extra High start and about 1.17 MiB of GPU memory with mipmaps. Each active willow view takes one more colour sample. Draw and triangle counts stay the same. A few sprays can change shape where two views overlap. If the file fails to load, the original crowns take over.
 
 ## Looking between the willows
