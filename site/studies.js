@@ -4,6 +4,7 @@ import './studies.css';
 const current = [
   ['valley-sword-01', 'Full world', 'Explore the valley, fight and follow the storm.'],
   ['valley-sword-01', 'Full world – Teleport', 'Choose any destination in the valley. Finds stay in this tab.', '?travel'],
+  ['frame-warp-02', 'Frame warp while walking – Test 2', 'Walk past a tree and press F to compare the motion.'],
   ['frame-warp-01', 'Frame warp while turning – Test 1', 'Hold the right arrow and press F to compare turns with and without frame warp.'],
   ['walking-mountain-03', 'Watch a mountain shift – Test 3', 'Follow the waterfalls as the ridge slides through the snowy pass.'],
   ['night-cave-03', 'Enter the night inside a rock – Test 3', 'Descend through the narrow opening and explore the moonlit chamber.'],
