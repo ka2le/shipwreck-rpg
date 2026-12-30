@@ -4,6 +4,12 @@
 
 For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead to draw the blade, then choose **The shrinking garden**. Keep the door in sight as the grass closes over your head. The beetles bite, and the sword you brought will fit your hand.
 
+## Turning on Moonbell ridge
+
+How does the view move after you have crossed several regions? Start at the [octo-rat pair](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=spur-rats-0), use **T** to visit the **fern thicket**, then choose [Moonbell ridge · overlook](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook). Turn across the canopy, walk a few steps and press **R** to repeat. Return to the pair and check that both animals come into view.
+
+Compared with the [previous build](https://github.com/ka2le/shipwreck-rpg/tree/aedcc20/prototypes/valley-sword-01), the game skips repeated distance and sorting checks for distant trees and takes unused animal models out of the scene until their next appearance. Detail, viewing distances and the Frame warp setting stay the same.
+
 ## Frame warp
 
 Walk through the [fern thicket](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow) and look along the fallen trunk. Pause and open **Display and controls** → **Frame warp** to compare movement. It starts on and you can change it without restarting the walk. Full world remembers your choice in this browser. Teleport keeps a separate choice for the tab.

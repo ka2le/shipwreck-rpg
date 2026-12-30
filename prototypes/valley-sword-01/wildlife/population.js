@@ -37,12 +37,13 @@ function scavengers(ctx,ratAt,eye) {
         rats.push({spawn,actor:createRat(ctx,spawn)});
       } else {
         const {spawn,actor}=rats[i];
+        if(!spawn.root.parent) root.add(spawn.root);
         Object.assign(spawn,home);
         actor.reset();
       }
       targets.push(rats[i].actor.target);
     }
-    for(const {spawn} of rats.slice(site.size)) spawn.root.visible=false;
+    for(const {spawn} of rats.slice(site.size)) spawn.root.removeFromParent();
   }
   function leave() {
     if(carcass) {
@@ -99,8 +100,9 @@ export function population(ctx,{load,ratAt,nestAt}) {
     await arrive(rig.root,ctx);
     if(disposed) return rig.dispose();
     slot.rig=rig;
-    rig.root.visible=false;
-    scene.add(rig.root);
+    // Three updates bones even under an invisible group. Keep idle rigs
+    // in the pool, off the scene, until a camp needs them.
+    rig.root.removeFromParent();
   }
   function remove(list,entry) {
     const index=list.indexOf(entry);
@@ -116,7 +118,7 @@ export function population(ctx,{load,ratAt,nestAt}) {
     }
     if(rig.obstacle) remove(obstacles,rig.obstacle);
     rig.leave?.();
-    rig.root.visible=false;
+    rig.root.removeFromParent();
     slot.site=null;
   }
   // Crossing the midpoint between two camps must not despawn a chase.
@@ -162,10 +164,10 @@ export function population(ctx,{load,ratAt,nestAt}) {
         leave(slot);
         if(!next) continue;
         slot.site=next;
+        scene.add(rig.root);
         rig.place({...next,hp:memory.get(next.id)});
         if(rig.targets) targets.push(...rig.targets);
         if(rig.obstacle) obstacles.push(rig.obstacle);
-        rig.root.visible=true;
       }
       if(!slot.site) continue;
       // Far off, nobody can tell fifteen poses in a second from sixty.

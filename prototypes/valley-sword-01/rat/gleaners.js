@@ -17,9 +17,8 @@ export function createGleaners(ctx,ratAt,seed=83) {
   function build() {
     const id='gleaner-'+(pack.length+1), spawn=ratAt(id,{x:0,y:-500,z:0}), member={spawn,out:false};
     Object.assign(spawn,{sight,steps,wary:true,errand:60});
-    spawn.root.visible=false;
     member.actor=createRat(ctx,spawn);
-    spawn.root.visible=false;
+    spawn.root.removeFromParent();
     pack.push(member);
   }
   // Whether the walker has the place in view, or could have it by a turn of the head.
@@ -40,6 +39,7 @@ export function createGleaners(ctx,ratAt,seed=83) {
         const b=a+k*2.1, home=constrain(x+(k ? 1.3*sin(b) : 0),z+(k ? 1.3*cos(b) : 0));
         Object.assign(m.spawn,{x:home.x,z:home.z,y:height(home.x,home.z),camp,level});
         m.out=true;
+        ctx.scene.add(m.spawn.root);
         m.actor.reset();
         targets.push(m.actor.target);
       });
@@ -48,7 +48,7 @@ export function createGleaners(ctx,ratAt,seed=83) {
   }
   function hide(m) {
     m.out=false;
-    m.spawn.root.visible=false;
+    m.spawn.root.removeFromParent();
     const i=targets.indexOf(m.actor.target);
     if(i>=0) targets.splice(i,1);
   }

@@ -355,9 +355,10 @@ test('storm scavengers leave the sword trail clear and still come and go beyond 
   const noise=Noise(17653);
   const {terrain}=finish(openValley(noise,lowerTerrain(makeTerrain(noise))));
   const player={x:1,z:-12,y:1.62,yaw:0,vx:0,vz:0,hp:100}, targets=[], carrion=[], geometry=new BoxGeometry();
-  const ctx={...terrain,terrain,player,targets,carrion,fullWorld:true,quality:'low',clearPath:(...p)=>clearPath(terrain,...p),hurt(){}};
+  const ctx={...terrain,terrain,player,targets,carrion,scene:new Group(),fullWorld:true,quality:'low',clearPath:(...p)=>clearPath(terrain,...p),hurt(){}};
   const pack=createGleaners(ctx,id=>{
     const root=new Group(), scene=new Group();
+    ctx.scene.add(root);
     scene.add(new Mesh(geometry,new MeshStandardMaterial()));
     root.add(scene);
     return {id,root,gltf:{scene},coverage:{value:1}};
@@ -365,6 +366,7 @@ test('storm scavengers leave the sword trail clear and still come and go beyond 
   const run=(seconds,each)=>{ for(let i=0;i<30*seconds;i++) { pack.update(1/30); table(carrion); each?.(); } };
   run(8);
   assert.equal(targets.length,0);
+  assert.equal(ctx.scene.children.length,0);
   const fish=[[5,-19],[-3,-21],[7,-8],[-5,-5],[1,-27]].map(([x,z])=>({...groundPoint(terrain,[x,z]),fallen:true,left:1}));
   carrion.push(...fish);
   run(10);
@@ -380,6 +382,7 @@ test('storm scavengers leave the sword trail clear and still come and go beyond 
     came++;
   }
   assert.equal(came,3);
+  assert.equal(ctx.scene.children.length,came);
   run(9);
   assert.ok(fish.filter(f=>f.left<1).length>=2);
   assert.ok(!targets.some(t=>t.engaged));
@@ -388,5 +391,6 @@ test('storm scavengers leave the sword trail clear and still come and go beyond 
   player.x+=90;
   run(2);
   assert.equal(targets.length,0);
+  assert.equal(ctx.scene.children.length,0);
   pack.dispose(); geometry.dispose();
 });

@@ -52,6 +52,34 @@ test('the distant canopy changes the material on the same pair of triangles', ()
   assert.equal(released,1);
 });
 
+test('turning after a hidden approach updates the portraits and resumes the local sort after a gate', ()=>{
+  const plates={frames:[{half:7,low:0,high:15}],colour:new THREE.Texture(),relief:new THREE.Texture()};
+  const cards=finish(createCards({parent:new THREE.Group(),kinds:[{broad:true,traits:BROAD}],plates,
+    shared:surroundings(),Q:{name:'low',fullWorld:true},loaded:[1],show:[16,24]}));
+  const row=x=>[14,0,.5,0, 0,15,0,0, 1,1,0,0, x,0,0,1];
+  const blocks=[0,1,2,3].map(i=>cards.put([...row(i),...row(i+10)]));
+  const last=blocks.at(-1), firstTree=()=>last.mesh.instanceMatrix.array[12];
+  cards.update(-350,0,false,null,true);
+  assert.equal(last.mesh.material.defines.ONE_VIEW,1);
+  assert.equal(last.mesh.instanceMatrix.version,0);
+  cards.update(20,0,false,{intersectsBox:()=>false});
+  assert.equal(last.mesh.visible,false);
+  assert.ok(last.d>260); // No distance work until the block comes back into view.
+  cards.update(20,0);
+  assert.ok(last.mesh.visible);
+  assert.equal(last.mesh.material.defines.ONE_VIEW,undefined);
+  assert.equal(firstTree(),3); // Three other blocks used this frame's sort budget.
+  cards.update(20,0);
+  assert.equal(firstTree(),13);
+  cards.update(-350,0,false,null,true);
+  assert.equal(last.mesh.material.defines.ONE_VIEW,1);
+  assert.equal(firstTree(),13);
+  cards.update(20,0);
+  assert.equal(last.mesh.material.defines.ONE_VIEW,undefined);
+  assert.equal(firstTree(),13);
+  cards.dispose();
+});
+
 test('every tree and shrub has its close model, wind data and recipe', async()=>{
   const large=[...species,'elder'];
   const pictures=JSON.parse(await readFile(local('frames.json'),'utf8'));

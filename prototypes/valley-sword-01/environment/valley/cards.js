@@ -286,7 +286,16 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     b.boundingSphere=new THREE.Sphere(new THREE.Vector3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),hypot(x1-x0,y1-y0,z1-z0)/2+1);
     const own=away && plate(new THREE.Vector2(...away),false,turning); if (own) { spare.push(own); b.material=own; }
     host.add(b);
-    return { mesh:b, n, from, bounds, box:[x0,x1,z0,z1], turning, own, keys:new Float32Array(n), order:null, side:-1, x:1e9, z:1e9, whole:null, parts:false, d:0 };
+    return { mesh:b, n, from, bounds, box:[x0,x1,z0,z1], turning, own, keys:new Float32Array(n), order:null, side:-1, x:1e9, z:1e9, whole:null, parts:false, eyeX:NaN, eyeZ:NaN, d:0 };
+  }
+
+  // The footprint stays fixed even when the ground lifts. Keep the last
+  // distance per block so a turn can reveal one skipped on earlier steps.
+  function distance(b,x,z) {
+    if (b.eyeX===x && b.eyeZ===z) return b.d;
+    b.eyeX=x; b.eyeZ=z;
+    const box=b.box;
+    return b.d=hypot(max(box[0]-x,0,x-box[1]),max(box[2]-z,0,z-box[3]));
   }
 
   // Nearest first: whatever stands behind the first crowns is then never shaded.
@@ -357,15 +366,18 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
       // other bank and back again on every frame only changes overdraw.
       let turns=gone || (canopy && through) ? 0 : phone ? 1 : 3;
       for (const b of blocks) {
-        const { mesh, box }=b, cx=(box[0]+box[1])/2, cz=(box[2]+box[3])/2;
-        const d=b.d=hypot(max(box[0]-x,0,x-box[1]),max(box[2]-z,0,z-box[3])), close=d<60;
-        if (b.parts) mesh.visible=d>FAR; else if (b.whole) mesh.visible=b.whole.d<=FAR; else if(canopy) mesh.visible=true;
+        const { mesh, box }=b;
+        // Only a merged block needs its distance before culling. Its
+        // children must know which level won even when it is off screen.
+        if (b.parts) mesh.visible=distance(b,x,z)>FAR; else if (b.whole) mesh.visible=b.whole.d<=FAR; else if(canopy) mesh.visible=true;
         if (frustum && mesh.visible && b.bounds && !frustum.intersectsBox(b.bounds)) mesh.visible=false;
         if (!mesh.visible && !b.own) continue;
+        const d=b.parts ? b.d : distance(b,x,z);
         mesh.renderOrder=orderAt(max(d,26)-9);
         if (!b.own) mesh.material=mats[d>FAR ? 1 : 0][b.turning ? 1 : 0];
-        if (!turns) continue;
+        if (!turns || (b.x===x && b.z===z)) continue;
         // Sorted again after a few steps, or once the block is seen from another side.
+        const cx=(box[0]+box[1])/2, cz=(box[2]+box[3])/2, close=d<60;
         const side=close ? 16 : round((atan2(cz-z,cx-x)/PI+1)*8)%16;
         if (side===b.side && !(close && hypot(b.x-x,b.z-z)>14)) continue;
         const l=hypot(cx-x,cz-z) || 1;
