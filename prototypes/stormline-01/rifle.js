@@ -171,7 +171,7 @@ export function createRifle({camera, renderer}) {
     change = 0;
   }
 
-  function update({time=0, walked=0, speed=0, sprint=0, ads=0, reload=0, yawRate=0, pitchRate=0, ammo=1},dt) {
+  function update({time=0, walked=0, speed=0, sprint=0, slide=0, ads=0, reload=0, yawRate=0, pitchRate=0, ammo=1},dt) {
     change += dt;
     if (change >= .11) active = target;
     rifle.root.visible = active === rifle;
@@ -193,7 +193,7 @@ export function createRifle({camera, renderer}) {
     const cycle = smoothstep(kickAge,0,.022)*(1-smoothstep(kickAge,.026,.084));
     const slam = Math.exp(-Math.abs(reload-.646)*87);
     const aimZ = small ? -36 : -31;
-    const drift = (.63+run*1.18)*loose;
+    const drift = (.63+run*1.18)*loose*(1-slide);
     const portrait = 1-smoothstep(camera.aspect,.43,1.05);
     const x = lerp((small ? 9.6 : 13.9) - 5.3*portrait,0,aim);
     const y = lerp((small ? -13.1 : -15.43) - 1.8*portrait,-active.height,aim);
@@ -206,6 +206,12 @@ export function createRifle({camera, renderer}) {
       loose*((small ? .18 : .205) - portrait*.08 + .01*step.x + lagX*.008) + raised*(small ? .23 : .44) + run*.66 + kickSide*kick*.016,
       loose*(.044+.016*step.x+.011*lagX) - raised*.82 + run*.32 + kickSide*kick*.047 - .51*lowering,
       'YXZ');
+    // Tuck the stock against the shoulder as the feet come forward. Keep
+    // the optic centred and leave the reload hand its usual clearance.
+    const tuck = slide*loose*(1-clamp(raised,0,1));
+    kit.position.x -= 2.8*tuck;
+    kit.position.y += 1.4*tuck;
+    kit.rotation.z += .39*tuck;
     right.hand.position.set(0, small ? -8.43 : -8.64, small ? .5 : 6.43);
     right.hand.rotation.x = halfPi-.21;
     right.fingers[0].rotation.z = cycle*.18;

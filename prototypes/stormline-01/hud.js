@@ -11,14 +11,20 @@ export function createHud({camera,player,guns,checkpoints,touch}) {
   const vitals=health.querySelector('i'),mag=arm.querySelector('i'),capacity=byId('capacity');
   const hit=byId('hit'),feedback=byId('feedback'),prompt=byId('prompt');
   const damage=byId('damage'),bearing=byId('bearing'),cross=byId('cross');
-  const markers=byId('targets'),arrow=byId('arrow'),advance=byId('advance');
+  const markers=byId('targets'),arrow=byId('arrow');
   const hand=arrow.querySelector('i'),metres=arrow.querySelector('span');
   let enemySigns=[],hitTime=0,killTime=0,hurtTime=0,from=0,directional=false;
-  function reset(enemies) {
+  function reset() {
     hitTime=killTime=hurtTime=0;
+    feedback.textContent='';
+  }
+  function targets(enemies) {
     enemySigns=enemies.map(()=>document.createElement('i'));
     markers.replaceChildren(...enemySigns);
-    feedback.textContent='';
+  }
+  function secured(name) {
+    feedback.textContent=name+' secured';
+    killTime=1.8;
   }
   function mark(head,kill) {
     hitTime=kill?.29:.17;
@@ -33,15 +39,16 @@ export function createHud({camera,player,guns,checkpoints,touch}) {
     directional=!!enemy;
     if(enemy) from=Math.atan2(enemy.x-player.x,player.z-enemy.z);
   }
-  function indicators(enemies,remaining,checkpoint,cleared) {
-    let count=0,target,closest=Infinity;
+  function indicators({enemies,index,remaining,finished}) {
+    let seen=false,target=finished?null:checkpoints[index],closest=55;
     for(const [i,e] of enemies.entries()) {
       const sign=enemySigns[i];
       sign.hidden=true;
       if(e.hp<=0) continue;
       const d=distance(player,e);
-      if(d<closest) { target=e; closest=d; }
-      if(d>63 || (!e.exposed && remaining>1)) continue;
+      const local=e.post===index;
+      if(local && d<closest) { target=e; closest=d; }
+      if(d>43 || (!local && !e.engaged) || (!e.exposed && !(local && remaining===1))) continue;
       e.rig.helmet.getWorldPosition(projected);
       projected.y+=.36;
       projected.project(camera);
@@ -49,12 +56,10 @@ export function createHud({camera,player,guns,checkpoints,touch}) {
       sign.hidden=false;
       sign.style.transform='translate('+((1+projected.x)*innerWidth*.5-6)+'px,'+((1-projected.y)*innerHeight*.5-9)+'px)';
       sign.style.opacity=e.exposed?'1':'.62';
-      count++;
+      if(local) seen=true;
     }
-    if(cleared && checkpoint) target=checkpoint;
-    arrow.hidden=count>0 || !target;
+    arrow.hidden=seen || !target;
     if(arrow.hidden) return;
-    if(closest>55) target=checkpoint;
     const dx=target.x-player.x,dz=target.z-player.z;
     const yaw=Math.atan2(dx,-dz)+player.yaw;
     const a=Math.sin(yaw), b=-Math.cos(yaw);
@@ -62,11 +67,10 @@ export function createHud({camera,player,guns,checkpoints,touch}) {
     arrow.style.left=(50+100*a*scale)+'%';
     arrow.style.top=(50+100*b*scale)+'%';
     hand.style.transform='rotate('+yaw+'rad)';
-    arrow.style.color=cleared?'var(--clear)':'var(--gold)';
     show(metres,Math.round(distance(player,target))+' m');
   }
   function update(dt,state) {
-    const {index,cleared,enemies,remaining,roaming,finished}=state;
+    const {index,secured,remaining,finished}=state;
     const checkpoint=checkpoints[index];
     hitTime=Math.max(0,hitTime-dt);
     killTime=Math.max(0,killTime-dt);
@@ -88,13 +92,14 @@ export function createHud({camera,player,guns,checkpoints,touch}) {
     mag.style.transform='scaleX('+(guns.reload || guns.ammo/guns.gun.mag)+')';
     show(byId('gun'),guns.gun.name);
     show(prompt,guns.reload ? 'Reloading' : guns.ammo<=5 ? (touch?'Reload':'R  ·  Reload'):'');
-    objective.classList.toggle('secured',cleared || finished);
-    show(area,finished?'Mission complete':'Checkpoint '+String(index+1).padStart(2,'0')+' / '+checkpoints.length);
+    let engaged=0;
+    for(const group of state.posts.values()) if(group.enemies.some(e=>e.engaged)) engaged++;
+    objective.classList.toggle('secured',finished);
+    show(area,secured.size+' / '+checkpoints.length+' secured');
     show(post,finished?'Valley secured':checkpoint.name);
-    show(guards,finished?'':cleared?'Squad eliminated':remaining+(remaining===1?' guard left':' guards left'));
-    advance.hidden=finished || !(cleared || roaming);
-    if(!advance.hidden) show(advance.querySelector('span'),cleared?'Advance to '+checkpoints[index+1].name:'Return to checkpoint');
-    indicators(enemies,remaining,cleared ? checkpoints[index+1] : checkpoint,cleared);
+    const count=remaining+(remaining===1?' guard':' guards');
+    show(guards,finished?'':count+(engaged>1?' here · '+engaged+' squads alerted':' left'));
+    indicators(state);
   }
-  return {reset,mark,hurt,update};
+  return {reset,targets,secured,mark,hurt,update};
 }

@@ -1,0 +1,17 @@
+#storm-charge {
+  position:absolute; top:.4em; left:0; display:flex; align-items:center;
+  gap:.28em; font-size:clamp(14px,1.05vw,19px); font-weight:750;
+  color:#95eeff;
+}
+#storm-charge svg { width:1.15em; height:1.4em; fill:#124467a6 }
+#storm-charge.cooling { color:#e7edf4 }
+#storm-charge.cooling svg { opacity:.62; fill:none }
+@media (max-width:620px) {
+  #storm-charge { top:auto; bottom:100%; left:auto; right:0 }
+}
+@media (pointer:coarse) {
+  #storm-charge { display:none }
+  #touch #storm { right:calc(var(--side) + 77px); bottom:calc(var(--base) + 179px); border-color:#95eeff; color:#95eeff }
+  #touch #storm:active { background:#95eeff; color:#092330 }
+  #touch #storm:disabled { background:#09162480; border-color:#f4fbff88; color:#e7edf4 }
+}

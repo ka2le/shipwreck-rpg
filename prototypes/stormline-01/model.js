@@ -22,6 +22,7 @@ function skin(node, key, build) {
   mesh.name = key;
   mesh.castShadow = mesh.receiveShadow = true;
   node.add(mesh);
+  return mesh;
 }
 
 export function createSoldier(role='rifle', index=0) {
@@ -37,14 +38,18 @@ export function createSoldier(role='rifle', index=0) {
   const magazine = joint(weapon,'magazine',0,-.127,.362);
   magazine.rotation.x=-.21;
   const colors = colorsFor(role);
-  skin(pelvis,'belt',belt);
+  const sentry = skin(root,role+'-sentry',d=>watchPose(d,colors));
+  sentry.visible = sentry.castShadow = false;
+  skin(pelvis,role+'-belt',d=>belt(d,colors));
   skin(chest,role+'-carrier',d=>carrier(d,colors));
   skin(head,role+'-shell',d=>helmetShell(d,colors));
   skin(weapon,role+'-carbine',d=>carbine(d,colors));
-  skin(magazine,'magazine',d=>{
-    d.box(graphite,0,0,0,44,154,84,7);
-    d.box(under,0,-71,0,54,19,97,4);
-    for(const s of [-1,1]) for(const z of [-24,0,24]) d.box(iron,s*22,-6,z,3,95,9);
+  skin(magazine,colors.heavy?'heavy box':'magazine',d=>{
+    const width=colors.heavy?89:44;
+    d.box(graphite,0,0,0,width,154,84,7);
+    d.box(under,0,-71,0,width+10,19,97,4);
+    d.box(bronze,0,-55,0,width+3,9,86);
+    for(const s of [-1,1]) for(const z of [-24,0,24]) d.box(iron,s*width/2,-6,z,3,84,9);
   });
 
   function limb(side, s) {
@@ -56,7 +61,7 @@ export function createSoldier(role='rifle', index=0) {
     // Keep the glove on its grip even during recoil. The grip origin is the wrist IK target.
     const grip = joint(weapon,side+' grip',s>0?.045:-.022,s>0?-.054:-.084,s>0?.422:.19);
     const hand = joint(grip,side+' wrist',0,0,0);
-    skin(thigh,side+' thigh',d=>trousers(d,s));
+    skin(thigh,role+' '+side+' thigh',d=>trousers(d,s,colors));
     skin(shin,role+' shin',d=>gaiter(d,colors));
     skin(foot,'boot',boot);
     skin(upperArm,role+' '+side+' sleeve',d=>sleeve(d,colors,s));
@@ -64,7 +69,40 @@ export function createSoldier(role='rifle', index=0) {
     skin(hand,side+' glove',s>0?supportHand:triggerHand);
     return {thigh,shin,foot,upperArm,forearm,hand,grip};
   }
-  return {root,pelvis,chest,head,weapon,muzzle,magazine,torso,helmet,left:limb('left',1),right:limb('right',-1)};
+  return {root,pelvis,chest,head,weapon,muzzle,magazine,torso,helmet,sentry,left:limb('left',1),right:limb('right',-1)};
+}
+
+// Idle figures in the next post can be less than 20 pixels tall. Bake the
+// standing watch pose into one shared silhouette per role. Its sightline,
+// stance and low carry match the articulated guard when the player closes in.
+function watchPose(d,{shell,shade,heavy,scout}) {
+  const w=heavy?138:scout?94:111;
+  d.loft(fabric,[[846,161,124],[996,195,139],[1100,184,148],[1380,238,152],[1470,183,120]],8);
+  d.box(shade,0,1310,129,306,283,88);
+  d.box(webbing,0,1270,-175,heavy?370:284,331,139);
+  d.box(leather,0,1169,152,242,141,74);
+  d.loft(scarlet,[[984,201,156],[1071,193,154]],8);
+  d.loft(scarlet,[[1397,190,202,9],[1490,214,177],[1555,143,130]],9);
+  d.loft(graphite,[[1510,75,82,89],[1595,130,140,51],[1730,129,149,48]],9);
+  d.loft(orange,[[1640,138,158,57],[1682,141,157,58]],9,1.56);
+  d.loft(shell,[[1704,134,148,52],[1763,112,109,48],[1804,54,70,43]],9);
+  if(!heavy && !scout) d.box(scarlet,0,1802,30,31,76,176);
+  for(const s of [-1,1]) {
+    if(heavy || scout) d.ridge(brass,[[1673,23,98,36,118*s],[1741,39,76,35,142*s],
+      [heavy?1840:1807,2,12,4,175*s]]);
+    d.loft(fabric,[[63,62,74,160*s,151*s],[512,80,85,s>0?179:0,153*s],
+      [735,104,121,59*s,125*s],[931,105,127,0,103*s]],7);
+    d.box(scout?scarlet:shell,152*s,788,137+s*49,149,202,75);
+    d.box(shell,151*s,507,91+(s>0?179:0),115,129,57);
+    d.box(under,151*s,72,160*s+51,139,145,283);
+    d.loft(fabric,[[1158,73,82,162,210*s],[1435,87,91,27,210*s]],7);
+    d.loft(shell,[[1290,w-16,w,91,232*s],[1410,w,w,31,221*s],[1462+w*.28,w*.65,w*.66,18,216*s]],8);
+    d.at(s*141,1176,265,0,-s*.54,0,()=>d.box(graphite,0,0,0,132,142,344));
+  }
+  d.at(-119,1394,183,.54,.28,.07,()=>{
+    d.box(graphite,0,0,308,73,91,616);
+    d.box(graphite,0,0,692,46,46,177);
+  });
 }
 
 // Pack surface properties per vertex so each rigid section can contain fabric, enamel,
@@ -73,27 +111,34 @@ function finish(hex, roughness=.52, metalness=.14, light=0) {
   const c = new THREE.Color(hex);
   return [c.r,c.g,c.b,roughness,metalness,light];
 }
-const rubber = finish(0x171b1e,.81,.02);
-const seam = finish(0x0b1115,.65,.1);
-const fabric = finish(0x3e4949,.9,.03);
-const panel = finish(0x525e5b,.86,.04);
-const webbing = finish(0x323837,.87,.02);
-const trim = finish(0x807d6a,.78,.08);
-const under = finish(0x2a3337,.77,.03);
-const graphite = finish(0x343e41,.4,.42);
-const iron = finish(0x566268,.39,.5);
-const steel = finish(0xa6b1b1,.29,.7);
-const orange = finish(0xff5523,.42,.18,.17);
-const lamp = finish(0xff571c,.2,.08,2.4);
-const glass = finish(0xef4913,.125,.73,.32);
+const rubber = finish(0x101419,.81,.02);
+const seam = finish(0x030711,.65,.1);
+const fabric = finish(0x243548,.94,.02);
+const panel = finish(0x455366,.85,.04);
+const webbing = finish(0x31231f,.69,.07);
+const leather = finish(0x6a3823,.62,.06);
+const trim = finish(0xc69b67,.78,.08);
+const under = finish(0x151f2c,.82,.03);
+const graphite = finish(0x202c38,.41,.42);
+const iron = finish(0x465463,.4,.53);
+const steel = finish(0xabbccc,.29,.7);
+const orange = finish(0xff4412,.42,.18,.23);
+const lamp = finish(0xff651a,.2,.08,2.4);
+const glass = finish(0xd41b09,.125,.49,.42);
 const optic = finish(0x672918,.18,.52,.11);
+const bronze = finish(0x824825,.46,.54);
+const brass = finish(0xc18340,.37,.67);
+const gilt = finish(0xf8c177,.29,.62);
+const scarlet = finish(0x971f18,.88,.015,.05);
+const lining = finish(0x4c0f17,.85,.02);
+const hem = finish(0xe14a23,.81,.01,.1);
 
 function colorsFor(role) {
   const heavy = role==='heavy', scout = role==='scout';
   return {
     heavy, scout,
-    shell: finish(heavy?0xc2b7a4:scout?0x87938b:0xadb4aa,.38,.28),
-    shade: finish(heavy?0x827464:scout?0x4e5e5a:0x657376,.45,.3),
+    shell: finish(heavy?0xc1ac83:scout?0x28586a:0xa3b0ac,.42,.37),
+    shade: finish(heavy?0x542020:scout?0x122432:0x253346,.47,.41),
   };
 }
 
@@ -102,14 +147,29 @@ function textile() {
   let seed = 121;
   const random = () => ((seed = Math.imul(1664525,seed)+1013904223>>>0) / 4294967296);
   const patches = Array.from({length:256},random);
+  function cloud(x,y) {
+    const sample=(u,v)=>patches[(u&15)+(v&15)*16];
+    const row=(v)=>sample(x,v)*(1-x%1)+sample(x+1,v)*(x%1);
+    return row(y)*(1-y%1)+row(y+1)*(y%1);
+  }
   for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
     const i = (y*n+x)*4;
-    const patch = patches[(y>>4)*16+(x>>4)];
-    const fleck = patches[((y>>2)%16)*16+((x>>3)%16)];
+    const patch = .65*cloud(x/16,y/16)+.35*cloud(x/4,y/4);
     data[i] = random()*255;
     data[i+1] = (x+y)%4<2?240:30;
-    data[i+2] = 45 + (patch>.72?105:patch>.4?52:0) + (fleck>.6?80:0);
-    data[i+3] = random()>.97 && fleck>.55 ? 255 : 0;
+    data[i+2] = 255*patch;
+    data[i+3] = random()>.925 && patch>.55 ? 255 : 0;
+  }
+  // Marks run across the brushed finish in small groups along a common tangent.
+  for(let i=0;i<124;i++) {
+    const x=random()*n,y=random()*n,a=random()*Math.PI;
+    for(let j=0;j<3;j++) {
+      const length=random()**3*38,off=random()*8;
+      for(let k=0;k<length;k++) {
+        const u=(x+k*Math.cos(a))&255, v=(y+off+k*Math.sin(a))&255;
+        data[(v*n+u)*4+3]=255*(.3+.7*random());
+      }
+    }
   }
   const map = new THREE.DataTexture(data,n,n);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
@@ -133,10 +193,10 @@ surface.onBeforeCompile = shader => {
       vec4 grain = texture2D(kitGrain, vKitUV);
       vec3 weave = grain.rgb - .5;
       float cloth = smoothstep(.72,.86,vFinish.x);
-      float roughnessFactor = clamp(vFinish.x + .14*weave.r,.09,1.);
-      float paint = smoothstep(.18,.28,vFinish.y) * (1.-smoothstep(.36,.6,vFinish.y));
-      diffuseColor.rgb *= 1. + weave.r*.26 + cloth*(weave.g*.28+weave.b*.56)
-        + paint*(weave.b*.14-grain.a*.63);
+      float paint = smoothstep(.1,.27,vFinish.x) * smoothstep(.14,.28,vFinish.y);
+      float roughnessFactor = clamp(vFinish.x + .12*weave.r + paint*(.25*weave.b+.18*grain.a),.09,1.);
+      diffuseColor.rgb *= 1. + weave.r*.21 + cloth*(weave.g*.33+weave.b*.8)
+        + paint*(weave.b*.49-grain.a*.67);
     `)
     .replace('#include <metalnessmap_fragment>','float metalnessFactor = vFinish.y;')
     .replace('#include <emissivemap_fragment>',`
@@ -146,7 +206,7 @@ surface.onBeforeCompile = shader => {
         vec3 ray = transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal), viewMatrix);
         float sky = smoothstep(-.05,.14,ray.y);
         float streak = exp(-abs(ray.y-.28+ray.x*.18)*19.);
-        totalEmissiveRadiance += vec3(.38,.115,.014)*sky + vec3(.75,.49,.21)*streak;
+        totalEmissiveRadiance += vec3(.21,.036,.006)*sky + vec3(.75,.38,.13)*streak;
       }
     `);
 };
@@ -274,6 +334,24 @@ class Shell {
     this.at(x,y,z,halfPi,0,0,()=>this.loft(m,[[-depth/2,r,r],[depth/2,r,r]],n));
   }
 
+  // A folded ridge: [height, half span, front, relief, lateral offset, occlusion].
+  // Separate faces leave a sharp highlight along the keel, even in canopy shade.
+  ridge(m,rows) {
+    let last;
+    for(const [y,w,z,r,x=0,shade=1] of rows) {
+      const start=this.positions.length/3;
+      const rim=[[x-w,z-r],[x,z],[x+w,z-r],[x,z-2*r]];
+      for(let i=0;i<4;i++) {
+        const tone=shade*(i<2?1:.52);
+        for(const [px,pz] of [rim[i],rim[(i+1)%4]]) this.vertex(m,px,y,pz,tone);
+        if(last!==undefined) this.join(last+i*2,start+i*2,2,false);
+      }
+      if(last===undefined) this.indices.push(start,start+4,start+2,start,start+6,start+4);
+      last=start;
+    }
+    this.indices.push(last,last+2,last+4,last,last+4,last+6);
+  }
+
   finish() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.positions,3));
@@ -286,74 +364,97 @@ class Shell {
   }
 }
 
-// Split brow, heated wraparound goggles and a separate cold-weather breathing mask.
+// The same eye slit and folded bill are cut into all three helms. A scout
+// has swept flight feathers, a rifleman a red comb, a heavy a pair of flukes.
 function helmetShell(d,{shell,shade,heavy,scout}) {
   d.loft(under,[[-44,66,69,-18],[15,75,78,-16],[65,80,87,9],[120,78,88,16]],14);
-  d.loft(rubber,[[30,39,58,44],[44,64,78,37],[91,89,99,23],[156,99,119,15],
-    [202,96,113,13],[232,70,89,8]],16);
-  d.loft(graphite,[[89,92,102,2],[103,102,114,1],[147,111,125,5],[208,109,128,9],[221,99,118,10]],16);
-
-  const peak = (a,y)=>[1,(y<206?26:Math.max(0,26-(y-206)*.395))*Math.cos(a),1];
-  d.loft(shade,[[163,103,127,7],[169,116,137,9],[185,117,138,10],[198,109,134,8]],20,Math.PI,.87,peak);
-  d.loft(shell,[[174,115,137,12,0,.62],[180,119,140,11],[190,118,132,9],
-    [229,108,119,6],[257,88,99,2],[278,65,75,-2],[290,36,43,-3],[293,10,14,-3]],20,Math.PI,.86,peak);
-  // Front mounting shoe and rear counterweight.
-  d.at(0,212,-109,.27,0,0,()=>{
-    d.box(shade,0,-1,0,87,56,32,8);
-    d.box(graphite,0,0,-14,76,37,26,7);
-    for(const x of [-18,18]) d.box(orange,x,1,-28,23,6,2);
+  d.loft(rubber,[[19,45,63,49],[35,66,84,38],[76,85,101,23],[124,103,116,17],
+    [192,111,125,13],[232,93,106,5]],16);
+  // Overlapping lames protect the nape, tightening beneath the crown.
+  d.at(0,0,0,0,Math.PI,0,()=>{
+    for(let i=0;i<3;i++) {
+      const y=55+i*37, w=99+i*6;
+      d.loft(shade,[[y,w,115,2],[y+6,w+1,116,2],[y+46,w-3,104,4]],13,1.4,.86);
+      d.loft(i===2?brass:iron,[[y,w+1,117,2],[y+5,w+2,118,2]],13,1.4,.86);
+    }
+    d.box(graphite,0,182,117,93,42,27,6);
+    for(const s of [-1,1]) d.box(orange,s*20,182,133,28,8,7);
   });
-  d.at(0,237,135,-.39,0,0,()=>{
-    d.box(graphite,0,0,0,53,43,15,7);
-    d.box(iron,0,-1,9,38,26,6,3);
-    d.box(seam,0,1,13,22,17,3);
-    d.box(orange,0,-9,16,19,3,2);
-    for(const x of [-20,20]) d.disk(steel,x,12,9,3,2,6);
-  });
-  // The lens shape tucks up at the temples. Its gradient remains readable in deep shade.
-  const goggle = a=>[1,-15*Math.cos(a)+3*Math.cos(a*4),1];
-  d.loft(seam,[[126,98,115,29],[130,109,128,31],[186,113,127,29],[207,106,122,29]],
-    23,1.51,.85,goggle);
-  d.loft(iron,[[132,105,126,31],[137,112,132,31],[140,108,128,29]],23,1.44,.85,goggle);
-  d.loft(glass,[[137,107,126,34,0,.08],[141,110,130,33,0,.37],
-    [150,112,132,33,0,1.26],[171,113,133,33,0,1.12],[184,112,131,32,0,.56],[194,109,129,31,0,.08]],
-    23,1.38,.88,goggle);
-  d.loft(graphite,[[190,116,137,33],[203,117,138,33],[215,112,127,25]],23,1.46,.85,goggle);
-  d.loft(shell,[[204,116,137,33],[213,117,138,32],[222,115,126,26]],23,1.42,.85,goggle);
+  const peak=(a,y)=>[1,(y<206?22:Math.max(0,22-(y-206)*.29))*Math.cos(a),1];
+  d.loft(shade,[[149,104,130],[170,119,145,3],[205,118,141],[233,106,120]],20,Math.PI,.87,peak);
+  d.loft(shell,[[180,118,143,6,0,.62],[196,123,146,4],[214,120,137,3],[245,108,113],
+    [268,83,91,-5],[284,56,71,-8],[291,14,34,-8]],22,Math.PI,.89,peak);
+  d.loft(brass,[[188,121,146,6],[194,125,146,5],[200,124,145,5]],22,Math.PI,.89,peak);
 
-  d.loft(under,[[27,39,47,63],[38,54,70,58],[67,65,78,65],[114,73,71,68],[137,36,47,94]],14);
-  d.plate(graphite,0,85,138,[[-27,-48],[27,-48],[49,-11],[40,14],[14,44],[-14,44],[-40,14],[-49,-11]],33,6);
-  d.plate(shade,0,95,156,[[-33,-12],[33,-12],[27,8],[9,27],[-9,27],[-27,8]],9,4);
-  for(let i=0;i<4;i++) d.box(seam,0,51+i*8,155,33+i*7,4,5);
-  d.box(steel,0,97,162,20,3,2);
-
-  for(const s of [-1,1]) {
-    d.at(70*s,85,96,0,s*.81,-s*.05,()=>{
-      d.plate(shade,0,0,1,[[-31,-29],[19,-37],[39,-12],[43,23],[12,36],[-36,28]],20,4);
-      d.disk(rubber,0,-13,15,25,16);
-      d.disk(iron,0,-13,24,20,7);
-      d.disk(seam,0,-13,28,15,3);
-      for(const y of [-7,0,7]) d.box(graphite,0,-13+y,31,23,3,3);
-      d.box(orange,0,18,14,25,5,3);
-    });
-    d.at(s*108,141,3,0,s*halfPi,0,()=>{
-      d.disk(rubber,0,0,0,50,21,14);
-      d.box(shade,0,0,10,75,98,24,16);
-      d.disk(graphite,0,-4,24,32,10,12);
-      d.disk(iron,0,-4,29,25,6);
-      d.disk(rubber,0,-4,32,18,3);
-      d.box(orange,0,-4,34,18,4,3);
-      d.box(graphite,0,56,4,125,22,11,4);
-      for(const x of [-42,-30,-18,-6,6,18,30,42]) d.box(iron,x,56,11,6,17,4);
-      if(heavy) d.box(shell,0,12,36,52,48,9,10);
-    });
+  // The lens recedes into a shadowed gasket. Both the glass gradient and
+  // the incandescent seam remain visible when the wearer turns away from sun.
+  const brow=a=>[1,-26*Math.cos(a)-14*Math.exp(-Math.abs(a)*5),1];
+  const eye=(m,rows)=>d.loft(m,rows,25,1.44,.88,brow);
+  eye(seam,[[132,102,120,32],[138,114,131,32],[205,119,132,34],[227,111,120,31]]);
+  eye(bronze,[[137,110,125,31],[144,118,136,35],[151,113,133,34]]);
+  eye(glass,[[146,113,132,35,0,.015],[157,116,136,35,0,.034],[166,118,138,35,0,.37],
+    [177,119,137,36,0,1.95],[189,119,136,35,0,.18],[199,118,136,34,0,.016],[207,116,133,35,0,.01]]);
+  eye(lamp,[[174,120,138,36,0,.76],[181,120,138,36],[183,120,138,36,0,.62]]);
+  eye(graphite,[[199,119,134,37],[204,124,140,38],[222,120,137,30]]);
+  eye(heavy?brass:shade,[[210,124,139,38],[224,124,140,37],[239,115,126,27]]);
+  eye(gilt,[[209,124,140,40],[213,125,140,40],[216,124,139,40]]);
+  // The brass nasal runs continuously over the brow into the respirator.
+  d.ridge(brass,[[105,9,177,7],[155,15,186,12],[182,35,191,19],[208,38,182,21],
+    [232,27,155,15],[265,17,121,16],[290,4,58,8]]);
+  d.ridge(shade,[[157,1,189,2],[192,24,194,13],[216,16,179,12],[245,1,148,5]]);
+  d.ridge(lamp,[[176,1,195,3],[196,10,198,7],[210,1,187,4]]);
+  d.loft(graphite,[[11,36,52,61],[32,53,60,74],[78,76,66,75],[127,77,64,70]],14);
+  d.ridge(shade,[[9,26,129,12],[33,53,151,27],[87,73,170,33],[125,36,177,17],[149,10,183,12]]);
+  for(let i=0;i<4;i++) {
+    const y=29+i*16,w=32+i*5,z=151+i*6;
+    d.ridge(seam,[[y,w,z,w*.45],[y+10,w+4,z+4,w*.45]]);
+    d.ridge(iron,[[y+8,w+5,z+6,w*.45],[y+12,w+6,z+8,w*.45]]);
   }
-  if(scout) {
-    d.at(-91,209,94,0,-.12,0,()=>{
-      d.box(graphite,0,5,0,52,42,89,6);
-      d.disk(rubber,0,5,50,19,15);
-      d.disk(iron,0,5,59,15,5);
-      d.disk(glass,0,5,62,12,2);
+  d.ridge(heavy?brass:shell,[[18,4,152,5],[77,15,177,13],[106,34,187,23],[130,18,190,17],[156,5,184,6]]);
+  d.ridge(gilt,[[56,1,173,2],[105,6,189,5],[130,5,193,5],[149,1,190,3]]);
+  for(const s of [-1,1]) {
+    d.at(69*s,70,95,0,s*.78,-s*.14,()=>{
+      d.plate(bronze,0,7,0,[[-34,-26],[1,-41],[34,-24],[42,47],[25,57],[-38,39]],26,5);
+      d.plate(shell,0,8,10,[[-29,-22],[0,-36],[30,-22],[37,44],[21,52],[-31,36]],17,4);
+      d.disk(rubber,0,-1,22,25,11,12);
+      d.disk(brass,0,-1,28,21,6,12);
+      d.disk(seam,0,-1,32,16,4);
+      for(const y of [-8,-1,6]) d.box(iron,0,y,35,22,3,4);
+      for(const x of [-14,14]) d.disk(brass,x,31,20,4,4,6);
+    });
+    d.at(s*112,135,0,0,s*halfPi,0,()=>{
+      d.disk(rubber,0,0,0,53,26,14);
+      d.disk(bronze,0,0,13,44,18,14);
+      d.disk(brass,0,0,23,39,7,14);
+      d.disk(graphite,0,0,28,33,8,14);
+      d.ridge(brass,[[-27,2,34,3],[0,21,46,16],[27,2,34,3]]);
+      d.disk(lamp,0,0,46,7,4,7);
+    });
+    if(scout) {
+      // The plated quills spring back over the ear, clear of the cheek weld.
+      for(let i=0;i<3;i++) {
+        const rise=198-i*34;
+        d.at(112*s,151-i*14,7,-.81-.17*i,0,-s*.26,()=>{
+          d.ridge(i===0?brass:shade,[[0,14,25,18],[42,24,21,20],[rise*.66,18,6,15],[rise,1,-7,2]]);
+          d.ridge(i===0?shade:brass,[[31,1,28,3],[64,14,22,10],[rise*.93,1,-2,2]]);
+        });
+      }
+    } else if(heavy) {
+      d.at(104*s,172,-12,-.32,0,-s*.11,()=>{
+        d.ridge(bronze,[[0,26,79,23],[65,48,57,38,s*23],[104,31,35,26,s*35],[166,2,8,3,s*26]]);
+        d.ridge(shell,[[10,18,81,18],[64,36,65,33,s*22],[102,23,44,27,s*33],[152,1,20,4,s*26]]);
+        d.ridge(brass,[[19,6,82,6],[70,12,65,10,s*26],[150,1,24,3,s*26]]);
+      });
+    }
+  }
+  if(!scout && !heavy) {
+    d.at(0,0,0,0,halfPi,0,()=>{
+      d.plate(bronze,0,258,0,[[-127,-11],[65,-41],[120,-24],[72,28],[15,45],[-49,34]],33,4);
+      d.plate(scarlet,0,288,0,[[-104,-26],[60,-29],[152,-10],[82,32],[27,51],[-31,47],[-74,23]],27,5);
+      for(let i=0;i<7;i++) {
+        const x=-73+i*25,y=305-((x-9)**2)*.0028;
+        d.at(x,y,0,0,0,-.17-i*.057,()=>d.box(hem,0,0,0,7,55,29));
+      }
     });
   }
 }
@@ -368,16 +469,22 @@ function pouch(d,x,y,z,w,h,m=panel) {
   d.box(iron,x,y-11,z+40,11,6,3);
 }
 
-function belt(d) {
+function belt(d,{shell,heavy}) {
   d.loft(fabric,[[-100,102,81],[-71,167,119,-6],[-25,184,126,-6],[78,177,128,-7],
     [126,161,111,-6],[229,145,106]],16,Math.PI,.8);
   d.loft(webbing,[[44,178,132,-6],[52,188,135,-6],[102,185,132,-6],[109,167,129,-6]],18,Math.PI,.72);
-  d.box(graphite,0,76,136,92,51,24,8);
-  d.box(iron,0,76,151,66,34,9,5);
-  d.box(seam,0,76,157,46,16,6);
-  d.box(trim,0,76,161,31,5,4);
+  d.loft(lining,[[69,175,134,-5],[97,192,154,-6],[163,180,146,-7]],18,Math.PI,.81);
+  d.loft(scarlet,[[81,184,147],[95,197,158],[122,199,164],[157,180,159]],
+    21,Math.PI,.9,a=>[1,13*Math.sin(a+.4)+4*Math.cos(a*4),1]);
+  d.loft(webbing,[[29,177,142],[33,188,144],[83,188,149],[91,179,149]],18,Math.PI,.74);
+  d.box(graphite,0,61,142,107,63,24,9);
+  d.box(brass,0,61,157,94,58,14,7);
+  d.box(graphite,0,61,165,73,44,7,5);
+  d.ridge(gilt,[[33,1,170,3],[64,17,179,11],[87,1,170,4]]);
+  d.box(webbing,0,-13,144,91,92,24,7);
+  d.plate(heavy?shell:graphite,0,-9,157,[[0,-59],[41,-14],[40,41],[-40,41],[-41,-14]],14,4);
   for(const s of [-1,1]) {
-    d.at(95*s,77,115,0,s*.38,0,()=>pouch(d,0,-5,1,63,77));
+    d.at(106*s,61,132,0,s*.38,0,()=>pouch(d,0,-5,1,72,93,leather));
     d.at(s*177,60,30,0,s*1.32,0,()=>pouch(d,0,-5,0,86,111,webbing));
     d.at(s*139,52,-98,0,s*2.39,0,()=>pouch(d,0,0,0,119,121));
   }
@@ -388,12 +495,31 @@ function carrier(d,{shell,shade,heavy,scout}) {
   // Torso tapers below the ribs. The front upper corners are cut back for the gun stock.
   d.loft(under,[[-83,157,122,-5],[39,160,119,-6],[136,164,119,-3],[250,193,131,-3],
     [339,226,117,-9],[375,220,105,-17],[403,156,92,-14],[428,95,78,-13]],18,Math.PI,.79);
-  d.loft(fabric,[[342,153,124,-9],[375,155,131,-9],[408,145,121,-13],
-    [440,137,119,-19],[459,126,110,-18],[463,113,105,-16]],18,Math.PI,.79,a=>[1,-25*Math.cos(a),1]);
-  const drape = a=>[1,-24*Math.cos(a)+6*Math.sin(3*a),1];
-  d.loft(webbing,[[415,139,112,-17],[442,146,124,-19],[458,136,120,-19]],18,Math.PI,.79,drape);
-  d.loft(heavy?shade:scout?panel:fabric,[[447,139,119,-17],[455,148,128,-19],
-    [heavy?494:477,134,116,-19],[heavy?495:480,105,96,-18]],18,Math.PI,.79,drape);
+  // The mantle wraps high at the nape, folds over the carrier and tucks
+  // under the stock. Offset creases and hems instead of stacked level rings.
+  const drape=(a,y)=>{
+    const crease=Math.sin(3*a+y*.04)+.35*Math.cos(8*a);
+    return [1+.029*crease,10*crease-48*Math.cos(a)+14*Math.sin(a),.8+.23*crease];
+  };
+  d.loft(lining,[[343,179,156],[375,189,156],[438,160,140],[500,110,103]],24,Math.PI,.9,drape);
+  d.loft(scarlet,[[351,181,174],[370,205,202],[391,213,205],[402,192,190,0,0,.52],
+    [409,199,195],[419,184,187,0,0,.83],[427,178,180,0,0,.25],[438,174,158],
+    [469,147,143],[495,143,132,0,0,.84],[509,109,102,0,0,.31],[504,73,88,0,0,.2]],24,Math.PI,.92,drape);
+  if(!heavy) d.loft(hem,[[374,210,207],[378,212,208]],24,Math.PI,.92,drape);
+  d.loft(scarlet,[[425,174,154],[442,180,167],[453,171,161],[473,138,129]],24,Math.PI,.92,
+    a=>[1+.02*Math.sin(4*a),-38*Math.cos(a)-11*Math.sin(3*a),.84+.13*Math.cos(a)]);
+  if(heavy) {
+    const rim=a=>[1,-41*Math.cos(a),1];
+    d.loft(shade,[[318,194,188],[365,229,224],[438,218,209],[441,200,165]],24,Math.PI,.92,rim);
+    d.loft(brass,[[424,223,218],[438,222,220],[449,183,145]],24,Math.PI,.92,rim);
+  } else {
+    d.at(137,375,135,-.28,.6,-.33,()=>{
+      d.disk(bronze,0,0,0,39,32,12);
+      d.disk(gilt,0,0,18,33,8,12);
+      d.disk(graphite,0,0,24,27,6,12);
+      d.ridge(brass,[[-24,1,28,2],[0,16,39,11],[24,1,28,3]]);
+    });
+  }
   d.loft(graphite,[[-12,152,119],[12,165,126],[108,174,137],[274,192,134],[311,183,130],[357,125,114]],16,Math.PI,.76);
   d.loft(webbing,[[-37,169,131],[-25,174,137],[-7,168,139],[17,162,129]],16,Math.PI,.79);
   for(const s of [-1,1]) {
@@ -415,23 +541,29 @@ function carrier(d,{shell,shade,heavy,scout}) {
   d.plate(seam,0,239,125,[[-126,-129],[126,-129],[161,-12],[104,110],[78,129],[-78,129],[-104,110],[-161,-12]],58,8);
   d.plate(shade,0,235,150,[[-112,-107],[112,-107],[148,-17],[96,108],[-96,108],[-148,-17]],32,7);
   d.plate(shell,0,266,168,[[-84,-67],[85,-67],[128,-26],[84,71],[50,83],[-50,83],[-84,71],[-128,-26]],27,7);
-  d.plate(shade,0,272,182,[[-73,-35],[73,-35],[95,-21],[69,34],[-69,34],[-95,-21]],8,3);
-  d.box(graphite,0,275,188,112,42,12,6);
-  d.box(under,0,276,197,87,25,7,3);
-  for(const x of [-29,-12,5]) d.box(orange,x,276,202,12,11,4);
-  d.disk(lamp,32,276,202,5,3,8);
+  d.ridge(shade,[[185,54,187,13],[219,117,209,42],[290,121,209,37],[336,79,191,20]]);
+  d.ridge(brass,[[169,1,201,4],[259,54,235,26],[313,28,216,15],[336,2,189,4]]);
+  d.ridge(graphite,[[195,1,214,3],[260,45,242,23],[310,1,223,6]]);
+  d.ridge(orange,[[219,1,228,2],[260,20,245,10],[290,1,236,4]]);
+  d.ridge(lamp,[[236,1,239,2],[261,8,249,6],[277,1,243,3]]);
   for(const s of [-1,1]) {
-    d.disk(iron,s*78,220,182,6,3,6);
+    for(let i=0;i<3;i++) {
+      d.at(s*(80+i*11),240+i*24,189-i*3,0,s*.33,-s*.43,()=>{
+        d.ridge(i===2?gilt:brass,[[-30,8,7,6],[0,14,10,7],[37,1,6,2]]);
+      });
+    }
     d.box(webbing,s*44,131,178,77,119,54,7);
     d.box(iron,s*44,184,181,64,22,42,4);
-    d.box(panel,s*44,118,201,73,99,36,7);
-    for(const y of [92,120,148]) d.box(webbing,s*44,y,221,68,17,6);
-    d.box(fabric,s*44,122,225,19,78,5);
+    d.box(leather,s*44,118,201,73,99,36,7);
+    for(const y of [92,146]) d.box(webbing,s*44,y,221,68,14,6);
+    d.box(webbing,s*44,122,225,19,94,6);
+    d.box(brass,s*44,95,231,28,19,8,3);
+    d.box(webbing,s*44,95,236,17,8,3);
   }
   if(heavy) {
     d.plate(shell,0,112,225,[[-88,-47],[88,-47],[100,39],[65,51],[-65,51],[-100,39]],26,7);
-    d.box(shade,0,112,239,134,63,8,7);
-    for(const y of [100,113,126]) d.box(graphite,0,y,244,99,6,3);
+    d.ridge(shade,[[57,42,251,8],[73,84,266,16],[127,92,271,22],[158,79,251,10]]);
+    for(const y of [77,96,115]) d.ridge(brass,[[y,76,273,16],[y+5,80,277,18],[y+10,73,272,18]]);
     for(const x of [-82,82]) d.disk(iron,x,134,240,5,4,6);
   }
   // Pack mounted behind the scapulae, with overlapping webbing and flexible radio whip.
@@ -440,16 +572,19 @@ function carrier(d,{shell,shade,heavy,scout}) {
     d.box(webbing,0,0,-13,width,358,125,33);
     d.box(panel,0,-30,37,width-31,280,84,31);
     d.box(fabric,0,103,31,width-26,115,106,27);
-    d.box(shade,0,124,80,width-61,70,29,11);
+    d.box(shell,0,124,80,width-61,70,29,11);
     for(const s of [-1,1]) {
       const x=s*width*.26;
       d.box(webbing,x,0,82,36,289,20,4);
       d.box(graphite,x,39,99,45,48,17,5);
-      d.box(iron,x,45,108,25,10,5);
+      d.box(brass,x,45,108,25,10,5);
       d.box(orange,x,113,101,28,13,6);
       if(heavy) pouch(d,s*161,0,37,87,209);
     }
-    pouch(d,0,-84,83,width*.7,128,under);
+    pouch(d,0,-84,83,width*.7,128,leather);
+    d.ridge(brass,[[2,1,105,4],[84,44,125,32],[152,1,102,4]]);
+    d.ridge(shade,[[25,1,118,5],[84,33,130,23],[121,1,116,3]]);
+    d.ridge(orange,[[48,1,129,4],[85,14,134,9],[106,1,126,3]]);
     d.box(graphite,-width*.4,112,32,58,137,59,6);
     d.at(-width*.4,175,32,.16,0,.065,()=>{
       d.loft(rubber,[[0,10,10],[49,8,8],[57,4,4],[scout?293:183,3,3]],7);
@@ -465,18 +600,35 @@ function wrinkle(a,y) {
   return [1+.037*tuck,6*tuck,.97+.09*tuck];
 }
 
-function trousers(d,s) {
+function trousers(d,s,{shell,heavy,scout,shade}) {
   d.loft(fabric,[[-459,55,59],[-425,67,70],[-401,74,79,-5],[-388,71,75,-6,0,.57],
     [-367,88,96,-12],[-336,89,95,-7],[-295,85,101],[-231,96,109,4],
     [-181,97,111,3],[-119,108,119,1],[-69,104,121,-6],[2,89,107,-8],[40,67,86,-7]],
     14,Math.PI,.97,wrinkle);
-  d.loft(panel,[[-309,84,108],[-300,89,113],[-173,97,119,4],[-128,85,115,8]],10,1.05,.86);
+  d.loft(under,[[-339,79,106],[-310,88,111],[-173,97,119,4],[-79,105,117,6]],13,1.24,.86);
   for(const [y,w,z] of [[-291,98,120],[-155,111,131]]) {
     d.loft(webbing,[[y-18,w,z],[y-14,w+3,z+2],[y+14,w+3,z+2],[y+19,w,z]],14);
     d.box(graphite,0,y,z,53,35,12,4);
-    d.box(iron,0,y,z+6,30,18,5);
+    d.box(brass,0,y,z+6,30,18,5);
     d.box(rubber,0,y,z+8,16,19,4);
   }
+  // Split skirt - each half swings with its own leg, even when kneeling.
+  d.at(27*s,0,45,0,s*.23,0,()=>{
+    const tail=scout?281:heavy?320:247;
+    d.loft(scout?lining:shade,[[-tail,47,83,4],[-tail+36,69,85,5],[-138,76,92,8],[-17,73,85]],11,1.27,.87);
+    d.loft(scout?scarlet:shell,[[-tail+17,70,94,9],[-tail+39,78,98,9],[-136,92,108,9],[-75,94,107,5],[-40,89,90,3]],11,1.28,.85);
+    d.loft(brass,[[-tail+15,70,98,9],[-tail+26,77,102,11]],11,1.28,.85);
+    if(!heavy) {
+      d.ridge(scout?lining:shade,[[-tail+43,2,118,3],[-171,26,131,12],[-96,36,128,12],[-56,26,112,10]]);
+      d.ridge(brass,[[-191,1,132,4],[-137,11,139,9],[-91,1,131,4]]);
+    }
+    if(heavy) for(const y of [-219,-157,-95]) {
+      d.loft(shell,[[y,93,116,9],[y+7,96,116,12],[y+55,94,111,12]],11,1.25,.85);
+      d.loft(brass,[[y,94,118,12],[y+7,97,119,14]],11,1.25,.85);
+      d.ridge(shade,[[y+11,1,134,3],[y+39,18,139,9],[y+51,1,136,3]]);
+    }
+    if(!heavy) for(const x of [-47,47]) d.disk(brass,x,-93,104,6,10,6);
+  });
   d.at(s*90,-232,0,0,s*halfPi,s*.09,()=>{
     if(s>0) {
       pouch(d,0,5,7,149,173);
@@ -505,27 +657,28 @@ function gaiter(d,{shell,shade,heavy}) {
   }
   d.loft(under,[[-288,62,67],[-238,76,81,-2],[-115,80,89,-1],[-71,71,79]],11,1.24,.82);
   d.plate(heavy?shell:shade,0,-172,78,[[-29,-89],[29,-89],[47,34],[42,72],[0,85],[-42,72],[-47,34]],24,6);
-  d.plate(graphite,0,-175,89,[[-9,-72],[9,-72],[20,54],[0,71],[-20,54]],13,4);
-  d.box(iron,0,-126,97,18,6,3);
+  d.ridge(graphite,[[-276,2,85,4],[-201,28,112,21],[-112,32,118,17],[-81,11,98,13]]);
+  d.ridge(brass,[[-237,2,106,4],[-201,4,115,5],[-148,9,119,7],[-110,2,120,4]]);
   d.loft(rubber,[[-86,51,57,9],[-58,78,83,6],[1,84,92,8],[48,79,89,5],[70,63,74]],14,Math.PI,.88);
   d.plate(graphite,0,-3,79,[[-36,-80],[36,-80],[68,-28],[68,42],[45,68],[-45,68],[-68,42],[-68,-28]],49,11);
   d.plate(shell,0,-1,100,[[-32,-61],[32,-61],[54,-23],[52,37],[34,58],[-34,58],[-52,37],[-54,-23]],24,9);
-  d.plate(shade,0,-7,112,[[-20,-30],[20,-30],[33,-8],[29,19],[-29,19],[-33,-8]],8,4);
-  for(const x of [-43,43]) d.disk(steel,x,25,114,4,3,7);
+  d.ridge(heavy?brass:shade,[[-64,2,112,4],[-8,44,138,29],[33,41,131,20],[56,1,114,8]]);
+  d.ridge(heavy?shade:brass,[[-37,1,129,4],[-4,12,143,9],[19,2,137,4]]);
+  for(const x of [-43,43]) d.disk(brass,x,25,114,5,4,7);
 }
 
 function boot(d) {
   d.loft(rubber,[[-78,63,143,66],[-74,72,151,66],[-52,74,151,66],[-40,69,144,65]],16,Math.PI,.54);
-  for(let z=-62;z<=190;z+=28) d.box(seam,0,-72,z,Math.abs(z-64)>103?109:140,16,16);
+  for(let z=-62;z<=190;z+=36) d.box(seam,0,-72,z,Math.abs(z-64)>103?109:140,16,19);
   d.loft(under,[[-51,71,151,65],[-41,74,149,65],[-24,69,144,65],[-3,68,140,64],
     [6,64,122,49],[32,65,84,5],[61,64,74,-4],[106,63,74,-5],[119,53,61,-4]],16,Math.PI,.68);
   d.loft(graphite,[[-46,71,89,128],[-31,73,87,130],[-15,70,83,129],[-5,62,72,126],[4,53,63,117]],11,1.56,.68);
   d.loft(webbing,[[62,63,72,-5],[69,69,79,-4],[91,69,77,-5],[105,64,75,-5]],14);
   d.box(graphite,0,79,77,77,37,20,5);
-  d.box(iron,0,79,90,52,15,8,2);
+  d.box(bronze,0,79,90,52,15,8,2);
   for(let i=0;i<5;i++) {
     const z=132-i*14;
-    d.at(0,i*12+4,z,.58,0,(i%2?.13:-.13),()=>d.box(trim,0,0,0,77,7,9));
+    d.at(0,i*12+4,z,.58,0,(i%2?.13:-.13),()=>d.box(leather,0,0,0,77,7,9));
   }
   for(const s of [-1,1]) {
     d.at(61*s,1,7,0,s*halfPi,0,()=>{
@@ -540,23 +693,43 @@ function sleeve(d,{shell,shade,heavy,scout},s) {
   d.loft(fabric,[[-339,41,43],[-313,54,55],[-296,62,64],[-279,61,64,0,0,.62],
     [-259,71,77],[-232,72,78],[-208,71,76],[-185,75,79],[-140,74,82],[-77,81,91],
     [-26,84,88],[24,75,78],[52,55,55],[63,27,34]],14,Math.PI,.97,wrinkle);
-  d.loft(webbing,[[-239,75,83],[-213,77,84]],14);
-  d.loft(orange,[[-212,77,83],[-185,78,84]],14);
-  d.loft(webbing,[[-184,78,84],[-173,77,83]],14);
+  d.loft(webbing,[[-250,76,84],[-223,79,87],[-172,77,85]],14);
+  d.loft(scarlet,[[-243,77,84],[-230,82,89],[-180,80,87],[-171,78,83]],14);
+  d.loft(hem,[[-236,83,90],[-227,84,91]],14);
   d.at(0,0,0,0,s*halfPi,0,()=>{
-    d.loft(graphite,[[-165,80,82],[-151,91,92],[-45,94,94],[15,95,90],[48,78,72],[63,47,55]],15,1.84,.87);
-    d.loft(shell,[[-146,96,98],[-135,99,101],[-34,105,103],[8,104,101],[47,89,85],[71,57,52],[73,27,12]],
-      15,1.65,.85);
-    d.loft(shade,[[-149,94,96],[-145,99,101],[-136,100,102]],15,1.66,.85);
-    d.plate(shade,0,-51,91,[[-36,-61],[36,-61],[65,-26],[58,30],[33,48],[-33,48],[-58,30],[-65,-26]],27,7);
-    d.box(graphite,0,-54,108,63,65,9,9);
-    for(let i=0;i<(heavy?3:scout?1:2);i++) {
-      d.at(0,-71+i*16,114,0,0,.32,()=>d.box(orange,0,0,0,37,8,4));
+    const count=heavy?3:scout?1:2;
+    const w=heavy?130:scout?92:107;
+    d.loft(graphite,[[-180,77,83],[-151,87,88],[-45,89,88],[15,86,87],[48,78,72],[63,47,55]],15,1.93,.87);
+    // Each plate slides over the one below. Broader, higher shoulders give
+    // the heavy a square silhouette in the brief instant before he fires.
+    for(let i=0;i<count;i++) {
+      const y=-149+(i-count+2)*39, r=w+7*i;
+      const shape=a=>[1,-18*Math.cos(a*2),1];
+      d.loft(shade,[[y-14,r-31,r-35],[y-4,r-1,r-1],[y+59,r-12,r-16]],15,1.73,.93,shape);
+      d.loft(shell,[[y,r,r],[y+11,r+3,r+2],[y+64,r-7,r-5]],15,1.73,.93,shape);
+      d.loft(brass,[[y-4,r+1,r+1],[y+4,r+4,r+4],[y+10,r+4,r+3]],15,1.73,.93,shape);
     }
-    if(heavy) {
-      d.loft(shell,[[-173,73,96],[-132,102,111],[-101,107,115]],12,1.61,.8);
-      d.loft(orange,[[-161,85,104],[-148,97,113]],12,1.61,.8);
-    }
+    const r=w+(count-1)*7, top=heavy?113:scout?70:92;
+    d.loft(shell,[[-86,r-7,r-8],[-66,r+3,r+3],[0,r+2,r+2],[top*.63,r*.87,r*.84],
+      [top*.9,r*.56,r*.53],[top,r*.21,r*.2]],18,1.92,.88);
+    d.loft(shade,[[14,r+2,r+2],[32,r+1,r],[top*.66,r*.87,r*.84]],17,1.91,.88);
+    d.loft(brass,[[9,r+4,r+3],[15,r+5,r+4]],17,1.91,.88);
+    d.loft(scout?scarlet:shade,[[21,r+3,r+3],[35,r+1,r+1]],17,1.91,.88);
+    d.at(0,-26,r+1,0,0,0,()=>{
+      d.plate(bronze,0,0,0,[[0,-83],[57,-31],[61,34],[32,56],[-32,56],[-61,34],[-57,-31]],24,5);
+      d.plate(shade,0,0,12,[[0,-74],[50,-28],[53,30],[30,49],[-30,49],[-53,30],[-50,-28]],12,5);
+      d.ridge(brass,[[-59,1,18,3],[-1,22,32,14],[32,1,21,3]]);
+      for(let i=0;i<count;i++) {
+        const y=-30+i*18;
+        for(const x of [-1,1]) d.at(x*30,y,21,0,0,-x*.69,()=>d.box(orange,0,0,0,9,29,5));
+      }
+    });
+    // Small fasteners visible from the front and back of a raised arm.
+    for(const dir of [-1,1]) d.at(dir*(r-5),-35,40,0,dir*1.25,0,()=>{
+      d.disk(bronze,0,0,0,19,14,9);
+      d.disk(gilt,0,0,9,12,7,8);
+      d.disk(graphite,0,0,14,7,4,6);
+    });
   });
 }
 
@@ -565,9 +738,11 @@ function bracer(d,s) {
     [-62,66,67],[-28,61,66],[0,64,67],[36,50,54]],12,Math.PI,.95,wrinkle);
   d.loft(graphite,[[-226,48,53],[-209,54,60],[-81,69,75],[-67,68,72]],12,Math.PI,.86);
   d.loft(webbing,[[-270,40,44],[-259,48,49],[-234,48,53],[-210,42,47]],12);
-  d.loft(iron,[[-244,49,52],[-237,49,53]],12);
+  d.loft(brass,[[-248,49,52],[-237,49,53]],12);
+  d.loft(bronze,[[-98,68,72],[-92,71,77],[-74,71,77],[-69,68,73]],12);
+  d.loft(brass,[[-95,71,77],[-88,72,78]],12);
   d.at(0,-133,0,0,s*halfPi,0,()=>{
-    d.plate(iron,0,-7,62,[[-23,-73],[23,-73],[47,53],[34,72],[-34,72],[-47,53]],17,6);
+    d.plate(bronze,0,-7,62,[[-23,-73],[23,-73],[47,53],[34,72],[-34,72],[-47,53]],17,6);
     d.box(rubber,0,8,69,57,91,9,6);
     if(s>0) {
       d.box(graphite,0,7,74,44,72,10,5);
@@ -589,11 +764,11 @@ function carbine(d,{shell,heavy,scout}) {
       d.plate(seam,10,0,6*s,[[-16,-3],[38,-25],[38,4],[-16,4]],4,1);
     });
   }
-  d.box(under,0,19,80,54,24,112,4);
+  d.box(leather,0,19,80,54,24,112,4);
   d.box(iron,0,-1,165,32,31,76,6);
   d.box(graphite,0,-8,293,59,86,207,8);
   d.box(shell,0,6,290,64,46,203,5);
-  d.box(iron,0,-27,346,64,66,100,6);
+  d.box(heavy?bronze:iron,0,-27,346,64,66,100,6);
   d.box(rubber,0,-60,348,69,21,111,5);
   d.at(0,-95,227,.21,0,0,()=>d.box(rubber,0,0,0,34,121,49,7));
   d.box(graphite,0,-65,273,21,8,68);
@@ -601,9 +776,9 @@ function carbine(d,{shell,heavy,scout}) {
   for(const s of [-1,1]) {
     d.at(s*32,0,292,0,s*halfPi,0,()=>{
       d.box(seam,0,6,1,92,25,5,4);
-      d.box(iron,0,7,4,79,15,4);
+      d.box(brass,0,7,4,79,15,4);
       d.box(graphite,31,7,8,14,18,8);
-      for(const x of [-84,82]) d.disk(iron,x,8,4,6,5,6);
+      for(const x of [-84,82]) d.disk(bronze,x,8,4,6,5,6);
       d.box(orange,-66,10,4,13,6,5);
     });
   }
@@ -611,9 +786,10 @@ function carbine(d,{shell,heavy,scout}) {
   d.box(graphite,0,0,501,61,73,226,9);
   for(const s of [-1,1]) {
     d.at(s*31,2,503,0,s*halfPi,0,()=>{
-      d.box(iron,0,0,1,208,46,5,4);
+      d.box(heavy?bronze:iron,0,0,1,208,46,5,4);
       for(let x=-86;x<=86;x+=33) d.box(seam,x,6,5,23,12,4,3);
-      for(let x=-86;x<=86;x+=16) d.box(rubber,x,-17,5,9,10,5);
+      d.box(leather,0,-17,4,204,17,7,3);
+      for(let x=-86;x<=86;x+=16) d.box(webbing,x,-17,8,9,13,4);
     });
   }
   d.box(graphite,0,34,399,39,12,431);
@@ -623,9 +799,15 @@ function carbine(d,{shell,heavy,scout}) {
   for(const s of [-1,1]) {
     const z=312+s*(scout?78:39);
     d.disk(graphite,0,79,z,33,23,14);
-    d.disk(iron,0,79,z+s*13,28,5,14);
+    d.disk(brass,0,79,z+s*13,28,5,14);
     d.disk(seam,0,79,z+s*16,24,3,14);
-    d.disk(optic,0,79,z+s*18,19,2,14);
+    d.disk(scout?glass:optic,0,79,z+s*18,19,2,14);
+  }
+  d.loft(graphite,[[99,16,16,311],[121,18,18,311]],10);
+  d.loft(bronze,[[111,18,18,311],[115,19,19,311]],10);
+  if(heavy) {
+    d.box(iron,0,-38,544,85,26,137,6);
+    for(const x of [-41,41]) d.disk(graphite,x,-26,614,17,126);
   }
   d.box(graphite,0,52,602,13,34,16,3);
   d.box(orange,0,65,608,8,9,6);
@@ -633,12 +815,16 @@ function carbine(d,{shell,heavy,scout}) {
   d.disk(graphite,-49,3,595,21,117);
   d.disk(iron,-49,3,655,22,11);
   d.disk(seam,-49,3,661,18,4);
-  d.disk(steel,-49,3,664,13,2);
+  d.disk(orange,-49,3,664,13,2);
+  d.disk(lamp,-49,3,666,6,3);
   d.disk(rubber,0,0,621,29,31);
   d.disk(iron,0,0,661,17,93);
   const bore = heavy?34:scout?26:22;
   d.disk(graphite,0,0,731,bore,109,14);
-  for(const z of [684,698,765,781]) d.disk(iron,0,0,z,bore+2,9,14);
+  for(const z of [684,698,765,781]) d.disk(z===698||z===765?brass:iron,0,0,z,bore+2,9,14);
+  if(!scout) for(let i=0;i<8;i++) {
+    d.at(0,0,733,0,0,i*Math.PI/4,()=>d.box(heavy?bronze:iron,0,bore,0,12,4,49));
+  }
   d.disk(rubber,0,0,786,bore-4,5,14);
   d.disk(seam,0,0,789,11,2,12);
 }

@@ -1,66 +1,117 @@
 import { clamp } from '../../shared/walk.js';
+import { voices } from './sound/voices.js';
 
-// Short, unsynchronised transients on the same limited master bus as the
-// valley. In the woods the report arrives back in two softer reflections.
+// Share Forest's context and master so mute, pause, recovery and browser
+// activation apply to the entire scene. Only soften overlapping peaks on
+// the combat bus, leaving room for the rest of the valley.
 export function gunfire(forest,player) {
-  function tone(hz,end,gain,seconds,pan=0,after=0,noise=false) {
-    if(!forest.ctx || forest.muted) return;
-    const c=forest.ctx,t=c.currentTime+after;
-    const src=noise ? c.createBufferSource():c.createOscillator();
-    const env=c.createGain(), stereo=c.createStereoPanner();
-    const filter=noise ? c.createBiquadFilter():src;
-    if(noise) {
-      src.buffer=forest.buffer;
-      filter.type='lowpass';
-      filter.Q.value=.7;
-      src.connect(filter);
+  const bank=voices();
+  let bus,lastBurst=-1,lastPass=-1,lastHit=-1;
+  function play(name,level,pitch=1,pan=0,delay=0,cutoff=0) {
+    const c=forest.ctx;
+    if(!c || forest.muted || c.state==='closed') return;
+    if(!bus) {
+      bus=c.createWaveShaper();
+      bus.curve=Float32Array.from({length:1025},(_,i)=>.79*Math.tanh((i-512)/404));
+      bus.connect(forest.master);
     }
-    filter.frequency.setValueAtTime(hz,t);
-    filter.frequency.exponentialRampToValueAtTime(end,t+seconds*.74);
-    env.gain.setValueAtTime(.0001,t);
-    env.gain.linearRampToValueAtTime(gain,t+.0015);
-    env.gain.exponentialRampToValueAtTime(.0001,t+seconds);
-    stereo.pan.value=clamp(pan,-1,1);
-    filter.connect(env).connect(stereo).connect(forest.master);
-    src.start(t,noise?Math.random()*3:0);
-    src.stop(t+seconds);
+    const source=c.createBufferSource(),gain=c.createGain();
+    source.buffer=bank[name](c);
+    source.playbackRate.value=pitch;
+    gain.gain.value=level;
+    let out=source;
+    if(cutoff) {
+      const filter=c.createBiquadFilter();
+      filter.frequency.value=cutoff;
+      filter.Q.value=-2;
+      out=out.connect(filter);
+    }
+    // Keep the same equal-power law even as a guard crosses dead centre.
+    if(source.buffer.numberOfChannels===1) {
+      const stereo=c.createStereoPanner();
+      stereo.pan.value=clamp(pan,-1,1);
+      out=out.connect(stereo);
+    }
+    out.connect(gain).connect(bus);
+    source.start(c.currentTime+delay);
   }
-  function clack(delay,pitch,gain) {
-    tone(pitch,pitch*.2,gain,.069,.28,delay,true);
-    tone(pitch*.27,pitch*.12,gain*.18,.036,.3,delay+.008);
-    tone(pitch*.6,280,gain*.76,.084,.08,delay+.019,true);
+  function position(point) {
+    if(!point) return {distance:0,pan:0,behind:0};
+    const dx=point.x-player.x,dz=point.z-player.z;
+    const distance=Math.hypot(dx,dz),d=Math.max(.5,distance);
+    const cos=Math.cos(player.yaw),sin=Math.sin(player.yaw);
+    return {distance,pan:(dx*cos-dz*sin)/d,behind:Math.max(0,(dx*sin+dz*cos)/d)};
   }
+  const vary=()=>.956+Math.random()*.088;
   function shot(slot,enemy) {
-    const dx=enemy?enemy.x-player.x:0,dz=enemy?enemy.z-player.z:0;
-    const d=Math.hypot(dx,dz),pan=enemy?(dx*Math.cos(player.yaw)-dz*Math.sin(player.yaw))/Math.max(1,d):.05;
-    const volume=enemy ? .49/(1+d*.062):1;
-    const pitch=(.91+Math.random()*.15)*(slot==='pistol'?1.26:enemy?.78:1);
-    tone(340*pitch,52,volume*.76,.19,pan);
-    tone(8800*pitch,320,volume*1.75,.12,pan,0,true);
-    tone(1230*pitch,190,volume*1.37,.28,pan,.009,true);
-    tone(115*pitch,46,volume*.34,.31,pan,.011);
-    tone(1900*pitch,110,volume*.23,.47,pan-.27,.076+Math.random()*.015,true);
-    tone(680*pitch,240,volume*.12,.63,pan+.46,.17,true);
-    if(!enemy) clack(.047,5900,.24);
+    if(!forest.ctx || forest.muted) return;
+    if(enemy) {
+      const {distance:d,pan,behind}=position(enemy);
+      const pitch=slot==='heavy'?.74:slot==='scout'?1.23:.97;
+      const cutoff=10500/(1+.049*d+1.55*behind);
+      play('guard',.49/(1+.056*d),pitch*vary(),pan*.87,d/343,cutoff);
+      return;
+    }
+    const pistol=slot==='pistol',now=forest.ctx.currentTime;
+    const follow=now-lastBurst<.14;
+    lastBurst=now;
+    play(slot,follow?.69:.79,(pistol?1.06:.97)*vary(),.052);
+    play('valley',follow?.188:pistol?.31:.37,(pistol?1.22:1)*vary());
+  }
+  function impact(material,point) {
+    const {distance:d,pan,behind}=position(point);
+    if(d>56) return;
+    const kind=material==='bone'?'wood':material==='ice' || material==='magic'?'metal':material;
+    play(bank[kind]?kind:'stone',.38/(1+.063*d),vary(),pan*.9,.014+d/343,11300/(1+.04*d+behind));
   }
   return {
-    shot,
-    switch:()=>clack(.083,2350,.34),
-    reload:t=>clack(0,t<.2 ? 5200:t<.3 ? 1400:t<.7 ? 1650:t<.8 ? 890:5700,t<.6?.46:.76),
-    hit(armor,kill,head) {
-      tone(armor?5500:840,260,armor?.37:.2,.135,0,.02,true);
-      if(armor) tone(head?2830:1340,head?2450:910,.086,.16,0,.012);
+    shot,impact,
+    pass(point) {
+      const now=forest.ctx?.currentTime;
+      if(now==null || now-lastPass<.145) return;
+      const {pan,distance}=position(point);
+      if(distance>1.85) return;
+      lastPass=now;
+      play('pass',.25/(.55+distance),vary(),pan*.82,.011);
+    },
+    switch() {
+      play('action',.21,.63*vary(),.26);
+      play('action',.32,1.08*vary(),.18,.143);
+    },
+    reload(t) {
+      const pitch=t<.2?1.31:t<.3?.72:t<.7?.81:t<.8?.64:1.04;
+      play('action',t<.6?.31:.44,pitch*vary(),t<.7?-.16:.25);
+      if(t>.8) play('action',.29,1.34,.19,.059);
+    },
+    hit(armor,kill,head,enemy) {
+      if(!forest.ctx || forest.muted) return;
+      if(!armor) return impact('ground',enemy);
+      // One confirmation for a chain of Stormglass hits in the same frame.
+      const now=forest.ctx.currentTime;
+      if(now-lastHit<.02) return;
+      lastHit=now;
+      const {pan}=position(enemy);
+      play('armor',head?.48:.35,(head?1.3:1)*vary(),pan*.72,.045);
       if(kill) {
-        tone(845,530,.115,.126,0,.054);
-        tone(head?1670:1110,977,.082,.14,0,.119);
+        play('action',.38,.79,pan*.22,.084);
+        play('chime',.18,head?1.5:1,0,.112);
       }
     },
-    hurt() {
-      tone(128,36,.66,.29);
-      tone(1500,350,.9,.16,-.16,.009,true);
+    hurt(enemy) {
+      const {pan}=position(enemy);
+      play('hurt',.58,vary(),pan*.54);
     },
     clear() {
-      for(const [i,f] of [587,880,1175].entries()) tone(f,f,.093,.37,0,.2+i*.075);
+      for(const [i,pitch] of [1,1.5,2].entries()) play('chime',.175,pitch,0,.22+i*.099);
+    },
+    launch() {
+      play('throw',.38,vary(),-.29);
+    },
+    burst(point) {
+      const {distance:d,pan}=position(point);
+      const level=1/(1+.032*d),delay=Math.min(.09,d/343);
+      play('thunder',.94*level,vary(),pan*.77,delay,11400/(1+.024*d));
+      play('valley',.41*level,.68,0,delay+.06);
     }
   };
 }

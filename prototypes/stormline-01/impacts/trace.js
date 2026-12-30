@@ -49,7 +49,7 @@ export function ballistics({scene,world,camera,cover}) {
   const terrain=scene.getObjectByName('valley-ground'), gates=scene.getObjectByName('gates');
   const grove=scene.getObjectByName('treegen-woods');
   const breaker=scene.getObjectByName('breaker')?.position;
-  const post=scene.getObjectByName('stormline-cover');
+  const posts=scene.getObjectByName('stormline-posts');
   const {land}=world,{trees,rocks}=land?.stormlineSurvey ?? {};
   const trunks=trees && index(trees), boulders=rocks && index(rocks);
   const forms=[], seats=[];
@@ -175,8 +175,8 @@ export function ballistics({scene,world,camera,cover}) {
     geometry(g,matrix.fromArray(seats[i]),'stone');
   }
 
-  function cases() {
-    for(const {x,y,z,w,h,d} of cover) {
+  function cases(boxes) {
+    for(const {x,y,z,w,h,d} of boxes) {
       skip.min.set(x-w/2,y,z-d/2);
       skip.max.set(x+w/2,y+h,z+d/2);
       if(!ray.intersectBox(skip,near)) continue;
@@ -217,14 +217,14 @@ export function ballistics({scene,world,camera,cover}) {
     }
   }
 
-  function trace(origin,direction,maxDistance) {
+  function trace(origin,direction,maxDistance,boxes=cover) {
     if(!(maxDistance>0)) return null;
     ray.origin.copy(origin);
     ray.direction.copy(direction).normalize();
     if(!ray.direction.lengthSq()) return null;
     material=null;
     distance=maxDistance;
-    cases();
+    cases(boxes);
     // A gate only has an image on its open side. Stop both the incoming
     // rounds and the outgoing shot against precisely that visible opening.
     gates?.traverseVisible(m=>{
@@ -266,12 +266,12 @@ export function ballistics({scene,world,camera,cover}) {
   function panel(p,n) {
     // Cover boxes set the play boundaries. Set the scar on the raised panel,
     // strap or fitting that lies on the struck face.
-    if(!post) return p;
+    if(!posts) return p;
     ray.origin.copy(p).addScaledVector(n,.09);
     ray.direction.copy(n).negate();
     distance=.16;
     material=null;
-    for(const m of post.children) if(m.isMesh) mesh(m,'metal');
+    posts.traverseVisible(m=>{ if(m.isMesh) mesh(m,'metal'); });
     return material ? ray.at(distance,point) : p;
   }
 

@@ -288,6 +288,11 @@ export function createTactics({world,cover,enemies,player,checkpoint,visible,fir
 
   function fight(a,dt) {
     const {e}=a;
+    if(e.shock>0) {
+      e.vx=e.vz=a.aim=a.rounds=0;
+      if(a.path.length) a.stuck=time+.64;
+      return;
+    }
     if(e.reload) {
       e.reload+=dt/a.weapon.load;
       if(e.reload>=1) { e.reload=0; a.ammo=a.weapon.mag; }

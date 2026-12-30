@@ -16,6 +16,7 @@ import { GATES, gate, gateApproach } from '../valley-sword-01/portals/places.js'
 import { createSkyEvent } from '../valley-sword-01/sky-event.js';
 import { createUpriver } from '../valley-sword-01/upriver.js';
 import { clearingsFor, separate } from './battlefield.js';
+import { createSlide } from './slide.js';
 
 // Use the same authored soil, approaches and trees. Only the landscape and
 // sky spectacles load here. No dens, guardians, inventory or melee systems.
@@ -64,23 +65,26 @@ export async function landscape(options) {
     const move=world.loose[name];
     world.loose[name]=(...args)=>separate(move(...args),cover);
   }
-  const footing=ctx.footing=createFooting(ctx,tumble(ctx));
+  const felt=tumble(ctx);
+  const footing=ctx.footing=createFooting(ctx,felt);
   const sky=ctx.sky=createSkyEvent(ctx);
   sky.reset();
   const river=createUpriver(ctx,footing);
   const wonders=ctx.wonders=await createWonders(ctx,features);
+  const slide=createSlide(ctx,felt);
   portals.tell({
     carry:(p,dy)=>footing.carry(p,dy),
     parted:sky.leave,
-    moved(){ world.contacts?.reset(); }
+    moved(){ slide.reset(); world.contacts?.reset(); }
   });
   const roll=new T.Quaternion(),axis=new T.Vector3(),eye=new T.Vector3();
   return {
-    world,terrain,shared,portals,footing,wonders,
+    world,terrain,shared,portals,footing,wonders,slide,
     spawn(start) {
       Object.assign(player,startPose(world,start),{hp:100,scale:1,steady:true});
       world.contacts?.reset();
       portals.reset();
+      slide.reset();
       footing.release();
       sky.reset();
       river.reset();
@@ -93,10 +97,9 @@ export async function landscape(options) {
       for(let i=ctx.targets.length-1;i>=0;i--) if(ctx.targets[i].soldier) ctx.targets.splice(i,1);
       ctx.targets.push(...enemies);
     },
-    move(side,forward,sprint,dt) {
+    move(side,forward,sprint,dt,crouch) {
       const {x,z}=player;
-      const run=sprint && !footing.airborne && !footing.ride && player.scale===1;
-      wonders.move(player,side,forward,run ? dt*1.72 : dt,false,!options.reduced);
+      slide.move(side,forward,sprint,dt,crouch);
       portals.step(x,z);
       wonders.update(dt);
       if(!wonders.inside) { sky.update(dt); river.update(dt); }

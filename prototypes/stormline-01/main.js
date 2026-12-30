@@ -90,6 +90,8 @@ for(const button of document.querySelectorAll('#tools button,#pause')) {
 
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(70,1,.045,1800);
 const player={},cover=[];
+const captureHelp=byId('capture-help');
+let capturing=false;
 let ready=false,active=false,started=false,game,valley,input,renderer,edges,last=0,elapsed=0;
 function resize() {
   if(!renderer) return;
@@ -101,27 +103,29 @@ function resize() {
 }
 addEventListener('resize',resize);
 function stats() {
-  const {index,cleared,finished}=game.state;
+  const {checkpoint,secured,finished}=game.state;
   const lost=player.hp<=0;
   heading.textContent=lost?'Downed':finished?'Valley secured':'Stormline';
-  mission.textContent=finished?'Assault complete':lost || started || index>0?
-    'Checkpoint '+String(index+1).padStart(2,'0')+' · '+CHECKPOINTS[index].name:'Assault the valley';
+  mission.textContent=finished?'Assault complete':lost || started || checkpoint || secured.size?
+    CHECKPOINTS[checkpoint].name+' · '+secured.size+' / '+CHECKPOINTS.length+' secured':'Assault the valley';
   play.querySelector('span').textContent=lost?'Retry checkpoint':finished?'Explore':started?'Resume':'Deploy';
-  retry.hidden=!started || lost || cleared;
-  reset.hidden=index===0 && !cleared;
-  byId('controls').hidden=false;
+  confirmReset(false);
 }
 function confirmReset(open) {
   byId('confirm').hidden=!open;
   play.hidden=open;
-  retry.hidden=open || !started || player.hp<=0 || game.state.cleared;
-  reset.hidden=open || (game.state.index===0 && !game.state.cleared);
+  retry.hidden=open || !started || player.hp<=0 || game.state.finished;
+  reset.hidden=open || (!game.state.checkpoint && !game.state.secured.size);
+  captureHelp.hidden=true;
+  byId('controls').hidden=open;
   if(open) byId('cancel').focus();
 }
 function pause() {
+  capturing=false;
   if(!active) return;
   active=false;
   input.clear();
+  game.cancel();
   if(document.pointerLockElement===canvas) document.exitPointerLock();
   document.body.classList.remove('walking');
   forest.pause();
@@ -145,37 +149,56 @@ function markDestination(id) {
   for(const node of document.querySelectorAll('#destinations [aria-current]')) node.removeAttribute('aria-current');
   byId('to-'+id)?.setAttribute('aria-current','location');
 }
-function deploy(index) {
-  game.deploy(index);
+function deploy(index,fresh=false) {
+  game.deploy(index,fresh);
   input?.clear();
   atCheckpoint();
   last=0;
 }
+function denied() {
+  if(!capturing) return;
+  capturing=false;
+  captureHelp.hidden=false;
+  byId('controls').hidden=true;
+}
+// Register before walkingControls so it sees a successful request as active.
+// Losing lock, blur and hidden tabs still use its usual pause path.
+document.addEventListener('pointerlockchange',()=>{
+  if(!capturing || document.pointerLockElement!==canvas) return;
+  capturing=false;
+  begin(false);
+});
+document.addEventListener('pointerlockerror',denied);
 function begin(capture) {
-  if(!ready || active || document.querySelector('dialog[open]')) return;
-  if(player.hp<=0) deploy(game.state.index+Number(game.state.cleared));
+  if(!ready || active || capturing || document.hidden || !byId('confirm').hidden ||
+      document.querySelector('dialog[open]')) return;
   showOptions(false);
-  confirmReset(false);
+  canvas.focus({preventScroll:true});
+  if(capture && canvas.requestPointerLock && document.pointerLockElement!==canvas) {
+    // Keep the entire simulation paused until the browser grants mouse look.
+    capturing=true;
+    try { canvas.requestPointerLock()?.catch(denied); } catch { denied(); }
+    return;
+  }
+  if(player.hp<=0) deploy();
+  captureHelp.hidden=true;
   last=0;
   active=started=true;
   document.body.classList.add('walking');
-  canvas.focus({preventScroll:true});
-  if(capture && canvas.requestPointerLock) {
-    try {canvas.requestPointerLock()?.catch(()=>{});} catch { /* Drag to turn. */ }
-  }
   forest.start();
 }
-play.onclick=()=>begin(!touch);
-retry.onclick=()=>{deploy(game.state.index);begin(!touch);};
+play.onclick=e=>begin(!touch && e.detail>0);
+retry.onclick=e=>{deploy();begin(!touch && e.detail>0);};
 reset.onclick=()=>confirmReset(true);
 byId('cancel').onclick=()=>{confirmReset(false);reset.focus();};
-byId('fresh').onclick=()=>{
-  save('checkpoint',CHECKPOINTS[0].id);
-  deploy(0);
-  begin(!touch);
+byId('fresh').onclick=e=>{
+  deploy(0,true);
+  stats();
+  begin(!touch && e.detail>0);
 };
 const enterIfRequested=enterShortcut(canvas,play);
 addEventListener('keydown',e=>{
+  if(e.code==='Escape') capturing=false;
   if(e.code==='Escape' && !settings.hidden) {showOptions(false);options.focus();}
   else if(e.code==='Escape' && !byId('confirm').hidden) byId('cancel').click();
   if(e.code==='KeyR' && !e.repeat && ready && !active && !player.hp && !document.querySelector('dialog[open]')) begin(!touch);
@@ -228,32 +251,24 @@ async function boot() {
   resize();
   const extraHigh=quality.value===EXTRA_HIGH;
   const context={scene,camera,renderer,forest,player,cover,touch,extraHigh,reduced,save,fail,
-    checkpoints:CHECKPOINTS,quality:extraHigh?'high':quality.value,
+    checkpoints:CHECKPOINTS,saved:read('checkpoint'),quality:extraHigh?'high':quality.value,
     bruise:({damage})=>game?.hurt(damage),hurt:({damage})=>game?.hurt(damage)};
   valley=await landscape(context);
   game=assault(context,valley);
-  const saved=read('checkpoint'),complete=saved==='complete';
-  const index=complete ? CHECKPOINTS.length-1:Math.max(0,CHECKPOINTS.findIndex(c=>c.id===saved));
-  game.deploy(index,false,complete);
   const place=destinations.find(d=>d.id===args.get('start'));
-  if(place?.start) game.travel(place.start);
+  game.travel(place?.start);
   await valley.world.prepareTrees(player);
 
   input=controls({canvas,touch,player,active:()=>active,begin,pause,mute,guns:game.guns,
-    jump:()=>valley.wonders.jump(),
-    advance() {
-      if(!game.advance()) return;
-      input.clear();
-      atCheckpoint();
-      last=0;
-    }
+    jump:()=>valley.wonders.jump()
   });
   mountTravel({destinations,initial:place?.id ?? 'checkpoint',touch,active:()=>active,hold,
     choose(start,capture,id) {
       input.clear();
-      if(!player.hp) deploy(game.state.index+Number(game.state.cleared));
+      if(!player.hp) deploy();
       markDestination(id);
       game.travel(start);
+      stats();
       begin(capture);
     }
   });

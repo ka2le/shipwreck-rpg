@@ -27,7 +27,7 @@ function stride(foot,s,state,cycle,contact,run,walk,yaw,low) {
   const travel=phase<contact ? (.5*contact-phase)*cycle
     : -.5*reach*cos(PI*swing)-(1-contact)*cycle*.095*sin(2*PI*swing);
   const c=cos(yaw), b=sin(yaw);
-  const width=mix(.178,.128,walk), lead=mix(.138,.015,walk);
+  const width=mix(.178+state.brace,.128,walk), lead=mix(.138,.015,walk);
   const forward=(state.vz*c+state.vx*b)/(state.speed||1);
   const toe=clamp((phase/contact-.65)/.35)*(phase<contact?1:1-ease(0,.43,swing));
   const kick=sin(PI*clamp(swing/.78));
@@ -74,8 +74,11 @@ function stance(rig,e,state,dt,t) {
   const bob=.5-.5*cos(wave*2);
   const sway=cos(wave)*walk;
   const breath=sin(t*2.35);
-  pelvis.position.set(.033*sway+.009*sin(t*1.27)+.026*low,
-    mix(.913+breath*.004+walk*(bob*(.038+.043*run)-.049-.073*run),.402,low),
+  // The gunner plants wider, while a scout gets lower over the forward foot.
+  state.brace=(e.role==='heavy'?.048:.019)*state.alert;
+  const settle=(e.role==='scout'?.038:.017)*state.alert*(1-walk);
+  pelvis.position.set(.033*sway+.009*sin(t*1.27)+.026*low+.42*settle,
+    mix(.913-settle+breath*.004+walk*(bob*(.038+.043*run)-.049-.073*run),.402,low),
     -.024-.094*low);
   rotate(pelvis.quaternion,.052+.08*run+low*.34,yaw-.105*sin(wave)*walk,.034*sway);
   stride(state.feet[0],1,state,cycle,contact,run,walk,yaw,low);
@@ -115,7 +118,7 @@ function magazineDrill(rig,r) {
 function carry(rig,e,state,t) {
   const {pelvis,chest,head,weapon,left,right}=rig;
   const {alert,low,walk,run,sway,swing}=state;
-  const heavy=e.role==='heavy';
+  const heavy=e.role==='heavy', scout=e.role==='scout';
   const load=ease(0,.18,e.reload)-ease(.81,1,e.reload);
   const ready=alert*(1-low)*(1-.83*run)*(1-load);
   const hit=sin(PI*Math.sqrt(1-e.hit))*e.hit*(heavy?.73:1);
@@ -123,14 +126,15 @@ function carry(rig,e,state,t) {
   const side=e.index%2?-1:1;
   const pitch=e.pitch*(1-low*.85)*(1-.56*load);
   const breath=sin(t*2.35);
-  const tilt=.095+.068*alert+.13*run+.535*low-pitch*.7-.21*hit-.034*recoil;
-  rotate(chestQ,tilt,.077+.065*swing+hit*side*.17,-.045*sway+.108*hit*side+.019*breath);
+  const bank=state.vx*.028*run*(scout?1:.7);
+  const tilt=.095+(scout?.13:.079)*alert+.13*run+.535*low-pitch*.7-.23*hit-.043*recoil;
+  rotate(chestQ,tilt,.077+.065*swing+hit*side*.17,-bank-.045*sway+.108*hit*side+.019*breath);
   chest.quaternion.copy(inv.copy(pelvis.quaternion).invert()).multiply(chestQ);
 
   head.position.set(-.043*ready,.45-.049*ready-.022*low,.026);
-  rotate(head.quaternion,.05-.9*pitch+.42*low+.36*load-.3*hit+.027*swing,
-    (1-alert)*(.38*sin(.98*t)+.18*sin(1.83*t))+.08*load+.12*hit*side,
-    .1*ready+.08*hit*side).premultiply(inv.copy(chestQ).invert());
+  rotate(head.quaternion,.05-.9*pitch+.42*low+.36*load-.3*hit+.027*swing-.04*recoil,
+    (1-alert)*(.38*sin(.98*t)+.18*sin(1.83*t))+.08*load+.12*hit*side+.63*bank,
+    .1*ready+.08*hit*side-.4*bank).premultiply(inv.copy(chestQ).invert());
 
   const lowered=1-ready;
   const dip=.52*lowered+.19*walk+.045*low;
@@ -146,7 +150,13 @@ function carry(rig,e,state,t) {
   arm(right,-1,target,.68+.28*ready+.29*run);
 }
 
-export function animateSoldier(rig,e,dt,time,normal=up) {
+export function animateSoldier(rig,e,dt,time,normal=up,range=0) {
+  // Only swap the rendering. Joint matrices keep driving hit tests and sight
+  // checks at all ranges, including the frame that wakes a distant squad.
+  const distant=range>(rig.sentry.visible?44:49) && !e.alert && !e.dead &&
+    !e.crouch && !e.hit && !e.reload && hypot(e.vx,e.vz)<.05;
+  rig.sentry.visible=distant;
+  rig.pelvis.visible=!distant;
   let state=states.get(rig);
   if(!state) {
     state=stateFor(e);

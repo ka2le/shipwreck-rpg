@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#11181e">
-  <meta name="description" content="Storm the occupied valley. Flank armored squads and advance checkpoint by checkpoint through the living landscape.">
+  <meta name="description" content="Run through the occupied valley, avoid crossfire and take the guarded positions in any order.">
   <link rel="icon" href="../../assets/mark.svg">
   <title>Stormline – Assault the valley · Shipwreck RPG</title>
   <link rel="stylesheet" href="../../site/grove.css">
@@ -32,11 +32,14 @@
         <option value="low">Balanced</option><option value="phone">Light</option>
       </select></label>
       <label>Look speed <input type="range" min="0.35" max="2.5" step=".05" value="1" id="speed"></label>
-      <p class="keyboard">WASD to move, Shift to sprint, C to crouch and Space to jump. Look with the mouse or arrows.</p>
+      <p class="keyboard">WASD to move, Shift to sprint, C to crouch or slide during a sprint and Space to jump. Look with the mouse or arrows.</p>
       <p class="keyboard">Hold left click or F to fire. Hold right click or Q for sights. R reloads. Switch weapons with 1, 2 or the wheel.</p>
-      <p class="keyboard">Press E after clearing a squad to deploy. T opens Teleport. M mutes sound. Esc pauses.</p>
-      <p class="touch">Drag left to move, farther to sprint. Drag on the right or on Fire to aim. Tap Sights to zoom.</p>
-      <p>Break contact for four seconds to heal. Your last secured checkpoint stays unlocked between visits.</p>
+      <p class="keyboard">Hold G to aim a Stormglass grenade. Release to throw or switch weapons to cancel.</p>
+      <p class="keyboard">T opens Teleport. M mutes sound. Esc pauses.</p>
+      <p class="touch">Drag left to move, farther to sprint. Tap Crouch while sprinting to slide. Drag on the right or on Fire to aim. Tap Sights to zoom.</p>
+      <p class="touch">Drag Storm to aim a Stormglass grenade. Release to throw or tap Swap to cancel.</p>
+      <p>Take positions in any order. The arrow points to the nearest squad. Cleared posts stay secure between visits.</p>
+      <p>Break contact for four seconds to heal.</p>
     </section>
   </header>
   <main>
@@ -49,8 +52,9 @@
       <button id="reset" hidden>New assault</button>
       <div id="confirm" hidden>Restart from the first checkpoint? <button id="fresh">Restart</button><button id="cancel">Cancel</button></div>
     </div>
+    <p id="capture-help" hidden role="alert">Mouse capture failed. Click the scene to retry or use WASD and the arrow keys.</p>
     <p id="controls" hidden>
-      <span class="keyboard"><kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>Click</kbd> Fire &nbsp; <kbd>Right click</kbd> Aim &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>1 / 2</kbd> Swap</span>
+      <span class="keyboard"><kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>C</kbd> Crouch / Slide &nbsp; <kbd>Click</kbd> Fire &nbsp; <kbd>Right click</kbd> Aim &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>1 / 2</kbd> Swap &nbsp; <kbd>G</kbd> Grenade</span>
       <span class="touch">Move on the left · Look on the right · Hold Fire</span>
     </p>
     <section id="error" hidden role="alert">
@@ -76,14 +80,18 @@
       <div class="bar"><i></i></div>
     </div>
     <div id="arm">
+      <span id="storm-charge" class="keyboard" aria-label="Stormglass grenade">
+        <svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1 18 10 10 23 2 10Z M10 1 7 11 10 23 13 10Z M2 10 7 11 13 10 18 10"/></svg>
+        <span>G</span>
+      </span>
       <div><b id="ammo"></b> <span id="capacity"></span></div>
       <div class="bar"><i></i></div>
       <div id="gun"></div>
     </div>
-    <button id="advance" hidden><kbd class="keyboard">E</kbd> <span></span></button>
     <button id="pause" class="glass" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
     <div class="touch" id="touch">
       <button id="fire">Fire</button><button id="aim" aria-pressed="false">Sights</button>
+      <button id="storm" aria-label="Stormglass grenade">Storm</button>
       <button id="reload">Reload</button><button id="swap">Swap</button>
       <button id="jump">Jump</button><button id="duck" aria-pressed="false">Crouch</button>
     </div>
