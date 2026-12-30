@@ -31,11 +31,11 @@ async function horizon(renderer) {
 export async function nursery(Q,renderer){
   if(Q.name==='phone')return plants(Q);
   const mode=new URLSearchParams(globalThis.location?.search).get('crowns');
-  const detailed=Q.fullWorld && Q.extraHigh && mode!=='classic' && mode!=='shade';
+  const extra=Q.fullWorld && Q.extraHigh;
   const [art,sheet,sprays]=await Promise.all([
     plants(Q),
     horizon(renderer).catch(error=>console.warn('Using side views for the distant forest.',error)),
-    detailed && new THREE.TextureLoader().loadAsync(new URL('./models/willow-sprays.webp',import.meta.url).href)
+    extra && mode==='sprays' && new THREE.TextureLoader().loadAsync(new URL('./models/willow-sprays.webp',import.meta.url).href)
       .catch(error=>console.warn('Using the original willow portraits.',error)),
   ]);
   if(sheet){
@@ -49,6 +49,7 @@ export async function nursery(Q,renderer){
     art.plates.willow={kind:species.indexOf('willow'),sprays};
   }
   art.plates.boughLight=mode==='shade';
+  art.plates.fine=extra && !['classic','shade','sprays'].includes(mode);
   art.plates.parallax=trial(3);
   return art;
 }

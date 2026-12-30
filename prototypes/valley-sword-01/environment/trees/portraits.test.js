@@ -41,6 +41,28 @@ test('only Extra High in Full world relights the middle portraits, keeping the s
   }
 });
 
+test('finer Extra High sampling keeps the original atlas, geometry and optional orbit separate', ()=>{
+  for(const [fullWorld,extraHigh,fine,parallax] of [
+    [true,true,true,false],[true,true,true,true],[true,true,false,false],[true,false,true,false],[false,true,true,false],
+  ]) {
+    const plates={fine,parallax,frames:[{half:8,low:0,high:13}],colour:new THREE.Texture(),relief:new THREE.Texture()};
+    const cards=createCards({parent:new THREE.Group(),kinds:[{broad:true,traits:BROAD}],plates,
+      shared:{},Q:{name:'high',a2c:true,fullWorld,extraHigh},loaded:[1],show:[36,54]}).next().value;
+    const {mesh}=cards.put([16,0,.5,0, 0,13,0,0, 1,1,0,0, 0,0,0,1]);
+    cards.update(0,100);
+    const {geometry,material}=mesh;
+    assert.equal(material.defines.FINE_TREE,fullWorld && extraHigh && fine ? 1 : undefined);
+    assert.equal(material.defines.TREE_DEPTH,parallax ? 1 : undefined);
+    assert.equal(material.uniforms.uPlate.value,plates.colour);
+    assert.equal(material.uniforms.uRelief.value,plates.relief);
+    assert.equal(material.uniforms.uWillow,undefined);
+    cards.update(0,500);
+    assert.equal(mesh.material.defines.FINE_TREE,undefined);
+    assert.equal(mesh.geometry,geometry);
+    cards.dispose();
+  }
+});
+
 test('four willow views share the same side batches and stay off the horizon', async()=>{
   const file=await readFile(new URL('./models/willow-sprays.webp',import.meta.url));
   assert.equal(file.toString('ascii',8,16),'WEBPVP8X');

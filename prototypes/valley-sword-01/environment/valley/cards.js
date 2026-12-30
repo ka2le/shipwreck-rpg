@@ -50,7 +50,7 @@ uniform vec2 uShow, uGone, uAxis; uniform vec4 uTintA[KINDS], uTintB[KINDS], uTr
 #ifdef FIT_TREE
   uniform sampler2D uEdges;
 #endif
-#ifdef TREE_DEPTH
+#if defined(TREE_DEPTH) || defined(FINE_TREE)
   varying vec4 vOrbit;
 #endif
 #ifdef STREAMED
@@ -87,7 +87,7 @@ void main(){
     float k = floor(u + .5 + (rnd - .5)*.4), next = k;
   #else
     float k = floor(u), next = k + 1.;
-    #ifdef TREE_DEPTH
+    #if defined(TREE_DEPTH) || defined(FINE_TREE)
       // Outside the angular transition only one view contributes. Put
       // that view first so a single depth and colour pair is enough.
       if(u-k>=.66) k=next;
@@ -127,6 +127,13 @@ void main(){
     #ifdef WILLOW_KIND
       if(kind==WILLOW_KIND)vOrbit.w=strength;
     #endif
+  #elif defined(FINE_TREE)
+    vOrbit=vec4(0.);
+  #endif
+  #ifdef FINE_TREE
+    // Let tiny trees merge into the distant wood. The optional orbit
+    // uses xyz independently of the size of the detail in the picture.
+    vOrbit.w=smoothstep(.02,.066,sy/max(1.,far))*(1.-smoothstep(230.,400.,far));
   #endif
   vec3 at = vec3(instanceMatrix[2].z + .5, across*.99, .004 + .992*position.y);
   vUv = vec4((at.x + at.y*over.x)/float(KINDS), (row.x + at.z)/VIEWS, (at.x + at.y*over.y)/float(KINDS), (row.y + at.z)/VIEWS);
@@ -182,7 +189,7 @@ void main(){
 const FRAGMENT=/* glsl */`
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
 uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
-#ifdef TREE_DEPTH
+#if defined(TREE_DEPTH) || defined(FINE_TREE)
   varying vec4 vOrbit;
   #ifdef WILLOW_KIND
     uniform sampler2D uWillow;
@@ -208,7 +215,22 @@ uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
         paint=mix(paint,spray,vOrbit.w);
       }
     #endif
-    relief=textureGrad(uRelief,uv,dx,dy);
+    #ifdef FINE_TREE
+      // Keep the original coverage. Inside a spray, read its colour and
+      // normal from a finer mip without undersampling the cutout edges.
+      float inside=vOrbit.w*smoothstep(.55,.93,paint.a)*(1.-smoothstep(.001,.012,paint.r-paint.g));
+      float width=1.-.39*inside;
+      relief=textureGrad(uRelief,uv,dx*width,dy*width);
+      if(inside>0.){
+        vec3 fine=textureGrad(uPlate,uv,dx*width,dy*width).rgb;
+        // The relief alpha identifies leaves from the same shoot. Retain
+        // the local variation without shifting a species' overall tint.
+        float branch=relief.a-textureGrad(uRelief,uv,2.*dx,2.*dy).a;
+        paint.rgb=mix(paint.rgb,fine*(1.+clamp(1.38*branch,-.32,.36)),inside);
+      }
+    #else
+      relief=textureGrad(uRelief,uv,dx,dy);
+    #endif
   }
 #endif
 #ifdef STREAMED
@@ -234,7 +256,7 @@ uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
   }
 #endif
 void main(){
-  #ifdef TREE_DEPTH
+  #if defined(TREE_DEPTH) || defined(FINE_TREE)
     // Keep roots fixed. Hold the original texture footprint through
     // a sidestep so a change in relief never changes the mip choice.
     float orbit=vOrbit.z*smoothstep(.12,.48,vSpot.y/vSpot.w);
@@ -253,7 +275,7 @@ void main(){
   q.x = .5 + (q.x - .5)*vBoth.x;
   #ifndef ONE_VIEW
     // Walking around a tree, one portrait passes its sprays on to the next, a few at a time.
-    #ifdef TREE_DEPTH
+    #if defined(TREE_DEPTH) || defined(FINE_TREE)
     if(vBoth.z>0.){
       vec4 t2,q2;
       float surface2;
@@ -266,7 +288,7 @@ void main(){
     vec2 give = clamp((min(vec2(1.), 1.6*vec2(1. - vBoth.z, vBoth.z))*1.14 - vec2(q.a, q2.a))/.14, 0., 1.);
     t.a *= give.x; t2.a *= give.y;
     float k = step(t.a, t2.a); t = mix(t, t2, k); q = mix(q, q2, k);
-    #ifdef TREE_DEPTH
+    #if defined(TREE_DEPTH) || defined(FINE_TREE)
       surface=mix(surface,surface2,k);
       #ifdef BOUGH_LIGHT
         view=mix(view,vec3(uv2,vBoth.y),k);
@@ -316,7 +338,7 @@ void main(){
       tint*=mix(vec3(1.),shade,vOrbit.z);
     #elif defined(WILLOW_KIND)
       tint*=mix(vec3(1.),vec3(.83,.9,.95)+.24*smoothstep(.43,.78,q.b),vOrbit.z);
-    #elif defined(TREE_DEPTH)
+    #elif defined(TREE_DEPTH) && !defined(FINE_TREE)
       // Cooler, recessed foliage under each bough, sunlight at the tips.
       float outer=smoothstep(.39,.75,q.b+.62*(q.b-surface));
       vec3 shade=mix(vec3(.33,.46,.54),vec3(1.34,1.30,1.16),outer);
@@ -381,6 +403,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const boughs=canopy && Q.extraHigh && plates.boughLight;
   const willow=canopy && Q.extraHigh ? plates.willow : null;
   const sideFeatures={...(strip && {FIT_TREE:1}),...((parallax || boughs || willow) && {TREE_DEPTH:1}),
+    ...(canopy && Q.extraHigh && plates.fine && {FINE_TREE:1}),
     ...(boughs && {BOUGH_LIGHT:1}),...(willow && {WILLOW_KIND:willow.kind})};
   if(willow)uniforms.uWillow={value:willow.sprays};
   if(strip) uniforms.uEdges={ value:strip.bounds };
