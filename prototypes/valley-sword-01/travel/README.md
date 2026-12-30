@@ -11,7 +11,7 @@ This link uses the [same game](../README.md) with one extra control. It reads th
 
 ## Performance comparisons
 
-Start at the [willows](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank) and step sideways with **A** or **D**. Press **R** to repeat. **T** changes the destination and keeps the comparisons active. The links use the same saves and display preferences as a regular Teleport visit.
+Compare the [ordinary walk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low) with [all comparisons](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low&trials=all) at the willows on Balanced. Step sideways with **A** or **D**. Press **R** to repeat. **T** changes the destination and keeps the comparisons active.
 
 | Try | Watch for |
 | --- | --- |
@@ -20,12 +20,10 @@ Start at the [willows](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-s
 | [09 · Adaptive resolution](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=09) and [10 · With sharpening](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=09,10) | Walk past the fallen trunk. Under sustained load, the world can drop to 90% or 80% in each dimension. The hands and controls stay sharp. The filter only applies at reduced resolution. |
 | [12 · Rimefold crest](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rime-crest&quality=low&trials=12) | Wait three seconds, press **R** and walk over the crest and back. Check the skyline for missing crowns. Only the Rimefold trail tests whole stands against the drawn ground. Storms and portal views skip the test. |
 | [13 · Prepare a den ahead](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=low&trials=13) | Immediately hold **W** for five seconds downhill. Reverse, then repeat. The game can prepare one family up to two seconds ahead along your path. |
-| [14 · Direct edge smoothing](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=14) | Try Balanced or Light and turn past the ferns. Look at fine edges on the hands and leaves. |
-| [15 · Compressed distant trees](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&trials=15) | Watch the treeline for loss of colour or detail. Supported devices can use a smaller texture in graphics memory. The download can be larger. |
+| [15 · Compressed distant trees](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=low) | On by default on supported devices at Balanced or higher. Compare the treeline with the [original WebP](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=low&trials=off). The game falls back to WebP if compression is unavailable. |
 | [16 · Turning margin](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=16) | With Frame warp on, turn quickly and reverse. Watch the outer edges of the picture. |
-| [22 · Distant view blending](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&trials=22) | Look uphill and turn across the horizon. Check for sudden changes where the tree portraits blend. |
 
-Combine numbers with commas in `trials=`, or try [trees](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=trees) (02, 03), [frames](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=frames) (09, 10, 16) or [all](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=all). Remove the `trials` parameter to return to the ordinary view. No comparison changes your saved quality setting.
+Combine numbers with commas in `trials=`, or add [trees](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low&trials=trees) (02, 03) or [frames](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&quality=low&trials=frames) to the standard compressed horizon. `trials=all` includes 02, 03, 09, 10, 12, 13, 15 and 16. Remove `trials` to return to the ordinary view. Use `trials=off` to turn off every comparison, including the compressed horizon. No comparison changes your saved quality setting.
 
 ## Growing the sword
 

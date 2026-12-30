@@ -31,7 +31,9 @@ Can you see the depth between crowns as you move? Start at the [shipwreck](https
 
 When a whole block is farther away than 260 m in Balanced or 420 m in High, [Full world](world.js) blends three pictures from a single sheet. It holds twelve directions around each tree at elevations of 0°, 36° and 72°. The [bake](horizon-bake.mjs) measures the cover above each branch. The sun, snow and autumn colour still change during play. These distant crowns keep one pair of triangles per tree. A few branches may change shape where the larger side portraits take over. Light, separate studies and walks where the sheet fails to load keep the old distant views.
 
-The sheet adds 290 kB to the download and about 4.2 MiB of RGBA texture memory including mipmaps. Each distant fragment takes three samples from it in place of two from the large colour and relief sheets. In Chromium on Intel UHD 630 at 1280 × 720, Balanced submitted the same 35,847 distant trees in 66 draws at Moonbell ridge and 24,159 in 48 draws at the shipwreck before and after the change.
+Balanced and above now load the distant colour sheet as BC3 by default in both Full world and Teleport. All 11 mip levels use 1.06 MiB of GPU memory compared with 4.22 MiB for RGBA. The cold download grows from 290 to 532 kB. Without S3TC or gzip decoding, or if the compressed sheet fails to load, the game uses the existing WebP. Compare the [default overlook](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=low) with the [WebP version](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=low&trials=off). Fine edges may differ.
+
+Each distant fragment takes three samples from the sheet in place of two from the large colour and relief sheets. In Chromium on Intel UHD 630 at 1280 × 720, Balanced submitted the same 35,847 distant trees in 66 draws at Moonbell ridge and 24,159 in 48 draws at the shipwreck before and after the change.
 
 ## Looking between the willows
 
@@ -41,8 +43,6 @@ Does a sidestep reveal depth in the hanging branches? Open [Willows across the s
 | --- | --- |
 | [02 · Fitted outlines](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=02) | Blocks within 68 m use eight joined strips per portrait. Each seam encloses both adjacent views, including the mirrored one. Ten source pixels of padding allow for filtering. Farther blocks retain two triangles per tree. |
 | [03 · Depth](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=03) | Each visible side view follows its own relief as the eye moves. Roots stay put. Outer leaves catch more light and recessed sprays cool in the shade. Movement fades with angular size and near the edge. A single view costs three texture reads where depth is active, rising to six in a transition. A flat depth sample can stretch a thin branch or miss a leaf hidden from both sides. |
-| [15 · Compressed horizon](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&trials=15) | Only the distant colour sheet changes. All 11 mip levels use 1.06 MiB of BC3 data in place of 4.22 MiB of RGBA. The cold download grows from 290 to 532 kB. Without S3TC or gzip decoding, or if the sheet fails to load, the game uses the existing WebP. Fine edges may differ. |
-| [22 · Two uphill views](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&trials=22) | Skip the third horizon sample when its weight is exactly zero. The branch cost more than it saved on the test GPU. This stays out of the paired tree comparison. |
 
 In an isolated 1280 × 720 Chromium WebGL test on Intel UHD 630, 1,400 mixed portraits took a median 2.78 ms with rectangles, 2.24 ms with four bands, 2.12 ms with eight, 3.10 ms with depth alone and 2.71 ms with eight bands and depth. Seven large portraits cost 0.65 ms with rectangles and 0.74 ms with both changes. These short GPU samples measure the tree pass alone. Terrain, shadows and the rest of play change the result.
 
@@ -68,7 +68,7 @@ The opening fetched 6.42 → 18.92 MB by readiness and 42.43 → 54.94 MB throug
 
 ## Reproducing the assets
 
-The game uses the checked-in GLBs and WebP files. The [MIT notice](models/TreeGen-LICENSE.txt) and each base recipe are also embedded in the GLBs. The generator is [ProcThreeTree v2.28.0](https://github.com/SamG-Coder/ProcThreeTree/tree/v2.28.0), commit `478bc102ddba6151a5f59dba212fcb350ad288f1`.
+The game uses the checked-in GLBs, WebP files and BC3 sheet. The [MIT notice](models/TreeGen-LICENSE.txt) and each base recipe are also embedded in the GLBs. The generator is [ProcThreeTree v2.28.0](https://github.com/SamG-Coder/ProcThreeTree/tree/v2.28.0), commit `478bc102ddba6151a5f59dba212fcb350ad288f1`.
 
 Use Node 24 in a disposable copy of the repository after `npm ci`. Enter this `environment/trees` directory and install the offline tools there. This keeps the generator's Three.js separate from the game's version.
 
@@ -81,6 +81,6 @@ node bake.mjs
 node fit.mjs
 ```
 
-After changing the distant sheet, run `python compress.py` with Pillow 13 to encode the trial's BC3 mip chain. The checked-in `edges.json` and `horizon.bc3` are the outputs of the two offline conversions.
+After changing the distant sheet, run `python compress.py` with Pillow 13 to encode its BC3 mip chain. The checked-in `edges.json` and `horizon.bc3` are the outputs of the two offline conversions.
 
 Every recipe in [models](models) except the shared [generator](models/generate.mjs) writes its own adjacent GLB. Substitute the corresponding filename for cedar. The [three lake models](../../../treegen-02/models/trees.mjs) stay with their original recipe in Test 2. Run [the bake](bake.mjs) after changing any valley form or the Elder. It reads those GLBs, packs the beech grain and renders the side views, relief, skyline, distant crowns and dimensions. Use `node bake.mjs --horizon` to rebuild only the distant crowns. Copy back only the changed assets and recipes. The game has no generator dependency.

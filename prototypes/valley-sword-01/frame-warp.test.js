@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Scene } from 'three';
 import { createFrameWarp, framePressure } from './frame-warp.js';
 import { worldScale } from './world-scale.js';
-import { createEdges } from './edges.js';
 
 test('use missed refreshes, recover on time and recognise a fast display', () => {
   const pace = framePressure();
@@ -171,31 +170,4 @@ test('a wider border ahead of a turn catches a missed corner, and a reversal saf
   assert.equal(turn(false,false),'direct');
   assert.equal(turn(true,false),'warp');
   assert.equal(turn(true,true),'direct');
-});
-
-test('edge pass samples the full-size colour target, resizes and falls back when unsupported', () => {
-  let width=960, complete=true, copies=0;
-  const renderer={
-    info:{autoReset:true,render:{}},autoClear:true,
-    getDrawingBufferSize:v=>v.set(width,540),target:null,
-    getRenderTarget(){ return this.target; }, setRenderTarget(t){ this.target=t; },
-    getContext:()=>({FRAMEBUFFER_COMPLETE:true,checkFramebufferStatus:()=>complete}),
-    copyFramebufferToTexture(){ copies++; },
-    render(){ assert.equal(this.target,null); }
-  };
-  const edges=createEdges(renderer,true);
-  for (width of [960,960,640]) {
-    edges.begin();
-    assert.equal(renderer.target.width,width);
-    assert.ok(renderer.target.isXRRenderTarget && renderer.target.depthBuffer);
-    edges.draw();
-  }
-  assert.equal(copies,0);
-  width=800;
-  complete=false;
-  edges.begin();
-  assert.equal(renderer.target,null);
-  edges.draw();
-  assert.equal(copies,1);
-  edges.dispose();
 });

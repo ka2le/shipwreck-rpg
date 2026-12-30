@@ -2,14 +2,17 @@
 const groups={
   trees:[2,3],
   frames:[9,10,16],
-  all:[2,3,9,10,12,13,14,15,16,22],
+  all:[2,3,9,10,12,13,15,16],
 };
 
 export function selectedTrials(search) {
-  const enabled=new Set();
+  // The supported Full world profiles now use the compressed horizon.
+  // Keep the previous WebP path available for a direct visual comparison.
+  const enabled=new Set([15]);
   for(const list of new URLSearchParams(search).getAll('trials')) {
     for(const entry of list.toLowerCase().split(',')) {
       const name=entry.trim();
+      if(name==='off') return new Set();
       if(Object.hasOwn(groups,name)) for(const id of groups[name]) enabled.add(id);
       else if(/^\d+$/.test(name) && groups.all.includes(Number(name))) enabled.add(Number(name));
     }

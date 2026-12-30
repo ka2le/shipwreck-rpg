@@ -61,6 +61,7 @@ test('old firing-line links still visit their own clutch, with just one menu cho
 test('searches lead to the changed places by action or appearance',()=>{
   const searches={
     'tree trials':'willow-bank','terrain culling':'rime-crest','wildlife streaming':'overlook',
+    'compressed trees':'overlook',
     'fourth stone':'fourth-stone','ghost hare':'fourth-stone','mushroom circle':'fairy-ring',
     'slow motion':'fairy-ring','briar socket':'fairy-ring','fang edge':'fairy-ring',
     'sword guard':'sword','moonbell meadow':'moss','frostrose emerald':'frostrose','running jump':'hare',

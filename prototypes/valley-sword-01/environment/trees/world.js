@@ -35,7 +35,7 @@ export async function nursery(Q,renderer){
   ]);
   if(sheet){
     sheet.flipY=false;
-    art.plates.horizon={sheet,vertexShader,fragmentShader:trial(22)?'#define SKIP_EMPTY_VIEW\n'+fragmentShader:fragmentShader};
+    art.plates.horizon={sheet,vertexShader,fragmentShader};
   }
   if(trial(2))art.plates.strip=treeStrip();
   art.plates.parallax=trial(3);
@@ -100,15 +100,8 @@ const fragmentShader=/* glsl */`
   uniform vec3 uSunC;
   ${TURN} ${SNOW} ${LEAFLIGHT}
   void main(){
-    vec4 t=texture2D(uHorizon,vFirst.xy)*vBlend.x+texture2D(uHorizon,vFirst.zw)*vBlend.y;
-    #ifdef SKIP_EMPTY_VIEW
-      // Uphill the upper portrait contributes exactly zero. Take the
-      // derivatives outside the branch so all four lanes are active.
-      vec2 dx=dFdx(vLast),dy=dFdy(vLast);
-      if(vBlend.z>0.) t+=textureGrad(uHorizon,vLast,dx,dy)*vBlend.z;
-    #else
-      t+=texture2D(uHorizon,vLast)*vBlend.z;
-    #endif
+    vec4 t=texture2D(uHorizon,vFirst.xy)*vBlend.x+
+      texture2D(uHorizon,vFirst.zw)*vBlend.y+texture2D(uHorizon,vLast)*vBlend.z;
     #ifdef SOFT_EDGE
       float edge=clamp((t.a-.39)/max(fwidth(t.a),1e-4)+.5,0.,1.);
       if(edge<=0.)discard;

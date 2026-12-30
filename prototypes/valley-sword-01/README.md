@@ -8,7 +8,9 @@ For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead
 
 Sidestep with **A** and **D** at the [willows across the stream](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low&trials=trees). Watch where the trunk meets the hanging branches. Repeat at [the same bank without the change](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low). Both links use Balanced detail. See the [other comparisons](travel/README.md#performance-comparisons) for the crest, animal encounters and frame pacing.
 
-These links change only this visit. The [previous build](https://github.com/ka2le/shipwreck-rpg/tree/d161644/prototypes/valley-sword-01) records the starting point. The ordinary walk keeps the same display settings.
+On compatible devices, Full world and Teleport now use compressed textures for the distant forest. Compare [Moonbell ridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=low) with the [original texture](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=low&trials=off). The smaller texture saves about 3.16 MiB of graphics memory for an extra 242 kB on the first download.
+
+The [combined trial](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low&trials=all) adds the optional comparisons for this visit. Your display settings stay the same. The [previous build](https://github.com/ka2le/shipwreck-rpg/tree/ee066e6/prototypes/valley-sword-01) records the starting point.
 
 ## Turning on Moonbell ridge
 

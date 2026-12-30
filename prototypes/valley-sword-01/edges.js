@@ -4,7 +4,7 @@
 // enlarged, it keeps the far woods from twinkling.
 import * as THREE from 'three';
 
-export function createEdges(renderer,direct=false) {
+export function createEdges(renderer) {
   const size=new THREE.Vector2(), camera=new THREE.Camera(), scene=new THREE.Scene();
   const material=new THREE.ShaderMaterial({ name:'edges', depthTest:false, depthWrite:false, toneMapped:false,
     uniforms:{ uFrame:{ value:null }, uPixel:{ value:new THREE.Vector2() } },
@@ -31,48 +31,17 @@ export function createEdges(renderer,direct=false) {
       }` });
   const sheet=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const mesh=new THREE.Mesh(sheet,material); mesh.frustumCulled=false; scene.add(mesh);
-  let frame=null, target=null, prior=null, copies=0;
+  let frame=null;
   return {
-    // On Light and Balanced the scene and the hands share the same
-    // full-resolution colour attachment, ready to sample in the edge pass.
-    begin() {
-      if(!direct) return;
-      renderer.getDrawingBufferSize(size);
-      prior=renderer.getRenderTarget();
-      if(target?.width===size.x && target.height===size.y) {
-        renderer.setRenderTarget(target);
-        return;
-      }
-      target?.dispose();
-      try {
-        target=new THREE.WebGLRenderTarget(size.x,size.y,{internalFormat:'RGBA8',colorSpace:THREE.SRGBColorSpace});
-        target.isXRRenderTarget=true; // match the canvas tone mapping and output colour space
-        renderer.setRenderTarget(target);
-        const gl=renderer.getContext();
-        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw new Error('Incomplete edges framebuffer');
-        material.uniforms.uFrame.value=target.texture;
-        material.uniforms.uPixel.value.set(1/size.x,1/size.y);
-      } catch(error) {
-        renderer.setRenderTarget(prior);
-        target?.dispose();
-        target=null;
-        direct=false;
-        console.warn('Using the canvas copy for edge smoothing.',error);
-      }
-    },
     draw() {
-      if(target) renderer.setRenderTarget(prior);
-      else {
-        renderer.getDrawingBufferSize(size);
-        if (frame?.image.width!==size.x || frame.image.height!==size.y) {
-          frame?.dispose();
-          frame=new THREE.FramebufferTexture(size.x,size.y);
-          frame.minFilter=frame.magFilter=THREE.LinearFilter; frame.generateMipmaps=false;
-          material.uniforms.uFrame.value=frame; material.uniforms.uPixel.value.set(1/size.x,1/size.y);
-        }
-        renderer.copyFramebufferToTexture(frame);
-        copies++;
+      renderer.getDrawingBufferSize(size);
+      if (frame?.image.width!==size.x || frame.image.height!==size.y) {
+        frame?.dispose();
+        frame=new THREE.FramebufferTexture(size.x,size.y);
+        frame.minFilter=frame.magFilter=THREE.LinearFilter; frame.generateMipmaps=false;
+        material.uniforms.uFrame.value=frame; material.uniforms.uPixel.value.set(1/size.x,1/size.y);
       }
+      renderer.copyFramebufferToTexture(frame);
       // The counters keep describing the scene.
       const { autoClear, info }=renderer, { autoReset }=info, { calls, triangles }=info.render;
       renderer.autoClear=info.autoReset=false;
@@ -80,7 +49,6 @@ export function createEdges(renderer,direct=false) {
       renderer.autoClear=autoClear; info.autoReset=autoReset;
       info.render.calls=calls; info.render.triangles=triangles;
     },
-    report:()=>({direct:!!target,copies}),
-    dispose() { target?.dispose(); frame?.dispose(); material.dispose(); sheet.dispose(); },
+    dispose() { frame?.dispose(); material.dispose(); sheet.dispose(); },
   };
 }
