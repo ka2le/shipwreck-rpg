@@ -41,6 +41,31 @@ test('only Extra High in Full world relights the middle portraits, keeping the s
   }
 });
 
+test('four willow views share the same side batches and stay off the horizon', async()=>{
+  const file=await readFile(new URL('./models/willow-sprays.webp',import.meta.url));
+  assert.equal(file.toString('ascii',8,16),'WEBPVP8X');
+  assert.equal(file.readUIntLE(24,3)+1,256);
+  assert.equal(file.readUIntLE(27,3)+1,4*224);
+  const sprays=new THREE.Texture(),kind=species.indexOf('willow');
+  let releases=0;
+  sprays.addEventListener('dispose',()=>releases++);
+  const plates={willow:{kind,sprays},frames:[{half:8,low:0,high:13}],colour:new THREE.Texture(),relief:new THREE.Texture()};
+  const cards=createCards({parent:new THREE.Group(),kinds:species.map(()=>({broad:true,traits:BROAD})),plates,
+    shared:{},Q:{name:'high',a2c:true,fullWorld:true,extraHigh:true},loaded:species.map(()=>1),show:[36,54]}).next().value;
+  const {mesh}=cards.put([16,0,.5,0, 0,13,0,0, 1,1,kind,0, 0,0,0,1]);
+  cards.update(0,100);
+  const {geometry,material}=mesh;
+  assert.equal(material.defines.WILLOW_KIND,kind);
+  assert.equal(material.uniforms.uWillow.value,sprays);
+  assert.equal(material.defines.TREE_DEPTH,1);
+  assert.equal(material.defines.BOUGH_LIGHT,undefined);
+  cards.update(0,500);
+  assert.equal(mesh.material.defines.WILLOW_KIND,undefined);
+  assert.equal(mesh.geometry,geometry);
+  cards.dispose();
+  assert.equal(releases,1);
+});
+
 test('each angular pair has eight joined bands, only nearby blocks leave the shared quad', ()=>{
   const strip=treeStrip(), {data,width,height}=strip.bounds.image;
   assert.equal(height,(species.length+1)*4);

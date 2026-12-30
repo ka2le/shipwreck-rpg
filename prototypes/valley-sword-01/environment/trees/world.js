@@ -8,6 +8,7 @@ import { CARD_VIEW, LEAFLIGHT } from '../valley/cards.js';
 import { TURN, SNOW } from '../valley/habitat.js';
 import { directions, elevation } from './horizon-layout.js';
 import { treeStrip } from './strips.js';
+import { species } from './species.js';
 import { trial } from '../../performance-trials.js';
 import { compressedHorizon } from './compressed.js';
 
@@ -29,16 +30,25 @@ async function horizon(renderer) {
 
 export async function nursery(Q,renderer){
   if(Q.name==='phone')return plants(Q);
-  const [art,sheet]=await Promise.all([
+  const mode=new URLSearchParams(globalThis.location?.search).get('crowns');
+  const detailed=Q.fullWorld && Q.extraHigh && mode!=='classic' && mode!=='shade';
+  const [art,sheet,sprays]=await Promise.all([
     plants(Q),
     horizon(renderer).catch(error=>console.warn('Using side views for the distant forest.',error)),
+    detailed && new THREE.TextureLoader().loadAsync(new URL('./models/willow-sprays.webp',import.meta.url).href)
+      .catch(error=>console.warn('Using the original willow portraits.',error)),
   ]);
   if(sheet){
     sheet.flipY=false;
     art.plates.horizon={sheet,vertexShader,fragmentShader};
   }
   if(trial(2))art.plates.strip=treeStrip();
-  art.plates.boughLight=new URLSearchParams(globalThis.location?.search).get('crowns')!=='classic';
+  if(sprays) {
+    sprays.flipY=false;
+    sprays.colorSpace=THREE.SRGBColorSpace;
+    art.plates.willow={kind:species.indexOf('willow'),sprays};
+  }
+  art.plates.boughLight=mode==='shade';
   art.plates.parallax=trial(3);
   return art;
 }

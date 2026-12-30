@@ -51,7 +51,7 @@ uniform vec2 uShow, uGone, uAxis; uniform vec4 uTintA[KINDS], uTintB[KINDS], uTr
   uniform sampler2D uEdges;
 #endif
 #ifdef TREE_DEPTH
-  varying vec3 vOrbit;
+  varying vec4 vOrbit;
 #endif
 #ifdef STREAMED
   uniform float uLoaded[KINDS]; uniform vec3 uFrame[KINDS];
@@ -115,7 +115,7 @@ void main(){
     p.xz += galeAt(o.xz)*bendAt(sy)*position.y;
   #endif
   #ifdef TREE_DEPTH
-    #ifdef BOUGH_LIGHT
+    #if defined(BOUGH_LIGHT) || defined(WILLOW_KIND)
       // Keep middle-distance crowns rounded, easing back to the original
       // lighting through the close mesh and distant skyline transitions.
       float strength=smoothstep(.014,.055,instanceMatrix[0].x/max(1.,far))*
@@ -123,7 +123,10 @@ void main(){
     #else
       float strength=smoothstep(.08,.27,instanceMatrix[0].x/max(1.,far));
     #endif
-    vOrbit=vec3(sin((u-vec2(k,next))*(3.1415927/VIEWS))*over,strength);
+    vOrbit=vec4(sin((u-vec2(k,next))*(3.1415927/VIEWS))*over,strength,0.);
+    #ifdef WILLOW_KIND
+      if(kind==WILLOW_KIND)vOrbit.w=strength;
+    #endif
   #endif
   vec3 at = vec3(instanceMatrix[2].z + .5, across*.99, .004 + .992*position.y);
   vUv = vec4((at.x + at.y*over.x)/float(KINDS), (row.x + at.z)/VIEWS, (at.x + at.y*over.y)/float(KINDS), (row.y + at.z)/VIEWS);
@@ -180,7 +183,10 @@ const FRAGMENT=/* glsl */`
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
 uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
 #ifdef TREE_DEPTH
-  varying vec3 vOrbit;
+  varying vec4 vOrbit;
+  #ifdef WILLOW_KIND
+    uniform sampler2D uWillow;
+  #endif
   // Use broad relief for displacement: moving each leaf by its own depth
   // would stretch across holes. Limit the shift to 3% of one view.
   void orbitView(inout vec2 uv,vec2 dx,vec2 dy,float turn,float weight,out vec4 paint,out vec4 relief,out float surface){
@@ -191,6 +197,17 @@ uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
       uv.x+=shift*inversesqrt(1.+shift*shift*1112.)*weight/float(KINDS);
     }
     paint=textureGrad(uPlate,uv,dx,dy);
+    #ifdef WILLOW_KIND
+      // Only the willow has an open middle-distance canopy. Transfer the
+      // same mirrored angle, leaf displacement and filter footprint. Let
+      // a little of the gaps remain in the colour of the finest sprays.
+      if(vOrbit.w>0.){
+        const vec2 scale=vec2(float(KINDS),1.);
+        vec4 spray=textureGrad(uWillow,uv*scale-vec2(float(WILLOW_KIND),0.),dx*scale,dy*scale);
+        spray.rgb/=mix(.24,1.,spray.a);
+        paint=mix(paint,spray,vOrbit.w);
+      }
+    #endif
     relief=textureGrad(uRelief,uv,dx,dy);
   }
 #endif
@@ -297,6 +314,8 @@ void main(){
       vec3 shade=mix(vec3(.18,.30,.39),vec3(1.58,1.55,1.22),lit*(.35+.65*lit));
       shade*=mix(vec3(.68,.87,1.),vec3(1.12,1.12,1.02),vOwn.x);
       tint*=mix(vec3(1.),shade,vOrbit.z);
+    #elif defined(WILLOW_KIND)
+      tint*=mix(vec3(1.),vec3(.83,.9,.95)+.24*smoothstep(.43,.78,q.b),vOrbit.z);
     #elif defined(TREE_DEPTH)
       // Cooler, recessed foliage under each bough, sunlight at the tips.
       float outer=smoothstep(.39,.75,q.b+.62*(q.b-surface));
@@ -348,7 +367,10 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     uTintA:each(t=>[...t.tintA,t.amb]), uTintB:each(t=>[...t.tintB,t.under]), uTrans:each(t=>t.trans), uGone:{ value:new THREE.Vector2(...(gone ?? [1e5,2e5])) }, uAxis:{ value:new THREE.Vector2(BREAKER.ax,BREAKER.az) } };
   const soft=high && Q.a2c, canopy=Q.fullWorld && loaded;
   const boughs=canopy && Q.extraHigh && plates.boughLight;
-  const sideFeatures={...(strip && {FIT_TREE:1}),...((parallax || boughs) && {TREE_DEPTH:1}),...(boughs && {BOUGH_LIGHT:1})};
+  const willow=canopy && Q.extraHigh ? plates.willow : null;
+  const sideFeatures={...(strip && {FIT_TREE:1}),...((parallax || boughs || willow) && {TREE_DEPTH:1}),
+    ...(boughs && {BOUGH_LIGHT:1}),...(willow && {WILLOW_KIND:willow.kind})};
+  if(willow)uniforms.uWillow={value:willow.sprays};
   if(strip) uniforms.uEdges={ value:strip.bounds };
   if(loaded) Object.assign(uniforms,THREE.UniformsUtils.clone(THREE.UniformsLib.lights),{ uLoaded:{value:loaded}, uFrame:{ value:frames.map(f=>new THREE.Vector3(f.half,f.low,f.high)) } });
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({
@@ -496,7 +518,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     sunC:uSunC,
     count:()=>blocks.reduce((n,b)=>n+(b.parts ? 0 : b.n),0),
     dispose() {
-      horizon?.sheet.dispose(); strip?.geometry.dispose(); strip?.bounds.dispose();
+      horizon?.sheet.dispose(); strip?.geometry.dispose(); strip?.bounds.dispose(); willow?.sprays.dispose();
       for (const m of [...mats.flat(),...spare,colour,relief,quad]) m.dispose();
       for (const b of blocks) b.mesh.dispose();
     },

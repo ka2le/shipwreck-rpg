@@ -37,11 +37,11 @@ Each distant fragment takes three samples from the sheet in place of two from th
 
 ## Looking across the Beck
 
-Can you pick out the lit boughs and the shaded gaps between them? In [Extra High at Beck ledge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=beck-ledge&quality=extra-high), look just below the aiming dot, left of the rock shelf. Step sideways and watch the hanging leaves against the trunks. Compare [the previous lighting](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=beck-ledge&quality=extra-high&crowns=classic) from the same spot. Both walks keep the same distant sheet.
+Can you see where the willow trunks fork between the hanging sprays? In [Extra High at Beck ledge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=beck-ledge&quality=extra-high), look just below the aiming dot, left of the rock shelf. Step sideways and watch the gaps between branches. Compare the [original crowns](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=beck-ledge&quality=extra-high&crowns=classic) and the [stronger shadows](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=beck-ledge&quality=extra-high&crowns=shade) from the same spot. All three walks keep the same distant sheet.
 
-Many of those weeping willows are 75–115 m away. At that distance the fine leaf normals blend together. Extra High now uses the depth of whole sprays to move them with the viewpoint, and checks the depth towards the sun to shade the boughs underneath. Light falls across each rounded crown, with a warmer or cooler tint from its planting. The roots stay fixed. The effect fades through the close mesh transition, on very small trees and between 230 and 400 m.
+Many of those weeping willows are 75–115 m away. At that distance hundreds of overlapping shoots blend into one smooth shape. The [willow bake](willow-bake.mjs) keeps the model's branching timber and selects whole sprays, leaving more tassels around the outer crown. Four side views show the same open spaces between the hanging stems. The middle trees keep the subtle movement of the sprays with the viewpoint and use gentler lighting. The roots stay fixed. The effect fades through the close mesh transition, on very small trees and between 230 and 400 m.
 
-The shader reuses the side portraits, with one extra depth lookup for cover after the silhouette test. No new downloads or draws are required. The lighting estimates cover within one view of a tree, so some leaves can change shape or shade when the next portrait takes over.
+The willow sheet adds 46 kB to a cold Extra High start and about 1.17 MiB of GPU memory with mipmaps. Each active willow view takes one more colour sample. Draw and triangle counts stay the same. A few sprays can change shape where two views overlap. If the file fails to load, the original crowns take over.
 
 ## Looking between the willows
 
@@ -89,6 +89,6 @@ node bake.mjs
 node fit.mjs
 ```
 
-After changing the distant sheet, run `python compress.py` with Pillow 13 to encode its BC3 mip chain. The checked-in `edges.json` and `horizon.bc3` are the outputs of the two offline conversions.
+Run `node bake.mjs --willow` to rebuild only `willow-sprays.webp`. After changing the distant sheet, run `python compress.py` with Pillow 13 to encode its BC3 mip chain. The checked-in `edges.json` and `horizon.bc3` are the outputs of the two offline conversions.
 
 Every recipe in [models](models) except the shared [generator](models/generate.mjs) writes its own adjacent GLB. Substitute the corresponding filename for cedar. The [three lake models](../../../treegen-02/models/trees.mjs) stay with their original recipe in Test 2. Run [the bake](bake.mjs) after changing any valley form or the Elder. It reads those GLBs, packs the beech grain and renders the side views, relief, skyline, distant crowns and dimensions. Use `node bake.mjs --horizon` to rebuild only the distant crowns. Copy back only the changed assets and recipes. The game has no generator dependency.

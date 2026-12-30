@@ -9,6 +9,7 @@ import sharp from 'sharp';
 import { portraits } from '../valley/plates.js';
 import { conifers, species, vista } from './species.js';
 import { horizon } from './horizon-bake.mjs';
+import { willow } from './willow-bake.mjs';
 
 const io=new NodeIO(), local=name=>fileURLToPath(new URL('./models/'+name,import.meta.url));
 // The sizes of a leaf texture as the graphics card makes them, with a little of what lies between the leaves in
@@ -28,8 +29,9 @@ function halves(data,W,H) {
 }
 
 const w=320, h=448, trees=[...species,'elder'];
+const willowOnly=process.argv.includes('--willow');
 const models=[];
-for(const name of trees) {
+for(const name of willowOnly?['willow']:trees) {
   const file=['oak','willow','ash'].includes(name)
     ? new URL('../../../treegen-02/models/'+name+'.glb',import.meta.url) : local(name+'.glb');
   const doc=await io.readBinary(await readFile(file)), model={};
@@ -79,8 +81,10 @@ for(const name of trees) {
     }
     g.setAttribute('aFx',fx);
   }
+  if(name==='willow' && !process.argv.includes('--horizon'))await willow(model,local('willow-sprays.webp'));
   models.push(model);
 }
+if(willowOnly)process.exit(0);
 await horizon(models,local('horizon.webp'));
 if(process.argv.includes('--horizon'))process.exit(0);
 // A phone keeps a small pair. Elsewhere a portrait takes over while the tree is some 300 pixels tall.
