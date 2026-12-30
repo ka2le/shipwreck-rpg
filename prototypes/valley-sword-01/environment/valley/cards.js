@@ -47,6 +47,12 @@ const VERTEX=/* glsl */`
 #define VIEWS ${VIEWS_OF_TREE}.
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
 uniform vec2 uShow, uGone, uAxis; uniform vec4 uTintA[KINDS], uTintB[KINDS], uTrans[KINDS];
+#ifdef FIT_TREE
+  uniform sampler2D uEdges;
+#endif
+#ifdef TREE_DEPTH
+  varying vec3 vOrbit;
+#endif
 #ifdef STREAMED
   uniform float uLoaded[KINDS]; uniform vec3 uFrame[KINDS];
   varying vec4 vSpot, vSunAt; varying vec3 vSunIn;
@@ -75,22 +81,44 @@ void main(){
     // as its model. Only lay the branches back for an aerial view.
     if(f.y<0.)up=vec3(0.,1.,0.);
   #endif
-  vec3 p = side*position.x*instanceMatrix[0].x*size + up*position.y*sy;
-  p.xz += instanceMatrix[1].xz*position.y;
-  p = o + T*p;
-  #ifndef LOWLY
-    p.xz += galeAt(o.xz)*bendAt(position.y*sy);
-  #endif
-
   // Which portraits were taken from nearest to here. Turned over, each serves the opposite side as well.
   vec2 to = normalize(f.xz); float c = cos(turn), s = sin(turn), u = atan(to.x*c - to.y*s, to.x*s + to.y*c)*(VIEWS/${PI.toFixed(7)});
   #ifdef ONE_VIEW
     float k = floor(u + .5 + (rnd - .5)*.4), next = k;
   #else
     float k = floor(u), next = k + 1.;
+    #ifdef TREE_DEPTH
+      // Outside the angular transition only one view contributes. Put
+      // that view first so a single depth and colour pair is enough.
+      if(u-k>=.66) k=next;
+    #endif
   #endif
   vec2 both = mod(vec2(k, next), 2.*VIEWS), row = mod(both, VIEWS), over = 1. - 2.*step(VIEWS, both);
-  vec3 at = vec3(instanceMatrix[2].z + .5, position.x*.99, .004 + .992*position.y);
+  float across=position.x;
+  #ifdef FIT_TREE
+    // Both views are inside the same strip. Mirror its outline with the
+    // first view. Leave room for the sweep of the nearest leaves.
+    if(position.z>0.){
+      ivec2 seam=ivec2(int(position.y*8.+.5),4*kind+int(row.x));
+      vec2 edges=texelFetch(uEdges,seam,0).rg-.5;
+      across=over.x*(position.x*over.x<0.?edges.x:edges.y);
+      #ifdef TREE_DEPTH
+        across=clamp(across+position.x*.06,-.5,.5);
+      #endif
+    }
+  #endif
+  vec3 p = side*across*instanceMatrix[0].x*size + up*position.y*sy;
+  p.xz += instanceMatrix[1].xz*position.y;
+  p = o + T*p;
+  #ifndef LOWLY
+    // Keep the original bend along the card between its base and top.
+    p.xz += galeAt(o.xz)*bendAt(sy)*position.y;
+  #endif
+  #ifdef TREE_DEPTH
+    float strength=smoothstep(.08,.27,instanceMatrix[0].x/max(1.,far));
+    vOrbit=vec3(sin((u-vec2(k,next))*(3.1415927/VIEWS))*over,strength);
+  #endif
+  vec3 at = vec3(instanceMatrix[2].z + .5, across*.99, .004 + .992*position.y);
   vUv = vec4((at.x + at.y*over.x)/float(KINDS), (row.x + at.z)/VIEWS, (at.x + at.y*over.y)/float(KINDS), (row.y + at.z)/VIEWS);
   vBoth = vec4(over, smoothstep(.34, .66, u - k), smoothstep(uShow.x, uShow.y, far/instanceMatrix[2].y));
   #ifdef STREAMED
@@ -129,7 +157,7 @@ void main(){
     vOwn.x = instanceMatrix[0].z; vOwn.y = instanceMatrix[0].w*mix(1., .58, smoothstep(140., 480., far));
     // Where on the model this corner lies, in its own metres, and where the sun's shadow map sees it.
     vec3 fr = uFrame[kind];
-    vSpot = vec4(position.x*2.*fr.x, mix(fr.y, fr.z, position.y), fr.x, fr.z);
+    vSpot = vec4(across*2.*fr.x, mix(fr.y, fr.z, position.y), fr.x, fr.z);
     vSunAt = vec4(9., 9., 0., low); vSunIn = vec3(0.);
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       vSunAt.xyz = (directionalShadowMatrix[0]*vec4(p, 1.)).xyz;
@@ -144,6 +172,21 @@ void main(){
 const FRAGMENT=/* glsl */`
 varying vec4 vUv, vBoth, vAir, vThrough; varying vec3 vL, vH, vT0, vT1, vOwn; varying vec2 vLight;
 uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
+#ifdef TREE_DEPTH
+  varying vec3 vOrbit;
+  // Use broad relief for displacement: moving each leaf by its own depth
+  // would stretch across holes. Limit the shift to 3% of one view.
+  void orbitView(vec2 uv,vec2 dx,vec2 dy,float turn,float weight,out vec4 paint,out vec4 relief,out float surface){
+    surface=.5;
+    if(weight>0.){
+      surface=textureLod(uRelief,uv,4.).b;
+      float shift=(surface-.5)*turn;
+      uv.x+=shift*inversesqrt(1.+shift*shift*1112.)*weight/float(KINDS);
+    }
+    paint=textureGrad(uPlate,uv,dx,dy);
+    relief=textureGrad(uRelief,uv,dx,dy);
+  }
+#endif
 #ifdef STREAMED
   varying vec4 vSpot, vSunAt; varying vec3 vSunIn; ${LEAFLIGHT}
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -167,15 +210,37 @@ uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
   }
 #endif
 void main(){
-  vec4 t = texture2D(uPlate, vUv.xy), q = texture2D(uRelief, vUv.xy);
+  #ifdef TREE_DEPTH
+    // Keep roots fixed. Hold the original texture footprint through
+    // a sidestep so a change in relief never changes the mip choice.
+    float orbit=vOrbit.z*smoothstep(.12,.48,vSpot.y/vSpot.w);
+    float weight=orbit*(1.-smoothstep(.76,.94,abs(vSpot.x/vSpot.z)));
+    vec4 dx=dFdx(vUv)*(1.-.24*orbit),dy=dFdy(vUv)*(1.-.24*orbit);
+    vec4 t,q;
+    float surface;
+    orbitView(vUv.xy,dx.xy,dy.xy,vOrbit.x,weight,t,q,surface);
+  #else
+    vec4 t = texture2D(uPlate, vUv.xy), q = texture2D(uRelief, vUv.xy);
+  #endif
   q.x = .5 + (q.x - .5)*vBoth.x;
   #ifndef ONE_VIEW
     // Walking around a tree, one portrait passes its sprays on to the next, a few at a time.
-    vec4 t2 = texture2D(uPlate, vUv.zw), q2 = texture2D(uRelief, vUv.zw);
+    #ifdef TREE_DEPTH
+    if(vBoth.z>0.){
+      vec4 t2,q2;
+      float surface2;
+      orbitView(vUv.zw,dx.zw,dy.zw,vOrbit.y,weight,t2,q2,surface2);
+    #else
+      vec4 t2 = texture2D(uPlate, vUv.zw), q2 = texture2D(uRelief, vUv.zw);
+    #endif
     q2.x = .5 + (q2.x - .5)*vBoth.y;
     vec2 give = clamp((min(vec2(1.), 1.6*vec2(1. - vBoth.z, vBoth.z))*1.14 - vec2(q.a, q2.a))/.14, 0., 1.);
     t.a *= give.x; t2.a *= give.y;
     float k = step(t.a, t2.a); t = mix(t, t2, k); q = mix(q, q2, k);
+    #ifdef TREE_DEPTH
+      surface=mix(surface,surface2,k);
+    }
+    #endif
   #endif
   #if !defined(ONE_VIEW) || defined(LOWLY)
     if (vBoth.w < 1.) t.a = min(t.a, 1.)*mix(.3, 1., clamp((vBoth.w*1.14 - q.a)/.14, 0., 1.));
@@ -200,6 +265,12 @@ void main(){
     #include <colorspace_fragment>
     float sky = clamp(.27 + .039*at.y + .09*length(at.xz), .22, 1.);
     vec3 tint = leafTint(sky, q.a)*(.42 + .58*vSunAt.w);
+    #ifdef TREE_DEPTH
+      // Cooler, recessed foliage under each bough, sunlight at the tips.
+      float outer=smoothstep(.39,.75,q.b+.62*(q.b-surface));
+      vec3 shade=mix(vec3(.33,.46,.54),vec3(1.34,1.30,1.16),outer);
+      tint*=mix(vec3(1.),shade,weight);
+    #endif
     #ifdef SEASONS
       tint = leafSeason(tint, q.a, vOwn.x, vOwn.z, vOwn.y, N.y, sky);
     #endif
@@ -237,17 +308,19 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const phone=Q.name==='phone', high=Q.name==='high', BLOCK=phone ? 164 : 104;
   const quad=new THREE.BufferGeometry();
   quad.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0],3)); quad.setIndex([0,1,2,1,3,2]);
-  const { frames, colour, relief, horizon }=plates ?? (yield* portraits(kinds,pixels));
+  const { frames, colour, relief, horizon, strip, parallax }=plates ?? (yield* portraits(kinds,pixels));
   if (!phone) colour.anisotropy=high ? 4 : 1;
   const each=f=>({ value:kinds.map(k=>new THREE.Vector4(...f(k.traits))) }), uSunC=shared.uSunC ?? { value:new THREE.Color(7,5.95,4.48) };
   const { uGale, uShock }={ ...surroundings(), ...shared };
   const uniforms={ ...Object.fromEntries(['uSunDir','uFogCool','uFogWarm','uFogP','uTime'].map(n=>[n,shared[n]])), uGale, uShock, uSunC, uPlate:{value:colour}, uRelief:{value:relief},
     uTintA:each(t=>[...t.tintA,t.amb]), uTintB:each(t=>[...t.tintB,t.under]), uTrans:each(t=>t.trans), uGone:{ value:new THREE.Vector2(...(gone ?? [1e5,2e5])) }, uAxis:{ value:new THREE.Vector2(BREAKER.ax,BREAKER.az) } };
   const soft=high && Q.a2c, canopy=Q.fullWorld && loaded;
+  const sideFeatures={...(strip && {FIT_TREE:1}),...(parallax && {TREE_DEPTH:1})};
+  if(strip) uniforms.uEdges={ value:strip.bounds };
   if(loaded) Object.assign(uniforms,THREE.UniformsUtils.clone(THREE.UniformsLib.lights),{ uLoaded:{value:loaded}, uFrame:{ value:frames.map(f=>new THREE.Vector3(f.half,f.low,f.high)) } });
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({
     name:name+(far ? '-far' : '')+(turning ? '-season' : ''), side:THREE.DoubleSide, alphaToCoverage:soft,
-    defines:{ KINDS:kinds.length, ...(loaded && {STREAMED:1}), ...(canopy && {CANOPY_SHADE:1}), ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }), ...(gone && { LOWLY:1 }), ...(phone && !gone && { FEW_PIXELS:1 }) },
+    defines:{ KINDS:kinds.length, ...(!far && sideFeatures), ...(loaded && {STREAMED:1}), ...(canopy && {CANOPY_SHADE:1}), ...(far && { ONE_VIEW:1 }), ...(turning && { SEASONS:1 }), ...(soft && { SOFT_EDGE:1 }), ...(gone && { LOWLY:1 }), ...(phone && !gone && { FEW_PIXELS:1 }) },
     ...(far && horizon ? {
       uniforms:{ ...uniforms, uHorizon:{ value:horizon.sheet } },
       vertexShader:horizon.vertexShader, fragmentShader:horizon.fragmentShader,
@@ -360,7 +433,7 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     put(rows) { const b=block(rows); blocks.push(b); return b; },
     drop(b) { blocks.splice(blocks.indexOf(b),1); group.remove(b.mesh); b.mesh.dispose(); },
     // Ground and woods are drawn together from the nearest on, so that each hides what the other need not draw.
-    update(x, z, lifted=false, frustum=null, through=false) {
+    update(x, z, lifted=false, frustum=null, through=false,hidden=null) {
       if(lifted) for(const follow of moving) follow();
       // Both eyes share the opaque instance buffer. Sorting it for the
       // other bank and back again on every frame only changes overdraw.
@@ -371,8 +444,10 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
         // children must know which level won even when it is off screen.
         if (b.parts) mesh.visible=distance(b,x,z)>FAR; else if (b.whole) mesh.visible=b.whole.d<=FAR; else if(canopy) mesh.visible=true;
         if (frustum && mesh.visible && b.bounds && !frustum.intersectsBox(b.bounds)) mesh.visible=false;
+        if (hidden && mesh.visible && b.bounds && !b.own && hidden(b)) mesh.visible=false;
         if (!mesh.visible && !b.own) continue;
         const d=b.parts ? b.d : distance(b,x,z);
+        if(strip) mesh.geometry=d<68 ? strip.geometry : quad;
         mesh.renderOrder=orderAt(max(d,26)-9);
         if (!b.own) mesh.material=mats[d>FAR ? 1 : 0][b.turning ? 1 : 0];
         if (!turns || (b.x===x && b.z===z)) continue;
@@ -387,7 +462,11 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
     },
     sunC:uSunC,
     count:()=>blocks.reduce((n,b)=>n+(b.parts ? 0 : b.n),0),
-    dispose() { horizon?.sheet.dispose(); for (const m of [...mats.flat(),...spare,colour,relief,quad]) m.dispose(); for (const b of blocks) b.mesh.dispose(); },
+    dispose() {
+      horizon?.sheet.dispose(); strip?.geometry.dispose(); strip?.bounds.dispose();
+      for (const m of [...mats.flat(),...spare,colour,relief,quad]) m.dispose();
+      for (const b of blocks) b.mesh.dispose();
+    },
   };
 }
 

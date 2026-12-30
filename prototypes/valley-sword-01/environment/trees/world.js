@@ -7,20 +7,38 @@ import { AIR_AT, VALLEY_AIR } from '../valley/ground.js';
 import { CARD_VIEW, LEAFLIGHT } from '../valley/cards.js';
 import { TURN, SNOW } from '../valley/habitat.js';
 import { directions, elevation } from './horizon-layout.js';
+import { treeStrip } from './strips.js';
+import { trial } from '../../performance-trials.js';
+import { compressedHorizon } from './compressed.js';
 
 export { opening, plant } from './index.js';
 
-export async function nursery(Q){
+async function horizon(renderer) {
+  if(trial(15) && renderer?.extensions.has('WEBGL_compressed_texture_s3tc') && globalThis.DecompressionStream) {
+    try {
+      const response=await fetch(new URL('./models/horizon.bc3',import.meta.url));
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+      return compressedHorizon(await new Response(stream).arrayBuffer());
+    } catch(error) {
+      console.warn('Using the WebP forest instead of the compressed sheet.',error);
+    }
+  }
+  return new THREE.TextureLoader().loadAsync(new URL('./models/horizon.webp',import.meta.url).href);
+}
+
+export async function nursery(Q,renderer){
   if(Q.name==='phone')return plants(Q);
   const [art,sheet]=await Promise.all([
     plants(Q),
-    new THREE.TextureLoader().loadAsync(new URL('./models/horizon.webp',import.meta.url).href)
-      .catch(error=>console.warn('Using side views for the distant forest.',error)),
+    horizon(renderer).catch(error=>console.warn('Using side views for the distant forest.',error)),
   ]);
   if(sheet){
     sheet.flipY=false;
-    art.plates.horizon={sheet,vertexShader,fragmentShader};
+    art.plates.horizon={sheet,vertexShader,fragmentShader:trial(22)?'#define SKIP_EMPTY_VIEW\n'+fragmentShader:fragmentShader};
   }
+  if(trial(2))art.plates.strip=treeStrip();
+  art.plates.parallax=trial(3);
   return art;
 }
 
@@ -82,8 +100,15 @@ const fragmentShader=/* glsl */`
   uniform vec3 uSunC;
   ${TURN} ${SNOW} ${LEAFLIGHT}
   void main(){
-    vec4 t=texture2D(uHorizon,vFirst.xy)*vBlend.x+
-      texture2D(uHorizon,vFirst.zw)*vBlend.y+texture2D(uHorizon,vLast)*vBlend.z;
+    vec4 t=texture2D(uHorizon,vFirst.xy)*vBlend.x+texture2D(uHorizon,vFirst.zw)*vBlend.y;
+    #ifdef SKIP_EMPTY_VIEW
+      // Uphill the upper portrait contributes exactly zero. Take the
+      // derivatives outside the branch so all four lanes are active.
+      vec2 dx=dFdx(vLast),dy=dFdy(vLast);
+      if(vBlend.z>0.) t+=textureGrad(uHorizon,vLast,dx,dy)*vBlend.z;
+    #else
+      t+=texture2D(uHorizon,vLast)*vBlend.z;
+    #endif
     #ifdef SOFT_EDGE
       float edge=clamp((t.a-.39)/max(fwidth(t.a),1e-4)+.5,0.,1.);
       if(edge<=0.)discard;

@@ -15,6 +15,7 @@ import { grounds } from './wildlife/ranges.js';
 import { STROKES } from './environment/valley/brushes.js';
 import { createEdges } from './edges.js';
 import { createFrameWarp } from './frame-warp.js';
+import { trial } from './performance-trials.js';
 import { medal } from './sword/fittings.js';
 import { arms } from './sword/gear.js';
 import { findClearings } from './finds/places.js';
@@ -325,6 +326,7 @@ function draw(now,refresh=false){
   camera.updateMatrixWorld();
   const gateVisible=portals.update(elapsed,landscape,camera,pose.debugFlight);
   const walking=active && !editing && !pose.debugFlight && !gateVisible && !combat.scriptedView;
+  edges?.begin();
   warp.draw(scene,camera,seconds*1000,frameWarpSetting.checked,walking);
   combat.after(viewDt);
   edges?.draw();
@@ -347,7 +349,7 @@ function frame(now) {
 function report(){
   const sorted=[...frames].sort((a,b)=>a-b);
   return {ready,active,quality:quality.value,position:{...pose},size:[canvas.width,canvas.height],
-    warp:{enabled:frameWarpSetting.checked,...warp.report()},
+    warp:{enabled:frameWarpSetting.checked,...warp.report()},edges:edges?.report(),
     loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions.trailCount,trailContact:world.interactions.trailContact(),frames:sorted.length,
     p50:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
@@ -367,8 +369,8 @@ async function boot(){
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
     renderer=createWalkRenderer(canvas,quality,{touch,requested,edgePass:true});
-    warp=createFrameWarp(renderer);
-    if(!renderer.getContextAttributes().antialias) edges=createEdges(renderer);
+    warp=createFrameWarp(renderer,{dynamic:trial(9),sharpen:trial(10),anticipate:trial(16)});
+    if(!renderer.getContextAttributes().antialias) edges=createEdges(renderer,trial(14));
     resize();
     let terrain,shared,tex,mats,noise;
     // Keep High's model recipes for every character, landmark and wonder. Only the display adds a tier.

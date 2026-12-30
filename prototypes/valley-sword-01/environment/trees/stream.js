@@ -9,6 +9,8 @@ import { conifers,species,variety } from './species.js';
 import { loadTree,releaseTree } from './assets.js';
 import { shoots,timber } from './light.js';
 import { treeOutline } from './sight.js';
+import { trial } from '../../performance-trials.js';
+import { terrainScreen } from '../valley/occlusion.js';
 
 const {cos,sin,hypot,abs,max,min}=Math;
 const cap=200;
@@ -109,7 +111,8 @@ function shadow(group,plates,k) {
 
 // The terrain survey remains the sole authority for solids, undergrowth,
 // wildlife and rock shelves. The render list has its own species column.
-export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearings=[]}) {
+export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,tiles,clearings=[]}) {
+  const screen=Q.fullWorld && tiles && trial(12) ? terrainScreen() : null;
   const step=.45, turn=.025, {trees,slopes,rocks}=plan, group=new THREE.Group(), view=plantView(step,turn);
   const frustum=new THREE.Frustum(), vp=new THREE.Matrix4();
   let tight=false;
@@ -296,7 +299,12 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearing
       if(trim!==tight){ tight=trim; changed=true; }
       if(tight)frustum.setFromProjectionMatrix(vp.multiplyMatrices(
         (through && camera.userData.treeWindow) || camera.projectionMatrix,camera.matrixWorldInverse));
-      cards.update(x,z,lifted,tight && frustum,through);
+      // Start on the steep Rimefold trail. On the open flats the extra
+      // terrain tests rarely reject a single stand.
+      const testGround=screen && tight && !through && !gate && !lifted && parent.visible && camera.near<.1 &&
+        abs(x-432)<40 && abs(z+1040)<40;
+      const hidden=screen?.prepare(testGround ? tiles.beneath(camera.position) : null,camera?.position);
+      cards.update(x,z,lifted,tight && frustum,through,hidden);
       if(!camera)return;
       show(x,z,parent.visible);
       // In a storm a crown can lean into the picture from just outside it.
@@ -312,7 +320,8 @@ export function* plant({parent,plan,art,land,shared,seasons,Q,seed,mats,clearing
     },
     standIn(){},day(){},
     counts:{trees:trees.x.length,young:trees.x.length-trees.young,slopes:slopes?.x.length??0,rocks:rocks.x.length},
-    report:()=>({models:slots.filter(s=>s.model).map(s=>s.id),visible:slots.map(s=>s.visible.length),pending}),
+    report:()=>({models:slots.filter(s=>s.model).map(s=>s.id),visible:slots.map(s=>s.visible.length),pending,
+      ...(screen && {occlusion:{...screen.stats}})}),
     dispose(){
       disposed=true;
       for(const {model,proxy} of slots){

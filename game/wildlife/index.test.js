@@ -14,17 +14,62 @@ const hook=registerHooks({load(url,options,next) {
 }});
 const {hollowWildlife}=await import('./index.js').finally(()=>hook.deregister());
 
-function wilds(sites,load) {
+function wilds(sites,load,anticipate=false) {
   const player={x:0,z:16,y:1.62,vx:0,vz:0,hp:100};
   const ctx={player,fullWorld:true,quality:'phone',scene:new Scene(),targets:[],obstacles:[],
     height:()=>0,constrain:(x,z)=>({x,z}),active:()=>true,clearPath:()=>true,hurt:()=>'miss'};
-  const stream=hollowWildlife(ctx,sites,load,{view:70,steps:[[16,.1],[34,.2]]});
+  const stream=hollowWildlife(ctx,sites,load,{view:70,steps:[[16,.1],[34,.2]],anticipate});
   // Arrivals wait for their models, so let time pass between the frames.
   async function wait(frames) {
     for(let i=0;i<frames;i++) { stream.update(1/30); await new Promise(done=>setImmediate(done)); }
   }
   return {ctx,player,stream,wait};
 }
+
+test('one predicted den warms ahead of the walk, with no early collision or enemy',async()=>{
+  const sites=[90,91].map(z=>({...habitat('tappinghunter',0,-z,0,z),id:'den-'+z}));
+  const {ctx,player,stream,wait}=wilds(sites,null,true);
+  Object.assign(player,{z:0,vz:-3});
+  await stream.prepare();
+  assert.equal(stream.forecast.started,0);
+  await wait(15);
+  assert.deepEqual(stream.forecast,{started:1,ready:1,reused:0,cancelled:0});
+  assert.deepEqual([stream.count,ctx.targets.length,ctx.obstacles.length,ctx.scene.children.length],[0,0,0,0]);
+  player.z=-4.5;
+  await wait(2);
+  assert.equal(stream.forecast.reused,1);
+  assert.equal(stream.count,1);
+  assert.equal(stream.state()[0].id,'den-90');
+  player.vz=3;
+  await wait(1);
+  assert.equal(stream.forecast.cancelled,1);
+  stream.dispose();
+});
+
+test('turning, repeating and jumping away discard speculative work, including a late arrival',async()=>{
+  const pack=habitat('tappinghunter',0,-90,0,15);
+  const {ctx,player,stream,wait}=wilds([pack],null,true);
+  Object.assign(player,{z:0,vz:-3});
+  stream.update(.033);
+  player.vz=3;
+  await wait(10);
+  assert.equal(stream.forecast.cancelled,1);
+  player.vz=-3;
+  player.z=-.2;
+  await wait(10);
+  stream.reset(false);
+  assert.equal(stream.forecast.cancelled,2);
+  player.z=-.4;
+  await wait(12);
+  player.x=220;
+  await wait(1);
+  assert.equal(stream.forecast.cancelled,3);
+  assert.equal(ctx.targets.length,0);
+  player.x=0; player.z=-85;
+  await wait(3);
+  assert.equal(stream.count,1);
+  stream.dispose();
+});
 
 test('the fairy ring breaks every live hunt, including airborne bolts and committed pack attacks',async()=>{
   async function load(url) {

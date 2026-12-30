@@ -85,12 +85,13 @@ async function unpack(texture) {
 // all at once and hand its pictures to the graphics card one frame at a time, so that meeting it does not
 // cost the walk a stumble.
 const kept = new WeakSet();
-export async function arrive(root, ctx) {
+export async function arrive(root, ctx, cancelled) {
   const {renderer, camera, scene} = ctx;
   plainBones(root);
   roomy(root);
   if (!renderer?.compileAsync) return;
   const [done] = await Promise.all([shadows(root, ctx), renderer.compileAsync(root, camera, scene)]);
+  if (cancelled?.()) { done?.(); return; }
   // The first question to a shader waits for the graphics card to catch up. Asked in one go, that is one wait.
   for (const program of renderer.info.programs) {
     if (!program.isReady()) continue;
@@ -105,7 +106,9 @@ export async function arrive(root, ctx) {
       for (const value of Object.values(material)) if (value?.isTexture && value.image) pictures.add(value);
   });
   for (const picture of pictures) {
+    if (cancelled?.()) return;
     if (!renderer.properties?.get(picture).__webglTexture) await unpack(picture);
+    if (cancelled?.()) return;
     renderer.initTexture(picture);
     await new Promise(requestAnimationFrame);
   }

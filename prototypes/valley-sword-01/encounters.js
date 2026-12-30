@@ -36,6 +36,7 @@ import { tracks } from '../../game/wildlife/pursuit.js';
 import { worldSites } from './routes.js';
 import { walkStep } from './walk-step.js';
 import { createWonders } from './wonders/index.js';
+import { trial } from './performance-trials.js';
 
 const features=import.meta.glob('./wonders/*/index.js',{eager:true,import:'create'});
 
@@ -166,7 +167,7 @@ export async function encounters(options) {
   const valley=population(ctx,{load,ratAt,nestAt});
   // Dens in the woods look for their own ground when somebody comes near.
   const woods=roamers().map(site=>({...site,settle:()=>burrow(ctx.terrain,site)}));
-  const hollow=hollowWildlife(ctx,[...worldSites,...woods],load,sightFor(ctx));
+  const hollow=hollowWildlife(ctx,[...worldSites,...woods],load,{...sightFor(ctx),anticipate:trial(13)});
   const [wonders]=await Promise.all([createWonders(ctx,features),hollow.prepare(),apparition.prepare()]);
   ctx.wonders=wonders;
 
@@ -242,6 +243,7 @@ export async function encounters(options) {
         footing:footing.state(), wonders:wonders.state(), satchel:satchel.state(), rats:rats.map(a=>a.state()), gleaners:gleaners.state(), vent:vent?.state(),
         loot:loot?.state(),drops:drops.state(),sky:sky.state(),ring:ring.state(),carrion:piles.state(),population:valley.state(),
         snails:valley.snails(),hollow:hollow.state(),finds:finds.state(),apparition:apparition.state(),river:river && river.state(),
+        ...(hollow.forecast && {forecast:{...hollow.forecast}}),
         targets:targets.map(({id,x,y,z,hp,state,engaged})=>({id,x,y,z,hp,state,engaged}))
       };
     },

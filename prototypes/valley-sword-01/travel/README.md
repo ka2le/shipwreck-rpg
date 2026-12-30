@@ -9,6 +9,24 @@ Can you follow a discovery across the valley without losing your bearings? [Open
 
 This link uses the [same game](../README.md) with one extra control. It reads the shared approaches for the wonders, crossings, finds, trails and wildlife. Compare the walk from the same place with a journey there on foot.
 
+## Performance comparisons
+
+Start at the [willows](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank) and step sideways with **A** or **D**. Press **R** to repeat. **T** changes the destination and keeps the comparisons active. The links use the same saves and display preferences as a regular Teleport visit.
+
+| Try | Watch for |
+| --- | --- |
+| [02 · Tree outlines](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=02) | Look for clipped branches as the wind moves the crowns. The drawing follows the outline of each portrait more closely. |
+| [03 · Tree depth](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=03) | Watch for sliding bark or a doubled trunk as the nearer leaves shift. |
+| [09 · Adaptive resolution](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=09) and [10 · With sharpening](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=09,10) | Walk past the fallen trunk. Under sustained load, the world can drop to 90% or 80% in each dimension. The hands and controls stay sharp. The filter only applies at reduced resolution. |
+| [12 · Rimefold crest](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rime-crest&quality=low&trials=12) | Wait three seconds, press **R** and walk over the crest and back. Check the skyline for missing crowns. Only the Rimefold trail tests whole stands against the drawn ground. Storms and portal views skip the test. |
+| [13 · Prepare a den ahead](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=low&trials=13) | Immediately hold **W** for five seconds downhill. Reverse, then repeat. The game can prepare one family up to two seconds ahead along your path. |
+| [14 · Direct edge smoothing](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=14) | Try Balanced or Light and turn past the ferns. Look at fine edges on the hands and leaves. |
+| [15 · Compressed distant trees](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&trials=15) | Watch the treeline for loss of colour or detail. Supported devices can use a smaller texture in graphics memory. The download can be larger. |
+| [16 · Turning margin](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=16) | With Frame warp on, turn quickly and reverse. Watch the outer edges of the picture. |
+| [22 · Distant view blending](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&trials=22) | Look uphill and turn across the horizon. Check for sudden changes where the tree portraits blend. |
+
+Combine numbers with commas in `trials=`, or try [trees](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=trees) (02, 03), [frames](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow&trials=frames) (09, 10, 16) or [all](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=all). Remove the `trials` parameter to return to the ordinary view. No comparison changes your saved quality setting.
+
 ## Growing the sword
 
 **T** finds each stop by name. Press **R** to repeat. The two practice stops reset their equipment on every repeat. Travel anywhere else and your previous finds and builds return.

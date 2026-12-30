@@ -5,6 +5,7 @@ import { plantSnow } from './snow.js';
 import { farther } from './distant.js';
 import { arrive } from './arrive.js';
 import { animalTime } from './pursuit.js';
+import { anticipate } from './anticipation.js';
 
 // Stream habitats ahead of the walker. Families stay until they are left far
 // behind. Whoever returns after that finds the survivors at home, with the
@@ -17,6 +18,7 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
   const {player, targets, obstacles, scene, forest} = ctx;
   const families = [], memory = new Map();
   const waiting = new Set(sites);
+  const forecast = reach.anticipate && open ? anticipate(player,view+16,build,releaseActor) : null;
   let snare = 0, disposed = false, arriving = 0, rested = 0, ox, oz;
 
   function hurt(hit) {
@@ -42,13 +44,14 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     release(actor.root);
   }
 
-  async function populate(habitat) {
+  async function build(habitat, cancelled) {
     const {creatures, models} = await import('./creatures.js');
     const {kind} = habitat;
-    if (disposed) return;
+    if (disposed || cancelled?.()) return;
     const model = models[kind] && (await load(models[kind])).scene;
+    if (cancelled?.()) { if(model) release(model); return; }
     const graft = await ctx.world?.habitatTree?.(kind);
-    if (disposed) return release(model);
+    if (disposed || cancelled?.()) { if(model) release(model); return; }
     const snow = plantSnow(habitat, ctx.height, ctx.quality);
     const height = snow?.height ?? ctx.height;
     const site = habitat.ground(height);
@@ -68,11 +71,20 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     });
     try {
       await actor.ready;
-      if (open) await arrive(actor.root, ctx);
+      if (open && !cancelled?.()) await arrive(actor.root, ctx, cancelled);
     } catch (error) {
       releaseActor(actor);
       throw error;
     }
+    if (disposed || cancelled?.()) return releaseActor(actor);
+    return {actor,site,coverage,habitat};
+  }
+
+  async function populate(habitat) {
+    const candidate=forecast?.take(habitat);
+    const ready=(candidate && await candidate) || (!disposed && await build(habitat));
+    if (!ready) return;
+    const {actor,site,coverage}=ready;
     if (disposed) return releaseActor(actor);
     actor.reset();
     memory.get(habitat.id)?.forEach((hp,i) => { actor.targets[i].hp = hp; });
@@ -86,7 +98,7 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
   // Those close by arrive together, before the walk goes on if need be. The rest
   // follow one at a time, nearest first, so that none of them costs a stumble. Where
   // somebody stops for a while in peace, those further on make use of the time.
-  function prepare() {
+  function prepare(walking=false) {
     let batch = [], next, gap = view + (rested > .6 ? 44 : 16);
     for (const site of waiting) {
       const d = distance(site);
@@ -94,7 +106,11 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
       else if (d < gap) { next = site; gap = d; }
     }
     if (!batch.length) {
-      if (!next || arriving) return;
+      if (arriving) return;
+      if (!next) {
+        if (walking) forecast?.look(waiting);
+        return;
+      }
       batch = [next];
     }
     return Promise.all(batch.map(site => {
@@ -147,7 +163,8 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
   function update(dt) {
     rested = player.x === ox && player.z === oz && !targets.some(t => t.engaged) ? rested + dt : 0;
     ox = player.x; oz = player.z;
-    if (waiting.size) prepare()?.catch(error => ctx.fail(error, error.model));
+    forecast?.update(dt);
+    if (waiting.size) prepare(dt>0)?.catch(error => ctx.fail(error, error.model));
     snare = ctx.ring?.safe ? 0 : Math.max(0, snare - dt);
     const left = families.find(({site, actor}) => distance(actor.anchor ?? site) > view + 50);
     if (left) forget(left);
@@ -155,10 +172,11 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
   }
 
   return {
-    prepare, update,
+    prepare, update, forecast:forecast?.stats,
     get pace() { return snare > 0 ? .24 : 1; },
     get count() { return families.length; },
     reset(retry) {
+      forecast?.cancel();
       snare = 0;
       if (!retry) memory.clear();
       for (const family of families) {
@@ -175,6 +193,7 @@ export function hollowWildlife(ctx, sites, load, reach = 42) {
     })),
     models: () => families.filter(f => f.far).map(({site, far}) => ({id: site.id, step: far.step, parts: far.count()})),
     dispose() {
+      forecast?.cancel();
       disposed = true;
       for (const {actor, far} of families) { if (far) far.dispose(); releaseActor(actor); }
     }

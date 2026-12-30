@@ -33,6 +33,19 @@ When a whole block is farther away than 260 m in Balanced or 420 m in High, [Ful
 
 The sheet adds 290 kB to the download and about 4.2 MiB of RGBA texture memory including mipmaps. Each distant fragment takes three samples from it in place of two from the large colour and relief sheets. In Chromium on Intel UHD 630 at 1280 × 720, Balanced submitted the same 35,847 distant trees in 66 draws at Moonbell ridge and 24,159 in 48 draws at the shipwreck before and after the change.
 
+## Looking between the willows
+
+Does a sidestep reveal depth in the hanging branches? Open [Willows across the stream](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low&trials=trees) on Balanced. Hold **D** for a second, then **A**. Look just above the fork of the central willow. Compare the [ordinary walk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low) from the same spot. **R** repeats the approach.
+
+| Trial | What changes on Balanced and above |
+| --- | --- |
+| [02 · Fitted outlines](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=02) | Blocks within 68 m use eight joined strips per portrait. Each seam encloses both adjacent views, including the mirrored one. Ten source pixels of padding allow for filtering. Farther blocks retain two triangles per tree. |
+| [03 · Depth](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&trials=03) | Each visible side view follows its own relief as the eye moves. Roots stay put. Outer leaves catch more light and recessed sprays cool in the shade. Movement fades with angular size and near the edge. A single view costs three texture reads where depth is active, rising to six in a transition. A flat depth sample can stretch a thin branch or miss a leaf hidden from both sides. |
+| [15 · Compressed horizon](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&trials=15) | Only the distant colour sheet changes. All 11 mip levels use 1.06 MiB of BC3 data in place of 4.22 MiB of RGBA. The cold download grows from 290 to 532 kB. Without S3TC or gzip decoding, or if the sheet fails to load, the game uses the existing WebP. Fine edges may differ. |
+| [22 · Two uphill views](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&trials=22) | Skip the third horizon sample when its weight is exactly zero. The branch cost more than it saved on the test GPU. This stays out of the paired tree comparison. |
+
+In an isolated 1280 × 720 Chromium WebGL test on Intel UHD 630, 1,400 mixed portraits took a median 2.78 ms with rectangles, 2.24 ms with four bands, 2.12 ms with eight, 3.10 ms with depth alone and 2.71 ms with eight bands and depth. Seven large portraits cost 0.65 ms with rectangles and 0.74 ms with both changes. These short GPU samples measure the tree pass alone. Terrain, shadows and the rest of play change the result.
+
 ## What it costs
 
 The figures compare the eighth walk at `23a4cd5` with the integrated forest. Both production builds ran locally in Chromium 159 on Intel UHD 630, Direct3D 11, Balanced at 1280 × 720. Other applications occupied 48–56% of the 3D engine. These were short samples on one machine.
@@ -65,6 +78,9 @@ npm pkg set type=module
 npm install --ignore-scripts three@0.187.0 sharp@0.34.5 @gltf-transform/core@4.2.1 https://github.com/SamG-Coder/ProcThreeTree/releases/download/v2.28.0/threejs-tree-gen-2.28.0.tgz
 node models/cedar.mjs
 node bake.mjs
+node fit.mjs
 ```
+
+After changing the distant sheet, run `python compress.py` with Pillow 13 to encode the trial's BC3 mip chain. The checked-in `edges.json` and `horizon.bc3` are the outputs of the two offline conversions.
 
 Every recipe in [models](models) except the shared [generator](models/generate.mjs) writes its own adjacent GLB. Substitute the corresponding filename for cedar. The [three lake models](../../../treegen-02/models/trees.mjs) stay with their original recipe in Test 2. Run [the bake](bake.mjs) after changing any valley form or the Elder. It reads those GLBs, packs the beech grain and renders the side views, relief, skyline, distant crowns and dimensions. Use `node bake.mjs --horizon` to rebuild only the distant crowns. Copy back only the changed assets and recipes. The game has no generator dependency.

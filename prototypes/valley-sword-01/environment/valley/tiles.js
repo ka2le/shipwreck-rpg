@@ -172,6 +172,9 @@ export function createTiles({ parent, land, woodland, Q, tex, shared, bare, room
   let lastX=1e9, lastZ=1e9;
   return {
     group, stats, patch, spacing: SIZE/N,
+    beneath({x,z}) {
+      return shown.find(t=>t.level===0 && x>=t.x && x<t.x+SIZE && z>=t.z && z<t.z+SIZE);
+    },
     // Everything the eye needs from here, now. For the first frame, returns and resumes.
     *prepare(x,z) {
       for (let pass=0; pass<TOP+3; pass++) {
