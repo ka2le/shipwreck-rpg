@@ -132,6 +132,8 @@ export function destinations(sites,world,terrain) {
     ...VIEWS.map(s=>view(s.id)),view('willow'),
     place('crossroads','Crossroads',face(PLACES.cross,0,3,-.15)),
     place('meadows','Beck meadows',{x:107,z:-327,yaw:1.75,pitch:-.1}),
+    place('beck-ledge','Beck ledge · hillside willows',{x:32.55,z:-174.4,yaw:-.843,pitch:.026},
+      'middle distance trees flat crowns leaves slope canopy lake cliff'),
     place('willow-bank','Willows across the stream',{x:111,z:-438,yaw:-1.71,pitch:.16},
       'willow trees side step middle distance depth portraits parallax silhouette branches canopy tree trials'),
     place('rime-crest','Rimefold · forest beyond the crest',{x:430.5,z:-1038.5,yaw:2.35,pitch:-.08},

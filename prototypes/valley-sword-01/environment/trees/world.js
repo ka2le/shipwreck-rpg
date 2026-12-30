@@ -38,6 +38,7 @@ export async function nursery(Q,renderer){
     art.plates.horizon={sheet,vertexShader,fragmentShader};
   }
   if(trial(2))art.plates.strip=treeStrip();
+  art.plates.boughLight=new URLSearchParams(globalThis.location?.search).get('crowns')!=='classic';
   art.plates.parallax=trial(3);
   return art;
 }

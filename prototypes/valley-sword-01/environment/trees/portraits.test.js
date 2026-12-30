@@ -21,6 +21,26 @@ test('compressed horizon contains all 11 GPU levels and rejects incomplete downl
   map.dispose();
 });
 
+test('only Extra High in Full world relights the middle portraits, keeping the same two triangles', ()=>{
+  for(const [fullWorld,extraHigh,boughLight,expected] of [
+    [true,true,true,1],[true,true,false,undefined],[true,false,true,undefined],[false,true,true,undefined],
+  ]) {
+    const plates={boughLight,frames:[{half:7,low:0,high:15}],colour:new THREE.Texture(),relief:new THREE.Texture()};
+    const cards=createCards({parent:new THREE.Group(),kinds:[{broad:true,traits:BROAD}],plates,
+      shared:{},Q:{name:'high',a2c:true,fullWorld,extraHigh},loaded:[1],show:[36,54]}).next().value;
+    const {mesh}=cards.put([14,0,.5,0, 0,15,0,0, 1,1,0,0, 0,0,0,1]);
+    cards.update(0,100);
+    assert.equal(mesh.material.defines.BOUGH_LIGHT,expected);
+    assert.equal(mesh.material.defines.TREE_DEPTH,expected);
+    assert.equal(mesh.material.uniforms.uRelief.value,plates.relief);
+    assert.equal(mesh.geometry.index.count,6);
+    cards.update(0,500);
+    assert.equal(mesh.material.defines.BOUGH_LIGHT,undefined);
+    assert.equal(mesh.material.defines.TREE_DEPTH,undefined);
+    cards.dispose();
+  }
+});
+
 test('each angular pair has eight joined bands, only nearby blocks leave the shared quad', ()=>{
   const strip=treeStrip(), {data,width,height}=strip.bounds.image;
   assert.equal(height,(species.length+1)*4);

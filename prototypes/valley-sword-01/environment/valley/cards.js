@@ -115,7 +115,14 @@ void main(){
     p.xz += galeAt(o.xz)*bendAt(sy)*position.y;
   #endif
   #ifdef TREE_DEPTH
-    float strength=smoothstep(.08,.27,instanceMatrix[0].x/max(1.,far));
+    #ifdef BOUGH_LIGHT
+      // Keep middle-distance crowns rounded, easing back to the original
+      // lighting through the close mesh and distant skyline transitions.
+      float strength=smoothstep(.014,.055,instanceMatrix[0].x/max(1.,far))*
+        smoothstep(44.,66.,far/instanceMatrix[2].y)*(1.-smoothstep(230.,400.,far));
+    #else
+      float strength=smoothstep(.08,.27,instanceMatrix[0].x/max(1.,far));
+    #endif
     vOrbit=vec3(sin((u-vec2(k,next))*(3.1415927/VIEWS))*over,strength);
   #endif
   vec3 at = vec3(instanceMatrix[2].z + .5, across*.99, .004 + .992*position.y);
@@ -176,7 +183,7 @@ uniform sampler2D uPlate, uRelief; uniform vec3 uSunC; ${TURN} ${SNOW} ${CROWN}
   varying vec3 vOrbit;
   // Use broad relief for displacement: moving each leaf by its own depth
   // would stretch across holes. Limit the shift to 3% of one view.
-  void orbitView(vec2 uv,vec2 dx,vec2 dy,float turn,float weight,out vec4 paint,out vec4 relief,out float surface){
+  void orbitView(inout vec2 uv,vec2 dx,vec2 dy,float turn,float weight,out vec4 paint,out vec4 relief,out float surface){
     surface=.5;
     if(weight>0.){
       surface=textureLod(uRelief,uv,4.).b;
@@ -218,7 +225,11 @@ void main(){
     vec4 dx=dFdx(vUv)*(1.-.24*orbit),dy=dFdy(vUv)*(1.-.24*orbit);
     vec4 t,q;
     float surface;
-    orbitView(vUv.xy,dx.xy,dy.xy,vOrbit.x,weight,t,q,surface);
+    vec2 uv=vUv.xy;
+    orbitView(uv,dx.xy,dy.xy,vOrbit.x,weight,t,q,surface);
+    #ifdef BOUGH_LIGHT
+      vec3 view=vec3(uv,vBoth.x);
+    #endif
   #else
     vec4 t = texture2D(uPlate, vUv.xy), q = texture2D(uRelief, vUv.xy);
   #endif
@@ -229,7 +240,8 @@ void main(){
     if(vBoth.z>0.){
       vec4 t2,q2;
       float surface2;
-      orbitView(vUv.zw,dx.zw,dy.zw,vOrbit.y,weight,t2,q2,surface2);
+      vec2 uv2=vUv.zw;
+      orbitView(uv2,dx.zw,dy.zw,vOrbit.y,weight,t2,q2,surface2);
     #else
       vec4 t2 = texture2D(uPlate, vUv.zw), q2 = texture2D(uRelief, vUv.zw);
     #endif
@@ -239,6 +251,9 @@ void main(){
     float k = step(t.a, t2.a); t = mix(t, t2, k); q = mix(q, q2, k);
     #ifdef TREE_DEPTH
       surface=mix(surface,surface2,k);
+      #ifdef BOUGH_LIGHT
+        view=mix(view,vec3(uv2,vBoth.y),k);
+      #endif
     }
     #endif
   #endif
@@ -265,7 +280,24 @@ void main(){
     #include <colorspace_fragment>
     float sky = clamp(.27 + .039*at.y + .09*length(at.xz), .22, 1.);
     vec3 tint = leafTint(sky, q.a)*(.42 + .58*vSunAt.w);
-    #ifdef TREE_DEPTH
+    #ifdef BOUGH_LIGHT
+      // Sample the next spray towards the sun. A projecting branch catches
+      // light while the one immediately underneath it remains in shadow.
+      const vec2 grid=vec2(float(KINDS),${VIEWS_OF_TREE}.);
+      vec2 cell=view.xy*grid;
+      vec2 ray=vec2(view.z*vL.x,vL.y*2.*vSpot.z/vSpot.w);
+      // Half a texel at mip 4 is 1/40 of a view. Keep the whole filter
+      // inside its own portrait even when looking past the outer leaves.
+      vec2 tip=floor(cell)+clamp(fract(cell)+ray*.055,.027,.973);
+      float cover=textureLod(uRelief,tip/grid,4.).b;
+      float open=smoothstep(-.077,.080,q.b-cover+.055*vL.z);
+      vec3 bulge=vec3(at.x/vSpot.z,2.7*(at.y/vSpot.w-.64),q.b-.35);
+      float face=smoothstep(-.48,.63,dot(vL,bulge));
+      float lit=.57*open+.43*face;
+      vec3 shade=mix(vec3(.18,.30,.39),vec3(1.58,1.55,1.22),lit*(.35+.65*lit));
+      shade*=mix(vec3(.68,.87,1.),vec3(1.12,1.12,1.02),vOwn.x);
+      tint*=mix(vec3(1.),shade,vOrbit.z);
+    #elif defined(TREE_DEPTH)
       // Cooler, recessed foliage under each bough, sunlight at the tips.
       float outer=smoothstep(.39,.75,q.b+.62*(q.b-surface));
       vec3 shade=mix(vec3(.33,.46,.54),vec3(1.34,1.30,1.16),outer);
@@ -315,7 +347,8 @@ export function* createCards({ parent, name='valley-cards', kinds, Q, shared, se
   const uniforms={ ...Object.fromEntries(['uSunDir','uFogCool','uFogWarm','uFogP','uTime'].map(n=>[n,shared[n]])), uGale, uShock, uSunC, uPlate:{value:colour}, uRelief:{value:relief},
     uTintA:each(t=>[...t.tintA,t.amb]), uTintB:each(t=>[...t.tintB,t.under]), uTrans:each(t=>t.trans), uGone:{ value:new THREE.Vector2(...(gone ?? [1e5,2e5])) }, uAxis:{ value:new THREE.Vector2(BREAKER.ax,BREAKER.az) } };
   const soft=high && Q.a2c, canopy=Q.fullWorld && loaded;
-  const sideFeatures={...(strip && {FIT_TREE:1}),...(parallax && {TREE_DEPTH:1})};
+  const boughs=canopy && Q.extraHigh && plates.boughLight;
+  const sideFeatures={...(strip && {FIT_TREE:1}),...((parallax || boughs) && {TREE_DEPTH:1}),...(boughs && {BOUGH_LIGHT:1})};
   if(strip) uniforms.uEdges={ value:strip.bounds };
   if(loaded) Object.assign(uniforms,THREE.UniformsUtils.clone(THREE.UniformsLib.lights),{ uLoaded:{value:loaded}, uFrame:{ value:frames.map(f=>new THREE.Vector3(f.half,f.low,f.high)) } });
   const plate=(range,far,turning)=>new THREE.ShaderMaterial({

@@ -35,6 +35,14 @@ Balanced and above now load the distant colour sheet as BC3 by default in both F
 
 Each distant fragment takes three samples from the sheet in place of two from the large colour and relief sheets. In Chromium on Intel UHD 630 at 1280 × 720, Balanced submitted the same 35,847 distant trees in 66 draws at Moonbell ridge and 24,159 in 48 draws at the shipwreck before and after the change.
 
+## Looking across the Beck
+
+Can you pick out the lit boughs and the shaded gaps between them? In [Extra High at Beck ledge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=beck-ledge&quality=extra-high), look just below the aiming dot, left of the rock shelf. Step sideways and watch the hanging leaves against the trunks. Compare [the previous lighting](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=beck-ledge&quality=extra-high&crowns=classic) from the same spot. Both walks keep the same distant sheet.
+
+Many of those weeping willows are 75–115 m away. At that distance the fine leaf normals blend together. Extra High now uses the depth of whole sprays to move them with the viewpoint, and checks the depth towards the sun to shade the boughs underneath. Light falls across each rounded crown, with a warmer or cooler tint from its planting. The roots stay fixed. The effect fades through the close mesh transition, on very small trees and between 230 and 400 m.
+
+The shader reuses the side portraits, with one extra depth lookup for cover after the silhouette test. No new downloads or draws are required. The lighting estimates cover within one view of a tree, so some leaves can change shape or shade when the next portrait takes over.
+
 ## Looking between the willows
 
 Does a sidestep reveal depth in the hanging branches? Open [Willows across the stream](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low&trials=trees) on Balanced. Hold **D** for a second, then **A**. Look just above the fork of the central willow. Compare the [ordinary walk](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=willow-bank&quality=low) from the same spot. **R** repeats the approach.
