@@ -70,7 +70,7 @@ test('searches lead to the changed places by action or appearance',()=>{
     'lone seedling':'seedling-elder','jump cache':'scavenger-bend','feeding fish':'bloom',
     'hearth':'flame','rimefold rocks':'rime-shelves','caster basalt':'lanternwyrm-steam',
     'caster eggs':'glassbrood-rim','sunlit glade':'woodland-glade',
-    'fern thicket':'windthrow','tall grass':'beck-grass','sparse grass':'hull',
+    'fern thicket':'windthrow','frame warp':'windthrow','tall grass':'beck-grass','sparse grass':'hull',
     'grass gusts':'beck-grass','animal trails':'cuphorn-ridge',
     'drinking cuphorn':'drinking-cuphorn','feeding stag':'feeding-stag',
     'dry riverbed':'dry-riverbed','gravel bar':'gravel-bar',

@@ -60,6 +60,7 @@ const aliases={
   crawlers:'tiny insects beetles trees rocks punch scatter',
   'shore-shelves':'climbing high ledge two hands mantle pull up rocks shale stone outcrops',
   overlook:'far really distant trees forest canopy horizon shade shadows extra high graphics detail fade haze',
+  windthrow:'frame warp walking turning smooth motion graphics',
   hull:'shoreline sparse grass waterline mud path tread',
   'root-door':'tiny landscape shrinking garden root door', beetles:'tiny bugs combat',
   'spring-room':'tiny root door green', 'white-rabbit':'shapeshifter', 'white-stag':'shapeshifter', 'earth-wave':'gravity',

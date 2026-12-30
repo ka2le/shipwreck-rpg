@@ -208,6 +208,9 @@ export async function encounters(options) {
       camera.quaternion.premultiply(turn);
     },
     after(dt){ sword.render(dt); satchel.update(); },
+    get scriptedView() {
+      return sword.attacking || sword.busy || ring.locked || wonders.inside || ctx.bites?.captured;
+    },
     satchel,gear,wonders,ring,practice:walk,
     flight() { footing.release(); wonders.flight(); },
     reset(retry,destinationId) {

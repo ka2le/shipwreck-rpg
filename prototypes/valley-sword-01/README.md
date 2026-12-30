@@ -4,6 +4,12 @@
 
 For a shortcut, choose **Sword · hollow tree** in Teleport. Walk straight ahead to draw the blade, then choose **The shrinking garden**. Keep the door in sight as the grass closes over your head. The beetles bite, and the sword you brought will fit your hand.
 
+## Frame warp
+
+Walk through the [fern thicket](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow) and look along the fallen trunk. Pause and open **Display and controls** → **Frame warp** to compare movement. It starts on and you can change it without restarting the walk. Full world remembers your choice in this browser. Teleport keeps a separate choice for the tab.
+
+When drawing the valley takes longer, frame warp uses your latest position and direction to update the view between world frames. Nearby leaves can briefly shimmer as you pass. When the game can draw a fresh view each frame, it can do so with frame warp enabled. The [walking study](../frame-warp-02/README.md) keeps its 20 fps world cap for comparison.
+
 ## Shelter in the fairy ring
 
 Can you see what the [fairy ring](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=fairy-ring) changes on your sword? Wait for the glowing mushrooms to rise, then hold **W**. Watch the guard as the Briar socket opens. Look up at the falling wreckage as the blade catches the light. The countdown shows when you can move again. Press **R** to repeat the approach.

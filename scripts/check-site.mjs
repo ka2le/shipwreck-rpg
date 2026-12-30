@@ -244,6 +244,8 @@ try{
   console.log('Sword in the Grove, opening, sidestep, sword, reset and touch controls passed');
   const valley=await open();
   const valleyStart=await grove(valley,'low',valleyUrl,true);
+  const frameWarp=valley.locator('#settings #frame-warp');
+  assert.equal(await frameWarp.isChecked(),true);
   assert.equal(await valley.locator('#teleport').count(),0);
   // One at the first fish, another on each branch. The ridge pair streams in later.
   assert.equal(valleyStart.combat.carrion.length,3);
@@ -279,6 +281,7 @@ try{
   await valley.waitForFunction(()=>window.groveReport().active && window.groveReport().combat.loot?.shown);
   await valley.keyboard.press('f');
   await valley.waitForSelector('#flight-hud:visible');
+  assert.equal(await frameWarp.isChecked(),true); // F belongs to flight.
   await valley.keyboard.down('e');
   await valley.waitForFunction(y=>window.groveReport().position.y>y+8,valleyStart.position.y);
   await valley.keyboard.up('e');
@@ -288,6 +291,9 @@ try{
   assert.equal(landed.position.y,valleyStart.position.y);
   assert.equal(landed.position.hp,100);
   console.log('Full world lone rat, restart, satchel, debug flight and landing passed');
+  await valley.keyboard.press('Escape');
+  await valley.click('#options');
+  await valley.getByRole('checkbox',{name:'Frame warp'}).uncheck();
   // The sword waits in the hollow tree, comes to whoever walks up to it and is still there after a reload.
   const hollow=async()=>{
     await valley.goto(valleyUrl+'?debug&quality=phone&start=hollow',{waitUntil:'domcontentloaded'});
@@ -296,6 +302,7 @@ try{
     return (await report(valley)).combat;
   };
   assert.equal((await hollow()).finds.sword,false);
+  assert.equal(await frameWarp.isChecked(),false);
   await valley.keyboard.press('Enter');
   await valley.waitForSelector('body.walking #pause');
   await valley.keyboard.down('w');

@@ -14,6 +14,7 @@ import { sites, featureStart, shapeGround } from './wonders/places.js';
 import { grounds } from './wildlife/ranges.js';
 import { STROKES } from './environment/valley/brushes.js';
 import { createEdges } from './edges.js';
+import { createFrameWarp } from './frame-warp.js';
 import { medal } from './sword/fittings.js';
 import { arms } from './sword/gear.js';
 import { findClearings } from './finds/places.js';
@@ -38,7 +39,7 @@ function save(key,value) { try{(travel ? sessionStorage : localStorage).setItem(
 const forest=new Forest(read('mute')==='yes');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch=matchMedia('(pointer:coarse)').matches;
-let renderer,edges,world,portals,scene,camera,input,combat,route,active=false,ready=false,starting=false;
+let renderer,edges,warp,world,portals,scene,camera,input,combat,route,active=false,ready=false,starting=false;
 const pose={debugFlight:false,scale:1};
 const flight=byId('debug-flight'),flightHud=byId('flight-hud');
 const bites=createBites(forest,()=>input?.clear());
@@ -71,6 +72,9 @@ byId('fps').onchange=()=>{
   meter.hidden=!byId('fps').checked;
   save('meter',meter.hidden?'no':'yes');
 };
+const frameWarpSetting=byId('frame-warp');
+frameWarpSetting.checked=read('frameWarp')!=='no';
+frameWarpSetting.onchange=()=>save('frameWarp',frameWarpSetting.checked?'yes':'no');
 
 function setOptions(open){
   settings.hidden=!open;options.setAttribute('aria-expanded',String(open));
@@ -163,6 +167,7 @@ byId('simplify').onclick=()=>detailChanged('phone');
 
 function resize(){
   if(!renderer)return;
+  warp?.dispose();
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(resolution(innerWidth,innerHeight,devicePixelRatio,quality.value));
@@ -176,6 +181,7 @@ function resize(){
 addEventListener('resize',resize);
 
 function reset(start=entry,retry=false){
+  warp?.invalidate();
   bites.reset(retry);
   pose.debugFlight=false;
   pose.scale=1;
@@ -317,7 +323,9 @@ function draw(now,refresh=false){
   bites.view(camera);
   combat.wonders.view(elapsed,dt,camera);
   camera.updateMatrixWorld();
-  portals.update(elapsed,landscape,camera,pose.debugFlight);
+  const gateVisible=portals.update(elapsed,landscape,camera,pose.debugFlight);
+  const walking=active && !editing && !pose.debugFlight && !gateVisible && !combat.scriptedView;
+  warp.draw(scene,camera,seconds*1000,frameWarpSetting.checked,walking);
   combat.after(viewDt);
   edges?.draw();
   if(seconds>0){
@@ -334,11 +342,12 @@ function draw(now,refresh=false){
 }
 function frame(now) {
   if(!ready)return;
-  try { draw(now); requestAnimationFrame(frame); } catch(error) {fail(error);}
+  try { warp.tick(now); draw(now); requestAnimationFrame(frame); } catch(error) {fail(error);}
 }
 function report(){
   const sorted=[...frames].sort((a,b)=>a-b);
   return {ready,active,quality:quality.value,position:{...pose},size:[canvas.width,canvas.height],
+    warp:{enabled:frameWarpSetting.checked,...warp.report()},
     loadMs:firstFrame-started,contact:world.contact?.(),trails:world.interactions.trailCount,trailContact:world.interactions.trailContact(),frames:sorted.length,
     p50:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],
     memory:{...renderer.info.memory},render:{...renderer.info.render},jsHeap:performance.memory?.usedJSHeapSize,
@@ -358,6 +367,7 @@ async function boot(){
     scene=new THREE.Scene();
     camera=new THREE.PerspectiveCamera(68,1,.045,1800);
     renderer=createWalkRenderer(canvas,quality,{touch,requested,edgePass:true});
+    warp=createFrameWarp(renderer);
     if(!renderer.getContextAttributes().antialias) edges=createEdges(renderer);
     resize();
     let terrain,shared,tex,mats,noise;
@@ -427,6 +437,8 @@ addEventListener('pagehide',event=>{
   if(event.persisted || !ready) return;
   ready=active=false;
   combat.dispose();
+  warp.dispose();
+  edges?.dispose();
   portals.dispose();
   world.dispose();
   renderer.dispose();

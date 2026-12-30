@@ -45,6 +45,7 @@ Search for **slime**, **spines**, **tooth**, **wings**, **claw**, **tine** or **
 | **gnawed bark**, **shed scales** | Follow the torn trunks towards a Barkjaw pair, or the scattered plates up the slope to a Ventback nest. |
 | **terrain footing** | Take the [hill trail](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=rats-hill). Step aside as the octo-rat charges across the slope. |
 | **extra high** | Look down from [Moonbell ridge](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=overlook&quality=extra-high). Change **Detail** in **Display and controls** to compare the view. |
+| **frame warp** | Walk through the [fern thicket](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=windthrow) and sidestep past the ferns. Pause, switch **Frame warp** off in **Display and controls**, then press **R** in play to repeat the walk. |
 | **weather** | Wait at the [grove](https://ka2le.github.io/shipwreck-rpg/prototypes/valley-sword-01/?travel&start=storm) for the first gust about 19 seconds in. The next shower is several minutes away. |
 
 ## Choosing a fight

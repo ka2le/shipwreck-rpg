@@ -112,7 +112,9 @@ export function createPortals({scene,world,renderer,quality,shared,sound,pose,se
       }
     }
     world.update(time,dt,camera,ahead,flying);
-    renderer.render(scene,camera);
+    // The main draw follows this update. A live pane samples the exact
+    // screen coordinates of its other bank, so it needs a direct draw.
+    return !!visible;
   }
 
   return {
