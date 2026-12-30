@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11181e">
+  <meta name="description" content="Storm the occupied valley. Flank armored squads and advance checkpoint by checkpoint through the living landscape.">
+  <link rel="icon" href="../../assets/mark.svg">
+  <title>Stormline – Assault the valley · Shipwreck RPG</title>
+  <link rel="stylesheet" href="../../site/grove.css">
+  <link rel="stylesheet" href="./stormline.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Stormline battlefield" tabindex="-1"></canvas>
+  <div id="shade"></div>
+  <header>
+    <a id="open-studies" href="#studies" class="glass" aria-haspopup="dialog">Studies</a>
+    <div id="tools" class="glass">
+      <button id="sound" aria-label="Mute sound">
+        <svg viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5z"/><path class="on" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m15 9 6 6m0-6-6 6"/></svg>
+      </button>
+      <button id="fullscreen" aria-label="Enter fullscreen">
+        <svg viewBox="0 0 24 24"><path class="on" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><path class="off" d="M9 3v6H3m12-6v6h6M3 15h6v6m12-6h-6v6"/></svg>
+      </button>
+      <button id="options" aria-label="Display and controls" aria-expanded="false" aria-controls="settings">
+        <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+      </button>
+    </div>
+    <section id="settings" hidden aria-label="Display and controls">
+      <label>Detail <select id="quality">
+        <option value="extra-high">Extra High</option><option value="high">High</option>
+        <option value="low">Balanced</option><option value="phone">Light</option>
+      </select></label>
+      <label>Look speed <input type="range" min="0.35" max="2.5" step=".05" value="1" id="speed"></label>
+      <p class="keyboard">WASD to move, Shift to sprint, C to crouch and Space to jump. Look with the mouse or arrows.</p>
+      <p class="keyboard">Hold left click or F to fire. Hold right click or Q for sights. R reloads. Switch weapons with 1, 2 or the wheel.</p>
+      <p class="keyboard">Press E after clearing a squad to deploy. T opens Teleport. M mutes sound. Esc pauses.</p>
+      <p class="touch">Drag left to move, farther to sprint. Drag on the right or on Fire to aim. Tap Sights to zoom.</p>
+      <p>Break contact for four seconds to heal. Your last secured checkpoint stays unlocked between visits.</p>
+    </section>
+  </header>
+  <main>
+    <div class="wordmark" id="mission">Assault the valley</div>
+    <h1>Stormline</h1>
+    <div id="actions">
+      <div role="status" id="loading">Deploying<span></span></div>
+      <button id="play" hidden><span>Deploy</span><svg viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7"/></svg></button>
+      <button id="retry-post" hidden>Retry checkpoint</button>
+      <button id="reset" hidden>New assault</button>
+      <div id="confirm" hidden>Restart from the first checkpoint? <button id="fresh">Restart</button><button id="cancel">Cancel</button></div>
+    </div>
+    <p id="controls" hidden>
+      <span class="keyboard"><kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>Click</kbd> Fire &nbsp; <kbd>Right click</kbd> Aim &nbsp; <kbd>R</kbd> Reload &nbsp; <kbd>1 / 2</kbd> Swap</span>
+      <span class="touch">Move on the left · Look on the right · Hold Fire</span>
+    </p>
+    <section id="error" hidden role="alert">
+      <p></p><button id="retry">Retry</button><button id="simplify">Use light detail</button>
+      <details><summary>Details</summary><pre></pre></details>
+    </section>
+  </main>
+  <div id="hud">
+    <div id="damage"></div><div id="bearing"></div>
+    <div id="objective" role="status">
+      <div id="area"></div>
+      <strong id="post"></strong>
+      <div id="guards"></div>
+    </div>
+    <div id="targets"></div>
+    <div id="arrow" hidden><i></i><span></span></div>
+    <div id="cross"><b></b><b></b><b></b><b></b></div>
+    <svg id="hit" viewBox="-16 -16 32 32"><path d="M-6 -6 -12 -12M6 6 12 12M-6 6 -12 12M6 -6 12 -12"/></svg>
+    <span id="feedback"></span>
+    <div id="prompt"></div>
+    <div id="health">
+      <div><svg viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg> <b id="hp"></b></div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div id="arm">
+      <div><b id="ammo"></b> <span id="capacity"></span></div>
+      <div class="bar"><i></i></div>
+      <div id="gun"></div>
+    </div>
+    <button id="advance" hidden><kbd class="keyboard">E</kbd> <span></span></button>
+    <button id="pause" class="glass" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div class="touch" id="touch">
+      <button id="fire">Fire</button><button id="aim" aria-pressed="false">Sights</button>
+      <button id="reload">Reload</button><button id="swap">Swap</button>
+      <button id="jump">Jump</button><button id="duck" aria-pressed="false">Crouch</button>
+    </div>
+  </div>
+  <div id="stick" hidden><span></span></div>
+  <dialog id="studies" class="study-menu" aria-labelledby="study-title">
+    <div class="study-heading">
+      <h2 id="study-title">Studies</h2>
+      <button id="close" aria-label="Close studies"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button>
+    </div>
+    <nav aria-labelledby="study-title"></nav>
+  </dialog>
+  <noscript>Enable JavaScript to enter the valley.</noscript>
+  <script type="module" src="./main.js"></script>
+</body></html>
